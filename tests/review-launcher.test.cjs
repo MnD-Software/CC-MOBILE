@@ -15,6 +15,13 @@ async function session(existing = false, failBackend = false) {
     if (name === "node:fs")
       return { writeFileSync: (...args) => files.push(args) };
     if (name === "qr") return { toQR: () => [true] };
+    // Port ownership has its own tests (preview-instance.test.cjs); here the
+    // launcher always owns a free port with no preview already running.
+    if (name === "./preview-instance.cjs")
+      return {
+        claimPreview: () => ({ acquired: true, release() {} }),
+        existingPreview: async () => null,
+      };
     if (name === "node:child_process")
       return {
         spawn: (command, args, options) => {
@@ -52,6 +59,8 @@ async function session(existing = false, failBackend = false) {
     on: (name, callback) => {
       signals[name] = callback;
     },
+    // The launcher releases its port ownership on exit.
+    once: () => {},
   };
   vm.runInNewContext(fs.readFileSync("scripts/start-go-review.cjs", "utf8"), {
     __dirname: path.resolve("scripts"),

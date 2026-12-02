@@ -7,6 +7,7 @@ let stopping = false;
 let tunnelGeneration = 0;
 let retryTimer;
 const root = path.resolve(__dirname, "..");
+const { claimPreview, existingPreview } = require("./preview-instance.cjs");
 function stop(code = 0) {
   if (stopping) return;
   stopping = true;
@@ -121,6 +122,28 @@ async function main() {
     throw new Error(
       "Use --port with an available port between 1024 and 65535.",
     );
+  const ownership = claimPreview(
+    path.join(root, "artifacts/local-preview"),
+    port,
+  );
+  if (!ownership.acquired) {
+    console.log(
+      `CakeCity Expo is already starting or running on port ${port}. Keep the existing terminal open; a second server was not started.`,
+    );
+    return;
+  }
+  process.once("exit", ownership.release);
+  const existing = await existingPreview(port);
+  if (existing) {
+    fs.writeFileSync(
+      path.join(root, "artifacts/local-preview/EXPO-GO-REVIEW-URL.txt"),
+      existing,
+    );
+    console.log(
+      `CakeCity Expo is already running. Open this current link in Expo Go:\n${existing}\nNo second server was started.`,
+    );
+    return;
+  }
   if (!(await backendReady())) {
     console.log("Starting the isolated test backend...");
     launch([path.join(__dirname, "local-preview.cjs"), "--api-only"]);
