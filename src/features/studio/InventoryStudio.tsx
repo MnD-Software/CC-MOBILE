@@ -1,7 +1,7 @@
 import { tokens } from "@/theme/tokens";
 import { randomUUID } from "expo-crypto";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   Animated,
   Easing,
@@ -42,6 +42,34 @@ import { CakeStage } from "./CakeStage";
 import { cakeWeightKg } from "./cake-scene";
 import { CustomCakeBrief } from "./CustomCakeBrief";
 import { SizeFinishPicker } from "./SizeFinishPicker";
+import { luminance } from "./real-cake";
+import {
+  BORDERS,
+  BORDER_INFO,
+  ICING_INFO,
+  ON_CAKE,
+  PALETTES,
+  SHAPE_INFO,
+  SWATCHES,
+  TIER_MIN_KG,
+  TIER_NAMES,
+  decorKind,
+  decorScene,
+  maxTiers,
+  numberCandleDigit,
+  paletteColours,
+  servings,
+  sizeLabel,
+  specSummary,
+  swatchName,
+  tierPlan,
+  type Border,
+  type CakeShape,
+  type DiySpec,
+  type Icing,
+  type TierCount,
+  type TierPlan,
+} from "./diy-spec";
 import { appMedia } from "@/features/commerce/app-media";
 import { useScreenActive } from "@/design/useScreenActive";
 
@@ -60,6 +88,8 @@ type Quote = {
   subtotal_minor: number;
   expires_at: string;
   preview_notice: string;
+  spec?: DiySpec | null;
+  plan?: TierPlan[] | null;
   lines: {
     product_id: number;
     variation_id: number | null;
@@ -72,16 +102,10 @@ type Quote = {
     size: string;
   }[];
 };
-const swatches = [
-  "#F7B6D2",
-  "#FFF3D6",
-  "#B9E3DB",
-  "#B7D5F2",
-  "#CBB8E9",
-  "#85523F",
-  "#F3C958",
-  "#FFFFFF",
-];
+/** Extras come after the colours, then the message and price. */
+const STEPS = ["Flavour", "Build", "Colours", "Extras", "Message"];
+const LAST_STEP = STEPS.length - 1;
+const DEFAULT_TIERS = ["#FFF8EE", "#FFF8EE", "#FFF8EE"];
 const cash = (n: number) => `KES ${(n / 100).toLocaleString("en-KE")}`;
 const EMPTY_DESIGNS: never[] = [];
 
@@ -308,6 +332,196 @@ export function CakeCanvas({
   );
 }
 
+/** A large radio card used for shape, tiers and icing. */
+function ChoiceCard({
+  selected,
+  disabled = false,
+  onPress,
+  title,
+  detail,
+  children,
+}: {
+  selected: boolean;
+  disabled?: boolean;
+  onPress: () => void;
+  title: string;
+  detail?: string;
+  children?: ReactNode;
+}) {
+  const { colors } = useTheme();
+  return (
+    <Pressable
+      accessibilityRole="radio"
+      accessibilityLabel={detail ? `${title}. ${detail}` : title}
+      accessibilityState={{ checked: selected, disabled }}
+      disabled={disabled}
+      onPress={onPress}
+      style={{
+        flex: 1,
+        minWidth: 96,
+        minHeight: 64,
+        padding: 12,
+        gap: 6,
+        borderRadius: 18,
+        borderWidth: selected ? 2 : 1,
+        borderColor: selected ? colors.brandStrong : colors.border,
+        backgroundColor: selected ? colors.brandLight : colors.surface,
+        opacity: disabled ? 0.45 : 1,
+      }}
+    >
+      {children}
+      <Text style={{ color: colors.ink, fontWeight: "800", fontSize: 14 }}>
+        {title}
+      </Text>
+      {detail ? (
+        <Text style={{ color: colors.muted, fontSize: 11, lineHeight: 15 }}>
+          {detail}
+        </Text>
+      ) : null}
+    </Pressable>
+  );
+}
+
+/** Small stacked-tier icon for the tier choices. */
+function TierGlyph({ count, shape }: { count: number; shape: CakeShape }) {
+  const { colors } = useTheme();
+  return (
+    <View style={{ height: 30, justifyContent: "flex-end", gap: 1 }}>
+      {[14, 22, 30].slice(3 - count).map((width) => (
+        <View
+          key={width}
+          style={{
+            width,
+            height: count === 1 ? 18 : 9,
+            alignSelf: "flex-start",
+            marginLeft: (30 - width) / 2,
+            borderRadius: shape === "round" ? 5 : 2,
+            backgroundColor: colors.brandStrong,
+            opacity: 0.85,
+          }}
+        />
+      ))}
+    </View>
+  );
+}
+
+function SectionTitle({ children }: { children: string }) {
+  const { colors } = useTheme();
+  return (
+    <Text style={{ color: colors.ink, fontWeight: "800", fontSize: 15 }}>
+      {children}
+    </Text>
+  );
+}
+
+/** Icing shades as large, labelled colour buttons. */
+function SwatchGrid({
+  value,
+  onChange,
+  label,
+}: {
+  value: string;
+  onChange: (colour: string) => void;
+  label: string;
+}) {
+  const { colors } = useTheme();
+  return (
+    <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
+      {SWATCHES.map((swatch) => {
+        const chosen = swatch.hex.toLowerCase() === value.toLowerCase();
+        return (
+          <Pressable
+            key={swatch.hex}
+            accessibilityRole="radio"
+            accessibilityLabel={`${label}: ${swatch.name}`}
+            accessibilityState={{ checked: chosen }}
+            onPress={() => onChange(swatch.hex)}
+            style={{
+              width: 44,
+              height: 44,
+              borderRadius: 22,
+              backgroundColor: swatch.hex,
+              borderWidth: chosen ? 3 : 1,
+              borderColor: chosen ? colors.brandStrong : colors.border,
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+          >
+            {chosen ? (
+              <Ionicons
+                name="checkmark"
+                size={22}
+                color={luminance(swatch.hex) > 0.4 ? "#442338" : "#FFFFFF"}
+              />
+            ) : null}
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+/** Flat front view of the tiers, used for saved designs and the summary. */
+export function TierStackPreview({
+  colours,
+  shape,
+  accent,
+  border,
+}: {
+  colours: string[];
+  shape: CakeShape;
+  accent: string;
+  border: Border;
+}) {
+  const widths =
+    colours.length === 1
+      ? [150]
+      : colours.length === 2
+        ? [150, 104]
+        : [150, 116, 82];
+  const height = colours.length === 1 ? 62 : colours.length === 2 ? 46 : 36;
+  return (
+    <View
+      accessibilityLabel={`${colours.length}-tier ${shape} cake preview`}
+      style={{
+        alignItems: "center",
+        justifyContent: "flex-end",
+        paddingVertical: 10,
+      }}
+    >
+      {colours
+        .map((colour, i) => (
+          <View
+            key={i}
+            style={{
+              width: widths[i],
+              height,
+              backgroundColor: colour,
+              borderTopLeftRadius: shape === "round" ? 16 : 4,
+              borderTopRightRadius: shape === "round" ? 16 : 4,
+              borderBottomLeftRadius: shape === "round" ? 10 : 3,
+              borderBottomRightRadius: shape === "round" ? 10 : 3,
+              borderWidth: 1,
+              borderColor: "rgba(68,35,56,0.18)",
+              borderBottomWidth: border === "clean" ? 1 : 5,
+              borderBottomColor:
+                border === "clean" ? "rgba(68,35,56,0.18)" : accent,
+            }}
+          />
+        ))
+        .reverse()}
+      <View
+        style={{
+          width: widths[0] + 30,
+          height: 7,
+          borderRadius: 4,
+          backgroundColor: "#E2BE72",
+        }}
+      />
+    </View>
+  );
+}
+
 export function InventoryStudio() {
   const { customer } = useAuth();
   return <InventoryEditor key={customer?.id || "guest"} />;
@@ -336,11 +550,21 @@ export function InventoryEditor() {
     [cake, setCake] = useState<Item | null>(null),
     [variant, setVariant] = useState<Item | null>(null),
     [extras, setExtras] = useState<Item[]>([]),
-    [colour, setColour] = useState("#FFF8EE"),
     [message, setMessage] = useState(""),
     [quote, setQuote] = useState<Quote | null>(null),
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
+  // The build sheet: everything the kitchen needs besides the inventory SKU.
+  const [shape, setShape] = useState<CakeShape>("round"),
+    [tierCount, setTierCount] = useState<TierCount>(1),
+    [icing, setIcing] = useState<Icing>("soft"),
+    [border, setBorder] = useState<Border>("rosettes"),
+    [tierColours, setTierColours] = useState<string[]>(DEFAULT_TIERS),
+    [accent, setAccent] = useState("#FFFFFF"),
+    [linked, setLinked] = useState(true),
+    [activeTier, setActiveTier] = useState(0),
+    [topperText, setTopperText] = useState(""),
+    [number, setNumber] = useState("");
   useEffect(() => {
     const timer = setTimeout(() => setSubmitted(search.trim()), 300);
     return () => clearTimeout(timer);
@@ -358,6 +582,7 @@ export function InventoryEditor() {
   const decor = useQuery({
     queryKey: ["diy-decor"],
     queryFn: () => api.get<Item[]>("/v1/diy/inventory?group=decor"),
+    // Loaded while colours are chosen, so extras open instantly.
     enabled: step >= 2,
     staleTime: 60000,
   });
@@ -365,11 +590,84 @@ export function InventoryEditor() {
     requestVersion.current += 1;
     setQuote(null);
     setSaved(false);
-    setCompletedSteps((steps) => steps.filter((s) => s !== 3));
-  }, [cake, variant, extras, colour, message]);
+    setCompletedSteps((steps) => steps.filter((s) => s !== LAST_STEP));
+  }, [
+    cake,
+    variant,
+    extras,
+    message,
+    shape,
+    tierCount,
+    icing,
+    border,
+    tierColours,
+    accent,
+    topperText,
+    number,
+  ]);
   const sku = variant || cake;
+  const kg = sku
+    ? cakeWeightKg([...(sku.attributes ?? []), { value: sku.name }])
+    : null;
+  const allowedTiers = maxTiers(kg);
+  // A smaller size can lower the tiers the weight supports.
+  const tiers = Math.min(tierCount, allowedTiers) as TierCount;
+  const plan = kg ? tierPlan(kg, tiers, shape) : null;
+  const serves = servings(kg, sku?.attributes);
+  const colours = tierColours.slice(0, tiers);
+  // A smaller size can hide the tier being edited; fall back to the top one.
+  const editing = Math.min(activeTier, tiers - 1);
+  const digitItems = new Map<string, Item>();
+  for (const item of decor.data ?? []) {
+    const digit = numberCandleDigit(item);
+    if (digit && !digitItems.has(digit)) digitItems.set(digit, item);
+  }
+  const missingDigit = [...number].find((d) => !digitItems.has(d));
+  const numberLines = missingDigit
+    ? []
+    : [...number].map((d) => digitItems.get(d) as Item);
+  const scene = decorScene(extras);
   const estimate =
-    (sku?.price_minor || 0) + extras.reduce((s, x) => s + x.price_minor, 0);
+    (sku?.price_minor || 0) +
+    extras.reduce((s, x) => s + x.price_minor, 0) +
+    numberLines.reduce((s, x) => s + x.price_minor, 0);
+  const spec: DiySpec = {
+    shape,
+    icing,
+    border,
+    tiers: colours.map((colour) => ({ colour })),
+    accent,
+    topper_text: scene.topper ? topperText.trim() : "",
+    number: numberLines.length ? number : "",
+    extras: [
+      ...new Set([
+        ...extras
+          .filter((x) => ON_CAKE.has(decorKind(x.name)))
+          .map((x) => x.id),
+        ...numberLines.map((x) => x.id),
+      ]),
+    ],
+  };
+  const caption = plan
+    ? [
+        `${sizeLabel(plan[0], shape)}${plan.length > 1 ? ` base · ${plan.length} tiers` : ""}`,
+        `${kg} kg`,
+        serves ? `serves ${serves}` : "",
+      ]
+        .filter(Boolean)
+        .join(" · ")
+    : "";
+  function paint(colour: string) {
+    setTierColours((current) =>
+      linked || tiers === 1
+        ? current.map(() => colour)
+        : current.map((c, i) => (i === editing ? colour : c)),
+    );
+  }
+  function chooseIcing(value: Icing) {
+    setIcing(value);
+    if (!BORDERS[value].includes(border)) setBorder(BORDERS[value][0]);
+  }
   function newSketch() {
     if (busy) return;
     if (cake && !saved) saveDraft();
@@ -378,8 +676,17 @@ export function InventoryEditor() {
     setCake(null);
     setVariant(null);
     setExtras([]);
-    setColour("#FFF8EE");
     setMessage("");
+    setShape("round");
+    setTierCount(1);
+    setIcing("soft");
+    setBorder("rosettes");
+    setTierColours(DEFAULT_TIERS);
+    setAccent("#FFFFFF");
+    setLinked(true);
+    setActiveTier(0);
+    setTopperText("");
+    setNumber("");
     setQuote(null);
     setError("");
     setSearch("");
@@ -394,15 +701,21 @@ export function InventoryEditor() {
     saveDesign(owner, {
       id: draftId,
       name: cake.name,
-      version: "inventory-v1",
+      version: "inventory-v2",
       selections: {
         cake: [String(cake.id)],
         variant: variant ? [String(variant.id)] : [],
         extras: extras.map((x) => String(x.id)),
-        colour: [colour],
-        candle_ring: extras.some((x) => /candle|candel|sparkler/i.test(x.name))
-          ? ["yes"]
-          : [],
+        colour: [colours[0]],
+        tier_colours: colours,
+        accent: [accent],
+        shape: [shape],
+        tiers: [String(tiers)],
+        icing: [icing],
+        border: [border],
+        topper: topperText ? [topperText] : [],
+        number: number ? [number] : [],
+        candle_ring: scene.candleStyle ? ["yes"] : [],
       },
       message,
       updated_at: new Date().toISOString(),
@@ -441,13 +754,41 @@ export function InventoryEditor() {
         throw Error(
           "An extra in this design is unavailable. Choose current decorations before continuing.",
         );
+      const first = draft.selections.colour?.[0] || "#FFF8EE";
+      const savedColours = draft.selections.tier_colours?.length
+        ? draft.selections.tier_colours
+        : [first];
+      const savedIcing: Icing =
+        draft.selections.icing?.[0] === "hard" ? "hard" : "soft";
+      const savedBorder = draft.selections.border?.[0] as Border | undefined;
       setDraftId(draft.id);
       setCake(chosen);
       setVariant(chosenVariant || null);
       setExtras(selected);
-      setColour(draft.selections.colour?.[0] || swatches[0]);
+      setTierColours(
+        [0, 1, 2].map(
+          (i) => savedColours[i] ?? savedColours[savedColours.length - 1],
+        ),
+      );
+      setLinked(new Set(savedColours).size === 1);
+      setAccent(draft.selections.accent?.[0] || "#FFFFFF");
+      setShape(draft.selections.shape?.[0] === "square" ? "square" : "round");
+      setTierCount(
+        Math.min(
+          3,
+          Math.max(1, Number(draft.selections.tiers?.[0]) || 1),
+        ) as TierCount,
+      );
+      setIcing(savedIcing);
+      setBorder(
+        savedBorder && BORDERS[savedIcing].includes(savedBorder)
+          ? savedBorder
+          : BORDERS[savedIcing][0],
+      );
+      setTopperText(draft.selections.topper?.[0] || "");
+      setNumber(draft.selections.number?.[0] || "");
       setMessage(draft.message);
-      setStep(3);
+      setStep(LAST_STEP);
     } catch (e) {
       setError(
         e instanceof Error ? e.message : "Your design could not be loaded.",
@@ -471,14 +812,16 @@ export function InventoryEditor() {
           product_id: cake?.id,
           variation_id: variant?.id,
           extras: extras.map((x) => x.id),
-          colour,
+          numbers: numberLines.map((x) => x.id),
+          colour: colours[0],
           message,
+          spec,
         },
         { auth: true },
       );
       if (version !== requestVersion.current) return;
       setQuote(value);
-      setCompletedSteps([0, 1, 2, 3]);
+      setCompletedSteps(STEPS.map((_, i) => i));
     } catch (e) {
       setError(e instanceof Error ? e.message : "Please retry your design.");
     } finally {
@@ -505,7 +848,9 @@ export function InventoryEditor() {
           add_ons: [],
           ...(l.kind === "cake"
             ? {
-                design_colour: colour,
+                design_colour: colours[0],
+                // The kitchen builds from this sheet; no approval step follows.
+                design_spec: quote.spec ?? spec,
               }
             : {}),
           ...(l.variation_id ? { variation_id: l.variation_id } : {}),
@@ -761,13 +1106,24 @@ export function InventoryEditor() {
             key={cake?.id || "new"}
             image={variant?.image || cake?.image || null}
             name={cake?.name || ""}
-            colour={colour}
+            colour={colours[0]}
             message={message}
-            candles={extras.some((x) => /candle|candel|sparkler/i.test(x.name))}
-            sprinkles={extras.some((x) =>
-              /sprinkle|hundreds|nonpareil|confetti/i.test(x.name),
-            )}
-            sizeKg={cakeWeightKg((variant || cake)?.attributes)}
+            candles={!!scene.candleStyle}
+            sprinkles={scene.sprinkles}
+            sizeKg={kg}
+            caption={caption}
+            design={{
+              shape,
+              icing,
+              border,
+              tierColours: colours,
+              accent,
+              candleStyle: scene.candleStyle,
+              digits: spec.number,
+              topper: scene.topper ? spec.topper_text : null,
+              flower: scene.flower,
+              balloons: scene.balloons,
+            }}
             price={
               sku ? cash(quote?.subtotal_minor ?? estimate) : "Choose a cake"
             }
@@ -777,58 +1133,58 @@ export function InventoryEditor() {
         {mode === "diy" ? (
           <View
             testID="diy-fixed-steps"
-            style={{ flexDirection: "row", gap: 6, paddingTop: 10 }}
+            style={{ flexDirection: "row", gap: 5, paddingTop: 10 }}
           >
-            {["Flavour", "Finish", "Extras", "Make it yours"].map(
-              (label, i) => (
-                <Pressable
-                  key={label}
-                  accessibilityRole="tab"
-                  accessibilityState={{ selected: step === i }}
-                  onPress={() => setStep(i)}
+            {STEPS.map((label, i) => (
+              <Pressable
+                key={label}
+                accessibilityRole="tab"
+                accessibilityLabel={`Step ${i + 1}: ${label}`}
+                accessibilityState={{ selected: step === i }}
+                onPress={() => setStep(i)}
+                style={{
+                  flex: 1,
+                  minHeight: 44,
+                  paddingVertical: 6,
+                  borderRadius: 12,
+                  backgroundColor: completedSteps.includes(i)
+                    ? colors.successLight
+                    : step === i
+                      ? colors.brandLight
+                      : colors.surfaceRaised,
+                  alignItems: "center",
+                  gap: 2,
+                }}
+              >
+                <Text
                   style={{
-                    flex: 1,
-                    minHeight: 44,
-                    paddingVertical: 6,
-                    borderRadius: 12,
-                    backgroundColor: completedSteps.includes(i)
-                      ? colors.successLight
+                    color: completedSteps.includes(i)
+                      ? colors.success
                       : step === i
-                        ? colors.brandLight
-                        : colors.surfaceRaised,
-                    alignItems: "center",
-                    gap: 2,
+                        ? colors.brandStrong
+                        : colors.muted,
+                    fontWeight: "800",
+                    fontSize: 12,
                   }}
                 >
-                  <Text
-                    style={{
-                      color: completedSteps.includes(i)
-                        ? colors.success
-                        : step === i
-                          ? colors.brandStrong
-                          : colors.muted,
-                      fontWeight: "800",
-                      fontSize: 12,
-                    }}
-                  >
-                    {completedSteps.includes(i) ? "✓" : `0${i + 1}`}
-                  </Text>
-                  <Text
-                    style={{
-                      color: completedSteps.includes(i)
-                        ? colors.success
-                        : step === i
-                          ? colors.brandStrong
-                          : colors.muted,
-                      fontSize: 10,
-                      fontWeight: "700",
-                    }}
-                  >
-                    {label}
-                  </Text>
-                </Pressable>
-              ),
-            )}
+                  {completedSteps.includes(i) ? "✓" : `0${i + 1}`}
+                </Text>
+                <Text
+                  numberOfLines={1}
+                  style={{
+                    color: completedSteps.includes(i)
+                      ? colors.success
+                      : step === i
+                        ? colors.brandStrong
+                        : colors.muted,
+                    fontSize: 10,
+                    fontWeight: "700",
+                  }}
+                >
+                  {label}
+                </Text>
+              </Pressable>
+            ))}
           </View>
         ) : null}
       </View>
@@ -887,9 +1243,11 @@ export function InventoryEditor() {
                         accessibilityRole="radio"
                         accessibilityState={{ checked: cake?.id === item.id }}
                         onPress={() => {
+                          const start = item.canvas_colour || "#FFF8EE";
                           setCake(item);
                           setCompletedSteps([0]);
-                          setColour(item.canvas_colour || "#FFF8EE");
+                          setTierColours([start, start, start]);
+                          setLinked(true);
                           setVariant(item.variants?.[0] || null);
                           setStep(1);
                         }}
@@ -957,24 +1315,175 @@ export function InventoryEditor() {
                 <Text
                   style={{ color: colors.ink, fontWeight: "800", fontSize: 22 }}
                 >
-                  The perfect finish
+                  Build your cake
                 </Text>
                 {!cake ? (
-                  <Notice message="Choose a cake first to see its available sizes, cake types and icing options." />
+                  <Notice message="Choose a cake first to see its sizes, then pick the shape, tiers and icing." />
                 ) : (
                   <>
-                    <Text style={{ color: colors.muted, lineHeight: 21 }}>
-                      Choose a published combination for {cake.name}. These
-                      sizes and finishes come from inventory.
-                    </Text>
+                    <SectionTitle>Size</SectionTitle>
                     <SizeFinishPicker
                       variants={cake.variants?.length ? cake.variants : [cake]}
                       selected={variant || cake}
-                      onSelect={(value) =>
-                        setVariant(value.id === cake.id ? null : value)
-                      }
+                      onSelect={(value) => {
+                        setVariant(value.id === cake.id ? null : value);
+                        const next = maxTiers(
+                          cakeWeightKg([
+                            ...(value.attributes ?? []),
+                            { value: value.name },
+                          ]),
+                        );
+                        if (tierCount > next) {
+                          setTierCount(next);
+                          toast(
+                            `This size suits ${next === 1 ? "a single tier" : `up to ${next} tiers`}.`,
+                          );
+                        }
+                      }}
                     />
-                    <Notice message="Need an icing or decoration that is not listed? Send a custom brief below for a kitchen quote." />
+                    <SectionTitle>Shape</SectionTitle>
+                    <View style={{ flexDirection: "row", gap: 10 }}>
+                      {(["round", "square"] as const).map((value) => (
+                        <ChoiceCard
+                          key={value}
+                          selected={shape === value}
+                          title={SHAPE_INFO[value]}
+                          detail={
+                            kg
+                              ? `${sizeLabel(tierPlan(kg, tiers, value)[0], value)}${tiers > 1 ? " base" : ""}`
+                              : undefined
+                          }
+                          onPress={() => setShape(value)}
+                        >
+                          <View
+                            style={{
+                              width: 30,
+                              height: 30,
+                              borderRadius: value === "round" ? 15 : 6,
+                              backgroundColor: colors.brandStrong,
+                              opacity: 0.85,
+                            }}
+                          />
+                        </ChoiceCard>
+                      ))}
+                    </View>
+                    <SectionTitle>Tiers</SectionTitle>
+                    <View style={{ flexDirection: "row", gap: 10 }}>
+                      {([1, 2, 3] as const).map((count) => {
+                        const blocked = !kg || kg < TIER_MIN_KG[count];
+                        return (
+                          <ChoiceCard
+                            key={count}
+                            selected={tiers === count}
+                            disabled={blocked}
+                            title={`${count} tier${count === 1 ? "" : "s"}`}
+                            detail={
+                              blocked
+                                ? `Needs ${TIER_MIN_KG[count]} kg+`
+                                : kg
+                                  ? tierPlan(kg, count, shape)
+                                      .map((t) => `${t.kg} kg`)
+                                      .join(" + ")
+                                  : undefined
+                            }
+                            onPress={() => {
+                              setTierCount(count);
+                              setActiveTier(0);
+                            }}
+                          >
+                            <TierGlyph count={count} shape={shape} />
+                          </ChoiceCard>
+                        );
+                      })}
+                    </View>
+                    <SectionTitle>Icing</SectionTitle>
+                    <View style={{ flexDirection: "row", gap: 10 }}>
+                      {(["soft", "hard"] as const).map((value) => (
+                        <ChoiceCard
+                          key={value}
+                          selected={icing === value}
+                          title={ICING_INFO[value].title}
+                          detail={ICING_INFO[value].detail}
+                          onPress={() => chooseIcing(value)}
+                        >
+                          <Ionicons
+                            name={
+                              value === "soft"
+                                ? "cloud-outline"
+                                : "diamond-outline"
+                            }
+                            size={24}
+                            color={colors.brandStrong}
+                          />
+                        </ChoiceCard>
+                      ))}
+                    </View>
+                    <SectionTitle>Finish</SectionTitle>
+                    <View
+                      style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}
+                    >
+                      {BORDERS[icing].map((value) => (
+                        <Pressable
+                          key={value}
+                          accessibilityRole="radio"
+                          accessibilityState={{ checked: border === value }}
+                          onPress={() => setBorder(value)}
+                          style={{
+                            paddingVertical: 11,
+                            paddingHorizontal: 15,
+                            borderRadius: 17,
+                            borderWidth: 1,
+                            borderColor:
+                              border === value
+                                ? colors.brandStrong
+                                : colors.border,
+                            backgroundColor:
+                              border === value
+                                ? colors.brandLight
+                                : colors.surface,
+                          }}
+                        >
+                          <Text
+                            style={{
+                              color: colors.ink,
+                              fontWeight: "700",
+                              fontSize: 12,
+                            }}
+                          >
+                            {BORDER_INFO[value]}
+                          </Text>
+                        </Pressable>
+                      ))}
+                    </View>
+                    {plan ? (
+                      <View
+                        accessibilityLabel="Tier sizes"
+                        style={{
+                          padding: 14,
+                          gap: 6,
+                          borderRadius: 18,
+                          backgroundColor: colors.surfaceRaised,
+                        }}
+                      >
+                        {plan
+                          .map((t, i) => (
+                            <Text
+                              key={i}
+                              style={{ color: colors.ink, fontSize: 13 }}
+                            >
+                              {TIER_NAMES[plan.length - 1][i]} ·{" "}
+                              {sizeLabel(t, shape)} × {t.height_cm} cm · {t.kg}{" "}
+                              kg
+                            </Text>
+                          ))
+                          .reverse()}
+                        <Text style={{ color: colors.muted, fontSize: 12 }}>
+                          {serves ? `Serves about ${serves}. ` : ""}Sizes are
+                          approximate; your price stays the inventory price for
+                          this weight.
+                        </Text>
+                      </View>
+                    ) : null}
                   </>
                 )}
               </>
@@ -984,11 +1493,204 @@ export function InventoryEditor() {
                 <Text
                   style={{ color: colors.ink, fontWeight: "800", fontSize: 22 }}
                 >
+                  Colour it in
+                </Text>
+                {!cake ? (
+                  <Notice message="Choose a cake first, then colour each tier." />
+                ) : (
+                  <>
+                    <SectionTitle>Ready-made schemes</SectionTitle>
+                    <ScrollView
+                      horizontal
+                      showsHorizontalScrollIndicator={false}
+                      contentContainerStyle={{ gap: 8 }}
+                    >
+                      {PALETTES.map((palette) => (
+                        <Pressable
+                          key={palette.name}
+                          accessibilityRole="button"
+                          accessibilityLabel={`Use the ${palette.name} colour scheme`}
+                          onPress={() => {
+                            const chosen = paletteColours(palette.tiers, tiers);
+                            setTierColours(
+                              [0, 1, 2].map(
+                                (i) => chosen[i] ?? chosen[chosen.length - 1],
+                              ),
+                            );
+                            setLinked(new Set(chosen).size === 1);
+                            setAccent(palette.accent);
+                          }}
+                          style={{
+                            paddingVertical: 10,
+                            paddingHorizontal: 12,
+                            borderRadius: 16,
+                            borderWidth: 1,
+                            borderColor: colors.border,
+                            backgroundColor: colors.surface,
+                            gap: 6,
+                            alignItems: "center",
+                          }}
+                        >
+                          <View style={{ flexDirection: "row", gap: 3 }}>
+                            {[...palette.tiers, palette.accent].map((c, i) => (
+                              <View
+                                key={i}
+                                style={{
+                                  width: 14,
+                                  height: 14,
+                                  borderRadius: 7,
+                                  backgroundColor: c,
+                                  borderWidth: 1,
+                                  borderColor: colors.border,
+                                }}
+                              />
+                            ))}
+                          </View>
+                          <Text
+                            style={{
+                              color: colors.ink,
+                              fontSize: 11,
+                              fontWeight: "700",
+                            }}
+                          >
+                            {palette.name}
+                          </Text>
+                        </Pressable>
+                      ))}
+                    </ScrollView>
+                    {tiers > 1 ? (
+                      <>
+                        <Pressable
+                          accessibilityRole="switch"
+                          accessibilityState={{ checked: linked }}
+                          onPress={() => {
+                            if (!linked)
+                              setTierColours((c) => c.map(() => c[editing]));
+                            setLinked((v) => !v);
+                          }}
+                          style={{
+                            flexDirection: "row",
+                            alignItems: "center",
+                            gap: 10,
+                            minHeight: 44,
+                          }}
+                        >
+                          <Ionicons
+                            name={linked ? "checkbox" : "square-outline"}
+                            size={24}
+                            color={colors.brandStrong}
+                          />
+                          <Text style={{ color: colors.ink, flex: 1 }}>
+                            Same colour on every tier
+                          </Text>
+                        </Pressable>
+                        {!linked ? (
+                          <View
+                            style={{
+                              flexDirection: "row",
+                              gap: 6,
+                              padding: 4,
+                              borderRadius: 16,
+                              backgroundColor: colors.surfaceRaised,
+                            }}
+                          >
+                            {TIER_NAMES[tiers - 1]
+                              .map((name, i) => (
+                                <Pressable
+                                  key={name}
+                                  accessibilityRole="tab"
+                                  accessibilityState={{
+                                    selected: editing === i,
+                                  }}
+                                  onPress={() => setActiveTier(i)}
+                                  style={{
+                                    flex: 1,
+                                    minHeight: 44,
+                                    borderRadius: 13,
+                                    alignItems: "center",
+                                    justifyContent: "center",
+                                    flexDirection: "row",
+                                    gap: 6,
+                                    backgroundColor:
+                                      editing === i
+                                        ? colors.surface
+                                        : "transparent",
+                                    borderWidth: editing === i ? 1 : 0,
+                                    borderColor: colors.brandStrong,
+                                  }}
+                                >
+                                  <View
+                                    style={{
+                                      width: 12,
+                                      height: 12,
+                                      borderRadius: 6,
+                                      backgroundColor: colours[i],
+                                      borderWidth: 1,
+                                      borderColor: colors.border,
+                                    }}
+                                  />
+                                  <Text
+                                    style={{
+                                      color: colors.ink,
+                                      fontSize: 12,
+                                      fontWeight: "700",
+                                    }}
+                                  >
+                                    {name.replace(" tier", "")}
+                                  </Text>
+                                </Pressable>
+                              ))
+                              .reverse()}
+                          </View>
+                        ) : null}
+                      </>
+                    ) : null}
+                    <SectionTitle>
+                      {tiers === 1 || linked
+                        ? "Icing colour"
+                        : `${TIER_NAMES[tiers - 1][editing]} colour`}
+                    </SectionTitle>
+                    <SwatchGrid
+                      label="Icing colour"
+                      value={colours[linked ? 0 : editing]}
+                      onChange={paint}
+                    />
+                    {border !== "clean" ? (
+                      <>
+                        <SectionTitle>{`${BORDER_INFO[border]} colour`}</SectionTitle>
+                        <SwatchGrid
+                          label={`${BORDER_INFO[border]} colour`}
+                          value={accent}
+                          onChange={setAccent}
+                        />
+                      </>
+                    ) : null}
+                    <Text style={{ color: colors.muted, fontSize: 12 }}>
+                      {colours
+                        .map(
+                          (c, i) =>
+                            `${TIER_NAMES[tiers - 1][i]}: ${swatchName(c)}`,
+                        )
+                        .reverse()
+                        .join(" · ")}
+                      . Colours are matched with food colouring, so the finished
+                      cake can differ slightly from the screen.
+                    </Text>
+                  </>
+                )}
+              </>
+            ) : null}
+            {step === 3 ? (
+              <>
+                <Text
+                  style={{ color: colors.ink, fontWeight: "800", fontSize: 22 }}
+                >
                   A little extra magic
                 </Text>
                 <Text style={{ color: colors.muted }}>
-                  Optional inventory extras. Tap to add or remove. One candle
-                  pack dresses the cake; the ring on the canvas is illustrative.
+                  Optional extras from our shelves. Candles, toppers and
+                  sprinkles appear on your 3D cake; balloons and party items
+                  come with it.
                 </Text>
                 {decor.isPending ? (
                   <Feedback loading />
@@ -999,112 +1701,234 @@ export function InventoryEditor() {
                   />
                 ) : (
                   <View style={{ gap: 10 }}>
-                    {decor.data?.map((item) => (
-                      <Pressable
-                        key={item.id}
-                        accessibilityRole="checkbox"
-                        accessibilityState={{
-                          checked: extras.some((x) => x.id === item.id),
-                        }}
-                        onPress={() =>
-                          setExtras((v) =>
-                            v.some((x) => x.id === item.id)
-                              ? v.filter((x) => x.id !== item.id)
-                              : v.length < 10
-                                ? [...v, item]
-                                : v,
-                          )
-                        }
+                    {digitItems.size ? (
+                      <View
                         style={{
                           padding: 15,
                           borderRadius: 25,
-                          backgroundColor: extras.some((x) => x.id === item.id)
+                          gap: 10,
+                          borderWidth: 1,
+                          borderColor: number
+                            ? colors.brandStrong
+                            : colors.border,
+                          backgroundColor: number
                             ? colors.brandLight
                             : colors.surface,
-                          flexDirection: "row",
-                          gap: 12,
-                          alignItems: "center",
-                          borderWidth: 1,
-                          borderColor: colors.border,
                         }}
                       >
-                        <LoadingImage
-                          source={{
-                            uri: item.image ? appMedia(item.image) : "",
+                        <View
+                          style={{
+                            flexDirection: "row",
+                            alignItems: "center",
+                            gap: 10,
                           }}
-                          contentFit="contain"
-                          style={{ width: 55, height: 55, borderRadius: 14 }}
-                        />
-                        <View style={{ flex: 1, gap: 5 }}>
-                          <Text
-                            style={{ color: colors.ink, fontWeight: "700" }}
-                          >
-                            {item.name}
-                          </Text>
-                          <Text style={{ color: colors.brandStrong }}>
-                            {cash(item.price_minor)}
-                          </Text>
+                        >
+                          <Ionicons
+                            name="sparkles-outline"
+                            size={24}
+                            color={colors.brandStrong}
+                          />
+                          <View style={{ flex: 1 }}>
+                            <Text
+                              style={{ color: colors.ink, fontWeight: "700" }}
+                            >
+                              Number candles
+                            </Text>
+                            <Text style={{ color: colors.muted, fontSize: 12 }}>
+                              Type the age or number ·{" "}
+                              {cash(
+                                digitItems.values().next().value?.price_minor ??
+                                  0,
+                              )}{" "}
+                              per digit
+                            </Text>
+                          </View>
                         </View>
-                        <Ionicons
-                          name={
-                            extras.some((x) => x.id === item.id)
-                              ? "checkmark-circle"
-                              : "add-circle-outline"
+                        <Input
+                          label="Age or number (up to 3 digits)"
+                          value={number}
+                          onChangeText={(v) =>
+                            setNumber(v.replace(/\D/g, "").slice(0, 3))
                           }
-                          size={25}
-                          color={colors.brandStrong}
+                          keyboardType="number-pad"
+                          maxLength={3}
                         />
-                      </Pressable>
-                    ))}
+                        {missingDigit ? (
+                          <Notice
+                            error
+                            message={`The ${missingDigit} candle is not available right now. Try another number.`}
+                          />
+                        ) : null}
+                      </View>
+                    ) : null}
+                    {decor.data
+                      ?.filter((item) => !numberCandleDigit(item))
+                      .map((item) => {
+                        const chosen = extras.some((x) => x.id === item.id);
+                        return (
+                          <View key={item.id} style={{ gap: 8 }}>
+                            <Pressable
+                              accessibilityRole="checkbox"
+                              accessibilityState={{ checked: chosen }}
+                              onPress={() =>
+                                setExtras((v) =>
+                                  v.some((x) => x.id === item.id)
+                                    ? v.filter((x) => x.id !== item.id)
+                                    : v.length < 10
+                                      ? [...v, item]
+                                      : v,
+                                )
+                              }
+                              style={{
+                                padding: 15,
+                                borderRadius: 25,
+                                backgroundColor: chosen
+                                  ? colors.brandLight
+                                  : colors.surface,
+                                flexDirection: "row",
+                                gap: 12,
+                                alignItems: "center",
+                                borderWidth: 1,
+                                borderColor: colors.border,
+                              }}
+                            >
+                              <LoadingImage
+                                source={{
+                                  uri: item.image ? appMedia(item.image) : "",
+                                }}
+                                contentFit="contain"
+                                style={{
+                                  width: 55,
+                                  height: 55,
+                                  borderRadius: 14,
+                                }}
+                              />
+                              <View style={{ flex: 1, gap: 5 }}>
+                                <Text
+                                  style={{
+                                    color: colors.ink,
+                                    fontWeight: "700",
+                                  }}
+                                >
+                                  {item.name}
+                                </Text>
+                                <Text style={{ color: colors.brandStrong }}>
+                                  {cash(item.price_minor)}
+                                  {ON_CAKE.has(decorKind(item.name))
+                                    ? " · shown on your cake"
+                                    : ""}
+                                </Text>
+                              </View>
+                              <Ionicons
+                                name={
+                                  chosen
+                                    ? "checkmark-circle"
+                                    : "add-circle-outline"
+                                }
+                                size={25}
+                                color={colors.brandStrong}
+                              />
+                            </Pressable>
+                            {chosen && decorKind(item.name) === "topper" ? (
+                              <Input
+                                label="Topper wording (optional)"
+                                value={topperText}
+                                onChangeText={setTopperText}
+                                maxLength={24}
+                                placeholder="e.g. Happy 30th Amani"
+                              />
+                            ) : null}
+                          </View>
+                        );
+                      })}
                   </View>
                 )}
               </>
             ) : null}
-            {step === 3 ? (
+            {step === LAST_STEP ? (
               <>
                 <Text
                   style={{ color: colors.ink, fontWeight: "800", fontSize: 22 }}
                 >
                   Give it your signature
                 </Text>
-                <Text style={{ color: colors.muted }}>
-                  Try a colour on the canvas. Custom colour requests are
-                  confirmed by the kitchen.
-                </Text>
-                <View
-                  style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}
-                >
-                  {swatches.map((c) => (
-                    <Pressable
-                      key={c}
-                      accessibilityRole="radio"
-                      accessibilityLabel={`Cake colour ${c}`}
-                      accessibilityState={{ checked: colour === c }}
-                      onPress={() => setColour(c)}
-                      style={{
-                        width: 44,
-                        height: 44,
-                        borderRadius: 22,
-                        backgroundColor: c,
-                        borderWidth: colour === c ? 3 : 1,
-                        borderColor:
-                          colour === c ? colors.brandStrong : colors.border,
-                        alignItems: "center",
-                        justifyContent: "center",
-                      }}
-                    >
-                      {colour === c ? (
-                        <Ionicons name="checkmark" color="#442338" size={23} />
-                      ) : null}
-                    </Pressable>
-                  ))}
-                </View>
                 <Input
                   label="Message on the cake"
                   value={message}
                   onChangeText={setMessage}
                   maxLength={32}
                 />
+                {cake ? (
+                  <View
+                    testID="diy-summary"
+                    style={{
+                      padding: 16,
+                      gap: 8,
+                      borderRadius: 22,
+                      borderWidth: 1,
+                      borderColor: colors.border,
+                      backgroundColor: colors.surface,
+                    }}
+                  >
+                    <Text
+                      style={{
+                        color: colors.ink,
+                        fontWeight: "800",
+                        fontSize: 16,
+                      }}
+                    >
+                      Your build sheet
+                    </Text>
+                    <TierStackPreview
+                      colours={colours}
+                      shape={shape}
+                      accent={accent}
+                      border={border}
+                    />
+                    <Text style={{ color: colors.ink, fontWeight: "700" }}>
+                      {cake.name}
+                      {kg ? ` · ${kg} kg` : ""}
+                      {serves ? ` · serves ${serves}` : ""}
+                    </Text>
+                    <Text style={{ color: colors.muted }}>
+                      {specSummary(spec)}
+                    </Text>
+                    {plan
+                      ? plan
+                          .map((t, i) => (
+                            <Text
+                              key={i}
+                              style={{ color: colors.muted, fontSize: 13 }}
+                            >
+                              {TIER_NAMES[plan.length - 1][i]} ·{" "}
+                              {sizeLabel(t, shape)} · {t.kg} kg ·{" "}
+                              {swatchName(colours[i])}
+                            </Text>
+                          ))
+                          .reverse()
+                      : null}
+                    {border !== "clean" ? (
+                      <Text style={{ color: colors.muted, fontSize: 13 }}>
+                        {BORDER_INFO[border]} in {swatchName(accent)}
+                      </Text>
+                    ) : null}
+                    {extras.length || numberLines.length ? (
+                      <Text style={{ color: colors.muted, fontSize: 13 }}>
+                        Extras:{" "}
+                        {[
+                          ...extras.map((x) =>
+                            decorKind(x.name) === "topper" && spec.topper_text
+                              ? `${x.name} (“${spec.topper_text}”)`
+                              : x.name,
+                          ),
+                          ...(spec.number
+                            ? [`Number candles ${spec.number}`]
+                            : []),
+                        ].join(", ")}
+                      </Text>
+                    ) : null}
+                  </View>
+                ) : null}
                 {quote ? (
                   <>
                     <Text
@@ -1119,41 +1943,65 @@ export function InventoryEditor() {
                     <Notice message={quote.preview_notice} />
                   </>
                 ) : null}
-                <Notice message="The 3D cake is an illustration of your choices, not a photograph of the finished cake. Your cake is hand-made, so it can differ slightly. Delivery and any additional custom work are quoted separately." />
+                <Notice message="Your build sheet goes straight to our kitchen with your order, with no extra approval step. The 3D cake is an illustration of your choices; hand-made cakes can differ slightly. Delivery is quoted at checkout." />
               </>
             ) : null}
             {error ? <Notice error message={error} /> : null}
-            {drafts.some((d) => d.version === "inventory-v1") ? (
+            {drafts.some((d) => d.version.startsWith("inventory-")) ? (
               <Disclosure title="Your saved creations">
                 {drafts
-                  .filter((d) => d.version === "inventory-v1")
+                  .filter((d) => d.version.startsWith("inventory-"))
                   .map((d) => (
                     <View key={d.id} style={{ gap: 10, paddingVertical: 12 }}>
                       <View
                         style={{
                           borderRadius: 22,
                           overflow: "hidden",
-                          backgroundColor: "#38243B",
+                          backgroundColor:
+                            d.version === "inventory-v2"
+                              ? colors.surfaceRaised
+                              : "#38243B",
                           borderWidth: 1,
                           borderColor: colors.border,
                         }}
                       >
-                        <CakeCanvas
-                          compact
-                          colour={d.selections.colour?.[0] || "#FFF3D6"}
-                          message={d.message}
-                          decorations={d.selections.candle_ring?.length || 0}
-                        />
+                        {d.version === "inventory-v2" ? (
+                          <TierStackPreview
+                            colours={
+                              d.selections.tier_colours?.length
+                                ? d.selections.tier_colours
+                                : [d.selections.colour?.[0] || "#FFF3D6"]
+                            }
+                            shape={
+                              d.selections.shape?.[0] === "square"
+                                ? "square"
+                                : "round"
+                            }
+                            accent={d.selections.accent?.[0] || "#FFFFFF"}
+                            border={
+                              (d.selections.border?.[0] as Border) || "rosettes"
+                            }
+                          />
+                        ) : (
+                          <CakeCanvas
+                            compact
+                            colour={d.selections.colour?.[0] || "#FFF3D6"}
+                            message={d.message}
+                            decorations={d.selections.candle_ring?.length || 0}
+                          />
+                        )}
                         <Text
                           style={{
-                            color: "#EED9E5",
+                            color:
+                              d.version === "inventory-v2"
+                                ? colors.muted
+                                : "#EED9E5",
                             fontSize: 11,
                             paddingHorizontal: 14,
                             paddingBottom: 12,
                           }}
                         >
-                          Your saved design preview - final finish confirmed by
-                          our kitchen
+                          Your saved design preview
                         </Text>
                       </View>
                       <Text style={{ color: colors.ink, fontWeight: "700" }}>
@@ -1218,17 +2066,17 @@ export function InventoryEditor() {
           ) : null}
           <Button
             label={
-              step < 3
-                ? "Next step"
+              step < LAST_STEP
+                ? `Next: ${STEPS[step + 1]}`
                 : quote
                   ? "Add my creation to bag"
                   : "Confirm my design price"
             }
             style={{ flex: 1 }}
-            disabled={!cake || busy}
+            disabled={!cake || busy || (step >= 3 && !!missingDigit)}
             loading={busy}
             onPress={() => {
-              if (step < 3) {
+              if (step < LAST_STEP) {
                 setCompletedSteps((v) => [...new Set([...v, step])]);
                 setStep((s) => s + 1);
               } else if (quote) add();

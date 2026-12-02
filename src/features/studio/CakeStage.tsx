@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import { View, useWindowDimensions } from "react-native";
 import { Text } from "@/components/ui/Typography";
 import { LoadingImage } from "@/components/ui/LoadingImage";
@@ -6,7 +6,7 @@ import { useTheme } from "@/theme/ThemeProvider";
 import { useMotionAccessibilityPreference } from "@/design/useReducedMotion";
 import { useDeviceTier } from "@/design/device-tier";
 import { ModelScene } from "./ModelScene";
-import { cakeScene, cakeSceneConfig } from "./cake-scene";
+import { cakeSceneConfig, sceneHtml, type CakeDesign } from "./cake-scene";
 import { StageControl } from "./StageControl";
 import { GlassSurface } from "@/components/storefront/GlassSurface";
 import { useScreenActive } from "@/design/useScreenActive";
@@ -23,6 +23,21 @@ export function stageHeight(
   return windowHeight < 700 ? 144 : 180;
 }
 
+/** Shape, tiers, icing and extras the studio passes through to the 3D cake. */
+export type StageDesign = Pick<
+  CakeDesign,
+  | "shape"
+  | "icing"
+  | "border"
+  | "tierColours"
+  | "accent"
+  | "candleStyle"
+  | "digits"
+  | "topper"
+  | "flower"
+  | "balloons"
+>;
+
 /**
  * The DIY preview is the live 3D illustration only (the owner removed the
  * "Real cake" photo option). The product photo is shown plainly only when
@@ -37,6 +52,8 @@ export function CakeStage({
   sprinkles = false,
   sizeKg = null,
   price,
+  design,
+  caption,
 }: {
   image: string | null;
   name: string;
@@ -46,6 +63,9 @@ export function CakeStage({
   sprinkles?: boolean;
   sizeKg?: number | null;
   price: string;
+  design?: StageDesign;
+  /** Real dimensions, e.g. "Ø 26 cm · serves 20". */
+  caption?: string;
 }) {
   const { colors } = useTheme(),
     { height, width } = useWindowDimensions();
@@ -53,12 +73,17 @@ export function CakeStage({
   const active = useScreenActive();
   const [slice, setSlice] = useState(false);
   const [expanded, setExpanded] = useState(false);
+  const [guide, setGuide] = useState(false);
+  const [topView, setTopView] = useState(false);
   const tier = useDeviceTier();
   // Set when WebGL cannot start or the GPU drops it (common on budget phones).
   const [glFailed, setGlFailed] = useState(false);
+  // Parents rebuild the design object each render; compare by value instead.
+  const designKey = JSON.stringify(design ?? null);
   const config = useMemo(
     () =>
       cakeSceneConfig({
+        ...design,
         colour,
         message,
         candles,
@@ -66,11 +91,15 @@ export function CakeStage({
         flavour: name,
         sizeKg,
         slice,
+        // The guide and top view belong to the enlarged preview only.
+        guide: guide && expanded,
+        view: topView && expanded ? "top" : "orbit",
         reduceMotion: reduceMotion || !active,
         backdrop: [colors.surface, colors.surfaceRaised],
         quality: tier,
       }),
     [
+      designKey,
       colour,
       message,
       candles,
@@ -78,6 +107,9 @@ export function CakeStage({
       name,
       sizeKg,
       slice,
+      guide,
+      topView,
+      expanded,
       reduceMotion,
       active,
       colors.surface,
@@ -86,8 +118,9 @@ export function CakeStage({
     ],
   );
   // The document is created once per mount; later changes stream into it.
-  const initial = useRef(config);
-  const html = useMemo(() => cakeScene({ ...initial.current }), []);
+  // Each view (compact or enlarged) opens on the design as it is now, then
+  // later changes stream in, so closing the sheet never replays the build.
+  const html = useMemo(() => sceneHtml(config), [expanded]);
   const fallback = glFailed && image;
   const editor = (large: boolean) => {
     const h = stageHeight(height, large, width);
@@ -155,6 +188,22 @@ export function CakeStage({
                 onPress={() => setSlice((v) => !v)}
               />
             ) : null}
+            {!fallback && large ? (
+              <>
+                <StageControl
+                  icon="resize-outline"
+                  label="Show real size guide"
+                  active={guide}
+                  onPress={() => setGuide((v) => !v)}
+                />
+                <StageControl
+                  icon="eye-outline"
+                  label="View from the top"
+                  active={topView}
+                  onPress={() => setTopView((v) => !v)}
+                />
+              </>
+            ) : null}
             <StageControl
               icon={large ? "contract-outline" : "expand-outline"}
               label={large ? "Shrink preview" : "Enlarge preview"}
@@ -180,7 +229,9 @@ export function CakeStage({
               ? "3D isn't available on this phone · product photo"
               : slice
                 ? "Illustrative layers · drag to turn, pinch to zoom"
-                : "Live 3D - drag to turn"}
+                : caption
+                  ? `${caption} · drag to turn`
+                  : "Live 3D - drag to turn"}
           </Text>
           <Text
             style={{

@@ -11,6 +11,7 @@ import { tokens } from "@/theme/tokens";
 import { useTheme, useThemedStyles } from "@/theme/ThemeProvider";
 import { CheckoutProgress } from "@/components/storefront/CheckoutProgress";
 import { money } from "./contracts";
+import { specSummary } from "@/features/studio/diy-spec";
 import { selectSavedSlugs, useBag, usePreferences } from "./store";
 import { CelebrationArtwork } from "@/components/ui/CelebrationArtwork";
 import { AnimatedNumber } from "@/components/ui/Delight";
@@ -121,7 +122,12 @@ export function CartScreen() {
                     <Text numberOfLines={2} style={styles.lineName}>
                       {line.name}
                     </Text>
-                    <Text style={styles.lineMeta}>{line.selection.size}</Text>
+                    <Text style={styles.lineMeta}>
+                      {line.selection.size}
+                      {line.selection.design_spec
+                        ? ` · ${specSummary(line.selection.design_spec)}`
+                        : ""}
+                    </Text>
                     <Text style={styles.linePrice}>
                       {money(line.price * line.quantity)}
                     </Text>

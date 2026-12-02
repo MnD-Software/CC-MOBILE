@@ -28,7 +28,7 @@ test("inventory sizes become a bounded weight and ignore malformed attributes", 
   assert.equal(cakeWeightKg([{ value: "500 g" }]), 0.5);
   assert.equal(cakeWeightKg([{ value: null }, { value: "Buttercream" }]), null);
   assert.equal(cakeWeightKg(null), null);
-  assert.equal(cakeSceneConfig({ colour: "#FFFFFF", message: "", candles: false, reduceMotion: false, sizeKg: 40 }).sizeKg, 6);
+  assert.equal(cakeSceneConfig({ colour: "#FFFFFF", message: "", candles: false, reduceMotion: false, sizeKg: 40 }).sizeKg, 25);
   assert.equal(cakeSceneConfig({ colour: "#FFFFFF", message: "", candles: false, reduceMotion: false }).sizeKg, 1);
 });
 

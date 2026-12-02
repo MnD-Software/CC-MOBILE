@@ -185,29 +185,9 @@ test("auth boundary waits for root navigation and does not compete with login ro
   render();
   assert.deepEqual(routes, ["/sign-in", "/workspace"]);
 });
-test("new DIY sketches preserve prior saves even when the same cake and size are selected", () => {
-  const h = hooks();
-  let serial = 0;
-  const designs = { alice: [] };
-  const cake = {
-    id: 12,
-    name: "Caramel cake",
-    price_minor: 100000,
-    variants: [],
-    canvas_colour: "#FFF8EE",
-    image: "https://example.com/cake.jpg",
-  };
-  const prefs = {
-    designs,
-    saveDesign(owner, design) {
-      designs[owner] = [
-        design,
-        ...designs[owner].filter((x) => x.id !== design.id),
-      ];
-    },
-    deleteDesign() {},
-  };
-  const context = {
+/** Sandbox for InventoryEditor: hooks, inventory and the studio helpers. */
+function studioContext(h, prefs, cakes, overrides = {}) {
+  return {
     exports: {},
     require: () => ({ jsx, jsxs: jsx }),
     ...h,
@@ -217,13 +197,13 @@ test("new DIY sketches preserve prior saves even when the same cake and size are
     useToast: () => () => {},
     useBag: (fn) => fn({ addBundle: () => true }),
     usePreferences: (fn) => fn(prefs),
-    randomUUID: () => "draft-" + ++serial,
+    randomUUID: () => "draft",
     EMPTY_DESIGNS: [],
     tokens: require("../src/theme/tokens.ts").tokens,
     setTimeout: () => 1,
     clearTimeout() {},
     useQuery: (options) => ({
-      data: options.queryKey[0] === "diy-inventory" ? [cake] : [],
+      data: options.queryKey[0] === "diy-inventory" ? cakes : [],
       isPending: false,
       isError: false,
     }),
@@ -246,8 +226,17 @@ test("new DIY sketches preserve prior saves even when the same cake and size are
     IconButton: "IconButton",
     CustomerBagButton: "CustomerBagButton",
     NeonDiyShortcut: "NeonDiyShortcut",
-    cakeWeightKg: () => null,
+    cakeWeightKg: require("../src/features/studio/cake-scene.ts").cakeWeightKg,
     ...require("../src/features/studio/real-cake.ts"),
+    ...require("../src/features/studio/diy-spec.ts"),
+    STEPS: ["Flavour", "Build", "Colours", "Extras", "Message"],
+    LAST_STEP: 4,
+    DEFAULT_TIERS: ["#FFF8EE", "#FFF8EE", "#FFF8EE"],
+    ChoiceCard: "ChoiceCard",
+    TierGlyph: "TierGlyph",
+    SectionTitle: "SectionTitle",
+    SwatchGrid: "SwatchGrid",
+    TierStackPreview: "TierStackPreview",
     CustomCakeBrief: "Inspo",
     SizeFinishPicker: "Sizes",
     Notice: "Notice",
@@ -256,14 +245,42 @@ test("new DIY sketches preserve prior saves even when the same cake and size are
     LoadingImage: "Image",
     Disclosure: "Disclosure",
     cash: String,
-    swatches: ["#FFF8EE"],
     appMedia: (x) => x,
     router: { push() {} },
     Date,
     Math,
     Set,
+    Map,
     encodeURIComponent,
+    ...overrides,
   };
+}
+test("new DIY sketches preserve prior saves even when the same cake and size are selected", () => {
+  const h = hooks();
+  let serial = 0;
+  const designs = { alice: [] };
+  const cake = {
+    id: 12,
+    name: "Caramel cake",
+    price_minor: 100000,
+    variants: [],
+    canvas_colour: "#FFF8EE",
+    image: "https://example.com/cake.jpg",
+  };
+  const prefs = {
+    designs,
+    saveDesign(owner, design) {
+      designs[owner] = [
+        design,
+        ...designs[owner].filter((x) => x.id !== design.id),
+      ];
+    },
+    deleteDesign() {},
+  };
+  const context = studioContext(h, prefs, [cake], {
+    cakeWeightKg: () => null,
+    randomUUID: () => "draft-" + ++serial,
+  });
   vm.runInNewContext(
     extract("src/features/studio/InventoryStudio.tsx", "InventoryEditor"),
     context,
@@ -310,6 +327,114 @@ test("new DIY sketches preserve prior saves even when the same cake and size are
   const stage = find(tree, (n) => n.type === "CakeStage");
   assert.equal(stage.props.onPlacementChange, undefined);
   assert.equal(designs.alice[0].placement, undefined);
+});
+
+test("DIY builds shape, tiers and icing, then colours each tier before extras", () => {
+  const h = hooks();
+  const designs = { alice: [] };
+  const prefs = {
+    designs,
+    saveDesign(owner, design) {
+      designs[owner] = [design, ...designs[owner]];
+    },
+    deleteDesign() {},
+  };
+  const variant = (id, size) => ({
+    id,
+    name: "Vanilla",
+    price_minor: 500000,
+    image: null,
+    attributes: [{ name: "Cake Size", value: size }],
+    variants: [],
+  });
+  const cake = {
+    id: 21,
+    name: "Vanilla",
+    price_minor: 500000,
+    image: "https://example.com/vanilla.jpg",
+    attributes: [],
+    variants: [variant(22, "2kg-serves-20"), variant(23, "3kg-serves-30")],
+  };
+  const context = studioContext(h, prefs, [cake]);
+  vm.runInNewContext(
+    extract("src/features/studio/InventoryStudio.tsx", "InventoryEditor"),
+    context,
+  );
+  let tree;
+  const render = () => {
+    h.begin();
+    tree = context.exports.component();
+    h.flush();
+  };
+  const press = (predicate) => {
+    const node = find(tree, predicate);
+    assert.ok(node);
+    node.props.onPress();
+    render();
+  };
+  const stage = () => find(tree, (n) => n.type === "CakeStage").props;
+  const steps = () =>
+    find(tree, (n) => n.props?.testID === "diy-fixed-steps").props.children.map(
+      (tab) => tab.props.accessibilityLabel,
+    );
+  render();
+  press((n) => n.props?.accessibilityRole === "radio" && n.key === 21);
+  // Extras come after the colours.
+  assert.deepEqual(steps(), [
+    "Step 1: Flavour",
+    "Step 2: Build",
+    "Step 3: Colours",
+    "Step 4: Extras",
+    "Step 5: Message",
+  ]);
+  // A 2 kg cake allows two tiers but not three.
+  const card = (title) =>
+    find(tree, (n) => n.type === "ChoiceCard" && n.props.title === title);
+  assert.equal(card("2 tiers").props.disabled, false);
+  assert.equal(card("3 tiers").props.disabled, true);
+  find(tree, (n) => n.type === "Sizes").props.onSelect(cake.variants[1]);
+  render();
+  press((n) => n.type === "ChoiceCard" && n.props.title === "3 tiers");
+  press((n) => n.type === "ChoiceCard" && n.props.title === "Square");
+  press((n) => n.type === "ChoiceCard" && n.props.title === "Hard icing");
+  assert.equal(stage().sizeKg, 3);
+  assert.equal(stage().design.shape, "square");
+  assert.equal(stage().design.icing, "hard");
+  // Fondant cannot keep piped rosettes; it moves to a fondant finish.
+  assert.equal(stage().design.border, "pearls");
+  assert.equal(stage().design.tierColours.length, 3);
+  assert.match(
+    stage().caption,
+    /21 cm square base · 3 tiers · 3 kg · serves 30/,
+  );
+  press((n) => n.type === "Button" && n.props.label === "Next: Colours");
+  find(
+    tree,
+    (n) => n.props?.accessibilityLabel === "Use the Blush ombré colour scheme",
+  ).props.onPress();
+  render();
+  assert.deepEqual(
+    [...stage().design.tierColours],
+    ["#C2185B", "#EC6FA9", "#F7B6D2"],
+  );
+  press((n) => n.type === "Button" && n.props.label === "Next: Extras");
+  press((n) => n.type === "Button" && n.props.label === "Next: Message");
+  assert.ok(find(tree, (n) => n.props?.testID === "diy-summary"));
+  // Shrinking the cake lowers the tiers it can carry.
+  press((n) => n.props?.accessibilityLabel === "Step 2: Build");
+  find(tree, (n) => n.type === "Sizes").props.onSelect(cake.variants[0]);
+  render();
+  assert.equal(stage().design.tierColours.length, 2);
+  find(
+    tree,
+    (n) => n.type === "Button" && n.props.label === "Save sketch",
+  ).props.onPress();
+  render();
+  const saved = designs.alice[0];
+  assert.equal(saved.version, "inventory-v2");
+  assert.deepEqual([...saved.selections.shape], ["square"]);
+  assert.deepEqual([...saved.selections.tiers], ["2"]);
+  assert.deepEqual([...saved.selections.icing], ["hard"]);
 });
 
 test("biometric preferences never carry an old account's state through a switch", async () => {

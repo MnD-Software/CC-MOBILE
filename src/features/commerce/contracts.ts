@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { diySpecSchema } from "@/features/studio/diy-spec";
 
 export const moneyValue = z
   .union([z.string().regex(/^\d+(\.\d+)?$/), z.number()])
@@ -171,6 +172,8 @@ export const selectionSchema = z.object({
     .regex(/^#[0-9a-fA-F]{6}$/)
     .optional(),
   design_placement: designPlacementSchema.optional(),
+  /** DIY build sheet (shape, tiers, icing, colours) the kitchen works from. */
+  design_spec: diySpecSchema.optional(),
   size: z
     .string()
     .max(24)
@@ -447,7 +450,10 @@ export function productPrice(product: StoreProduct) {
     ? Number(p.price) / 10 ** p.currency_minor_unit
     : null;
 }
-export function lineKey(slug: string, selection: CakeSelection) {
+export function lineKey(
+  slug: string,
+  selection: CakeSelection & { design_colour?: string; design_spec?: unknown },
+) {
   return JSON.stringify([
     slug,
     selection.size,
@@ -458,6 +464,10 @@ export function lineKey(slug: string, selection: CakeSelection) {
       .map((attribute) => [attribute.attribute, attribute.value])
       .sort(([left], [right]) => left.localeCompare(right)),
     selection.studio_quote_id,
+    // Two different DIY designs of the same cake stay separate bag lines.
+    ...(selection.design_colour || selection.design_spec
+      ? [selection.design_colour, selection.design_spec ?? null]
+      : []),
   ]);
 }
 export function checkoutBlock(

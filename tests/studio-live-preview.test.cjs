@@ -88,6 +88,7 @@ function studio() {
     useMemo: (fn) => fn(),
     cakeSceneConfig: (x) => x,
     cakeScene: () => "<canvas/>",
+    sceneHtml: () => "<canvas/>",
     performHaptic: () => {},
     Pressable: "Pressable",
     View: "View",
@@ -239,5 +240,33 @@ test("Android cards stay glossy without per-card blur; the translucent dock blur
   assert.equal(
     findAll(GlassSurface({}), (n) => n.type === "LinearGradient").length,
     0,
+  );
+});
+test("the enlarged preview adds a real-size guide and a top view", () => {
+  const s = studio();
+  s.props.caption = "Ø 26 cm · 2 kg · serves 20";
+  s.props.design = { shape: "square", tierColours: ["#FFFFFF", "#F7B6D2"] };
+  let tree = s.render();
+  // The compact strip keeps only the slice and enlarge controls.
+  assert.equal(
+    findAll(tree, (n) => n.props?.label === "Show real size guide").length,
+    0,
+  );
+  assert.equal(
+    findAll(tree, (n) => n.type === "ModelScene")[0].props.config.shape,
+    "square",
+  );
+  findAll(tree, (n) => n.props?.label === "Enlarge preview")[0].props.onPress();
+  tree = s.render();
+  findAll(tree, (n) => n.props?.label === "Show real size guide")[0].props.onPress();
+  tree = s.render();
+  findAll(tree, (n) => n.props?.label === "View from the top")[0].props.onPress();
+  tree = s.render();
+  const config = findAll(tree, (n) => n.type === "ModelScene")[0].props.config;
+  assert.equal(config.guide, true);
+  assert.equal(config.view, "top");
+  assert.ok(
+    findAll(tree, (n) => String(n.props?.children ?? "").includes("serves 20"))
+      .length,
   );
 });

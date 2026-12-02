@@ -1,4 +1,10 @@
-"""Inventory-backed DIY; custom unpriced production work stays a brief."""
+"""Inventory-backed DIY; custom unpriced production work stays a brief.
+
+A DIY cake is an inventory SKU (flavour + total weight, which sets the price)
+plus a design spec the kitchen builds from: shape, up to three tiers, soft or
+hard icing, colours, border, topper wording and number candles. The spec never
+changes the price; it describes how the purchased weight is made.
+"""
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
@@ -7,6 +13,7 @@ from .db import get_db
 from .commerce_models import AppProduct
 from .routes_club import member
 from .product_rules import whole_cake, has_image, image_available, media_index, cake_colour, cake_weight
+from .diy_spec import DiySpec, check_spec
 
 router = APIRouter(prefix="/v1/diy", tags=["inventory-diy"])
 
@@ -68,8 +75,11 @@ class Design(BaseModel):
     product_id:int=Field(gt=0)
     variation_id:int|None=Field(default=None,gt=0)
     extras:list[int]=Field(default_factory=list,max_length=10)
+    # Number candle products in reading order; a digit may repeat ("11").
+    numbers:list[int]=Field(default_factory=list,max_length=3)
     colour:str=Field(default='#F7B6D2',pattern=r'^#[0-9a-fA-F]{6}$')
     message:str=Field(default='',max_length=32)
+    spec:DiySpec|None=None
 
 
 @router.post('/quote')
@@ -82,10 +92,14 @@ def quote(data:Design,person=Depends(member),db:Session=Depends(get_db)):
     if data.variation_id and sku.parent_id!=parent.id or not data.variation_id and parent.payload.get('type')=='variable': raise HTTPException(422,'Choose a valid flavour, size and icing combination.')
     if (cake_weight(sku,parent) or 0)<2: raise HTTPException(422,'Custom cake orders start at 2 kg. Choose a published size of at least 2 kg.')
     if len(data.extras)!=len(set(data.extras)): raise HTTPException(422,'Select each decoration once.')
+    plan=check_spec(data.spec,cake_weight(sku,parent)) if data.spec else None
+    if data.spec and len(data.spec.number)!=len(data.numbers): raise HTTPException(422,'Choose a number candle for each digit.')
+    if data.spec and not set(data.spec.extras)<=set(data.extras)|set(data.numbers): raise HTTPException(422,'Decorations on the cake must be part of this design.')
     parts=[(parent,sku)]
-    for identity in data.extras:
+    for identity in [*data.extras,*data.numbers]:
         extra=db.get(AppProduct,identity)
         if not extra or kind(extra)!='decor' or not available(extra) or extra.payload.get('type')=='variable': raise HTTPException(409,'A selected decoration is unavailable.')
+        if identity in data.numbers and 'number cand' not in extra.payload.get('name','').lower(): raise HTTPException(422,'Choose number candles for the age or number.')
         parts.append((extra,extra))
     from datetime import UTC,datetime,timedelta
     import re
@@ -95,6 +109,7 @@ def quote(data:Design,person=Depends(member),db:Session=Depends(get_db)):
         match=re.search(r'(\d+)(?:[.\-](\d+))?\s*kg',text,re.I)
         return (match.group(1)+('.'+match.group(2) if match.group(2) else '')+'kg') if match else '1kg'
     return {'subtotal_minor':sum(s.price_minor for _,s in parts),'currency':'KES','expires_at':(datetime.now(UTC)+timedelta(minutes=10)).isoformat(),
-            'colour':data.colour,'message':data.message,'preview_notice':'Illustrative design. Custom icing, colours and decorations need kitchen confirmation if they are not included in the selected inventory product.',
+            'colour':data.colour,'message':data.message,'spec':data.spec.model_dump() if data.spec else None,'plan':plan,
+            'preview_notice':'Your design goes straight to the kitchen with your order. The 3D cake is an illustration: hand-made cakes and food colours can differ slightly from the screen.',
             'lines':[{'product_id':p.id,'variation_id':s.id if s.parent_id else None,'name':p.payload.get('name',p.slug),'slug':p.slug,'image':next(iter(p.payload.get('images',[])),{}).get('src'),
                       'unit_minor':s.price_minor,'size':size(p,s),'attributes':attributes(s),'kind':kind(p)} for p,s in parts]}

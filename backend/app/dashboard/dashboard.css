@@ -1383,6 +1383,56 @@ a:focus-visible {
   font-size: 15px;
   margin-bottom: 6px;
 }
+.diy-sheet {
+  margin: 10px 0 4px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: #fff7fb;
+  border: 1px solid #f0d3e3;
+}
+.diy-sheet p {
+  margin: 6px 0;
+}
+.diy-sheet table {
+  width: 100%;
+  white-space: normal;
+  table-layout: fixed;
+  border-collapse: collapse;
+  margin: 8px 0;
+  font-size: 13px;
+}
+.diy-sheet th {
+  width: 20%;
+}
+.diy-sheet td:nth-of-type(1) {
+  width: 27%;
+}
+.diy-sheet td:nth-of-type(2) {
+  width: 15%;
+}
+.diy-sheet th,
+.diy-sheet td {
+  text-align: left;
+  vertical-align: top;
+  padding: 6px 8px 6px 0;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.diy-elevation {
+  display: block;
+  width: 100%;
+  max-width: 280px;
+  margin: 8px auto;
+}
+.diy-swatch,
+.diy-chip span {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  margin: 0 6px -2px 4px;
+  border: 1px solid rgba(0, 0, 0, 0.25);
+}
 .workflow-card .workflow-actions {
   border-top: 1px solid var(--line);
   margin-top: 20px;

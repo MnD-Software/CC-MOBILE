@@ -73,7 +73,7 @@ test("DIY size and finish selection ignores null catalogue attributes without ch
   assert.equal(result.selections[0], variants[1]);
   assert.match(
     result.radios[2].props.accessibilityLabel,
-    /Soft icing.*with cream/,
+    /^Cream: With cream$/,
   );
 });
 
