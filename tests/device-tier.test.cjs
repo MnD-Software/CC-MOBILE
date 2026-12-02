@@ -21,7 +21,10 @@ const {
   placementPayload,
   DEFAULT_PLACEMENT,
 } = require("../src/features/studio/real-cake.ts");
-const { cakeSceneConfig, cakeScene } = require("../src/features/studio/cake-scene.ts");
+const {
+  cakeSceneConfig,
+  cakeScene,
+} = require("../src/features/studio/cake-scene.ts");
 
 const phone = (os, version, extra = {}) => ({
   os,
@@ -35,7 +38,12 @@ const phone = (os, version, extra = {}) => ({
 test("budget and older phones get the lite tier; modern phones keep everything", () => {
   assert.equal(guessTier(phone("android", 33)), "full");
   assert.equal(guessTier(phone("android", 28)), "lite");
-  assert.equal(guessTier(phone("android", 31, { pixelRatio: 1.5, width: 360, height: 640 })), "lite");
+  assert.equal(
+    guessTier(
+      phone("android", 31, { pixelRatio: 1.5, width: 360, height: 640 }),
+    ),
+    "lite",
+  );
   assert.equal(guessTier(phone("ios", "17.4")), "full");
   assert.equal(guessTier(phone("ios", "14.8")), "lite");
   assert.equal(guessTier(phone("web", "", { cores: 2 })), "lite");
@@ -52,21 +60,41 @@ test("a measured frame rate below 45 fps downgrades; too few samples decide noth
 
 test("saved or ordered placement is sanitised and compact", () => {
   assert.deepEqual(parsePlacement(null), DEFAULT_PLACEMENT);
-  assert.deepEqual(parsePlacement({ plaque: { x: "1", y: 2 } }), DEFAULT_PLACEMENT);
+  assert.deepEqual(
+    parsePlacement({ plaque: { x: "1", y: 2 } }),
+    DEFAULT_PLACEMENT,
+  );
   assert.deepEqual(
     parsePlacement({ plaque: { x: 5, y: 0.5 }, topper: { x: 0.3, y: 0.2 } }),
     { plaque: { x: 0.94, y: 0.5 }, topper: { x: 0.3, y: 0.2 } },
   );
   assert.deepEqual(
-    placementPayload({ plaque: { x: 0.123456, y: 0.5 }, topper: { x: 0.2, y: 0.33339 } }),
+    placementPayload({
+      plaque: { x: 0.123456, y: 0.5 },
+      topper: { x: 0.2, y: 0.33339 },
+    }),
     { plaque: { x: 0.123, y: 0.5 }, topper: { x: 0.2, y: 0.333 } },
   );
 });
 
 test("lite 3D renders at lower resolution and reports WebGL failure to the app", () => {
-  const lite = cakeSceneConfig({ colour: "#FFFFFF", message: "", candles: false, reduceMotion: false, quality: "lite" });
+  const lite = cakeSceneConfig({
+    colour: "#FFFFFF",
+    message: "",
+    candles: false,
+    reduceMotion: false,
+    quality: "lite",
+  });
   assert.equal(lite.quality, "lite");
-  assert.equal(cakeSceneConfig({ colour: "#FFFFFF", message: "", candles: false, reduceMotion: false }).quality, "full");
+  assert.equal(
+    cakeSceneConfig({
+      colour: "#FFFFFF",
+      message: "",
+      candles: false,
+      reduceMotion: false,
+    }).quality,
+    "full",
+  );
   const html = cakeScene(lite);
   assert.match(html, /lite\?1\.25:2/);
   assert.match(html, /cake-webgl-unavailable/);

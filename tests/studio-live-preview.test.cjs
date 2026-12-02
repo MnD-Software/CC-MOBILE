@@ -258,9 +258,15 @@ test("the enlarged preview adds a real-size guide and a top view", () => {
   );
   findAll(tree, (n) => n.props?.label === "Enlarge preview")[0].props.onPress();
   tree = s.render();
-  findAll(tree, (n) => n.props?.label === "Show real size guide")[0].props.onPress();
+  findAll(
+    tree,
+    (n) => n.props?.label === "Show real size guide",
+  )[0].props.onPress();
   tree = s.render();
-  findAll(tree, (n) => n.props?.label === "View from the top")[0].props.onPress();
+  findAll(
+    tree,
+    (n) => n.props?.label === "View from the top",
+  )[0].props.onPress();
   tree = s.render();
   const config = findAll(tree, (n) => n.type === "ModelScene")[0].props.config;
   assert.equal(config.guide, true);

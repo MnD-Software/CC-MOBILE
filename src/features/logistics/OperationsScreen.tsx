@@ -76,7 +76,12 @@ function CustomerLayout({
   return (
     <View
       testID="kitchen-customer-layout"
-      style={{ height: 220, borderRadius: 18, overflow: "hidden", marginVertical: 6 }}
+      style={{
+        height: 220,
+        borderRadius: 18,
+        overflow: "hidden",
+        marginVertical: 6,
+      }}
     >
       <RealCakeView
         image={item.image}
@@ -248,9 +253,7 @@ function DiyBuildSheet({ item, order }: { item: WorkItem; order: WorkOrder }) {
         <Text style={ui.body}>Message on the top tier: “{message}”</Text>
       ) : null}
       {spec.topper_text ? (
-        <Text style={ui.body}>
-          Topper wording: “{spec.topper_text}”
-        </Text>
+        <Text style={ui.body}>Topper wording: “{spec.topper_text}”</Text>
       ) : null}
       {spec.number ? (
         <Text style={ui.body}>Number candles: {spec.number}</Text>

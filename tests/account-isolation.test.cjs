@@ -50,8 +50,9 @@ test("closing the Home tracking card hides only that order, only for that accoun
   assert.deepEqual(selectHiddenTracking(usePreferences.getState()), ["APP-1"]);
   // Survives a restart's validation; corrupt entries are dropped, not crashed on.
   assert.deepEqual(
-    validatedPreferences({ hiddenTrackingByOwner: { alice: ["APP-1"], bob: "bad" } })
-      .hiddenTrackingByOwner,
+    validatedPreferences({
+      hiddenTrackingByOwner: { alice: ["APP-1"], bob: "bad" },
+    }).hiddenTrackingByOwner,
     { alice: ["APP-1"] },
   );
 });
@@ -139,16 +140,32 @@ test("legacy device-global favourites are dropped, not handed to the next sign-i
   assert.deepEqual(selectSavedSlugs(state), []);
   assert.deepEqual(selectRecentSearches(state), []);
   assert.equal("savedProductSlugs" in state, false);
-  assert.equal(JSON.parse(disk.get("cakecity.preferences.v3")).state.owner, undefined);
+  assert.equal(
+    JSON.parse(disk.get("cakecity.preferences.v3")).state.owner,
+    undefined,
+  );
   releaseDeviceState();
 });
 
 test("order detail polling stops on every server terminal state", () => {
   const source = require("node:fs").readFileSync(
-    require("node:path").join(__dirname, "../src/features/commerce/AppOrdersScreen.tsx"),
+    require("node:path").join(
+      __dirname,
+      "../src/features/commerce/AppOrdersScreen.tsx",
+    ),
     "utf8",
   );
-  const poll = source.slice(source.indexOf("refetchInterval"), source.indexOf("? false"));
-  for (const state of ["completed", "cancelled", "failed", "payment_failed", "reversed", "review_required"])
+  const poll = source.slice(
+    source.indexOf("refetchInterval"),
+    source.indexOf("? false"),
+  );
+  for (const state of [
+    "completed",
+    "cancelled",
+    "failed",
+    "payment_failed",
+    "reversed",
+    "review_required",
+  ])
     assert.match(poll, new RegExp(`"${state}"`));
 });

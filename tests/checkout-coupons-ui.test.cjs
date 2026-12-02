@@ -28,7 +28,9 @@ function screen(coupons, code = "") {
     "@/components/ui/Input": { Input: "Input" },
     "@/components/ui/Disclosure": { Disclosure: "Disclosure" },
     "@/components/ui/GlossSheen": { GlossSheen: "GlossSheen" },
-    "@/components/ui/CouponPerforation": { CouponPerforation: "CouponPerforation" },
+    "@/components/ui/CouponPerforation": {
+      CouponPerforation: "CouponPerforation",
+    },
     "@/theme/ThemeProvider": { useTheme: () => ({ colors: {} }) },
     "./coupon-wallet": {
       selectCouponCode: async () => {},

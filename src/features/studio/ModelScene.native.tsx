@@ -34,7 +34,8 @@ export function ModelScene({
         view.current?.injectJavaScript(cakeSceneUpdate(latest.current));
       }}
       onMessage={(event) => {
-        if (event.nativeEvent.data === "cake-webgl-unavailable") onUnavailable?.();
+        if (event.nativeEvent.data === "cake-webgl-unavailable")
+          onUnavailable?.();
       }}
       // An out-of-memory renderer kill on budget Android falls back the same way.
       onRenderProcessGone={() => onUnavailable?.()}

@@ -149,9 +149,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
         },
         (error) => {
           waiting =
-            mounted &&
-            started === generation.current &&
-            restoreCanWait(error);
+            mounted && started === generation.current && restoreCanWait(error);
           if (!waiting) {
             if (mounted) setRestoring(false);
             return;

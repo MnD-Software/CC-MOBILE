@@ -51,13 +51,13 @@ export function OrderJourney({
       ? null
       : visibleRiderPoint(moving?.position, now);
   const delivery = order.snapshot?.checkout.fulfilment !== "pickup";
-  const destination = (!trips.length || (
-    moving
+  const destination =
+    !trips.length ||
+    (moving
       ? moving.destination_matches_checkout
-      : trips.some((trip) => trip.destination_matches_checkout)
-  ))
-    ? trackingDestination(order)
-    : null;
+      : trips.some((trip) => trip.destination_matches_checkout))
+      ? trackingDestination(order)
+      : null;
   const completed = order.status === "completed";
   const currentStep = completed
     ? -1
@@ -299,7 +299,10 @@ export function OrderJourney({
             ))}
         </View>
       ) : null}
-      {delivery && !["completed", "cancelled", "payment_failed", "refunded"].includes(order.status) ? (
+      {delivery &&
+      !["completed", "cancelled", "payment_failed", "refunded"].includes(
+        order.status,
+      ) ? (
         <View style={{ gap: 14 }}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
             <View
