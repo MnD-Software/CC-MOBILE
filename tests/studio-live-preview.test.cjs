@@ -122,13 +122,23 @@ test("DIY is live 3D only, with scissors and enlarge controls and no Real cake o
   assert.equal(findAll(tree, (n) => n.type === "LoadingImage").length, 0);
   // No Real cake tab or photo switch anywhere.
   assert.equal(
-    findAll(tree, (n) => /Real cake|bakery photo/i.test(String(n.props?.label ?? n.props?.accessibilityLabel ?? ""))).length,
+    findAll(tree, (n) =>
+      /Real cake|bakery photo/i.test(
+        String(n.props?.label ?? n.props?.accessibilityLabel ?? ""),
+      ),
+    ).length,
     0,
   );
   // The scissors (inside layers) sit beside the enlarge button inline.
-  const scissors = findAll(tree, (n) => n.props?.label === "Show inside layers");
+  const scissors = findAll(
+    tree,
+    (n) => n.props?.label === "Show inside layers",
+  );
   assert.equal(scissors.length, 1);
-  assert.equal(findAll(tree, (n) => n.props?.label === "Enlarge preview").length, 1);
+  assert.equal(
+    findAll(tree, (n) => n.props?.label === "Enlarge preview").length,
+    1,
+  );
   scissors[0].props.onPress();
   tree = s.render();
   assert.equal(
@@ -174,7 +184,7 @@ test("failed GPU shows a plain product photo, without the slice control", () => 
     0,
   );
 });
-test("Android glass gets a nonblocking finish without per-card blur; opaque/high-contrast surfaces stay solid", () => {
+test("Android cards stay glossy without per-card blur; the translucent dock blurs its target and high contrast stays solid", () => {
   let highContrast = false;
   const context = {
     exports: {},
@@ -211,8 +221,20 @@ test("Android glass gets a nonblocking finish without per-card blur; opaque/high
   assert.equal(
     findAll(GlassSurface({ opaque: true }), (n) => n.type === "LinearGradient")
       .length,
-    0,
+    2,
   );
+  const target = { current: {} };
+  const dock = GlassSurface({
+    blurTarget: target,
+    translucent: true,
+    intensity: 28,
+    tintColor: "rgba(255,255,255,0.18)",
+  });
+  assert.equal(dock.type, "BlurView");
+  assert.equal(dock.props.blurTarget, target);
+  assert.equal(dock.props.blurMethod, "dimezisBlurViewSdk31Plus");
+  assert.equal(dock.props.style[2].backgroundColor, "rgba(255,255,255,0.18)");
+  assert.equal(dock.props.tint, "light");
   highContrast = true;
   assert.equal(
     findAll(GlassSurface({}), (n) => n.type === "LinearGradient").length,

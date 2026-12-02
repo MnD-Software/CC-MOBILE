@@ -11,9 +11,12 @@ import { LinearGradient } from "expo-linear-gradient";
 export function GlossSheen({
   strength = 1,
   highlight = true,
+  surface = false,
 }: {
   strength?: number;
   highlight?: boolean;
+  /** White cards and fields need a faint refracted edge as well as white light. */
+  surface?: boolean;
 }) {
   const { isDark, highContrast } = useTheme();
   const reducedTransparency = useReducedTransparency();
@@ -25,23 +28,45 @@ export function GlossSheen({
       pointerEvents="none"
       accessible={false}
       importantForAccessibility="no-hide-descendants"
-      style={StyleSheet.absoluteFill}
+      style={[StyleSheet.absoluteFill, { overflow: "hidden" }]}
     >
       <LinearGradient
-        colors={[a(0.3), a(0.1), a(0), a(0.06)]}
-        locations={[0, 0.35, 0.7, 1]}
+        colors={
+          surface
+            ? [
+                a(0.6),
+                a(0.04),
+                `rgba(151,168,184,${(0.12 * Math.max(0, Math.min(1, strength))).toFixed(3)})`,
+                a(0.24),
+              ]
+            : [a(0.25), a(0.04), a(0), a(0.08)]
+        }
+        locations={[0, 0.34, 0.74, 1]}
+        start={{ x: 0.1, y: 0 }}
+        end={{ x: 0.9, y: 1 }}
         style={StyleSheet.absoluteFill}
+      />
+      <LinearGradient
+        colors={[a(surface ? 0.72 : 0.26), a(0)]}
+        style={{
+          position: "absolute",
+          top: 1,
+          left: 2,
+          right: 2,
+          height: "46%",
+          borderRadius: 28,
+        }}
       />
       {highlight ? (
         <View
           style={{
-            position: "absolute",
-            top: 1,
-            left: "12%",
-            right: "12%",
-            height: StyleSheet.hairlineWidth * 2,
-            borderRadius: 2,
-            backgroundColor: a(0.85),
+            ...StyleSheet.absoluteFill,
+            borderRadius: 18,
+            borderWidth: StyleSheet.hairlineWidth,
+            borderTopColor: a(0.9),
+            borderLeftColor: a(0.55),
+            borderRightColor: surface ? "rgba(151,168,184,0.10)" : a(0.08),
+            borderBottomColor: surface ? "rgba(151,168,184,0.18)" : a(0.18),
           }}
         />
       ) : null}

@@ -16,24 +16,33 @@ import {
 } from "react";
 import { AccessibilityInfo, Platform, StyleSheet, View } from "react-native";
 import { Text } from "@/components/ui/Typography";
-import type { StyleProp, ViewInstance, ViewStyle } from "react-native";
+import type {
+  StyleProp,
+  ViewInstance,
+  ViewProps,
+  ViewStyle,
+} from "react-native";
 
 import { tokens } from "@/theme/tokens";
 import { useTheme, useThemedStyles } from "@/theme/ThemeProvider";
 import { themeColor } from "@/theme/appearance";
 
-type GlassSurfaceProps = PropsWithChildren<{
-  blurTarget?: RefObject<ViewInstance | null>;
-  intensity?: number;
-  interactive?: boolean;
-  glassStyle?: "clear" | "regular";
-  /** Override the frosted tint (iOS liquid glass + Android fallback). */
-  tintColor?: string;
-  /** Flat white product rows avoid per-cell blur and keep photographs crisp. */
-  opaque?: boolean;
-  style?: StyleProp<ViewStyle>;
-  testID?: string;
-}>;
+type GlassSurfaceProps = PropsWithChildren<
+  ViewProps & {
+    blurTarget?: RefObject<ViewInstance | null>;
+    intensity?: number;
+    interactive?: boolean;
+    glassStyle?: "clear" | "regular";
+    /** Override the frosted tint (iOS liquid glass + Android fallback). */
+    tintColor?: string;
+    /** White product rows avoid per-cell blur and keep photographs crisp. */
+    opaque?: boolean;
+    /** Floating navigation keeps the screen visible through its white finish. */
+    translucent?: boolean;
+    style?: StyleProp<ViewStyle>;
+    testID?: string;
+  }
+>;
 
 const liquidGlassAvailable =
   Platform.OS === "ios" &&
@@ -82,11 +91,13 @@ export function GlassSurface({
   children,
   intensity = 42,
   interactive = false,
-  glassStyle = "regular",
+  glassStyle = "clear",
   tintColor,
   opaque = false,
+  translucent = false,
   style,
   testID,
+  ...viewProps
 }: GlassSurfaceProps) {
   const { colors, isDark, highContrast } = useTheme();
   const styles = useThemedStyles(baseStyles);
@@ -100,7 +111,10 @@ export function GlassSurface({
         pointerEvents="none"
         accessible={false}
         importantForAccessibility="no-hide-descendants"
-        style={StyleSheet.absoluteFill}
+        style={[
+          StyleSheet.absoluteFill,
+          translucent ? { opacity: 0.16 } : undefined,
+        ]}
       >
         <LinearGradient
           colors={
@@ -110,13 +124,19 @@ export function GlassSurface({
                   "rgba(255,255,255,0.025)",
                   "rgba(0,0,0,0.16)",
                 ]
-              : [
-                  "rgba(255,255,255,0.46)",
-                  "rgba(255,255,255,0.06)",
-                  "rgba(177,140,163,0.08)",
-                ]
+              : translucent
+                ? [
+                    "rgba(255,255,255,0.90)",
+                    "rgba(255,255,255,0.12)",
+                    "rgba(151,168,184,0.10)",
+                  ]
+                : [
+                    "rgba(255,255,255,0.68)",
+                    "rgba(255,255,255,0.03)",
+                    "rgba(151,168,184,0.12)",
+                  ]
           }
-          locations={[0, 0.45, 1]}
+          locations={[0, 0.38, 1]}
           style={StyleSheet.absoluteFill}
         />
         <LinearGradient
@@ -127,22 +147,43 @@ export function GlassSurface({
                   "rgba(255,255,255,0)",
                   "rgba(255,255,255,0.035)",
                 ]
-              : [
-                  "rgba(255,255,255,0.92)",
-                  "rgba(255,255,255,0.03)",
-                  "rgba(255,255,255,0.25)",
-                ]
+              : translucent
+                ? [
+                    "rgba(255,255,255,0.98)",
+                    "rgba(255,255,255,0.04)",
+                    "rgba(255,255,255,0.42)",
+                  ]
+                : [
+                    "rgba(255,255,255,0.82)",
+                    "rgba(255,255,255,0.18)",
+                    "rgba(255,255,255,0)",
+                  ]
           }
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
           locations={[0, 0.32, 1]}
-          style={{ position: "absolute", inset: 0, borderRadius: 24 }}
+          style={
+            translucent ? StyleSheet.absoluteFill : baseStyles.reflectedCap
+          }
         />
+        {!translucent ? (
+          <View
+            style={[
+              baseStyles.reflectedRim,
+              {
+                borderTopColor: isDark
+                  ? "rgba(255,255,255,0.20)"
+                  : "rgba(255,255,255,0.96)",
+              },
+            ]}
+          />
+        ) : null}
       </View>
     ) : null;
   if (opaque || highContrast)
     return (
       <View
+        {...viewProps}
         testID={testID}
         style={[
           styles.surface,
@@ -155,12 +196,14 @@ export function GlassSurface({
           style,
         ]}
       >
+        {surfaceFinish}
         {children}
       </View>
     );
   if (liquidGlassAvailable && !reduceTransparency) {
     return (
       <GlassView
+        {...viewProps}
         testID={testID}
         colorScheme={isDark ? "dark" : "light"}
         glassEffectStyle={glassStyle}
@@ -181,6 +224,7 @@ export function GlassSurface({
   if (reduceTransparency || (Platform.OS === "android" && !blurTarget)) {
     return (
       <View
+        {...viewProps}
         testID={testID}
         style={[
           styles.surface,
@@ -188,7 +232,7 @@ export function GlassSurface({
           Platform.OS === "android" && !reduceTransparency
             ? {
                 elevation: interactive ? 5 : 2,
-                shadowColor: isDark ? "#000000" : "#694357",
+                shadowColor: isDark ? "#000000" : "#526474",
               }
             : undefined,
           style,
@@ -196,7 +240,7 @@ export function GlassSurface({
             backgroundColor:
               highContrast || reduceTransparency
                 ? colors.surface
-                : (resolvedTint ?? colors.glassStrong),
+                : (resolvedTint ?? colors.glass),
           },
         ]}
       >
@@ -208,6 +252,7 @@ export function GlassSurface({
 
   return (
     <BlurView
+      {...viewProps}
       testID={testID}
       blurMethod={
         Platform.OS === "android" && blurTarget
@@ -220,12 +265,18 @@ export function GlassSurface({
         styles.surface,
         { borderColor: colors.border },
         {
-          backgroundColor: resolvedTint ?? colors.glassStrong,
+          backgroundColor: resolvedTint ?? colors.glass,
         },
         style,
       ]}
       tint={
-        isDark ? "systemUltraThinMaterialDark" : "systemUltraThinMaterialLight"
+        translucent
+          ? isDark
+            ? "dark"
+            : "light"
+          : isDark
+            ? "systemUltraThinMaterialDark"
+            : "systemUltraThinMaterialLight"
       }
     >
       {surfaceFinish}
@@ -246,14 +297,30 @@ export function GlassLoading({ label = "Loading" }: { label?: string }) {
 }
 
 const baseStyles = StyleSheet.create({
+  reflectedCap: {
+    position: "absolute",
+    top: 1,
+    left: 2,
+    right: 2,
+    height: "46%",
+    borderRadius: 28,
+  },
+  reflectedRim: {
+    ...StyleSheet.absoluteFill,
+    borderRadius: 18,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderLeftColor: "rgba(255,255,255,0.45)",
+    borderRightColor: "rgba(151,168,184,0.10)",
+    borderBottomColor: "rgba(151,168,184,0.18)",
+  },
   surface: {
     overflow: "hidden",
     borderWidth: 1,
     borderColor: tokens.color.border,
-    shadowColor: "#49302E",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.1,
-    shadowRadius: 12,
+    shadowColor: "#526474",
+    shadowOffset: { width: 0, height: 5 },
+    shadowOpacity: 0.12,
+    shadowRadius: 14,
     elevation: 3,
   },
   loading: {

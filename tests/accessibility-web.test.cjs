@@ -38,6 +38,7 @@ function component(file, name, globals) {
     Pressable,
     useState: React.useState,
     Ionicons: () => null,
+    GlossSheen: () => null,
     ...globals,
   };
   vm.runInNewContext(source, context);

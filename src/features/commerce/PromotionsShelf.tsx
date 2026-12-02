@@ -74,6 +74,10 @@ export function PromotionsShelf({ floating = false }: { floating?: boolean }) {
       ? offers.filter((o) => o.code === wallet.selected)
       : offers;
   const openWallet = () => {
+    if (floating && !offers.length && !query.isPending && !query.isError) {
+      router.push("/loyalty");
+      return;
+    }
     setTab("available");
     setOpen(true);
   };
@@ -99,7 +103,13 @@ export function PromotionsShelf({ floating = false }: { floating?: boolean }) {
       setBusy(false);
     }
   };
-  if (!open && (query.isPending || query.isError || !offers.length))
+  // Rewards remain reachable while offers load, fail, or have all been used.
+  // Club's inline coupon shelf still stays hidden when there are no offers.
+  if (
+    !floating &&
+    !open &&
+    (query.isPending || query.isError || !offers.length)
+  )
     return null;
   return (
     <>
@@ -121,7 +131,11 @@ export function PromotionsShelf({ floating = false }: { floating?: boolean }) {
       >
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={`Your rewards, ${offers.length} available offers${selected ? ", one selected for checkout" : ""}`}
+          accessibilityLabel={
+            offers.length
+              ? `Your rewards, ${offers.length} available offers${selected ? ", one selected for checkout" : ""}`
+              : "Your rewards and Club card"
+          }
           onPress={openWallet}
           style={({ pressed }) => ({
             borderRadius: floating ? 28 : 22,

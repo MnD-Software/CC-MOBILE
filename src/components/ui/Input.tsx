@@ -9,6 +9,7 @@ import {
 import { Text, brandFontFamily } from "@/components/ui/Typography";
 import { tokens } from "@/theme/tokens";
 import { useTheme, useThemedStyles } from "@/theme/ThemeProvider";
+import { GlossSheen } from "./GlossSheen";
 
 type Props = TextInputProps & {
   label?: string;
@@ -40,36 +41,39 @@ export const Input = forwardRef<TextInputInstance, Props>(function Input(
   return (
     <View style={styles.wrapper}>
       {label ? <Text style={styles.label}>{label}</Text> : null}
-      <TextInput
-        {...rest}
-        ref={ref}
-        multiline={multiline}
-        accessibilityLabel={
-          accessibilityLabel ?? label ?? rest.placeholder ?? "Text input"
-        }
-        accessibilityHint={accessibilityHint ?? error ?? hint}
-        placeholderTextColor={placeholderTextColor ?? colors.muted}
-        keyboardAppearance={isDark ? "dark" : "light"}
-        selectionColor={selectionColor}
-        underlineColorAndroid="transparent"
-        onFocus={(event) => {
-          setFocused(true);
-          onFocus?.(event);
-        }}
-        onBlur={(event) => {
-          setFocused(false);
-          onBlur?.(event);
-        }}
-        style={[
-          { fontFamily: brandFontFamily },
-          styles.input,
-          multiline && styles.inputMultiline,
-          focused && !error && styles.inputFocused,
-          error ? styles.inputError : null,
-          rest.editable === false && styles.inputDisabled,
-          style,
-        ]}
-      />
+      <View style={[styles.field, { backgroundColor: colors.surface }]}>
+        <GlossSheen surface strength={focused ? 0.95 : 0.7} />
+        <TextInput
+          {...rest}
+          ref={ref}
+          multiline={multiline}
+          accessibilityLabel={
+            accessibilityLabel ?? label ?? rest.placeholder ?? "Text input"
+          }
+          accessibilityHint={accessibilityHint ?? error ?? hint}
+          placeholderTextColor={placeholderTextColor ?? colors.muted}
+          keyboardAppearance={isDark ? "dark" : "light"}
+          selectionColor={selectionColor}
+          underlineColorAndroid="transparent"
+          onFocus={(event) => {
+            setFocused(true);
+            onFocus?.(event);
+          }}
+          onBlur={(event) => {
+            setFocused(false);
+            onBlur?.(event);
+          }}
+          style={[
+            { fontFamily: brandFontFamily },
+            styles.input,
+            multiline && styles.inputMultiline,
+            focused && !error && styles.inputFocused,
+            error ? styles.inputError : null,
+            rest.editable === false && styles.inputDisabled,
+            style,
+          ]}
+        />
+      </View>
       {hint && !error ? <Text style={styles.hint}>{hint}</Text> : null}
       {error ? (
         <Text accessibilityLiveRegion="polite" style={styles.error}>
@@ -82,6 +86,7 @@ export const Input = forwardRef<TextInputInstance, Props>(function Input(
 
 const baseStyles = StyleSheet.create({
   wrapper: { width: "100%", minWidth: 0, gap: 6 },
+  field: { borderRadius: 16, overflow: "hidden", ...tokens.shadow.subtle },
   label: {
     fontSize: 13,
     lineHeight: 17,
@@ -100,7 +105,7 @@ const baseStyles = StyleSheet.create({
     fontSize: 15,
     lineHeight: 20,
     color: tokens.color.ink,
-    backgroundColor: tokens.color.surfaceRaised,
+    backgroundColor: "transparent",
   },
   inputMultiline: {
     minHeight: 124,

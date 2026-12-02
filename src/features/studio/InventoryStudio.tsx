@@ -25,6 +25,7 @@ import { Skeleton } from "@/components/ui/Skeleton";
 import { Text } from "@/components/ui/Typography";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
+import { GlossSheen } from "@/components/ui/GlossSheen";
 import { BrandLogo } from "@/components/BrandLogo";
 import { NeonDiyShortcut } from "@/components/storefront/NeonDiyShortcut";
 import {
@@ -703,8 +704,10 @@ export function InventoryEditor() {
                 shadowOpacity: 0.04,
                 shadowRadius: 10,
                 shadowOffset: { width: 0, height: 3 },
+                overflow: "hidden",
               }}
             >
+              <GlossSheen surface highlight={false} strength={0.8} />
               <Ionicons
                 name="search-outline"
                 size={22}

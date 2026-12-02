@@ -103,6 +103,7 @@ function checkout(optionOverrides = {}, queryState = {}) {
   };
   const jsx = (type, props) => ({ type, props });
   const modules = {
+    "@/components/storefront/GlassSurface": { GlassSurface: "View" },
     "@/features/experience/FulfilmentSlots": {
       FulfilmentSlots: "FulfilmentSlots",
     },

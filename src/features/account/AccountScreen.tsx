@@ -1,4 +1,5 @@
 import { Ionicons } from "@expo/vector-icons";
+import { GlassSurface } from "@/components/storefront/GlassSurface";
 import * as ImagePicker from "expo-image-picker";
 import { LinearGradient } from "expo-linear-gradient";
 import { router, type Href } from "expo-router";
@@ -415,22 +416,22 @@ export function AccountScreen() {
           </View>
         </LinearGradient>
 
-        <View style={styles.deviceCard}>
-          <View style={styles.deviceCardIcon}>
+        <GlassSurface opaque style={styles.deviceCard}>
+          <GlassSurface opaque style={styles.deviceCardIcon}>
             <Ionicons
               name="phone-portrait-outline"
               size={22}
               color={colors.accentStrong}
             />
-          </View>
-          <View style={styles.deviceCardCopy}>
+          </GlassSurface>
+          <GlassSurface opaque style={styles.deviceCardCopy}>
             <Text style={styles.deviceCardTitle}>Already choosing cakes?</Text>
             <Text style={styles.deviceCardText}>
               Your saved cakes and studio sketches stay available on this
               device.
             </Text>
-          </View>
-        </View>
+          </GlassSurface>
+        </GlassSurface>
 
         <View style={styles.shortcutRail}>
           <Shortcut
@@ -457,7 +458,7 @@ export function AccountScreen() {
         </View>
         <AppearanceSelector />
         <Section title="Your essentials" />
-        <View style={styles.accountList}>
+        <GlassSurface opaque style={styles.accountList}>
           {celebrationLinks
             .filter((link) => link.id === "orders")
             .map((link) => (
@@ -475,7 +476,7 @@ export function AccountScreen() {
           <AccountRow
             link={supportLinks.find((link) => link.id === "privacy")!}
           />
-        </View>
+        </GlassSurface>
       </Screen>
     );
   }
@@ -829,7 +830,7 @@ export function AccountScreen() {
         </Text>
       </Pressable>
       <Section title="Your essentials" />
-      <View style={styles.accountList}>
+      <GlassSurface opaque style={styles.accountList}>
         {["rider", "driver"].includes(customer.role) ? (
           <AccountRow
             link={{
@@ -903,7 +904,7 @@ export function AccountScreen() {
             href: "/requests",
           }}
         />
-      </View>
+      </GlassSurface>
 
       <Disclosure title="Appearance">
         <AppearanceSelector />
@@ -918,7 +919,7 @@ export function AccountScreen() {
         }}
       />
       <Section title="Here to help" />
-      <View style={styles.accountList}>
+      <GlassSurface opaque style={styles.accountList}>
         {[
           "admin",
           "staff",
@@ -971,7 +972,7 @@ export function AccountScreen() {
             href: "/forgot-password",
           }}
         />
-      </View>
+      </GlassSurface>
       <Button
         variant="outline"
         label="Sign out"

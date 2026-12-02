@@ -729,7 +729,7 @@ const baseStyles = StyleSheet.create({
     paddingLeft: 13,
     minHeight: 48,
     gap: 9,
-    backgroundColor: "#FFFFFF",
+    backgroundColor: "transparent",
   },
   searchInput: {
     fontFamily: brandFontFamily,

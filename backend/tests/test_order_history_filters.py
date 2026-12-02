@@ -29,7 +29,7 @@ def test_active_and_past_tabs_are_owner_scoped_and_include_product_summaries(sys
     result = system["client"].get("/v1/app-orders?scope=active")
     assert result.status_code == 200
     assert [r["reference"] for r in result.json()["data"]] == ["APP-ACTIVE"]
-    assert result.json()["data"][0]["items"][0] == {"product_id":12,"slug":"cake","name":"Chocolate gateau","quantity":2,"size":"1kg"}
+    assert result.json()["data"][0]["items"][0] == {"product_id":12,"slug":"cake","name":"Chocolate gateau","quantity":2,"size":"1kg","image":None}
     assert "private@example.com" not in result.text
     past = system["client"].get("/v1/app-orders?scope=past").json()["data"]
     assert {r["reference"] for r in past} == {"APP-CHOC-OLDER", "APP-CHOC-TODAY", "APP-VANILLA", "APP-CANCELLED"}

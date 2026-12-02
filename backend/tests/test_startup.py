@@ -36,6 +36,8 @@ def test_startup_preserves_existing_customer_before_launching_worker(client, mon
 def test_production_refuses_ephemeral_customer_storage(monkeypatch):
     from types import SimpleNamespace
     monkeypatch.setattr(start, "get_settings", lambda: SimpleNamespace(
-        environment="production", sqlalchemy_url="sqlite:///temporary.db"))
+        environment="production", sqlalchemy_url="sqlite:///temporary.db",
+        hosted_test_checkout_enabled=False, odoo_enabled=False,
+        odoo_loyalty_authority=False))
     with pytest.raises(RuntimeError, match="persistent PostgreSQL"):
         start.main()

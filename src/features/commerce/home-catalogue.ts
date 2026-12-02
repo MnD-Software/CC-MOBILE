@@ -1,4 +1,5 @@
 import { plainText, productPrice, type StoreProduct } from "./contracts";
+import { isPinkSimbaPackage } from "./catalogue-kind";
 
 /** Category membership is separate from app stock and payment availability. */
 export function isDealsAndSteals(product: StoreProduct) {
@@ -19,16 +20,18 @@ export function dealCarouselProducts(products: readonly StoreProduct[]) {
     )
     .sort(
       (a, b) =>
+        // Pink Simba closes the carousel, even if its title names a flavour.
+        Number(isPinkSimbaPackage(a)) - Number(isPinkSimbaPackage(b)) ||
         Number(
           !/caramel|chocolate|vanilla|velvet|forest|strawberry|blueberry|lemon|coffee|biscoff|lotus/i.test(
             a.name,
           ),
         ) -
-        Number(
-          !/caramel|chocolate|vanilla|velvet|forest|strawberry|blueberry|lemon|coffee|biscoff|lotus/i.test(
-            b.name,
+          Number(
+            !/caramel|chocolate|vanilla|velvet|forest|strawberry|blueberry|lemon|coffee|biscoff|lotus/i.test(
+              b.name,
+            ),
           ),
-        ),
     );
 }
 

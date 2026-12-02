@@ -183,7 +183,7 @@ test("home puts live Deals & Steals ahead of a visual collection navigator", () 
   );
   assert.match(home, /department: "Anniversary cakes"/);
   assert.match(home, /FLORAL-27\.avif/);
-  assert.match(home, /id: "pink-simba"[\s\S]+id: "anniversary"/);
+  assert.match(home, /id: "anniversary"[\s\S]+id: "pink-simba"/);
   assert.doesNotMatch(home, /QuickAction/);
   assert.match(home, /OccasionRail/);
   assert.match(home, /styles\.occasionChip/);

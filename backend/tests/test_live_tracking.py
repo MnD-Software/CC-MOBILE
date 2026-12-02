@@ -82,3 +82,19 @@ def test_public_map_is_only_a_static_shell_with_no_private_coordinates(delivery)
     assert "renderTracking" in response.text
     assert "OpenStreetMap" in response.text
     assert delivery["reference"] not in response.text
+
+
+def test_map_assets_are_bundled_and_whitelisted(delivery):
+    import base64, hashlib, re
+    c=delivery['client']
+    shell=c.get('/v1/delivery-tracking/map').text
+    for name, media in [('leaflet.js','javascript'),('leaflet.css','text/css')]:
+        response=c.get('/v1/delivery-tracking/assets/'+name)
+        assert response.status_code==200
+        assert media in response.headers['content-type']
+        digest=base64.b64encode(hashlib.sha256(response.content).digest()).decode()
+        assert 'sha256-'+digest in shell
+        assert response.headers['x-content-type-options']=='nosniff'
+    assert 'unpkg.com' not in shell
+    assert c.get('/v1/delivery-tracking/assets/LICENSE').status_code==404
+    assert c.get('/v1/delivery-tracking/assets/tracking-map.html').status_code==404

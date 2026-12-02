@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { api, ApiError, isApiError } from "@/api/client";
 import {
+  isAppProductVisible,
   addressSchema,
   categorySchema,
   storeProductSchema,
@@ -44,6 +45,7 @@ export const CATALOGUE_GC_TIME_MS = 30 * 60_000;
 const productCache = new Map<string, StoreProduct>();
 
 function rememberProducts(products: StoreProduct[]) {
+  products = products.filter(isAppProductVisible);
   for (const product of products) {
     productCache.set(String(product.id), product);
     productCache.set(product.slug, product);
@@ -109,7 +111,7 @@ async function catalogueProducts(
     return {
       data: products,
       total: products.length,
-      pages: products.length === perPage ? page + 1 : page,
+      pages: data.length === perPage ? page + 1 : page,
     };
   } catch (error) {
     // Cached records are allowed only for browse recovery after a real
@@ -141,7 +143,9 @@ function matchingProduct(
 ) {
   return (
     products.find(
-      (product) => String(product.id) === idOrSlug || product.slug === idOrSlug,
+      (product) =>
+        isAppProductVisible(product) &&
+        (String(product.id) === idOrSlug || product.slug === idOrSlug),
     ) ?? null
   );
 }
@@ -255,8 +259,7 @@ async function productsForCategory(
         found.set(product.id, product);
     }
     // A full, image-led home rail does not need to download the entire shop.
-    if (found.size >= 10 || result.data.length < PRODUCT_LOOKUP_PAGE_SIZE)
-      break;
+    if (found.size >= 10 || result.pages <= page) break;
   }
 
   return [...found.values()];
@@ -280,12 +283,11 @@ export const shopApi = {
       `products?${shopBrowseQuery(params)}`,
       signal,
     );
-    const data = rememberProducts(
-      await validated(
-        Promise.resolve(result.body),
-        z.array(storeProductSchema),
-      ),
+    const raw = await validated(
+      Promise.resolve(result.body),
+      z.array(storeProductSchema),
     );
+    const data = rememberProducts(raw);
     rememberLiveCatalogueProducts(data);
     const page = params.page ?? 1;
     const totalPages = result.pages === null ? NaN : Number(result.pages);
@@ -296,7 +298,7 @@ export const shopApi = {
           ? page < totalPages
             ? page + 1
             : undefined
-          : data.length === (params.perPage ?? 16)
+          : raw.length === (params.perPage ?? 16)
             ? page + 1
             : undefined,
     };

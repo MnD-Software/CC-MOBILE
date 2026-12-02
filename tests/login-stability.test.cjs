@@ -232,6 +232,7 @@ test("new DIY sketches preserve prior saves even when the same cake and size are
     View: "View",
     Pressable: "Pressable",
     LinearGradient: "Gradient",
+    GlossSheen: "GlossSheen",
     Text: "Text",
     Button: "Button",
     Input: "Input",

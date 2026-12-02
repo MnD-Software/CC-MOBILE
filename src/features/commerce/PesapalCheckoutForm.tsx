@@ -1,4 +1,5 @@
 import { OrderConfirmationCard } from "./OrderConfirmationCard";
+import { GlassSurface } from "@/components/storefront/GlassSurface";
 import { AppState } from "react-native";
 import { Switch } from "react-native";
 import { FulfilmentSlots } from "@/features/experience/FulfilmentSlots";
@@ -1327,7 +1328,8 @@ function CheckoutSection({
 }) {
   const { colors } = useTheme();
   return (
-    <View
+    <GlassSurface
+      opaque
       style={[
         checkoutStyles.section,
         { backgroundColor: colors.surface, borderColor: colors.border },
@@ -1364,7 +1366,7 @@ function CheckoutSection({
         </View>
       </View>
       {children}
-    </View>
+    </GlassSurface>
   );
 }
 

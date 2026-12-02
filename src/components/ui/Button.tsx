@@ -90,7 +90,7 @@ export function Button({
     variant === "primary"
       ? { bg: colors.action, border: colors.action, text: colors.onAction }
       : variant === "secondary"
-        ? { bg: colors.surfaceRaised, text: colors.ink }
+        ? { bg: colors.glass, text: colors.ink }
         : variant === "success"
           ? { bg: colors.successLight, text: colors.success }
           : variant === "outline" || variant === "ghost"
@@ -151,9 +151,10 @@ export function Button({
         style,
       ]}
     >
-      {variant !== "ghost" && variant !== "outline" ? (
+      {variant !== "ghost" ? (
         <GlossSheen
           highlight={false}
+          surface={variant === "secondary" || variant === "outline"}
           strength={variant === "secondary" ? 0.75 : 1}
         />
       ) : null}

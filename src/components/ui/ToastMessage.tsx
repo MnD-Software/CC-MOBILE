@@ -35,7 +35,6 @@ export function ToastMessage({ message }: { message: string }) {
         alignSelf: "center",
         borderRadius: 24,
         ...tokens.shadow.floating,
-        opacity: progress,
         transform: [
           {
             translateY: progress.interpolate({

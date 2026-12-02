@@ -4,7 +4,10 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const ts = require("typescript");
 const vm = require("node:vm");
-const { storeProductSchema } = require("../src/features/commerce/contracts.ts");
+const {
+  storeProductSchema,
+  isAppProductVisible,
+} = require("../src/features/commerce/contracts.ts");
 
 test("offline catalogue expires in memory as well as on disk, including future timestamps", async () => {
   let now = 1000000;
@@ -46,7 +49,8 @@ test("offline catalogue expires in memory as well as on disk, including future t
           },
         };
       if (name === "zod") return require("zod");
-      if (name === "./contracts") return { storeProductSchema };
+      if (name === "./contracts")
+        return { storeProductSchema, isAppProductVisible };
       if (name === "@/observability/commerce-events")
         return { recordPerformanceMetric() {} };
       throw new Error(name);
@@ -54,7 +58,10 @@ test("offline catalogue expires in memory as well as on disk, including future t
   };
   vm.runInNewContext(source, context);
   const cache = context.exports;
-  cache.rememberLiveCatalogueProducts([product]);
+  cache.rememberLiveCatalogueProducts([
+    product,
+    { ...product, id: 36035, slug: "christmas-themed-log-cake" },
+  ]);
   const query = { page: 1, perPage: 24 };
   assert.equal((await cache.cachedLiveCatalogueProducts(query)).length, 1);
   now += 86400000;

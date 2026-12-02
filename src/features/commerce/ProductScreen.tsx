@@ -5,7 +5,9 @@ import { shouldRememberProduct } from "./recently-viewed";
 import { LoadingImage as Image } from "@/components/ui/LoadingImage";
 import { useQuery } from "@tanstack/react-query";
 import { router, useLocalSearchParams } from "expo-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { BottomSheet } from "@/components/ui/BottomSheet";
+import { Button } from "@/components/ui/Button";
 import {
   FlatList,
   Modal,
@@ -57,7 +59,6 @@ import { trackCommerceEvent } from "@/observability/commerce-events";
 import { contentApi, mediaSource } from "@/features/editorial/content";
 import { VideoClip } from "@/features/editorial/VideoClip";
 import { confirmedServings } from "@/features/celebrations/planning";
-import { Reveal } from "@/components/ui/Delight";
 import { ProductFacts } from "@/features/experience/ProductFacts";
 
 function ProductSkeleton() {
@@ -115,7 +116,12 @@ export function ProductScreen() {
   const active = useScreenActive();
   const styles = useThemedStyles(baseStyles);
   const { colors } = useTheme();
-  const { id, slug } = useLocalSearchParams<{ id: string; slug?: string }>();
+  const { id, slug, options, optionsRequest } = useLocalSearchParams<{
+    id: string;
+    slug?: string;
+    options?: string;
+    optionsRequest?: string;
+  }>();
   const { customer } = useAuth();
   const lookup = slug || id;
   const { width } = useWindowDimensions();
@@ -127,6 +133,7 @@ export function ProductScreen() {
   const [photoOpen, setPhotoOpen] = useState(false);
   const [videoOpen, setVideoOpen] = useState(false);
   const [variationOpen, setVariationOpen] = useState(false);
+  const openedOptionsRequest = useRef<string | null>(null);
   const [pairingsReady, setPairingsReady] = useState(false);
   const [selectedPairingIds, setSelectedPairingIds] = useState<number[]>([]);
   const [selectedVariationId, setSelectedVariationId] = useState<number | null>(
@@ -190,6 +197,19 @@ export function ProductScreen() {
     setSelectedVariationId(null);
     setSelectedPairingIds([]);
   }, [cake?.slug]);
+
+  useEffect(() => {
+    const request = `${lookup}:${optionsRequest ?? "initial"}`;
+    if (
+      !active ||
+      !cake ||
+      options !== "1" ||
+      openedOptionsRequest.current === request
+    )
+      return;
+    openedOptionsRequest.current = request;
+    setVariationOpen(true);
+  }, [active, cake?.id, lookup, options, optionsRequest]);
 
   useEffect(() => {
     if (cake && shouldRememberProduct(active, lookup, cake)) {
@@ -390,6 +410,7 @@ export function ProductScreen() {
       return;
     }
     void performHaptic("addToCart");
+    setVariationOpen(false);
     toast(
       selectedPairings.length
         ? "Cake and selected extras added to your bag."
@@ -828,82 +849,120 @@ export function ProductScreen() {
                     </Text>
                   </Pressable>
                 ) : null}
-                {variationOpen ? (
-                  <Reveal style={styles.variationMenu}>
-                    {variations.map((variation) => {
-                      const label = variationLabel(cake, variation);
-                      const selected = variation.id === selectedVariationId;
-                      const liveVariation = variationById.get(variation.id);
-                      const optionPrice = liveVariation
-                        ? liveVariationPrice(liveVariation)
-                        : null;
-                      const unavailable =
-                        liveVariations.isSuccess &&
-                        (!liveVariation ||
-                          !liveVariation.is_in_stock ||
-                          !liveVariation.is_purchasable ||
-                          optionPrice === null);
-                      const priceCopy = liveVariations.isFetching
-                        ? "Checking price"
-                        : optionPrice !== null
-                          ? money(optionPrice)
-                          : "Unavailable";
-                      return (
-                        <Pressable
-                          key={variation.id}
-                          accessibilityRole="radio"
-                          accessibilityState={{
-                            selected,
-                            disabled: unavailable,
-                          }}
-                          aria-selected={selected}
-                          aria-disabled={unavailable}
-                          accessibilityLabel={`${label}. ${priceCopy}`}
-                          disabled={unavailable}
-                          onPress={() => {
-                            setSelectedVariationId(variation.id);
-                            setVariationOpen(false);
-                          }}
-                          style={({ pressed }) => [
-                            styles.variationOption,
-                            selected && styles.variationOptionSelected,
-                            unavailable && styles.variationOptionUnavailable,
-                            pressed && styles.pressed,
-                          ]}
-                        >
-                          <View
-                            style={[
-                              styles.radio,
-                              selected && styles.radioSelected,
-                            ]}
-                          >
-                            {selected ? <View style={styles.radioDot} /> : null}
-                          </View>
-                          <View style={styles.variationOptionCopy}>
-                            <Text
-                              numberOfLines={2}
-                              style={styles.variationOptionText}
-                            >
-                              {label}
-                            </Text>
-                            <Text
-                              numberOfLines={1}
-                              style={[
-                                styles.variationOptionPrice,
-                                unavailable &&
-                                  styles.variationOptionPriceUnavailable,
-                              ]}
-                            >
-                              {priceCopy}
-                            </Text>
-                          </View>
-                        </Pressable>
-                      );
-                    })}
-                  </Reveal>
-                ) : null}
               </View>
             ) : null}
+
+            <BottomSheet
+              visible={variationOpen}
+              title={`Choose options · ${plainText(cake.name)}`}
+              onClose={() => setVariationOpen(false)}
+              footer={
+                <View style={{ gap: 8 }}>
+                  <Text style={{ color: colors.ink, fontWeight: "700" }}>
+                    {selectedVariationLabel ||
+                      (variationRequired
+                        ? "Select your cake options"
+                        : plainText(cake.name))}
+                    {price !== null ? ` · ${money(price)}` : ""}
+                  </Text>
+                  <Button
+                    label={
+                      canAddToBag
+                        ? `Add to bag · ${money(price!)}`
+                        : "Select an available option"
+                    }
+                    disabled={
+                      !canAddToBag ||
+                      (variationRequired && liveVariations.isFetching)
+                    }
+                    onPress={() => addCake()}
+                  />
+                </View>
+              }
+            >
+              <View style={{ gap: 10 }}>
+                <Text
+                  style={{ color: colors.muted, fontSize: 13, lineHeight: 20 }}
+                >
+                  {variationRequired
+                    ? "Pick a size and finish below. Your exact price appears before you add it to your bag."
+                    : "Review your selection, then add it to your bag."}
+                </Text>
+                {variationRequired && liveVariations.isError ? (
+                  <Feedback
+                    error={liveVariations.error}
+                    onRetry={() => void liveVariations.refetch()}
+                  />
+                ) : null}
+                {(variationRequired ? variations : []).map((variation) => {
+                  const label = variationLabel(cake, variation);
+                  const selected = variation.id === selectedVariationId;
+                  const liveVariation = variationById.get(variation.id);
+                  const optionPrice = liveVariation
+                    ? liveVariationPrice(liveVariation)
+                    : null;
+                  const unavailable =
+                    !liveVariation ||
+                    !liveVariation.is_in_stock ||
+                    !liveVariation.is_purchasable ||
+                    optionPrice === null ||
+                    liveVariations.isFetching;
+                  const priceCopy = liveVariations.isFetching
+                    ? "Checking price"
+                    : optionPrice !== null
+                      ? money(optionPrice)
+                      : "Unavailable";
+                  return (
+                    <Pressable
+                      key={variation.id}
+                      accessibilityRole="radio"
+                      accessibilityState={{
+                        checked: selected,
+                        disabled: unavailable,
+                      }}
+                      aria-checked={selected}
+                      aria-selected={selected}
+                      aria-disabled={unavailable}
+                      accessibilityLabel={`${label}. ${priceCopy}`}
+                      disabled={unavailable}
+                      onPress={() => {
+                        setSelectedVariationId(variation.id);
+                      }}
+                      style={({ pressed }) => [
+                        styles.variationOption,
+                        selected && styles.variationOptionSelected,
+                        unavailable && styles.variationOptionUnavailable,
+                        pressed && styles.pressed,
+                      ]}
+                    >
+                      <View
+                        style={[styles.radio, selected && styles.radioSelected]}
+                      >
+                        {selected ? <View style={styles.radioDot} /> : null}
+                      </View>
+                      <View style={styles.variationOptionCopy}>
+                        <Text
+                          numberOfLines={2}
+                          style={styles.variationOptionText}
+                        >
+                          {label}
+                        </Text>
+                        <Text
+                          numberOfLines={1}
+                          style={[
+                            styles.variationOptionPrice,
+                            unavailable &&
+                              styles.variationOptionPriceUnavailable,
+                          ]}
+                        >
+                          {priceCopy}
+                        </Text>
+                      </View>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </BottomSheet>
 
             {optionGroups
               .filter((attribute) => !attribute.has_variations)

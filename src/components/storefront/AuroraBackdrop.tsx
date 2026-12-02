@@ -4,13 +4,74 @@ import type { StyleProp, ViewStyle } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 
 import { tokens } from "@/theme/tokens";
+import { useTheme } from "@/theme/ThemeProvider";
+import { useReducedTransparency } from "./GlassSurface";
 
 type AuroraBackdropProps = PropsWithChildren<{
   variant?: "app" | "auth";
   style?: StyleProp<ViewStyle>;
 }>;
 
-/** Plain white canvas that keeps products and the Cake City logo in focus. */
+/** Fixed reflected light on a white canvas; never covers controls or photographs. */
+export function WhiteGlossBackdrop({
+  backgroundColor,
+}: {
+  backgroundColor?: string;
+}) {
+  const { colors, isDark, highContrast } = useTheme();
+  const reducedTransparency = useReducedTransparency();
+  const canvas = backgroundColor ?? colors.background;
+  if (
+    isDark ||
+    highContrast ||
+    reducedTransparency ||
+    canvas.toUpperCase() !== "#FFFFFF"
+  )
+    return null;
+  return (
+    <View
+      pointerEvents="none"
+      accessible={false}
+      importantForAccessibility="no-hide-descendants"
+      style={styles.reflections}
+    >
+      <LinearGradient
+        colors={[
+          "rgba(255,255,255,0)",
+          "rgba(178,190,202,0.12)",
+          "rgba(255,255,255,0)",
+        ]}
+        locations={[0.12, 0.48, 0.86]}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 0.7 }}
+        style={styles.upperLens}
+      />
+      <LinearGradient
+        colors={[
+          "rgba(255,255,255,0)",
+          "rgba(255,255,255,0.96)",
+          "rgba(255,255,255,0)",
+        ]}
+        locations={[0.25, 0.49, 0.7]}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 1 }}
+        style={styles.upperLens}
+      />
+      <LinearGradient
+        colors={[
+          "rgba(255,255,255,0)",
+          "rgba(178,190,202,0.08)",
+          "rgba(255,255,255,0)",
+        ]}
+        locations={[0, 0.55, 1]}
+        start={{ x: 0, y: 1 }}
+        end={{ x: 1, y: 0 }}
+        style={styles.lowerLens}
+      />
+    </View>
+  );
+}
+
 export function AuroraBackdrop({
   variant = "app",
   children,
@@ -20,14 +81,7 @@ export function AuroraBackdrop({
     <View
       style={[styles.canvas, variant === "auth" && styles.authCanvas, style]}
     >
-      <LinearGradient
-        pointerEvents="none"
-        colors={tokens.gradient.aurora}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={StyleSheet.absoluteFill}
-      />
-      <View pointerEvents="none" style={styles.warmWash} />
+      <WhiteGlossBackdrop />
       {children}
     </View>
   );
@@ -42,12 +96,16 @@ const styles = StyleSheet.create({
   authCanvas: {
     backgroundColor: "#FFFFFF",
   },
-  warmWash: {
+  reflections: {
+    ...StyleSheet.absoluteFill,
+    overflow: "hidden",
+  },
+  upperLens: { position: "absolute", top: 0, left: 0, right: 0, height: "54%" },
+  lowerLens: {
     position: "absolute",
+    bottom: 0,
     left: 0,
     right: 0,
-    top: 0,
-    height: "46%",
-    backgroundColor: "rgba(255, 255, 255, 0.55)",
+    height: "44%",
   },
 });

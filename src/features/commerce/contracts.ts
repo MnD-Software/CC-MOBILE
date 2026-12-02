@@ -166,7 +166,10 @@ export type CakeSelection = {
   studio_quote_id?: string;
 };
 export const selectionSchema = z.object({
-  design_colour: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
+  design_colour: z
+    .string()
+    .regex(/^#[0-9a-fA-F]{6}$/)
+    .optional(),
   design_placement: designPlacementSchema.optional(),
   size: z
     .string()
@@ -585,4 +588,9 @@ export function studioEstimate(
     }
   }
   return { total: Math.round(total * 100) / 100, breakdown };
+}
+
+/** Retired seasonal product; order history keeps its original snapshot. */
+export function isAppProductVisible(product: { id: number; slug: string }) {
+  return product.id !== 36035 && product.slug !== "christmas-themed-log-cake";
 }

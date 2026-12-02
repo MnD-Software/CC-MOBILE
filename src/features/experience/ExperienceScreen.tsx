@@ -17,6 +17,7 @@ import {
   ProductTile,
 } from "@/components/ui/Commerce";
 import {
+  isAppProductVisible,
   storeProductSchema,
   bagLineSchema,
   type BagLine,
@@ -27,10 +28,13 @@ import { MomentHero } from "@/components/storefront/MomentHero";
 import { JourneyConsentControl } from "./JourneyMeasurement";
 import { trackCommerceEvent } from "@/observability/commerce-events";
 
-export async function repeatOrder(reference: string): Promise<BagLine[]> {
+export async function repeatOrder(
+  reference: string,
+  productId?: number,
+): Promise<BagLine[]> {
   trackCommerceEvent("reorder_started");
   const result = await api.post<{ lines: unknown[] }>(
-    `/v1/experience/orders/${encodeURIComponent(reference)}/reorder`,
+    `/v1/experience/orders/${encodeURIComponent(reference)}/reorder${productId === undefined ? "" : `?product_id=${productId}`}`,
     {},
     { auth: true },
   );
@@ -97,7 +101,16 @@ export function ExperienceScreen() {
     [busy, setBusy] = useState(false);
   const query = useQuery({
     queryKey: ["experience", customer?.id],
-    queryFn: () => api.get<Home>("/v1/experience/home", { auth: true }),
+    queryFn: async () => {
+      const home = await api.get<Home>("/v1/experience/home", { auth: true });
+      return {
+        ...home,
+        products: home.products.filter((value) => {
+          const parsed = storeProductSchema.safeParse(value);
+          return parsed.success && isAppProductVisible(parsed.data);
+        }),
+      };
+    },
     enabled: !!customer,
   });
   const care = useQuery({

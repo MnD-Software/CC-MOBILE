@@ -5,6 +5,7 @@ import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
 import { BackHandler, Platform, View } from "react-native";
 import { FloatingTabBar } from "@/components/storefront/FloatingTabBar";
+import { GlassBackdrop } from "@/components/storefront/GlassBackdrop";
 import { BrandEntrance } from "@/components/ui/BrandEntrance";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { AuthProvider } from "@/auth/AuthProvider";
@@ -31,6 +32,10 @@ import { ConfettiLayerProvider } from "@/components/ui/ConfettiLayer";
 import { MilestoneCelebrationObserver } from "@/features/account/MilestoneCelebration";
 import { CustomerPageTheme } from "@/features/account/ClubAppearance";
 import { JourneyMeasurement } from "@/features/experience/JourneyMeasurement";
+
+if (__DEV__) {
+  require("@/native/expo-go-reload").installExpoGoReloadGuard();
+}
 
 const appShellModuleLoadedAt = Date.now();
 
@@ -99,25 +104,26 @@ function AppShell() {
                   <ConfettiLayerProvider>
                     <CustomerPageTheme>
                       <StaffRouteBoundary>
-                        <Stack
-                          screenOptions={{
-                            headerShown: false,
-                            contentStyle: {
-                              backgroundColor: colors.background,
-                            },
-                          }}
-                        >
-                          <Stack.Screen name="(tabs)" />
-                          <Stack.Screen
-                            name="branches"
-                            options={{ presentation: "card" }}
-                          />
-                          <Stack.Screen
-                            name="cart"
-                            options={{ presentation: "card" }}
-                          />
-                        </Stack>
-                        <FloatingTabBar />
+                        <GlassBackdrop overlay={<FloatingTabBar />}>
+                          <Stack
+                            screenOptions={{
+                              headerShown: false,
+                              contentStyle: {
+                                backgroundColor: colors.background,
+                              },
+                            }}
+                          >
+                            <Stack.Screen name="(tabs)" />
+                            <Stack.Screen
+                              name="branches"
+                              options={{ presentation: "card" }}
+                            />
+                            <Stack.Screen
+                              name="cart"
+                              options={{ presentation: "card" }}
+                            />
+                          </Stack>
+                        </GlassBackdrop>
                         <BrandEntrance />
                         <CustomerUpdates />
                       </StaffRouteBoundary>
