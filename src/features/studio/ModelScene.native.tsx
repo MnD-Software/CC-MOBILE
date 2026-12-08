@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { WebView } from "react-native-webview";
-import { cakeSceneUpdate, type CakeSceneConfig } from "./cake-scene";
+import { cakeSceneUpdate, sceneJson, type CakeSceneConfig } from "./cake-scene";
+import { cakePreviewImage } from "./cake-preview";
 
 /**
  * The scene HTML is loaded once per mount; later design changes are injected
@@ -10,11 +11,13 @@ export function ModelScene({
   html,
   config,
   onUnavailable,
+  onPreviewImage,
 }: {
   html: string;
   config: CakeSceneConfig;
   /** WebGL could not start or the GPU dropped the context. */
   onUnavailable?: () => void;
+  onPreviewImage?: (uri: string) => void;
 }) {
   const view = useRef<WebView<object>>(null);
   const loaded = useRef(false);
@@ -23,6 +26,16 @@ export function ModelScene({
   useEffect(() => {
     if (loaded.current) view.current?.injectJavaScript(cakeSceneUpdate(config));
   }, [config]);
+  useEffect(() => {
+    if (!onPreviewImage) return;
+    const timer = setTimeout(() => {
+      if (loaded.current)
+        view.current?.injectJavaScript(
+          `window.cakeSnapshot&&window.cakeSnapshot(${JSON.stringify(sceneJson(config))});true;`,
+        );
+    }, 800);
+    return () => clearTimeout(timer);
+  }, [config, onPreviewImage]);
   return (
     <WebView
       ref={view}
@@ -32,10 +45,22 @@ export function ModelScene({
       onLoadEnd={() => {
         loaded.current = true;
         view.current?.injectJavaScript(cakeSceneUpdate(latest.current));
+        if (onPreviewImage)
+          view.current?.injectJavaScript(
+            `window.cakeSnapshot&&window.cakeSnapshot(${JSON.stringify(sceneJson(latest.current))});true;`,
+          );
       }}
       onMessage={(event) => {
         if (event.nativeEvent.data === "cake-webgl-unavailable")
           onUnavailable?.();
+        else
+          try {
+            const image = cakePreviewImage(
+              JSON.parse(event.nativeEvent.data),
+              latest.current,
+            );
+            if (image) onPreviewImage?.(image);
+          } catch {}
       }}
       // An out-of-memory renderer kill on budget Android falls back the same way.
       onRenderProcessGone={() => onUnavailable?.()}

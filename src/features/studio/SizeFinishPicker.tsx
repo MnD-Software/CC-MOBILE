@@ -27,13 +27,29 @@ export function SizeFinishPicker<T extends Choice>({
   variants,
   selected,
   onSelect,
+  hideIncludedCream = false,
 }: {
   variants: T[];
   selected: T;
   onSelect: (v: T) => void;
+  hideIncludedCream?: boolean;
 }) {
   const { colors } = useTheme();
-  const groups = [...new Set(variants.flatMap((v) => attributes(v).map(name)))];
+  const groups = [
+    ...new Set(variants.flatMap((v) => attributes(v).map(name))),
+  ].filter((group) => {
+    if (!hideIncludedCream || !/cream/i.test(group)) return true;
+    const values = [
+      ...new Set(
+        variants.flatMap((v) =>
+          attributes(v)
+            .filter((a) => name(a) === group)
+            .map((a) => a.value),
+        ),
+      ),
+    ];
+    return values.length !== 1 || !/^with[-_ ]cream$/i.test(values[0]);
+  });
   if (!groups.length)
     return (
       <Text style={{ color: colors.muted }}>

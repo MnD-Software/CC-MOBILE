@@ -39,6 +39,7 @@ import {
 import { useTheme } from "@/theme/ThemeProvider";
 import { useMotionAccessibilityPreference } from "@/design/useReducedMotion";
 import { CakeStage } from "./CakeStage";
+import { IcingGlyph } from "./IcingGlyph";
 import { cakeWeightKg } from "./cake-scene";
 import { CustomCakeBrief } from "./CustomCakeBrief";
 import { SizeFinishPicker } from "./SizeFinishPicker";
@@ -56,7 +57,6 @@ import {
   decorKind,
   decorScene,
   maxTiers,
-  numberCandleDigit,
   paletteColours,
   servings,
   sizeLabel,
@@ -72,6 +72,8 @@ import {
 } from "./diy-spec";
 import { appMedia } from "@/features/commerce/app-media";
 import { useScreenActive } from "@/design/useScreenActive";
+import { useStudioKeyboard } from "./useStudioKeyboard";
+import { icedVariants, numberCandleChoices } from "./studio-choices";
 
 type Item = {
   id: number;
@@ -103,7 +105,7 @@ type Quote = {
   }[];
 };
 /** Extras come after the colours, then the message and price. */
-const STEPS = ["Flavour", "Build", "Colours", "Extras", "Message"];
+const STEPS = ["Flavour", "Colours", "Build", "Extras", "Message"];
 const LAST_STEP = STEPS.length - 1;
 const DEFAULT_TIERS = ["#FFF8EE", "#FFF8EE", "#FFF8EE"];
 const cash = (n: number) => `KES ${(n / 100).toLocaleString("en-KE")}`;
@@ -358,7 +360,7 @@ function ChoiceCard({
       onPress={onPress}
       style={{
         flex: 1,
-        minWidth: 96,
+        minWidth: 0,
         minHeight: 64,
         padding: 12,
         gap: 6,
@@ -530,6 +532,7 @@ export function InventoryStudio() {
 export function InventoryEditor() {
   const viewport = useWindowDimensions();
   const compact = viewport.height < 720 || viewport.width <= 380;
+  const keyboard = useStudioKeyboard();
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
   const { customer } = useAuth();
@@ -541,6 +544,7 @@ export function InventoryEditor() {
   const deleteDesign = usePreferences((s) => s.deleteDesign);
   const [draftId, setDraftId] = useState(() => randomUUID());
   const [saved, setSaved] = useState(false);
+  const [previewImage, setPreviewImage] = useState<string | null>(null);
   const requestVersion = useRef(0);
   const [completedSteps, setCompletedSteps] = useState<number[]>([]);
   const [mode, setMode] = useState<"diy" | "inspo">("diy");
@@ -564,7 +568,15 @@ export function InventoryEditor() {
     [linked, setLinked] = useState(true),
     [activeTier, setActiveTier] = useState(0),
     [topperText, setTopperText] = useState(""),
-    [number, setNumber] = useState("");
+    [number, setNumber] = useState(""),
+    [showNumberCandles, setShowNumberCandles] = useState(false);
+  const writingMessage = mode === "diy" && step === LAST_STEP && !!cake;
+  const onCakeTyping =
+    keyboard.editing &&
+    mode === "diy" &&
+    (writingMessage ||
+      keyboard.field === "Number candles" ||
+      keyboard.field === "Topper wording");
   useEffect(() => {
     const timer = setTimeout(() => setSubmitted(search.trim()), 300);
     return () => clearTimeout(timer);
@@ -578,17 +590,26 @@ export function InventoryEditor() {
         { signal },
       ),
     staleTime: 60000,
+    select: (items) =>
+      items.flatMap((item) => {
+        const variants = icedVariants(item.variants ?? []);
+        return (item.variants?.length && !variants.length) ||
+          !icedVariants([item]).length
+          ? []
+          : [{ ...item, variants }];
+      }),
   });
   const decor = useQuery({
     queryKey: ["diy-decor"],
     queryFn: () => api.get<Item[]>("/v1/diy/inventory?group=decor"),
     // Loaded while colours are chosen, so extras open instantly.
-    enabled: step >= 2,
+    enabled: step >= 1,
     staleTime: 60000,
   });
   useEffect(() => {
     requestVersion.current += 1;
     setQuote(null);
+    setPreviewImage(null);
     setSaved(false);
     setCompletedSteps((steps) => steps.filter((s) => s !== LAST_STEP));
   }, [
@@ -617,11 +638,7 @@ export function InventoryEditor() {
   const colours = tierColours.slice(0, tiers);
   // A smaller size can hide the tier being edited; fall back to the top one.
   const editing = Math.min(activeTier, tiers - 1);
-  const digitItems = new Map<string, Item>();
-  for (const item of decor.data ?? []) {
-    const digit = numberCandleDigit(item);
-    if (digit && !digitItems.has(digit)) digitItems.set(digit, item);
-  }
+  const digitItems = numberCandleChoices(decor.data ?? []);
   const missingDigit = [...number].find((d) => !digitItems.has(d));
   const numberLines = missingDigit
     ? []
@@ -687,6 +704,7 @@ export function InventoryEditor() {
     setActiveTier(0);
     setTopperText("");
     setNumber("");
+    setShowNumberCandles(false);
     setQuote(null);
     setError("");
     setSearch("");
@@ -738,7 +756,7 @@ export function InventoryEditor() {
           "This saved cake is no longer available. Choose another flavour.",
         );
       const chosenVariant = draft.selections.variant?.[0]
-        ? chosen.variants.find(
+        ? icedVariants(chosen.variants).find(
             (v) => String(v.id) === draft.selections.variant[0],
           )
         : null;
@@ -787,6 +805,7 @@ export function InventoryEditor() {
       );
       setTopperText(draft.selections.topper?.[0] || "");
       setNumber(draft.selections.number?.[0] || "");
+      setShowNumberCandles(!!draft.selections.number?.[0]);
       setMessage(draft.message);
       setStep(LAST_STEP);
     } catch (e) {
@@ -872,57 +891,78 @@ export function InventoryEditor() {
     <Screen
       title="DIY cake studio"
       header={
-        <View
-          style={{
-            flexDirection: "row",
-            alignItems: "center",
-            paddingHorizontal: 16,
-            paddingVertical: 6,
-            gap: 8,
-          }}
-        >
+        keyboard.editing ? (
           <View
+            testID="diy-typing-header"
             style={{
-              flex: 1,
-              minWidth: 0,
+              minHeight: 44,
+              paddingHorizontal: 16,
               flexDirection: "row",
               alignItems: "center",
-              gap: 6,
+              gap: 10,
             }}
           >
-            <IconButton
-              name="arrow-back"
-              label="Go back"
-              onPress={() =>
-                router.canGoBack() ? router.back() : router.replace("/home")
-              }
-            />
-            <BrandLogo width={48} />
+            <BrandLogo width={40} />
+            <Text
+              numberOfLines={1}
+              style={{ color: colors.ink, fontWeight: "800", flex: 1 }}
+            >
+              {keyboard.field}
+            </Text>
           </View>
-          <NeonDiyShortcut />
+        ) : (
           <View
             style={{
-              flex: 1,
-              minWidth: 0,
               flexDirection: "row",
               alignItems: "center",
-              justifyContent: "flex-end",
-              gap: 6,
+              paddingHorizontal: 16,
+              paddingVertical: 6,
+              gap: 8,
             }}
           >
-            {cake ? (
-              <Button
-                label="New"
-                accessibilityLabel="Start a new sketch"
-                size="sm"
-                variant="outline"
-                disabled={busy}
-                onPress={newSketch}
+            <View
+              style={{
+                flex: 1,
+                minWidth: 0,
+                flexDirection: "row",
+                alignItems: "center",
+                gap: 6,
+              }}
+            >
+              <IconButton
+                name="arrow-back"
+                label="Go back"
+                onPress={() =>
+                  router.canGoBack() ? router.back() : router.replace("/home")
+                }
               />
-            ) : null}
-            <CustomerBagButton />
+              <BrandLogo width={48} />
+            </View>
+            <NeonDiyShortcut />
+            <View
+              style={{
+                flex: 1,
+                minWidth: 0,
+                flexDirection: "row",
+                alignItems: "center",
+                justifyContent: "flex-end",
+                gap: 6,
+              }}
+            >
+              {cake ? (
+                <Button
+                  label="New"
+                  accessibilityLabel="Start a new sketch"
+                  size="sm"
+                  variant="outline"
+                  disabled={busy}
+                  onPress={newSketch}
+                />
+              ) : null}
+              <CustomerBagButton />
+            </View>
           </View>
-        </View>
+        )
       }
       back
       right={
@@ -944,7 +984,9 @@ export function InventoryEditor() {
         testID="diy-fixed-tabs"
         style={{
           paddingHorizontal: 16,
-          paddingBottom: compact ? 8 : 12,
+          flex: onCakeTyping ? 1 : undefined,
+          minHeight: 0,
+          paddingBottom: keyboard.editing ? 4 : compact ? 8 : 12,
           backgroundColor: colors.background,
           borderBottomWidth: 1,
           borderBottomColor: colors.border,
@@ -952,6 +994,7 @@ export function InventoryEditor() {
       >
         <View
           style={{
+            display: keyboard.editing ? "none" : "flex",
             flexDirection: "row",
             gap: 6,
             padding: 5,
@@ -1059,12 +1102,20 @@ export function InventoryEditor() {
                 color={colors.brandStrong}
               />
               <TextInput
+                disableFullscreenUI
                 accessibilityLabel="Search flavours, cake styles or themes"
                 placeholder="Chocolate, vanilla, caramel?"
                 placeholderTextColor={colors.muted}
                 value={search}
+                onFocus={(event) =>
+                  keyboard.onFocus(event, "Find your flavour", false)
+                }
+                onBlur={keyboard.onBlur}
                 onChangeText={setSearch}
-                onSubmitEditing={() => setSubmitted(search.trim())}
+                onSubmitEditing={() => {
+                  setSubmitted(search.trim());
+                  keyboard.dismiss();
+                }}
                 returnKeyType="search"
                 autoCorrect={false}
                 style={{
@@ -1102,38 +1153,82 @@ export function InventoryEditor() {
           </View>
         ) : null}
         {mode === "diy" ? (
-          <CakeStage
-            key={cake?.id || "new"}
-            image={variant?.image || cake?.image || null}
-            name={cake?.name || ""}
-            colour={colours[0]}
-            message={message}
-            candles={!!scene.candleStyle}
-            sprinkles={scene.sprinkles}
-            sizeKg={kg}
-            caption={caption}
-            design={{
-              shape,
-              icing,
-              border,
-              tierColours: colours,
-              accent,
-              candleStyle: scene.candleStyle,
-              digits: spec.number,
-              topper: scene.topper ? spec.topper_text : null,
-              flower: scene.flower,
-              balloons: scene.balloons,
-            }}
-            price={
-              sku ? cash(quote?.subtotal_minor ?? estimate) : "Choose a cake"
+          <View
+            testID="diy-preview-space"
+            pointerEvents={keyboard.editing && !onCakeTyping ? "none" : "auto"}
+            accessibilityElementsHidden={keyboard.editing && !onCakeTyping}
+            importantForAccessibility={
+              keyboard.editing && !onCakeTyping ? "no-hide-descendants" : "auto"
             }
-          />
+            style={
+              onCakeTyping
+                ? { flex: 1, minHeight: 0 }
+                : keyboard.editing
+                  ? { height: 0, overflow: "hidden", opacity: 0 }
+                  : undefined
+            }
+          >
+            <CakeStage
+              key={cake?.id || "new"}
+              image={variant?.image || cake?.image || null}
+              name={cake?.name || ""}
+              colour={colours[0]}
+              paused={keyboard.editing && !onCakeTyping}
+              writing={onCakeTyping}
+              focusTarget={
+                onCakeTyping
+                  ? writingMessage
+                    ? "message"
+                    : "decor"
+                  : undefined
+              }
+              onFinishWriting={keyboard.dismiss}
+              onPreviewImage={setPreviewImage}
+              messageEditor={
+                writingMessage
+                  ? {
+                      value: message,
+                      onChangeText: setMessage,
+                      onFocus: (event) =>
+                        keyboard.onFocus(event, "Your cake message", false),
+                      onBlur: keyboard.onBlur,
+                      onSubmitEditing: keyboard.dismiss,
+                    }
+                  : undefined
+              }
+              message={message}
+              candles={!!scene.candleStyle}
+              sprinkles={scene.sprinkles}
+              sizeKg={kg}
+              caption={caption}
+              design={{
+                shape,
+                icing,
+                border,
+                tierColours: colours,
+                accent,
+                candleStyle: scene.candleStyle,
+                digits: spec.number,
+                topper: scene.topper ? spec.topper_text : null,
+                flower: scene.flower,
+                balloons: scene.balloons,
+              }}
+              price={
+                sku ? cash(quote?.subtotal_minor ?? estimate) : "Choose a cake"
+              }
+            />
+          </View>
         ) : null}
 
         {mode === "diy" ? (
           <View
             testID="diy-fixed-steps"
-            style={{ flexDirection: "row", gap: 5, paddingTop: 10 }}
+            style={{
+              display: keyboard.editing ? "none" : "flex",
+              flexDirection: "row",
+              gap: 5,
+              paddingTop: 10,
+            }}
           >
             {STEPS.map((label, i) => (
               <Pressable
@@ -1141,7 +1236,10 @@ export function InventoryEditor() {
                 accessibilityRole="tab"
                 accessibilityLabel={`Step ${i + 1}: ${label}`}
                 accessibilityState={{ selected: step === i }}
-                onPress={() => setStep(i)}
+                onPress={() => {
+                  keyboard.dismiss();
+                  setStep(i);
+                }}
                 style={{
                   flex: 1,
                   minHeight: 44,
@@ -1189,31 +1287,46 @@ export function InventoryEditor() {
         ) : null}
       </View>
       <ScrollView
+        ref={keyboard.scrollRef}
         key={`${mode}-${step}`}
-        style={{ flex: 1 }}
+        style={{
+          flex: 1,
+          minHeight: 0,
+          display: onCakeTyping && writingMessage ? "none" : "flex",
+        }}
+        onLayout={keyboard.reveal}
+        onContentSizeChange={keyboard.reveal}
         contentContainerStyle={{
-          padding: 16,
+          padding: keyboard.editing ? 8 : 16,
           paddingBottom: 20,
-          gap: 18,
+          gap: keyboard.editing ? 10 : 18,
         }}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
         showsVerticalScrollIndicator={false}
       >
         {mode === "inspo" ? (
-          <CustomCakeBrief />
+          <CustomCakeBrief
+            onFieldFocus={keyboard.onFocus}
+            onFieldBlur={keyboard.onBlur}
+          />
         ) : (
           <>
             {step === 0 ? (
               <>
                 <Text
-                  style={{ color: colors.ink, fontWeight: "800", fontSize: 22 }}
+                  style={{
+                    display: keyboard.editing ? "none" : "flex",
+                    color: colors.ink,
+                    fontWeight: "800",
+                    fontSize: 22,
+                  }}
                 >
                   {customer?.first_name?.trim()
                     ? `${customer.first_name.trim().split(/\s+/)[0]}, what is your flavour?`
                     : "Choose your favourite flavour"}
                 </Text>
-                {!cakes.isPending && !cakes.isError ? (
+                {!keyboard.editing && !cakes.isPending && !cakes.isError ? (
                   <Text
                     accessibilityLiveRegion="polite"
                     style={{ color: colors.muted, fontSize: 12 }}
@@ -1225,8 +1338,14 @@ export function InventoryEditor() {
                 ) : null}
                 {cakes.isPending ? (
                   <View style={{ flexDirection: "row", gap: 12 }}>
-                    <Skeleton height={210} radius={23} width="48%" />
-                    <Skeleton height={210} radius={23} width="48%" />
+                    <Skeleton
+                      height={keyboard.editing ? 64 : 210}
+                      radius={23}
+                      width={keyboard.editing ? "100%" : "48%"}
+                    />
+                    {!keyboard.editing ? (
+                      <Skeleton height={210} radius={23} width="48%" />
+                    ) : null}
                   </View>
                 ) : cakes.isError ? (
                   <Feedback
@@ -1235,14 +1354,27 @@ export function InventoryEditor() {
                   />
                 ) : (
                   <View
-                    style={{ flexDirection: "row", flexWrap: "wrap", gap: 12 }}
+                    style={{
+                      flexDirection: keyboard.editing ? "column" : "row",
+                      flexWrap: "wrap",
+                      gap: keyboard.editing ? 8 : 12,
+                    }}
                   >
+                    {keyboard.editing && !cakes.data.length ? (
+                      <Text
+                        accessibilityLiveRegion="polite"
+                        style={{ color: colors.muted, padding: 8 }}
+                      >
+                        No cakes match yet. Try another flavour.
+                      </Text>
+                    ) : null}
                     {cakes.data.map((item) => (
                       <Pressable
                         key={item.id}
                         accessibilityRole="radio"
                         accessibilityState={{ checked: cake?.id === item.id }}
                         onPress={() => {
+                          keyboard.dismiss();
                           const start = item.canvas_colour || "#FFF8EE";
                           setCake(item);
                           setCompletedSteps([0]);
@@ -1252,7 +1384,9 @@ export function InventoryEditor() {
                           setStep(1);
                         }}
                         style={{
-                          width: "48%",
+                          width: keyboard.editing ? "100%" : "48%",
+                          flexDirection: keyboard.editing ? "row" : "column",
+                          alignItems: keyboard.editing ? "center" : undefined,
                           borderRadius: 24,
                           padding: 0,
                           gap: 0,
@@ -1270,47 +1404,65 @@ export function InventoryEditor() {
                             uri: item.image ? appMedia(item.image) : "",
                           }}
                           contentFit="cover"
-                          style={{
-                            width: "100%",
-                            aspectRatio: 1,
-                            borderTopLeftRadius: 22,
-                            borderTopRightRadius: 22,
-                          }}
+                          style={
+                            keyboard.editing
+                              ? {
+                                  width: 48,
+                                  height: 48,
+                                  margin: 8,
+                                  borderRadius: 14,
+                                }
+                              : {
+                                  width: "100%",
+                                  aspectRatio: 1,
+                                  borderTopLeftRadius: 22,
+                                  borderTopRightRadius: 22,
+                                }
+                          }
                         />
-                        <Text
-                          numberOfLines={2}
-                          style={{
-                            color: colors.ink,
-                            fontWeight: "800",
-                            fontSize: 15,
-                            paddingHorizontal: 12,
-                            paddingTop: 12,
-                            minHeight: 54,
-                          }}
+                        <View
+                          style={
+                            keyboard.editing
+                              ? { flex: 1, minWidth: 0 }
+                              : undefined
+                          }
                         >
-                          {item.name}
-                        </Text>
-                        <Text
-                          style={{
-                            color: colors.brandStrong,
-                            fontWeight: "700",
-                            paddingHorizontal: 12,
-                            paddingTop: 6,
-                            paddingBottom: 14,
-                          }}
-                        >
-                          From{" "}
-                          {cash(
-                            item.variants?.[0]?.price_minor || item.price_minor,
-                          )}
-                        </Text>
+                          <Text
+                            numberOfLines={2}
+                            style={{
+                              color: colors.ink,
+                              fontWeight: "800",
+                              fontSize: 15,
+                              paddingHorizontal: 12,
+                              paddingTop: keyboard.editing ? 4 : 12,
+                              minHeight: keyboard.editing ? undefined : 54,
+                            }}
+                          >
+                            {item.name}
+                          </Text>
+                          <Text
+                            style={{
+                              color: colors.brandStrong,
+                              fontWeight: "700",
+                              paddingHorizontal: 12,
+                              paddingTop: keyboard.editing ? 2 : 6,
+                              paddingBottom: keyboard.editing ? 4 : 14,
+                            }}
+                          >
+                            From{" "}
+                            {cash(
+                              item.variants?.[0]?.price_minor ||
+                                item.price_minor,
+                            )}
+                          </Text>
+                        </View>
                       </Pressable>
                     ))}
                   </View>
                 )}
               </>
             ) : null}
-            {step === 1 ? (
+            {step === 2 ? (
               <>
                 <Text
                   style={{ color: colors.ink, fontWeight: "800", fontSize: 22 }}
@@ -1323,6 +1475,7 @@ export function InventoryEditor() {
                   <>
                     <SectionTitle>Size</SectionTitle>
                     <SizeFinishPicker
+                      hideIncludedCream
                       variants={cake.variants?.length ? cake.variants : [cake]}
                       selected={variant || cake}
                       onSelect={(value) => {
@@ -1406,15 +1559,7 @@ export function InventoryEditor() {
                           detail={ICING_INFO[value].detail}
                           onPress={() => chooseIcing(value)}
                         >
-                          <Ionicons
-                            name={
-                              value === "soft"
-                                ? "cloud-outline"
-                                : "diamond-outline"
-                            }
-                            size={24}
-                            color={colors.brandStrong}
-                          />
+                          <IcingGlyph kind={value} />
                         </ChoiceCard>
                       ))}
                     </View>
@@ -1488,7 +1633,7 @@ export function InventoryEditor() {
                 )}
               </>
             ) : null}
-            {step === 2 ? (
+            {step === 1 ? (
               <>
                 <Text
                   style={{ color: colors.ink, fontWeight: "800", fontSize: 22 }}
@@ -1716,11 +1861,24 @@ export function InventoryEditor() {
                             : colors.surface,
                         }}
                       >
-                        <View
+                        <Pressable
+                          accessibilityRole="checkbox"
+                          accessibilityLabel="Add number candles (optional)"
+                          accessibilityState={{
+                            checked: showNumberCandles || !!number,
+                          }}
+                          onPress={() => {
+                            if (showNumberCandles || number) {
+                              setNumber("");
+                              setShowNumberCandles(false);
+                              keyboard.dismiss();
+                            } else setShowNumberCandles(true);
+                          }}
                           style={{
                             flexDirection: "row",
                             alignItems: "center",
                             gap: 10,
+                            minHeight: 44,
                           }}
                         >
                           <Ionicons
@@ -1732,10 +1890,10 @@ export function InventoryEditor() {
                             <Text
                               style={{ color: colors.ink, fontWeight: "700" }}
                             >
-                              Number candles
+                              Number candles · optional
                             </Text>
                             <Text style={{ color: colors.muted, fontSize: 12 }}>
-                              Type the age or number ·{" "}
+                              A birthday, anniversary or milestone ·{" "}
                               {cash(
                                 digitItems.values().next().value?.price_minor ??
                                   0,
@@ -1743,16 +1901,39 @@ export function InventoryEditor() {
                               per digit
                             </Text>
                           </View>
-                        </View>
-                        <Input
-                          label="Age or number (up to 3 digits)"
-                          value={number}
-                          onChangeText={(v) =>
-                            setNumber(v.replace(/\D/g, "").slice(0, 3))
-                          }
-                          keyboardType="number-pad"
-                          maxLength={3}
-                        />
+                          <Ionicons
+                            name={
+                              showNumberCandles || number
+                                ? "checkbox"
+                                : "square-outline"
+                            }
+                            size={24}
+                            color={colors.brandStrong}
+                          />
+                        </Pressable>
+                        {showNumberCandles || number ? (
+                          <Input
+                            disableFullscreenUI
+                            label="Your celebration number"
+                            placeholder="e.g. 1, 25 or 100"
+                            hint="Use an age, years together or a milestone. Up to 3 digits."
+                            value={number}
+                            onChangeText={(v) =>
+                              setNumber(v.replace(/\D/g, "").slice(0, 3))
+                            }
+                            keyboardType="number-pad"
+                            onFocus={(event) =>
+                              keyboard.onFocus(event, "Number candles")
+                            }
+                            onBlur={keyboard.onBlur}
+                            maxLength={3}
+                          />
+                        ) : (
+                          <Text style={{ color: colors.muted, fontSize: 12 }}>
+                            No number needed? Leave this off and add your own
+                            message.
+                          </Text>
+                        )}
                         {missingDigit ? (
                           <Notice
                             error
@@ -1762,7 +1943,7 @@ export function InventoryEditor() {
                       </View>
                     ) : null}
                     {decor.data
-                      ?.filter((item) => !numberCandleDigit(item))
+                      ?.filter((item) => decorKind(item.name) !== "number")
                       .map((item) => {
                         const chosen = extras.some((x) => x.id === item.id);
                         return (
@@ -1831,11 +2012,18 @@ export function InventoryEditor() {
                             </Pressable>
                             {chosen && decorKind(item.name) === "topper" ? (
                               <Input
+                                disableFullscreenUI
                                 label="Topper wording (optional)"
                                 value={topperText}
                                 onChangeText={setTopperText}
                                 maxLength={24}
                                 placeholder="e.g. Happy 30th Amani"
+                                onFocus={(event) =>
+                                  keyboard.onFocus(event, "Topper wording")
+                                }
+                                onBlur={keyboard.onBlur}
+                                returnKeyType="done"
+                                onSubmitEditing={keyboard.dismiss}
                               />
                             ) : null}
                           </View>
@@ -1852,12 +2040,11 @@ export function InventoryEditor() {
                 >
                   Give it your signature
                 </Text>
-                <Input
-                  label="Message on the cake"
-                  value={message}
-                  onChangeText={setMessage}
-                  maxLength={32}
-                />
+                <Text style={{ color: colors.muted }}>
+                  Use the pencil above to start typing. Your message appears
+                  directly on the icing. Weddings, graduations, anniversaries,
+                  thank-yous or any celebration — no age or number required.
+                </Text>
                 {cake ? (
                   <View
                     testID="diy-summary"
@@ -1879,12 +2066,24 @@ export function InventoryEditor() {
                     >
                       Your build sheet
                     </Text>
-                    <TierStackPreview
-                      colours={colours}
-                      shape={shape}
-                      accent={accent}
-                      border={border}
-                    />
+                    {previewImage ? (
+                      <LoadingImage
+                        testID="diy-build-sheet-preview"
+                        source={{ uri: previewImage }}
+                        contentFit="contain"
+                        accessibilityLabel="Your actual cake design, including the message and decorations"
+                        style={{
+                          width: "100%",
+                          aspectRatio: 1.7,
+                          borderRadius: 16,
+                        }}
+                      />
+                    ) : (
+                      <Text style={{ color: colors.muted }}>
+                        Your complete design is shown in the live 3D preview
+                        above.
+                      </Text>
+                    )}
                     <Text style={{ color: colors.ink, fontWeight: "700" }}>
                       {cake.name}
                       {kg ? ` · ${kg} kg` : ""}
@@ -2032,7 +2231,27 @@ export function InventoryEditor() {
           </>
         )}
       </ScrollView>
-      {mode === "diy" ? (
+      {keyboard.editing ? (
+        <View
+          testID="diy-typing-actions"
+          style={{
+            paddingHorizontal: 16,
+            paddingVertical: 8,
+            borderTopWidth: 1,
+            borderTopColor: colors.border,
+            backgroundColor: colors.surface,
+          }}
+        >
+          <Button
+            label={mode === "diy" && step === 0 ? "See matching cakes" : "Done"}
+            accessibilityLabel="Finish typing and close the keyboard"
+            onPress={() => {
+              if (mode === "diy" && step === 0) setSubmitted(search.trim());
+              keyboard.dismiss();
+            }}
+          />
+        </View>
+      ) : mode === "diy" ? (
         <View
           testID="diy-fixed-actions"
           style={{
@@ -2058,6 +2277,7 @@ export function InventoryEditor() {
           {cake ? (
             <Button
               label={saved ? "Sketch saved" : "Save sketch"}
+              size={compact ? "sm" : "md"}
               variant={saved ? "success" : "outline"}
               disabled={busy}
               onPress={saveDraft}
@@ -2065,12 +2285,17 @@ export function InventoryEditor() {
             />
           ) : null}
           <Button
+            size={compact ? "sm" : "md"}
             label={
               step < LAST_STEP
                 ? `Next: ${STEPS[step + 1]}`
                 : quote
-                  ? "Add my creation to bag"
-                  : "Confirm my design price"
+                  ? compact
+                    ? "Add to bag"
+                    : "Add my creation to bag"
+                  : compact
+                    ? "Check price"
+                    : "Confirm my design price"
             }
             style={{ flex: 1 }}
             disabled={!cake || busy || (step >= 3 && !!missingDigit)}

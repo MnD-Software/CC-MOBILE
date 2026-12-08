@@ -93,6 +93,7 @@ function studio() {
     Pressable: "Pressable",
     View: "View",
     Text: "Text",
+    TextInput: "TextInput",
     GlassSurface: "GlassSurface",
     StageControl: "StageControl",
     LoadingImage: "LoadingImage",
@@ -184,6 +185,104 @@ test("failed GPU shows a plain product photo, without the slice control", () => 
     findAll(tree, (n) => n.props?.label === "Show inside layers").length,
     0,
   );
+});
+test("typing pauses the live cake without changing its current design", () => {
+  const s = studio();
+  s.props.paused = true;
+  let tree = s.render();
+  const scene = findAll(tree, (n) => n.type === "ModelScene")[0];
+  assert.equal(scene.props.config.reduceMotion, true);
+  assert.equal(scene.props.config.colour, s.props.colour);
+  s.props.paused = false;
+  tree = s.render();
+  assert.equal(
+    findAll(tree, (n) => n.type === "ModelScene")[0].props.config.reduceMotion,
+    false,
+  );
+});
+
+test("the cake itself accepts typing, faces its icing toward the customer and keeps a single live scene", () => {
+  const s = studio();
+  s.props.messageEditor = {
+    value: "",
+    onChangeText: (value) => {
+      s.props.message = value;
+      s.props.messageEditor.value = value;
+    },
+  };
+  s.props.writing = true;
+  s.props.focusTarget = "message";
+  let tree = s.render();
+  const input = findAll(tree, (n) => n.type === "TextInput")[0];
+  assert.equal(input.props.style.color, "transparent");
+  assert.equal(input.props.accessibilityLabel, "Message on your cake");
+  assert.equal(input.props.disableFullscreenUI, true);
+  input.props.onChangeText("Happy Birthday Amani");
+  tree = s.render();
+  const scenes = findAll(tree, (n) => n.type === "ModelScene");
+  assert.equal(scenes.length, 1);
+  assert.equal(scenes[0].props.config.message, "Happy Birthday Amani");
+  assert.equal(scenes[0].props.config.view, "message");
+  assert.equal(scenes[0].props.config.slice, false);
+  assert.equal(scenes[0].props.config.reduceMotion, false);
+});
+
+test("Message retains the pencil, layers, enlarge, top view and size guide without a touch-blocking textbox", () => {
+  const s = studio();
+  s.props.messageEditor = { value: "Happy Birthday" };
+  s.props.message = "Happy Birthday";
+  let finished = 0,
+    focused = 0;
+  s.props.onFinishWriting = () => {
+    finished++;
+  };
+  let tree = s.render();
+  const input = findAll(tree, (n) => n.type === "TextInput")[0];
+  assert.equal(
+    input.props.style.width,
+    1,
+    "the canvas keeps its drag and pinch surface",
+  );
+  input.props.ref.current = {
+    focus() {
+      focused++;
+    },
+  };
+  const pencil = findAll(
+    tree,
+    (n) => n.props?.label === "Write on your cake",
+  )[0];
+  assert.equal(pencil.props.icon, "pencil");
+  pencil.props.onPress();
+  assert.equal(focused, 1);
+  s.props.message = "Happy Birthday";
+  tree = s.render();
+  findAll(
+    tree,
+    (n) => n.props?.accessibilityLabel === "Change message",
+  )[0].props.onPress();
+  assert.equal(focused, 2);
+  findAll(
+    tree,
+    (n) => n.props?.label === "Show inside layers",
+  )[0].props.onPress();
+  tree = s.render();
+  assert.equal(
+    findAll(tree, (n) => n.type === "ModelScene")[0].props.config.slice,
+    true,
+  );
+  findAll(tree, (n) => n.props?.label === "Enlarge preview")[0].props.onPress();
+  tree = s.render();
+  assert.equal(findAll(tree, (n) => n.type === "ModelScene").length, 1);
+  assert.equal(
+    findAll(tree, (n) => n.props?.label === "Show real size guide").length,
+    1,
+  );
+  assert.equal(
+    findAll(tree, (n) => n.props?.label === "View from the top").length,
+    1,
+  );
+  assert.equal(finished, 2);
 });
 test("Android cards stay glossy without per-card blur; the translucent dock blurs its target and high contrast stays solid", () => {
   let highContrast = false;

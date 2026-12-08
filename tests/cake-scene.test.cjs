@@ -101,3 +101,49 @@ test("the embedded renderer is syntactically valid and stays offline", () => {
   assert.doesNotMatch(html, /https?:\/\//);
   assert.match(html, /design illustration/i);
 });
+
+test("erasing or replacing a message keeps every remaining letter visible while appended text can animate", () => {
+  const ts = require("typescript");
+  const html = cakeScene({
+    colour: "#FFFFFF",
+    message: "Happy",
+    candles: false,
+    reduceMotion: false,
+  });
+  const script = html.slice(
+    html.indexOf("<script>") + 8,
+    html.lastIndexOf("</script>"),
+  );
+  const ast = ts.createSourceFile(
+    "scene.js",
+    script,
+    ts.ScriptTarget.Latest,
+    true,
+    ts.ScriptKind.JS,
+  );
+  let helper;
+  function visit(node) {
+    if (ts.isFunctionDeclaration(node) && node.name?.text === "messageReveal")
+      helper = node;
+    else ts.forEachChild(node, visit);
+  }
+  visit(ast);
+  assert.ok(helper);
+  const context = {};
+  vm.runInNewContext(helper.getText(ast), context);
+  for (const [before, after] of [
+    ["Happy", "Happ"],
+    ["Happy Birthday", "Hapy Birthday"],
+    ["Happy", "Hello"],
+    ["H", ""],
+  ]) {
+    assert.equal(
+      context.messageReveal(before, after, 0.1, 0.9, true).progress,
+      1,
+    );
+  }
+  const append = context.messageReveal("Happ", "Happy", 0.1, 0.9, true);
+  assert.equal(append.progress, 0);
+  assert.ok(append.from > 0.1 && append.from < 0.9);
+  assert.equal(context.messageReveal("H", "Ha", 0.1, 0.9, false).progress, 1);
+});

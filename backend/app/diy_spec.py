@@ -13,7 +13,7 @@ HEX = r'^#[0-9a-fA-F]{6}$'
 # Share of the purchased weight in each tier, bottom to top. Mirrors
 # src/features/studio/diy-spec.ts so the studio, 3D and kitchen agree.
 TIER_SPLIT = {1: (1.0,), 2: (0.65, 0.35), 3: (0.5, 0.32, 0.18)}
-TIER_MIN_KG = {1: 0.0, 2: 2.0, 3: 3.0}
+TIER_MIN_KG = {1: 0.0, 2: 3.0, 3: 4.0}
 BORDERS = {'soft': ('rosettes', 'shells', 'clean'), 'hard': ('pearls', 'ribbon', 'clean')}
 # Iced sponge, calibrated so a 1 kg single cake is about 20 cm across.
 DENSITY = 0.3745

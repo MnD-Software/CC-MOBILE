@@ -69,9 +69,12 @@ test("tier sizes match the kitchen plan calculated by the server", () => {
 test("tiers are limited to three and need enough weight", () => {
   assert.equal(maxTiers(null), 1);
   assert.equal(maxTiers(1.5), 1);
-  assert.equal(maxTiers(2), 2);
-  assert.equal(maxTiers(2.5), 2);
-  assert.equal(maxTiers(3), 3);
+  assert.equal(maxTiers(2), 1);
+  assert.equal(maxTiers(2.5), 1);
+  assert.equal(maxTiers(2.99), 1);
+  assert.equal(maxTiers(3), 2);
+  assert.equal(maxTiers(3.99), 2);
+  assert.equal(maxTiers(4), 3);
   assert.equal(maxTiers(20), 3);
   assert.equal(servings(2, [{ value: "2-5kg-serves-25" }]), 25);
   assert.equal(servings(3, [{ value: "Egg" }]), 30);

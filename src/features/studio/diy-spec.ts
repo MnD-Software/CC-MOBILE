@@ -45,7 +45,7 @@ export const TIER_SPLIT: Record<TierCount, number[]> = {
   2: [0.65, 0.35],
   3: [0.5, 0.32, 0.18],
 };
-export const TIER_MIN_KG: Record<TierCount, number> = { 1: 0, 2: 2, 3: 3 };
+export const TIER_MIN_KG: Record<TierCount, number> = { 1: 0, 2: 3, 3: 4 };
 export const BORDERS: Record<Icing, Border[]> = {
   soft: ["rosettes", "shells", "clean"],
   hard: ["pearls", "ribbon", "clean"],

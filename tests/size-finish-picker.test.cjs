@@ -4,7 +4,7 @@ const fs = require("node:fs");
 const vm = require("node:vm");
 const ts = require("typescript");
 
-function render(variants, selected = variants[0]) {
+function render(variants, selected = variants[0], hideIncludedCream = false) {
   const jsx = (type, props) => ({ type, props });
   const modules = {
     "react/jsx-runtime": { jsx, jsxs: jsx },
@@ -36,6 +36,7 @@ function render(variants, selected = variants[0]) {
     variants,
     selected,
     onSelect: (v) => selections.push(v),
+    hideIncludedCream,
   });
   const radios = [];
   function visit(node) {
@@ -83,4 +84,23 @@ test("DIY variants with missing or invalid attribute collections render the orig
     assert.equal(result.radios.length, 0);
     assert.match(JSON.stringify(result.tree), /Original recipe and finish/);
   }
+});
+
+test("DIY hides the included cream choice while retaining available sizes and their real prices", () => {
+  const variants = [2, 3].map((kg) => ({
+    id: kg,
+    price_minor: kg * 200000,
+    attributes: [
+      { name: "pa_cake-size", value: `${kg}kg` },
+      { name: "pa_cream", value: "with-cream" },
+    ],
+  }));
+  const result = render(variants, variants[0], true);
+  assert.equal(result.radios.length, 2);
+  assert.ok(
+    result.radios.every((r) => !/^Cream:/.test(r.props.accessibilityLabel)),
+  );
+  result.radios[1].props.onPress();
+  assert.equal(result.selections[0], variants[1]);
+  assert.equal(result.selections[0].price_minor, 600000);
 });
