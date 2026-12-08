@@ -72,9 +72,13 @@ def read_json(base, path):
         return json.load(response)
 
 
-def verify(base):
+def verify(base, payment_environment="live"):
+    if payment_environment not in ("live", "sandbox"):
+        raise ValueError("Expected payment environment must be live or sandbox.")
     base = base.rstrip("/")
     origin = urlsplit(base)
+    if payment_environment == "sandbox" and origin.hostname == "cc-mobile-1.onrender.com":
+        raise RuntimeError("Use an isolated sandbox backend, not the live API host.")
     local = origin.hostname in ("localhost", "127.0.0.1", "::1")
     if (origin.scheme != "https" and not (local and origin.scheme == "http")) or (
         not origin.hostname or origin.username or origin.password or origin.query or origin.fragment
@@ -106,14 +110,16 @@ def verify(base):
     if payment.get("provider") != "pesapal-api3" or payment.get("checkout_owner") != "app" or payment.get("website_dependency") is not False:
         raise RuntimeError("Checkout is not using the independent app payment contract.")
     blockers = []
+    if payment_environment == "sandbox" and health.get("beta_sandbox_only") is not True:
+        blockers.append("The sandbox-only backend startup guard is not enabled.")
     if not products:
         blockers.append("The app catalogue is empty.")
     if not any(page.get("slug") == "privacy-policy" for page in pages):
         blockers.append("The app privacy policy is not published.")
     if payment.get("available") is not True:
         blockers.append("Pesapal settings or confirmed checkout policy are unavailable.")
-    if payment.get("environment") != "live":
-        blockers.append("Pesapal is not configured for the live environment.")
+    if payment.get("environment") != payment_environment:
+        blockers.append(f"Pesapal is not configured for the {payment_environment} environment.")
     if payment.get("test_checkout"):
         blockers.append("Test checkout is on: orders are accepted without collecting payment.")
     distance = options.get("distance_delivery", {})
@@ -126,6 +132,7 @@ def verify(base):
         "release": health.get("release"), "database": readiness,
         "required_routes": "present", "catalogue_nonempty": bool(products),
         "payment_environment": payment.get("environment"),
+        "expected_payment_environment": payment_environment,
         "checkout_configured": payment.get("available") is True,
         "configuration_blockers": blockers,
         "limits": "Read-only configuration checks only. Authenticated checkout, merchant activation, settlement and native-device payment remain unverified.",
@@ -135,10 +142,12 @@ def verify(base):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("base_url")
+    parser.add_argument("--payment-environment", choices=("live", "sandbox"), default="live",
+                        help="Require sandbox for an isolated TestFlight backend; defaults to live.")
     parser.add_argument("--require-checkout", action="store_true",
                         help="Fail for incomplete catalogue, privacy, live payment or fulfilment configuration.")
     args = parser.parse_args()
-    report = verify(args.base_url)
+    report = verify(args.base_url, args.payment_environment)
     print(json.dumps(report, indent=2))
     if args.require_checkout and report["configuration_blockers"]:
         raise SystemExit("Checkout configuration checks failed; see configuration_blockers above.")

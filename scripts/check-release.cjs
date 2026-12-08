@@ -1,10 +1,16 @@
 const fs = require("node:fs");
 const path = require("node:path");
-const profile = process.env.CAKECITY_BUILD_PROFILE || "production";
+const profile =
+  process.env.CAKECITY_BUILD_PROFILE ||
+  process.env.EAS_BUILD_PROFILE ||
+  "production";
 const app = JSON.parse(
   fs.readFileSync(path.join(__dirname, "..", "app.json"), "utf8"),
 ).expo;
 const problems = [];
+const manifest = require("../package.json");
+if (app.version !== manifest.version)
+  problems.push("App and package versions must match before building.");
 if (
   app.android.package !== "ke.co.cakecity.mobile" ||
   app.ios.bundleIdentifier !== "ke.co.cakecity.mobile"

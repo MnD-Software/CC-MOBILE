@@ -20,6 +20,8 @@ docs/*.png
 docs/prompt.txt
 
 # Local environment, credentials, caches, and logs
+.env
+.env.*
 .env*.local
 .venv/
 *.db

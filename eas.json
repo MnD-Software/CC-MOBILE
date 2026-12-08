@@ -53,9 +53,22 @@
         "CAKECITY_BUILD_PROFILE": "production",
         "EXPO_PUBLIC_API_URL": "https://cc-mobile-1.onrender.com"
       }
+    },
+    "beta": {
+      "distribution": "store",
+      "channel": "beta",
+      "autoIncrement": true,
+      "environment": "preview",
+      "ios": {
+        "simulator": false
+      },
+      "env": {
+        "CAKECITY_BUILD_PROFILE": "beta"
+      }
     }
   },
   "submit": {
-    "production": {}
+    "production": {},
+    "beta": {}
   }
 }
