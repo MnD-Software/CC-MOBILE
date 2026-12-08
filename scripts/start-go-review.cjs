@@ -78,7 +78,7 @@ async function saveQr(port, generation) {
       if (
         !response.ok ||
         !host ||
-        !/^[a-zA-Z0-9.:-]+$/.test(host) ||
+        !/^[a-zA-Z0-9._:-]+$/.test(host) ||
         /^(?:localhost|\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}|\[?::1)/i.test(host)
       )
         throw new Error("Tunnel starting");
@@ -170,6 +170,7 @@ async function main() {
     "start",
     "--go",
     "--tunnel",
+    "ngrok",
     ...(portIndex < 0 ? ["--port", String(port)] : []),
     "--max-workers",
     "2",

@@ -77,7 +77,7 @@ async function existingPreview(port) {
   if (
     !response.ok ||
     client?.slug !== "cakecitymobiledev" ||
-    !/^[a-zA-Z0-9.:-]+$/.test(client?.hostUri || "")
+    !/^[a-zA-Z0-9._:-]+$/.test(client?.hostUri || "")
   )
     throw new Error(
       `Port ${port} belongs to another project or is not ready. No second preview was started.`,

@@ -3,7 +3,17 @@ require("./windows-fs.cjs");
 // Install before the CLI creates its tunnel. Private Expo hooks are feature-tested;
 // the stream-based supervisor below remains a fallback for unsupported CLI versions.
 let tunnelRecoveryInstalled = false;
-if (process.env.CAKECITY_TUNNEL_SUPERVISOR === "1" && process.send) {
+const args = process.argv ?? [];
+const usesNgrok = args.some(
+  (arg, index) =>
+    arg === "--tunnel=ngrok" ||
+    (arg === "--tunnel" && args[index + 1] === "ngrok"),
+);
+if (
+  usesNgrok &&
+  process.env.CAKECITY_TUNNEL_SUPERVISOR === "1" &&
+  process.send
+) {
   try {
     const cliRoot = path.join(
       path.dirname(require.resolve("expo/package.json")),
@@ -20,8 +30,10 @@ if (process.env.CAKECITY_TUNNEL_SUPERVISOR === "1" && process.send) {
     /* Version fallback: recover through the owning launcher. */
   }
 }
-// Keep Expo's interactive terminal intact. Tell the owning review launcher when
-// the CLI reports a dead tunnel but leaves Metro running.
+// Expo 58 defaults to AsyncWsTunnel. Installing the ngrok hook on that path
+// falsely disables the fallback even though it cannot recover the WS tunnel.
+// Keep the CLI's own WS retries; notify the launcher only when it reports the
+// tunnel closed, leaving normal bundle and UI errors untouched.
 if (
   !tunnelRecoveryInstalled &&
   process.env.CAKECITY_TUNNEL_SUPERVISOR === "1" &&

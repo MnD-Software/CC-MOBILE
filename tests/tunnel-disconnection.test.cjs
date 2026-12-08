@@ -4,7 +4,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
 
-function cli(supervised = true) {
+function cli(supervised = true, provider = "expo", recoveryAvailable = false) {
   const output = [],
     messages = [];
   const stdout = {
@@ -21,20 +21,41 @@ function cli(supervised = true) {
   };
   const process = {
     env: supervised ? { CAKECITY_TUNNEL_SUPERVISOR: "1" } : {},
+    argv: ["node", "expo.cjs", "start", "--go", `--tunnel=${provider}`],
     platform: "linux",
     stdout,
     stderr,
     connected: true,
     send: (message) => messages.push(message),
   };
-  const fakeRequire = (name) => (name === "node:path" ? path : undefined);
+  let installed = 0;
+  const fakeRequire = (name) => {
+    if (name === "node:path") return path;
+    if (name.endsWith("AsyncNgrok.js") && recoveryAvailable)
+      return { AsyncNgrok: class {} };
+    if (name === "./tunnel-recovery.cjs" && recoveryAvailable)
+      return {
+        installTunnelRecovery() {
+          installed++;
+          return true;
+        },
+      };
+    return undefined;
+  };
   fakeRequire.resolve = () => "/expo/package.json";
   vm.runInNewContext(fs.readFileSync("scripts/expo.cjs", "utf8"), {
     require: fakeRequire,
     process,
     __dirname: path.resolve("scripts"),
   });
-  return { process, output, messages };
+  return {
+    process,
+    output,
+    messages,
+    get installed() {
+      return installed;
+    },
+  };
 }
 
 test("supervised CLI forwards split tunnel errors unchanged and signals recovery once", () => {
@@ -56,4 +77,18 @@ test("ordinary bundle errors and unsupervised Expo do not trigger tunnel recover
   const live = cli(false);
   live.process.stderr.write("Tunnel connection has been closed\n");
   assert.equal(live.messages.length, 0);
+});
+
+test("the default Expo WS tunnel retains recovery even when ngrok hooks are available", () => {
+  const s = cli(true, "expo", true);
+  s.process.stderr.write("Tunnel connection has been closed\n");
+  assert.equal(s.installed, 0);
+  assert.equal(s.messages.length, 1);
+});
+
+test("explicit ngrok uses in-process recovery without a second supervisor signal", () => {
+  const s = cli(true, "ngrok", true);
+  s.process.stderr.write("Tunnel connection has been closed\n");
+  assert.equal(s.installed, 1);
+  assert.equal(s.messages.length, 0);
 });

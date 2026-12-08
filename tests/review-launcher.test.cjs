@@ -82,7 +82,7 @@ async function session(existing = false, failBackend = false) {
         : {
             ok: true,
             json: async () => ({
-              extra: { expoClient: { hostUri: "review.expo.app" } },
+              extra: { expoClient: { hostUri: "review_user.exp.direct" } },
             }),
           },
   });
@@ -94,8 +94,19 @@ test("one command starts the isolated API before Metro and saves the current QR"
   assert.equal(s.launches.length, 2);
   assert.ok(s.launches[0].args.includes("--api-only"));
   assert.ok(s.launches[1].args.includes("--tunnel"));
+  assert.equal(
+    s.launches[1].args[s.launches[1].args.indexOf("--tunnel") + 1],
+    "ngrok",
+  );
   assert.equal(s.launches[1].options.env.EXPO_PUBLIC_REVIEW_TUNNEL, "1");
   assert.ok(s.files.some(([name]) => name.endsWith("EXPO-GO-REVIEW-QR.svg")));
+  assert.ok(
+    s.files.some(
+      ([name, contents]) =>
+        name.endsWith("EXPO-GO-REVIEW-URL.txt") &&
+        contents === "exp://review_user.exp.direct",
+    ),
+  );
   s.signals.SIGINT();
   assert.equal(s.killed.length, 2);
   s.signals.SIGINT();

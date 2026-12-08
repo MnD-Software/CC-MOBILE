@@ -51,14 +51,14 @@ test("an existing CakeCity preview returns its actual manifest link", async (t) 
           extra: {
             expoClient: {
               slug: "cakecitymobiledev",
-              hostUri: "current.on.expo.app",
+              hostUri: "current_user.exp.direct",
             },
           },
         }),
       );
     }
   });
-  assert.equal(await existingPreview(port), "exp://current.on.expo.app");
+  assert.equal(await existingPreview(port), "exp://current_user.exp.direct");
 });
 test("a foreign service or project never gets reused as CakeCity", async (t) => {
   const service = await server(t, (_, res) => res.end("other service"));
