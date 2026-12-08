@@ -1,4 +1,4 @@
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import { BrandLogo } from "@/components/BrandLogo";
@@ -188,7 +188,7 @@ export function AuthScreen({
             }}
           />
           <Image
-            source={require("../../../assets/cake-city-celebration-hero.png")}
+            source={require("../../../assets/cake-city-celebration-hero.webp")}
             contentFit="contain"
             accessibilityIgnoresInvertColors
             accessible={false}

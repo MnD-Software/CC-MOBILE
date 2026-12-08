@@ -50,7 +50,10 @@ paths as missing. The script validates that Java actually starts, then uses
 is insufficient if the installation is damaged. Portable Temurin archives can be
 [downloaded and verified with SHA256](https://adoptium.net/installation/archives/).
 
-Default native architectures: `armeabi-v7a,arm64-v8a,x86,x86_64`. For an explicitly
+Default native architectures: `armeabi-v7a,arm64-v8a`, which cover Android phones.
+`plugins/with-phone-architectures.js` sets the same list for EAS builds. The x86
+architectures are for emulators only and add about 60 MB to an APK. Pass
+`-Architectures arm64-v8a,x86_64` when an emulator needs one. For an explicitly
 ARM64-only test artifact:
 
 ```powershell

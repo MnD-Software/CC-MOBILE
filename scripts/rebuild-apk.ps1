@@ -2,8 +2,8 @@
 [CmdletBinding()]
 param(
   [string]$BuildRoot = (Join-Path $env:SystemDrive 'CakeCityBuild'),
-  [ValidateSet('armeabi-v7a,arm64-v8a,x86,x86_64','arm64-v8a','arm64-v8a,x86_64')]
-  [string]$Architectures = 'armeabi-v7a,arm64-v8a,x86,x86_64'
+  [ValidateSet('armeabi-v7a,arm64-v8a','arm64-v8a','arm64-v8a,x86_64','armeabi-v7a,arm64-v8a,x86,x86_64')]
+  [string]$Architectures = 'armeabi-v7a,arm64-v8a'
 )
 $ErrorActionPreference = 'Stop'
 $sourceRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..')).TrimEnd('\')

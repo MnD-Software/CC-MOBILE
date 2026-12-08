@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { BackHandler, Pressable, ScrollView, View } from "react-native";
 import { Redirect, router, useLocalSearchParams } from "expo-router";
 import { LinearGradient } from "expo-linear-gradient";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/auth/AuthProvider";
 import { isStaffRole, staffGreeting } from "@/auth/staff-routing";

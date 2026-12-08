@@ -1,5 +1,5 @@
 import { GlossSheen } from "./GlossSheen";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import {
   createContext,
   useContext,

@@ -1,5 +1,5 @@
 import { catalogueSelectionSize } from "./catalogue-kind";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { useScreenActive } from "@/design/useScreenActive";
 import { shouldRememberProduct } from "./recently-viewed";
 import { LoadingImage as Image } from "@/components/ui/LoadingImage";

@@ -33,7 +33,7 @@ function homeSearch() {
       StyleSheet: { create: (styles) => styles },
     },
     "@/components/ui/Typography": { Text: "Text" },
-    "@expo/vector-icons": { Ionicons: "Icon" },
+    "@expo/vector-icons/Ionicons": { __esModule: true, default: "Icon" },
     "expo-router": { router: { navigate: (route) => routes.push(route) } },
     "@/components/storefront/GlassSurface": { GlassSurface: "Surface" },
     "@/theme/tokens": { tokens: { color: { border: "#eee" } } },

@@ -1,6 +1,6 @@
 import { useAuth } from "@/auth/AuthProvider";
 import { isStaffRole } from "@/auth/staff-routing";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { usePathname, useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import {

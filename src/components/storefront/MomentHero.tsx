@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import { Animated, Easing, Platform, View } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { Text } from "@/components/ui/Typography";
 import { useMotionAccessibilityPreference } from "@/design/useReducedMotion";
 import { useScreenActive } from "@/design/useScreenActive";

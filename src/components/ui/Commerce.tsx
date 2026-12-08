@@ -8,7 +8,7 @@ import {
   isPinkSimbaPackage,
   catalogueSelectionSize,
 } from "@/features/commerce/catalogue-kind";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { router } from "expo-router";
 import {
   Component,

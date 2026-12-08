@@ -7,7 +7,7 @@ import { useHomeOrders } from "./useHomeOrders";
 import { OrderMilestoneMarquee } from "./OrderMilestoneMarquee";
 import { router } from "expo-router";
 import { Pressable, View } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { Text } from "@/components/ui/Typography";
 import { useAuth } from "@/auth/AuthProvider";
 import { useTheme } from "@/theme/ThemeProvider";

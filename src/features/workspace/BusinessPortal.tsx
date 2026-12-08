@@ -9,7 +9,7 @@ import { staffGreeting } from "@/auth/staff-routing";
 import { useState } from "react";
 import { View, Pressable } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { randomUUID } from "expo-crypto";
 import * as ImagePicker from "expo-image-picker";

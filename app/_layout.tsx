@@ -1,5 +1,6 @@
 import "react-native-gesture-handler";
 import "@/native/rider-background";
+import { Image } from "expo-image";
 import { router, Stack, usePathname } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
@@ -35,6 +36,12 @@ import { JourneyMeasurement } from "@/features/experience/JourneyMeasurement";
 
 if (__DEV__) {
   require("@/native/expo-go-reload").installExpoGoReloadGuard();
+}
+
+// iOS keeps downloaded pictures without a size limit unless one is set. Android
+// already stops at 250 MB and has no setting for it.
+if (Platform.OS === "ios") {
+  Image.configureCache({ maxDiskSize: 100 * 1024 * 1024 });
 }
 
 const appShellModuleLoadedAt = Date.now();

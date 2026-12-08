@@ -7,7 +7,7 @@ import { useHomeOrders } from "./useHomeOrders";
 import { appMedia } from "./app-media";
 import { HeaderActions } from "@/components/storefront/HeaderActions";
 import { ActiveOrderCard } from "./ActiveOrderCard";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { CampaignStories } from "@/features/editorial/CampaignStories";
 import { Image } from "expo-image";
 import { LoadingImage } from "@/components/ui/LoadingImage";

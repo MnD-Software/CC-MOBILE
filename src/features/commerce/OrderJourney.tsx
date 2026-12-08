@@ -1,7 +1,7 @@
 import { OrderRefreshButton } from "./OrderRefreshButton";
 import { useEffect, useState } from "react";
 import { Linking, ScrollView, StyleSheet, View } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { LinearGradient } from "expo-linear-gradient";
 import { Text } from "@/components/ui/Typography";
 import { Button } from "@/components/ui/Button";

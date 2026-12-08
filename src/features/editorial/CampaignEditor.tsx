@@ -2,7 +2,7 @@ import { CakeCityLoader as ActivityIndicator } from "@/components/ui/CakeCityLoa
 import { useState } from "react";
 import { Pressable, Switch, View } from "react-native";
 import { LoadingImage as Image } from "@/components/ui/LoadingImage";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";

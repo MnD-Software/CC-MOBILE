@@ -1,7 +1,7 @@
 import { Image, type ImageProps, type ImageSource } from "expo-image";
 import { useEffect, useRef, useState, type ComponentRef } from "react";
 import { AppState, Platform, StyleSheet, View } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { Skeleton } from "./Skeleton";
 import {
   subscribeToConnectivity,

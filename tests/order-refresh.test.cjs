@@ -55,7 +55,7 @@ function mount() {
         }),
       },
     },
-    "@expo/vector-icons": { Ionicons: "Icon" },
+    "@expo/vector-icons/Ionicons": { __esModule: true, default: "Icon" },
     "@/design/useReducedMotion": { useReducedMotion: () => false },
   };
   const context = { exports: {}, require: (name) => modules[name] };

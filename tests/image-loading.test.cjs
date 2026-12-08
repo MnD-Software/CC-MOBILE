@@ -64,7 +64,7 @@ function photo() {
       View: "View",
       StyleSheet: { absoluteFill: { position: "absolute" } },
     },
-    "@expo/vector-icons": { Ionicons: "Icon" },
+    "@expo/vector-icons/Ionicons": { __esModule: true, default: "Icon" },
     "./Skeleton": { Skeleton: "Skeleton" },
     "./Typography": { Text: "Text" },
     "@/theme/ThemeProvider": { useTheme: () => ({ colors: {} }) },

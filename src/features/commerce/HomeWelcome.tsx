@@ -3,7 +3,7 @@ import { BottomSheet } from "@/components/ui/BottomSheet";
 import { ClubAppearanceControl } from "@/features/account/ClubAppearance";
 import { Pressable, View } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { router } from "expo-router";
 import { useAuth } from "@/auth/AuthProvider";
 import { Text } from "@/components/ui/Typography";

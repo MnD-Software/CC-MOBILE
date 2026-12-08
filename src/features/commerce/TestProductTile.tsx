@@ -30,7 +30,7 @@ export function TestProductTile({ width }: { width: number }) {
       }}
     >
       <Image
-        source={require("../../../assets/cake-city-celebration-hero.png")}
+        source={require("../../../assets/cake-city-celebration-hero.webp")}
         style={{ width: "100%", aspectRatio: 1.2 }}
         contentFit="cover"
       />

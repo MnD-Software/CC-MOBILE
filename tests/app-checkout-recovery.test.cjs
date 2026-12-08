@@ -110,7 +110,7 @@ function checkout(optionOverrides = {}, queryState = {}) {
     react,
     "react/jsx-runtime": { jsx, jsxs: jsx },
     "react-native": { View: "View", StyleSheet: { create: (v) => v } },
-    "@expo/vector-icons": { Ionicons: "Icon" },
+    "@expo/vector-icons/Ionicons": { __esModule: true, default: "Icon" },
     "expo-image": { Image: "Image" },
     "expo-linear-gradient": { LinearGradient: "Gradient" },
     "expo-router": { router: { push() {}, replace() {} } },

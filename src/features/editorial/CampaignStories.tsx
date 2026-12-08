@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { AppState, Pressable, ScrollView, View } from "react-native";
 import { LoadingImage as Image } from "@/components/ui/LoadingImage";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { router } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
 import { useScreenActive as useIsFocused } from "@/design/useScreenActive";

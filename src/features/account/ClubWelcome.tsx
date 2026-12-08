@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useScreenActive } from "@/design/useScreenActive";
 import { clubWelcomeCopy } from "./club-welcome-copy";
 import { StyleSheet, View } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { LinearGradient } from "expo-linear-gradient";
 import { Text } from "@/components/ui/Typography";
 import { tokens } from "@/theme/tokens";

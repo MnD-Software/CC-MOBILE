@@ -36,7 +36,7 @@ function appearance() {
     "react/jsx-runtime": { jsx, jsxs: jsx },
     "react-native": { Pressable: "Radio", Switch: "Switch", View: "View" },
     "expo-linear-gradient": { LinearGradient: "Gradient" },
-    "@expo/vector-icons": { Ionicons: "Icon" },
+    "@expo/vector-icons/Ionicons": { __esModule: true, default: "Icon" },
     zustand: {
       create: (initialise) => {
         let state = initialise();
