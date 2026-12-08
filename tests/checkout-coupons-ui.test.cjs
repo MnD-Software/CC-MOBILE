@@ -20,7 +20,7 @@ function screen(coupons, code = "") {
     "react/jsx-runtime": { jsx, jsxs: jsx },
     "@tanstack/react-query": { useQuery: () => ({ data: { coupons } }) },
     "react-native": { Pressable: "Checkbox", View: "View" },
-    "@expo/vector-icons": { Ionicons: "Icon" },
+    "@expo/vector-icons/Ionicons": { __esModule: true, default: "Icon" },
     zod: require("zod"),
     "@/api/client": { api: { post: async () => ({ coupons }) } },
     "@/components/ui/Typography": { Text: "Text" },
@@ -28,7 +28,6 @@ function screen(coupons, code = "") {
     "@/components/ui/Input": { Input: "Input" },
     "@/components/ui/Disclosure": { Disclosure: "Disclosure" },
     "@/components/ui/GlossSheen": { GlossSheen: "GlossSheen" },
-    "@/components/ui/CouponPerforation": { CouponPerforation: "CouponPerforation" },
     "@/theme/ThemeProvider": { useTheme: () => ({ colors: {} }) },
     "./coupon-wallet": {
       selectCouponCode: async () => {},

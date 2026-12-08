@@ -1,6 +1,6 @@
 import { useAuth } from "@/auth/AuthProvider";
 import { isStaffRole } from "@/auth/staff-routing";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { usePathname, useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -21,6 +21,8 @@ import { selectionFeedback } from "@/native/haptics";
 import { tokens } from "@/theme/tokens";
 import { useTheme, useThemedStyles } from "@/theme/ThemeProvider";
 import { GlassSurface } from "./GlassSurface";
+import { useGlassBackdropTarget } from "./GlassBackdrop";
+import { TabSelectionLens } from "./TabSelectionLens";
 
 const destinations = [
   { name: "index", label: "Home", icon: "home-outline", active: "home" },
@@ -45,7 +47,8 @@ export function FloatingTabBar() {
   const router = useRouter();
   const pathname = usePathname();
   const styles = useThemedStyles(baseStyles);
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
+  const blurTarget = useGlassBackdropTarget();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const reduceMotion = useReducedMotion();
@@ -78,7 +81,6 @@ export function FloatingTabBar() {
     0,
     (railWidth - 2 * (destinations.length - 1)) / destinations.length,
   );
-  const clubSelected = destinations[activeIndex]?.name === "loyalty";
   const settle = (position: number, velocity = 0) => {
     highlightX.stopAnimation();
     if (reduceMotion) {
@@ -88,23 +90,29 @@ export function FloatingTabBar() {
     Animated.spring(highlightX, {
       toValue: position,
       velocity,
-      stiffness: 330,
-      damping: 32,
-      mass: 0.85,
-      overshootClamping: true,
+      stiffness: 310,
+      damping: 24,
+      mass: 0.82,
+      overshootClamping: false,
       useNativeDriver: Platform.OS !== "web",
     }).start();
   };
   const releaseLens = () => {
     dragging.current = false;
+    lens.stopAnimation();
+    if (reduceMotion) {
+      lens.setValue(0);
+      return;
+    }
     Animated.spring(lens, {
       toValue: 0,
-      stiffness: 300,
-      damping: 28,
+      stiffness: 260,
+      damping: 11,
+      mass: 0.65,
       useNativeDriver: Platform.OS !== "web",
     }).start();
   };
-  const navigateTo = (index: number) => {
+  const navigateTo = (index: number, bounce = true) => {
     const destination = destinations[index];
     if (activeIndex !== index) {
       router.navigate(
@@ -114,6 +122,23 @@ export function FloatingTabBar() {
       );
     }
     if (activeIndex !== index) void selectionFeedback();
+    if (bounce && !reduceMotion) {
+      lens.stopAnimation();
+      Animated.sequence([
+        Animated.timing(lens, {
+          toValue: 0.7,
+          duration: 110,
+          useNativeDriver: Platform.OS !== "web",
+        }),
+        Animated.spring(lens, {
+          toValue: 0,
+          stiffness: 260,
+          damping: 11,
+          mass: 0.65,
+          useNativeDriver: Platform.OS !== "web",
+        }),
+      ]).start();
+    }
     settle(index * (tabWidth + 2));
   };
   const swipe = PanResponder.create({
@@ -123,6 +148,7 @@ export function FloatingTabBar() {
       Math.abs(gesture.dx) > Math.abs(gesture.dy) * 1.5,
     onPanResponderGrant: () => {
       dragging.current = true;
+      lens.stopAnimation();
       highlightX.stopAnimation();
       dragStart.current = currentX.current;
       Animated.timing(lens, {
@@ -157,7 +183,7 @@ export function FloatingTabBar() {
           Math.round((dragStart.current + gesture.dx + momentum) / step),
         ),
       );
-      navigateTo(index);
+      navigateTo(index, false);
     },
     onPanResponderTerminate: () => {
       releaseLens();
@@ -173,6 +199,14 @@ export function FloatingTabBar() {
   }, [highlightX]);
 
   useEffect(() => {
+    if (reduceMotion) {
+      lens.stopAnimation();
+      lens.setValue(0);
+    }
+    return () => lens.stopAnimation();
+  }, [lens, reduceMotion]);
+
+  useEffect(() => {
     if (railWidth <= 0 || activeIndex < 0 || dragging.current) return;
     const nextPosition = activeIndex * (tabWidth + 2);
     const geometryChanged = previousRailWidth.current !== railWidth;
@@ -186,10 +220,10 @@ export function FloatingTabBar() {
     // Liquid Glass rendering on iOS 26.
     const animation = Animated.spring(highlightX, {
       toValue: nextPosition,
-      stiffness: 330,
-      damping: 32,
-      mass: 0.85,
-      overshootClamping: true,
+      stiffness: 310,
+      damping: 24,
+      mass: 0.82,
+      overshootClamping: false,
       useNativeDriver: Platform.OS !== "web",
     });
     animation.start();
@@ -240,7 +274,14 @@ export function FloatingTabBar() {
           { width: Math.min(width - insets.left - insets.right - 32, 480) },
         ]}
       >
-        <GlassSurface style={styles.dock}>
+        <GlassSurface
+          blurTarget={blurTarget}
+          translucent
+          glassStyle="clear"
+          intensity={28}
+          tintColor={isDark ? "rgba(33,27,36,0.30)" : "rgba(255,255,255,0.18)"}
+          style={styles.dock}
+        >
           <View
             {...swipe.panHandlers}
             onLayout={(event) => setRailWidth(event.nativeEvent.layout.width)}
@@ -257,45 +298,23 @@ export function FloatingTabBar() {
                       { translateX: highlightX },
                       {
                         scaleX: lens.interpolate({
-                          inputRange: [0, 1],
-                          outputRange: [1, 1.045],
+                          inputRange: [-0.25, 0, 1],
+                          outputRange: [0.97, 1, 1.12],
+                          extrapolate: "clamp",
                         }),
                       },
                       {
                         scaleY: lens.interpolate({
-                          inputRange: [0, 1],
-                          outputRange: [1, 1.025],
+                          inputRange: [-0.25, 0, 1],
+                          outputRange: [1.03, 1, 0.94],
+                          extrapolate: "clamp",
                         }),
                       },
                     ],
                   },
                 ]}
               >
-                <GlassSurface
-                  interactive={!reduceMotion}
-                  glassStyle="clear"
-                  tintColor="rgba(236,0,140,0.06)"
-                  style={styles.highlightGlass}
-                >
-                  <View style={styles.highlightTint} />
-                  <LinearGradient
-                    pointerEvents="none"
-                    colors={
-                      clubSelected
-                        ? ["#B31D70", "#AD0063", "#8C1754"]
-                        : [
-                            "rgba(255,255,255,0.60)",
-                            "rgba(255,255,255,0.02)",
-                            "rgba(236,0,140,0.09)",
-                          ]
-                    }
-                    locations={[0, 0.45, 1]}
-                    start={{ x: 0, y: 0 }}
-                    end={{ x: 1, y: 1 }}
-                    style={StyleSheet.absoluteFill}
-                  />
-                  <View style={styles.lensRim} />
-                </GlassSurface>
+                <TabSelectionLens interactive={!reduceMotion} />
               </Animated.View>
             ) : null}
             {destinations.map((destination) => {
@@ -331,7 +350,7 @@ export function FloatingTabBar() {
                         <Ionicons
                           name="sparkles"
                           size={9}
-                          color={focused ? "#FFFFFF" : tokens.color.brandStrong}
+                          color={colors.brandStrong}
                           style={styles.clubSparkle}
                         />
                       </View>
@@ -340,7 +359,7 @@ export function FloatingTabBar() {
                         <Ionicons
                           name={focused ? destination.active : destination.icon}
                           size={22}
-                          color={focused ? colors.brand : colors.cocoa}
+                          color={focused ? colors.brandStrong : colors.cocoa}
                         />
                       </View>
                     )}
@@ -349,7 +368,6 @@ export function FloatingTabBar() {
                         styles.label,
                         focused && styles.activeLabel,
                         isClub && styles.clubIdleLabel,
-                        isClub && focused && styles.clubLabel,
                       ]}
                     >
                       {destination.label}
@@ -369,7 +387,7 @@ const baseStyles = StyleSheet.create({
   position: { position: "absolute", left: 0, right: 0, alignItems: "center" },
   shadow: {
     borderRadius: 34,
-    shadowColor: "#51382D",
+    shadowColor: "#526474",
     shadowOpacity: 0.14,
     shadowOffset: { width: 0, height: 8 },
     shadowRadius: 20,
@@ -383,31 +401,10 @@ const baseStyles = StyleSheet.create({
     top: 0,
     bottom: 0,
     borderRadius: 28,
-    shadowColor: tokens.color.cocoa,
-    shadowOpacity: 0.08,
-    shadowOffset: { width: 0, height: 2 },
-    shadowRadius: 5,
-  },
-  highlightGlass: { flex: 1, borderRadius: 28 },
-  highlightTint: {
-    flex: 1,
-    borderRadius: 28,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: "rgba(236,0,140,0.10)",
-    backgroundColor: "rgba(236,0,140,0.07)",
-  },
-  lensRim: {
-    position: "absolute",
-    top: 0,
-    bottom: 0,
-    left: 0,
-    right: 0,
-    borderRadius: 28,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderTopColor: "rgba(255,255,255,0.95)",
-    borderLeftColor: "rgba(255,255,255,0.7)",
-    borderRightColor: "rgba(236,0,140,0.16)",
-    borderBottomColor: "rgba(236,0,140,0.20)",
+    shadowColor: tokens.color.brandStrong,
+    shadowOpacity: 0.15,
+    shadowOffset: { width: 0, height: 3 },
+    shadowRadius: 8,
   },
   tab: {
     flex: 1,
@@ -460,5 +457,4 @@ const baseStyles = StyleSheet.create({
   },
   activeLabel: { fontWeight: "800", color: tokens.color.brandStrong },
   clubIdleLabel: { color: tokens.color.brandStrong, fontWeight: "800" },
-  clubLabel: { color: "#FFFFFF", fontWeight: "800" },
 });

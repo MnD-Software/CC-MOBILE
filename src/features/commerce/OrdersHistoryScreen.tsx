@@ -3,7 +3,7 @@ import { repeatOrder } from "@/features/experience/ExperienceScreen";
 import { useBag } from "./store";
 import { useEffect, useRef, useState } from "react";
 import { Pressable, View } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { router, useLocalSearchParams } from "expo-router";
 import { LinearGradient } from "expo-linear-gradient";

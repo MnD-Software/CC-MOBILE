@@ -39,9 +39,8 @@ def test_kitchen_queue_shows_photo_and_customer_placement(delivery):  # noqa: F8
     assert item["selection"]["design_placement"] == PLACEMENT
 
 
-def test_kitchen_queue_reports_custom_design_approval_state(delivery):  # noqa: F811
+def test_diy_orders_go_straight_to_the_kitchen_without_a_design_approval(delivery):  # noqa: F811
     from test_logistics import assign
-    from app.journey import DesignProof
     reference = delivery["reference"]
     actor()
     rows = delivery["client"].get("/v1/kitchen/orders").json()
@@ -52,17 +51,11 @@ def test_kitchen_queue_reports_custom_design_approval_state(delivery):  # noqa: 
         line["selection"] = {**line["selection"], "design_colour": "#CBB8E9"}
         flag_modified(order, "snapshot")
         db.commit()
-        order_id = order.id
     assign(delivery)
     actor("chef", "production")
-    state = lambda: next(r for r in delivery["client"].get("/v1/kitchen/orders").json()
-                         if r["reference"] == reference)["design"]
-    assert state() == {"state": "not_published", "revision": 0}
-    blocked = delivery["client"].patch(f"/v1/kitchen/orders/{reference}/status", json={"status": "preparing"})
-    assert blocked.status_code == 409 and "design" in blocked.json()["detail"]
-    with Session(delivery["engine"]) as db:
-        db.add(DesignProof(order_id=order_id, revision=1, state="approved", payload={"description": "Lilac icing"}))
-        db.commit()
-    assert state() == {"state": "approved", "revision": 1}
+    row = next(r for r in delivery["client"].get("/v1/kitchen/orders").json() if r["reference"] == reference)
+    # The DIY build sheet is the instruction; no proof or customer sign-off is needed.
+    assert row["design"] is None
+    assert row["items"][0]["selection"]["design_colour"] == "#CBB8E9"
     started = delivery["client"].patch(f"/v1/kitchen/orders/{reference}/status", json={"status": "preparing"})
     assert started.status_code == 200, started.text

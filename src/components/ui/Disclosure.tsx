@@ -1,9 +1,10 @@
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Pressable, View } from "react-native";
 import { BottomSheet } from "./BottomSheet";
 import { Text } from "@/components/ui/Typography";
 import { useTheme } from "@/theme/ThemeProvider";
+import { GlossSheen } from "./GlossSheen";
 
 /** Secondary tools open in a focused sheet rather than expanding a long page. */
 export function Disclosure({
@@ -39,9 +40,13 @@ export function Disclosure({
           flexDirection: "row",
           alignItems: "center",
           gap: 14,
-          backgroundColor: pressed ? colors.brandLight : colors.surfaceRaised,
+          overflow: "hidden",
+          borderWidth: 1,
+          borderColor: colors.border,
+          backgroundColor: pressed ? colors.brandLight : colors.surface,
         })}
       >
+        <GlossSheen surface strength={0.85} />
         <View
           style={{
             width: 34,

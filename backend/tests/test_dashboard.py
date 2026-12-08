@@ -1,10 +1,11 @@
 """Dashboard permissions, durable edits and checkout effects (isolated test DB)."""
 from datetime import UTC, datetime, timedelta
+from html.parser import HTMLParser
 from types import SimpleNamespace
 
 from sqlalchemy.orm import Session
 
-from app.commerce_models import AppCoupon, AppProduct
+from app.commerce_models import AppCoupon, AppPolicy, AppProduct
 from app.main import app
 from app.routes_club import member
 from test_pesapal import system, quote, place
@@ -38,6 +39,21 @@ def test_dashboard_static_shell_and_no_arbitrary_files(system):
     assert client.get("/v1/admin/dashboard/promotions").status_code == 403
     assert client.post("/v1/admin/dashboard/products",json=product_input()).status_code == 403
     assert client.put("/v1/admin/dashboard/promotions/test",json=promotion_input()).status_code == 403
+
+
+def test_dashboard_signin_keeps_credentials_out_of_the_url_without_javascript(system):
+    class Forms(HTMLParser):
+        method = None
+
+        def handle_starttag(self, tag, attributes):
+            attributes = dict(attributes)
+            if tag == "form" and attributes.get("id") == "signin":
+                self.method = attributes.get("method", "get").lower()
+
+    forms = Forms()
+    forms.feed(system["client"].get("/admin").text)
+    assert forms.method == "post"
+    assert system["client"].post("/admin", data={"email": "audit@example.com", "password": "not-a-real-secret"}).status_code == 405
 
 
 def test_create_edit_search_and_quote_new_product(system):
@@ -120,6 +136,9 @@ def test_role_change_is_checked_on_every_request(system):
 def test_original_categories_filter_browsable_products_with_enabled_photographed_products(system):
     client=system["client"]
     with Session(system["engine"]) as db:
+        # This test exercises category filtering after an operator enables the
+        # custom category. Its default-hidden policy has separate coverage.
+        db.add(AppPolicy(id="category:123", payload={"enabled": True, "revision": 1}))
         original=db.get(AppProduct,12)
         original.payload={**original.payload,"categories":[{"id":229,"name":"Signature Cakes","slug":"signature-cakes"}]}
         for identity,slug,category in [(21,"deal-cake",206),(22,"custom-cake",123)]:

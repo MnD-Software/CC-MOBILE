@@ -29,7 +29,7 @@ function declarations() {
     }).outputText,
     {
       "react/jsx-runtime": { jsx, jsxs: jsx },
-      "@expo/vector-icons": { Ionicons: {} },
+      "@expo/vector-icons/Ionicons": { __esModule: true, default: {} },
       "expo-blur": { BlurView: "BlurView" },
       "expo-router": {
         Tabs: Object.assign(() => {}, { Screen: "Screen" }),

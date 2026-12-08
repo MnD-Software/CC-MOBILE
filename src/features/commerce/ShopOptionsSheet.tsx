@@ -1,4 +1,4 @@
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { LoadingImage as Image } from "@/components/ui/LoadingImage";
 import { useState } from "react";
 import { Pressable, View } from "react-native";

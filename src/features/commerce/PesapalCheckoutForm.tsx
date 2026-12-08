@@ -1,4 +1,5 @@
 import { OrderConfirmationCard } from "./OrderConfirmationCard";
+import { GlassSurface } from "@/components/storefront/GlassSurface";
 import { AppState } from "react-native";
 import { Switch } from "react-native";
 import { FulfilmentSlots } from "@/features/experience/FulfilmentSlots";
@@ -7,7 +8,7 @@ import type { BagLine } from "./contracts";
 import { env } from "@/config/env";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { LoadingImage as Image } from "@/components/ui/LoadingImage";
 import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
@@ -1327,7 +1328,8 @@ function CheckoutSection({
 }) {
   const { colors } = useTheme();
   return (
-    <View
+    <GlassSurface
+      opaque
       style={[
         checkoutStyles.section,
         { backgroundColor: colors.surface, borderColor: colors.border },
@@ -1364,7 +1366,7 @@ function CheckoutSection({
         </View>
       </View>
       {children}
-    </View>
+    </GlassSurface>
   );
 }
 

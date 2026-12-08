@@ -14,6 +14,37 @@ test("resolved Expo configuration preserves iOS extension provisioning metadata"
   );
 });
 
+test("Android builds ship phone processors only, replacing Expo's emulator default", async () => {
+  assert.ok(
+    configure({ config }).plugins.includes(
+      "./plugins/with-phone-architectures",
+    ),
+  );
+  const plugged = require("../plugins/with-phone-architectures")({
+    name: "Cake City",
+    slug: "cakecity",
+  });
+  const result = await plugged.mods.android.gradleProperties({
+    ...plugged,
+    modRequest: { nextMod: (value) => value },
+    modResults: [
+      {
+        type: "property",
+        key: "reactNativeArchitectures",
+        value: "armeabi-v7a,arm64-v8a,x86,x86_64",
+      },
+      { type: "property", key: "hermesEnabled", value: "true" },
+    ],
+  });
+  assert.deepEqual(
+    result.modResults.map((item) => [item.key, item.value]),
+    [
+      ["hermesEnabled", "true"],
+      ["reactNativeArchitectures", "armeabi-v7a,arm64-v8a"],
+    ],
+  );
+});
+
 test("voice and Siri modules are configured for a new native runtime", () => {
   const resolved = configure({ config });
   const names = resolved.plugins.map((plugin) =>

@@ -8,7 +8,7 @@
     />
     <link
       rel="stylesheet"
-      href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+      href="./assets/leaflet.css?v=1.9.4"
       integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
       crossorigin=""
     />
@@ -18,7 +18,7 @@
       #map {
         height: 100%;
         margin: 0;
-        background: #fff7fb;
+        background: #ffffff;
         font-family: system-ui;
       }
       #notice {
@@ -48,13 +48,20 @@
       .leaflet-control-attribution {
         font-size: 9px;
       }
+      #recenter {
+        position: absolute; top: 12px; right: 12px; z-index: 500;
+        min-height: 42px; padding: 0 14px; border: 1px solid #d4c1cd;
+        border-radius: 22px; background: rgba(255,255,255,.92); color: #b80068;
+        font: 600 12px system-ui; box-shadow: 0 3px 14px #32172d18;
+      }
     </style>
   </head>
   <body>
     <div id="map"></div>
     <div id="notice">Loading delivery map…</div>
+    <button id="recenter" type="button">Recenter map</button>
     <script
-      src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+      src="./assets/leaflet.js?v=1.9.4"
       integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
       crossorigin=""
     ></script>
@@ -63,6 +70,9 @@
         marker,
         destination,
         circle,
+        tiles,
+        tileFailed = false,
+        latestData,
         lastBounds = "";
       function point(p) {
         return (
@@ -80,16 +90,26 @@
           return;
         }
         if (!data || data.type !== "cakecity-live-map") return;
+        latestData = data;
         if (!map) {
           map = L.map("map", { scrollWheelZoom: false }).setView(
             [-1.2864, 36.8172],
             12,
           );
-          L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+          tiles = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
             maxZoom: 19,
             attribution:
               '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>',
           }).addTo(map);
+          tiles.on("tileerror", () => {
+            tileFailed = true;
+            document.getElementById("notice").textContent = "Map tiles couldn't load. Check your connection, then tap Recenter map to retry.";
+          });
+          tiles.on("tileload", () => {
+            if (!tileFailed) return;
+            tileFailed = false;
+            window.renderTracking(latestData);
+          });
         }
         const p = data.position,
           d = data.destination;
@@ -154,7 +174,7 @@
           });
           lastBounds = key;
         }
-        document.getElementById("notice").textContent = point(p)
+        if (!tileFailed) document.getElementById("notice").textContent = point(p)
           ? p.stale
             ? "Last known rider location · waiting for an update"
             : point(d)
@@ -165,10 +185,17 @@
       window.addEventListener("message", (event) => {
         if (event.source === window.parent) window.renderTracking(event.data);
       });
-      const ready = JSON.stringify({ type: "cakecity-map-ready" });
+      document.getElementById("recenter").addEventListener("click", () => {
+        lastBounds = "";
+        if (tileFailed && tiles) tiles.redraw();
+        if (latestData) window.renderTracking(latestData);
+      });
+      window.renderTracking({ type: "cakecity-live-map", position: null, destination: null });
+      const mapState = { type: window.L ? "cakecity-map-ready" : "cakecity-map-error" };
+      const ready = JSON.stringify(mapState);
       if (window.ReactNativeWebView)
         window.ReactNativeWebView.postMessage(ready);
-      else window.parent.postMessage({ type: "cakecity-map-ready" }, "*");
+      else window.parent.postMessage(mapState, "*");
     </script>
   </body>
 </html>

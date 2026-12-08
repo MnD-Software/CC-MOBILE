@@ -49,7 +49,7 @@ export function ReferenceArtwork({
       style={{ width, height: frameHeight, overflow: "hidden" }}
     >
       <Image
-        source={require("../../../assets/cake-city-ui-reference.png")}
+        source={require("../../../assets/cake-city-ui-reference.webp")}
         contentFit="fill"
         cachePolicy="memory-disk"
         style={[

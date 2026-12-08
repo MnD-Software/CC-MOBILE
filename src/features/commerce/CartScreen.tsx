@@ -1,4 +1,5 @@
-import { Ionicons } from "@expo/vector-icons";
+import { GlassSurface } from "@/components/storefront/GlassSurface";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { LoadingImage as Image } from "@/components/ui/LoadingImage";
 import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
@@ -10,6 +11,7 @@ import { tokens } from "@/theme/tokens";
 import { useTheme, useThemedStyles } from "@/theme/ThemeProvider";
 import { CheckoutProgress } from "@/components/storefront/CheckoutProgress";
 import { money } from "./contracts";
+import { specSummary } from "@/features/studio/diy-spec";
 import { selectSavedSlugs, useBag, usePreferences } from "./store";
 import { CelebrationArtwork } from "@/components/ui/CelebrationArtwork";
 import { AnimatedNumber } from "@/components/ui/Delight";
@@ -96,7 +98,7 @@ export function CartScreen() {
 
           <View style={styles.list}>
             {bag.lines.map((line) => (
-              <View key={line.key} style={styles.lineCard}>
+              <GlassSurface opaque key={line.key} style={styles.lineCard}>
                 <View style={styles.lineTop}>
                   <View style={styles.imageFrame}>
                     {line.image ? (
@@ -120,7 +122,12 @@ export function CartScreen() {
                     <Text numberOfLines={2} style={styles.lineName}>
                       {line.name}
                     </Text>
-                    <Text style={styles.lineMeta}>{line.selection.size}</Text>
+                    <Text style={styles.lineMeta}>
+                      {line.selection.size}
+                      {line.selection.design_spec
+                        ? ` · ${specSummary(line.selection.design_spec)}`
+                        : ""}
+                    </Text>
                     <Text style={styles.linePrice}>
                       {money(line.price * line.quantity)}
                     </Text>
@@ -192,14 +199,14 @@ export function CartScreen() {
                   />
                   <Text style={styles.saveButtonText}>Save for later</Text>
                 </Pressable>
-              </View>
+              </GlassSurface>
             ))}
           </View>
 
           <Disclosure title="Make it extra special · optional extras">
             <CartSuggestions lines={bag.lines} />
           </Disclosure>
-          <View style={styles.totalCard}>
+          <GlassSurface opaque style={styles.totalCard}>
             <View style={styles.totalRow}>
               <Text style={styles.totalLabel}>Bag total</Text>
               <Text style={styles.totalValue}>{money(subtotal)}</Text>
@@ -208,7 +215,7 @@ export function CartScreen() {
               Cake City confirms availability, delivery and the final total in
               one secure checkout for every item in this bag.
             </Text>
-          </View>
+          </GlassSurface>
 
           <View style={styles.bagActions}>
             <Button

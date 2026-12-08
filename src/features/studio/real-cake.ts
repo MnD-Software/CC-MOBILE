@@ -132,7 +132,10 @@ export function sprinkleField(count = 42) {
 /** Longer messages get a wider plaque, within what fits on the cake. */
 export function plaqueWidth(message: string, printSize: number) {
   const length = message.trim().length;
-  return Math.max(72, Math.min(printSize * 0.52, printSize * (0.3 + 0.008 * length)));
+  return Math.max(
+    72,
+    Math.min(printSize * 0.52, printSize * (0.3 + 0.008 * length)),
+  );
 }
 
 /**

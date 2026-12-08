@@ -44,7 +44,7 @@ export const workSchema = z.object({
   fulfilment: z.string(),
   payment_test: z.boolean(),
   review_checkout: z.boolean().optional(),
-  /** Present for custom cakes; production waits for "approved". */
+  /** Present only when a team member sent a design proof; production waits for "approved". */
   design: z
     .object({ state: z.string(), revision: z.number() })
     .nullable()
@@ -53,6 +53,7 @@ export const workSchema = z.object({
     z.object({
       name: z.string(),
       quantity: z.number(),
+      sku_id: z.number().optional(),
       image: z.string().nullable().optional(),
       selection: z.record(z.string(), z.unknown()).optional(),
     }),

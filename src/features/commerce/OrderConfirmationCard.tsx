@@ -1,5 +1,5 @@
 import { View } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { BrandLogo } from "@/components/BrandLogo";
 import { GlassSurface } from "@/components/storefront/GlassSurface";
 import { Text } from "@/components/ui/Typography";

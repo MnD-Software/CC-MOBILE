@@ -339,6 +339,61 @@ function orderActions(o) {
     return "";
   return `<button data-nav="${kitchen ? "kitchen" : "dispatch"}">Open ${kitchen ? "kitchen" : "dispatch"}</button>`;
 }
+const DIY_LABELS = {
+  round: "Round",
+  square: "Square",
+  soft: "Soft icing (cream / buttercream)",
+  hard: "Hard icing (fondant)",
+  rosettes: "Piped rosettes",
+  shells: "Shell border",
+  pearls: "Sugar pearls",
+  ribbon: "Ribbon band",
+  clean: "Clean edges",
+};
+const TIER_NAMES = [["Cake"], ["Bottom", "Top"], ["Bottom", "Middle", "Top"]];
+// Front elevation of the customer's DIY cake, drawn to the planned sizes.
+function diyElevation(spec, plan) {
+  const widest = Math.max(...plan.map((t) => t.width_cm)),
+    total = plan.reduce((n, t) => n + t.height_cm, 0),
+    scale = Math.min(200 / widest, 150 / total),
+    w = 240,
+    h = total * scale + 24;
+  let y = h - 12;
+  const shapes = plan
+    .map((tier, i) => {
+      const tw = tier.width_cm * scale,
+        th = tier.height_cm * scale,
+        x = (w - tw) / 2,
+        colour = spec.tiers[i]?.colour || "#FFFFFF";
+      y -= th;
+      const r = spec.shape === "round" ? Math.min(10, th / 3) : 2;
+      return `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${tw.toFixed(1)}" height="${th.toFixed(1)}" rx="${r}" fill="${esc(colour)}" stroke="#7b5d6c" stroke-width="1"/>${spec.border === "clean" ? "" : `<line x1="${(x + 3).toFixed(1)}" x2="${(x + tw - 3).toFixed(1)}" y1="${(y + th - 3).toFixed(1)}" y2="${(y + th - 3).toFixed(1)}" stroke="${esc(spec.accent)}" stroke-width="5" stroke-linecap="round" stroke-dasharray="${spec.border === "ribbon" ? "0" : "0.1 7"}"/>`}<text x="${w / 2}" y="${(y + th / 2 + 4).toFixed(1)}" text-anchor="middle" font-size="11" fill="#2b2330" stroke="#fff" stroke-width="3" paint-order="stroke">${tier.width_cm} cm</text>`;
+    })
+    .join("");
+  return `<svg class="diy-elevation" viewBox="0 0 ${w} ${h.toFixed(0)}" role="img" aria-label="Front view of the customer's cake design"><rect x="${(w - widest * scale * 1.15) / 2}" y="${h - 12}" width="${widest * scale * 1.15}" height="6" rx="3" fill="#d9b36a"/>${shapes}</svg>`;
+}
+// The DIY build sheet the kitchen works from; no separate approval needed.
+function diySheet(line, order) {
+  const spec = line.selection?.design_spec,
+    plan = line.selection?.design_plan;
+  if (!spec || !Array.isArray(spec.tiers) || !Array.isArray(plan)) {
+    return line.selection?.design_colour
+      ? `<p class="diy-chip"><span style="background:${esc(line.selection.design_colour)}"></span>DIY icing colour ${esc(line.selection.design_colour)}</p>`
+      : "";
+  }
+  const names = TIER_NAMES[plan.length - 1] || [];
+  const onCake = (order.items || []).filter((item) =>
+    (spec.extras || []).includes(item.sku_id),
+  );
+  const rows = plan
+    .map(
+      (tier, i) =>
+        `<tr><th>${esc(names[i] || `Tier ${i + 1}`)}</th><td><span class="diy-swatch" style="background:${esc(spec.tiers[i]?.colour)}"></span>${esc(spec.tiers[i]?.colour)}</td><td>${esc(tier.kg)} kg</td><td>${spec.shape === "square" ? "" : "Ø "}${esc(tier.width_cm)} cm${spec.shape === "square" ? " square" : ""} × ${esc(tier.height_cm)} cm high</td></tr>`,
+    )
+    .reverse()
+    .join("");
+  return `<div class="diy-sheet"><strong>DIY build sheet</strong><p>${esc(DIY_LABELS[spec.shape])} · ${plan.length} tier${plan.length > 1 ? "s" : ""} · ${esc(DIY_LABELS[spec.icing])} · ${esc(DIY_LABELS[spec.border])}</p>${diyElevation(spec, plan)}<table><tbody>${rows}</tbody></table><p>Border / piping colour <span class="diy-swatch" style="background:${esc(spec.accent)}"></span>${esc(spec.accent)}</p>${line.selection.message ? `<p>Message on the top tier: <strong>“${esc(line.selection.message)}”</strong></p>` : ""}${spec.topper_text ? `<p>Topper wording: <strong>“${esc(spec.topper_text)}”</strong></p>` : ""}${spec.number ? `<p>Number candles: <strong>${esc(spec.number)}</strong></p>` : ""}${onCake.length ? `<p>On the cake: ${onCake.map((item) => esc(item.name)).join(", ")}</p>` : ""}</div>`;
+}
 async function workflowBoard(stage) {
   const kitchen = stage === "kitchen";
   const [all, tasks] = await Promise.all([
@@ -368,14 +423,14 @@ async function workflowBoard(stage) {
         if (!o.assigned_to)
           actions += `<button data-kitchen-assign="${esc(o.reference)}">Assign production to me</button>`;
         else if (waiting)
-          // Custom cakes cannot start until the customer approves the design.
-          actions += `<p class="design-wait"><strong>Custom design · ${esc(
+          // Only a proof a team member chose to send holds production.
+          actions += `<p class="design-wait"><strong>Design proof · ${esc(
             {
               not_published: "Not sent to the customer yet",
               awaiting_approval: "Waiting for the customer to approve",
               changes_requested: "The customer asked for changes",
             }[o.design.state] || o.design.state.replaceAll("_", " "),
-          )}.</strong> Preparation can start once the customer approves the design.</p><button data-design-open="${esc(o.reference)}">${o.design.state === "awaiting_approval" ? "View design sent" : "Prepare design for approval"}</button>`;
+          )}.</strong> Preparation starts once the customer answers the proof you sent.</p><button data-design-open="${esc(o.reference)}">${o.design.state === "awaiting_approval" ? "View design sent" : "Update design proof"}</button>`;
         else if (["paid", "preparing"].includes(o.status))
           actions += `<button data-kitchen-order="${esc(o.reference)}" data-status="${o.status === "paid" ? "preparing" : "ready"}">${o.status === "paid" ? "Start preparation" : "Kitchen complete — ready for dispatch"}</button>`;
       } else if (o.fulfilment === "pickup") {
@@ -385,7 +440,7 @@ async function workflowBoard(stage) {
           ? `<button data-assign="${esc(o.reference)}">Assign remaining items to rider</button>`
           : `<p>Confirm the production location in Kitchen before assigning a rider.</p>`;
       }
-      return `<section class="panel workflow-card" data-state="${esc(o.status)}" data-work="${esc(o.reference)}"><label class="queue-select"><input type="checkbox" data-bulk-reference="${esc(o.reference)}" ${queueSelection.has(o.reference) ? "checked" : ""}> Select for batch</label>${pill(o.status, true)} ${o.payment_test && !o.review_checkout ? pill("SIMULATED TEST") : ""}<h2>${esc(o.reference)}</h2><p>${esc(date(o.created_at))} / ${esc(o.fulfilment)} / ${esc(o.plant || "Production unassigned")}</p>${o.items.map((l) => `<h3>${esc(l.quantity)} × ${esc(l.name)}</h3><p>${esc(l.selection?.size || "")} ${(l.selection?.variation_attributes || []).map((a) => `${esc(a.attribute)}: ${esc(a.value)}`).join(" / ")}</p><p>${esc(l.selection?.message || "")}</p>`).join("")}<div class="workflow-actions">${canOperate() ? `<button data-order-details="${esc(o.reference)}">Customer details & tracking</button>` : ""}${actions}</div></section>`;
+      return `<section class="panel workflow-card" data-state="${esc(o.status)}" data-work="${esc(o.reference)}"><label class="queue-select"><input type="checkbox" data-bulk-reference="${esc(o.reference)}" ${queueSelection.has(o.reference) ? "checked" : ""}> Select for batch</label>${pill(o.status, true)} ${o.payment_test && !o.review_checkout ? pill("SIMULATED TEST") : ""}<h2>${esc(o.reference)}</h2><p>${esc(date(o.created_at))} / ${esc(o.fulfilment)} / ${esc(o.plant || "Production unassigned")}</p>${o.items.map((l) => `<h3>${esc(l.quantity)} × ${esc(l.name)}</h3><p>${esc(l.selection?.size || "")} ${(l.selection?.variation_attributes || []).map((a) => `${esc(a.attribute)}: ${esc(a.value)}`).join(" / ")}</p>${l.selection?.design_spec ? "" : `<p>${esc(l.selection?.message || "")}</p>`}${diySheet(l, o)}`).join("")}<div class="workflow-actions">${canOperate() ? `<button data-order-details="${esc(o.reference)}">Customer details & tracking</button>` : ""}${actions}</div></section>`;
     })
     .join("");
   const next = {

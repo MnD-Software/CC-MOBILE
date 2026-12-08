@@ -16,6 +16,47 @@ def window(client,**extra):
     assert response.status_code==200,response.text
     return response.json(),data
 
+
+def test_recently_viewed_purchase_lookup_is_private_and_requires_a_paid_current_order(system):
+    s=system;c=s['client'];start(s);verify(s);ref=s['reference']
+    actor('buyer','customer')
+    path='/v1/experience/purchased-products?product_ids=12,999'
+    result=c.get(path)
+    assert result.status_code==200,result.text
+    assert result.headers['cache-control']=='private, no-store'
+    assert result.json()=={'purchases':[{'product_id':12,'reference':ref}]}
+    actor('other','customer');assert c.get(path).json()=={'purchases':[]}
+    actor('buyer','customer')
+    for state,payment in [('preparing','pending'),('cancelled','completed'),('refunded','completed')]:
+        with Session(s['engine']) as db:
+            order=db.scalar(select(AppOrder).where(AppOrder.reference==ref))
+            order.state=state;order.payment_state=payment;db.commit()
+        assert c.get(path).json()=={'purchases':[]}
+    assert c.get('/v1/experience/purchased-products?product_ids=bad').status_code==422
+    assert c.get('/v1/experience/purchased-products?product_ids=-1').status_code==422
+    assert c.get('/v1/experience/purchased-products?product_ids='+','.join(map(str,range(1,32)))).status_code==422
+
+
+def test_recent_cake_reorders_only_that_product_with_current_price_and_previous_size(system):
+    s=system;c=s['client'];start(s);verify(s);ref=s['reference']
+    with Session(s['engine']) as db:
+        order=db.scalar(select(AppOrder).where(AppOrder.reference==ref))
+        order.snapshot={**order.snapshot,'lines':[
+            *order.snapshot['lines'],
+            {'product_id':999,'sku_id':999,'quantity':1,'selection':{'size':'2kg'}},
+        ]}
+        product=db.get(AppProduct,12);product.price_minor=320000;product.revision+=1
+        db.commit()
+    actor('buyer','customer')
+    result=c.post(f'/v1/experience/orders/{ref}/reorder?product_id=12',json={})
+    assert result.status_code==200,result.text
+    assert len(result.json()['lines'])==1
+    line=result.json()['lines'][0]
+    assert line['product_id']==12 and line['price']==3200 and line['selection']['size']=='1kg'
+    assert line['selection']['message']==''
+    assert c.post(f'/v1/experience/orders/{ref}/reorder?product_id=998',json={}).status_code==409
+    actor('other','customer');assert c.post(f'/v1/experience/orders/{ref}/reorder?product_id=12',json={}).status_code==404
+
 def test_preferences_are_account_scoped_and_control_discovery(system):
     s=system;c=s['client'];actor('buyer','customer')
     with Session(s['engine']) as db:

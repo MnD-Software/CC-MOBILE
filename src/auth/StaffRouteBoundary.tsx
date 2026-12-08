@@ -43,9 +43,15 @@ export function StaffRouteBoundary({ children }: PropsWithChildren) {
       </View>
       {restoring || blocked ? (
         <ActivityIndicator
+          size={112}
           accessibilityLabel="Opening your workspace"
           color={colors.brandStrong}
-          style={{ position: "absolute", top: "48%", alignSelf: "center" }}
+          style={{
+            position: "absolute",
+            top: "50%",
+            marginTop: -56,
+            alignSelf: "center",
+          }}
         />
       ) : null}
     </View>

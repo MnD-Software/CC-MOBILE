@@ -1,5 +1,5 @@
 import { GlossSheen } from "./GlossSheen";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import {
   createContext,
   useContext,
@@ -118,7 +118,7 @@ export function BottomSheet({
               ],
             }}
           >
-            <GlossSheen highlight={false} strength={0.35} />
+            <GlossSheen surface highlight={false} strength={0.9} />
             <View
               style={{
                 alignSelf: "center",

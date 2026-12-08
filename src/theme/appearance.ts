@@ -104,9 +104,11 @@ foreground.set("#A09490", darkColors.mutedSoft);
 foreground.set("#90252A", darkColors.error);
 
 const surfaces = new Map<string, string>([
+  // Several light surfaces share white; generic white styles stay normal
+  // dark surfaces rather than inheriting the raised-surface mapping.
+  [tokens.color.surfaceRaised, darkColors.surfaceRaised],
   [tokens.color.background, darkColors.background],
   [tokens.color.surface, darkColors.surface],
-  [tokens.color.surfaceRaised, darkColors.surfaceRaised],
   [tokens.color.surfaceTint, darkColors.surfaceTint],
   [tokens.color.brandLight, darkColors.brandLight],
   [tokens.color.accentLight, darkColors.accentLight],

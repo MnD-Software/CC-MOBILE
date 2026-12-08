@@ -1,4 +1,4 @@
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { Image } from "expo-image";
 import { router } from "expo-router";
 import { Pressable, StyleSheet, View } from "react-native";
@@ -97,7 +97,13 @@ export function ProfileAvatarButton({ size = 42 }: { size?: number }) {
 }
 
 const baseStyles = StyleSheet.create({
-  button: { borderRadius: 18 },
+  button: {
+    borderRadius: 18,
+    minWidth: 44,
+    minHeight: 44,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   shell: {
     alignItems: "center",
     justifyContent: "center",

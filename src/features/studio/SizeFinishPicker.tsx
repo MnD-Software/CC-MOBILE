@@ -27,13 +27,29 @@ export function SizeFinishPicker<T extends Choice>({
   variants,
   selected,
   onSelect,
+  hideIncludedCream = false,
 }: {
   variants: T[];
   selected: T;
   onSelect: (v: T) => void;
+  hideIncludedCream?: boolean;
 }) {
   const { colors } = useTheme();
-  const groups = [...new Set(variants.flatMap((v) => attributes(v).map(name)))];
+  const groups = [
+    ...new Set(variants.flatMap((v) => attributes(v).map(name))),
+  ].filter((group) => {
+    if (!hideIncludedCream || !/cream/i.test(group)) return true;
+    const values = [
+      ...new Set(
+        variants.flatMap((v) =>
+          attributes(v)
+            .filter((a) => name(a) === group)
+            .map((a) => a.value),
+        ),
+      ),
+    ];
+    return values.length !== 1 || !/^with[-_ ]cream$/i.test(values[0]);
+  });
   if (!groups.length)
     return (
       <Text style={{ color: colors.muted }}>
@@ -57,9 +73,11 @@ export function SizeFinishPicker<T extends Choice>({
         )?.value;
         const title = /size|weight/i.test(group)
           ? "Cake size · custom cakes start at 2 kg"
-          : /icing|cream|finish/i.test(group)
-            ? "Icing & finish"
-            : label(group);
+          : /cream/i.test(group)
+            ? "Cream"
+            : /icing|finish/i.test(group)
+              ? "Finish"
+              : label(group);
         return (
           <View key={group} style={{ gap: 8 }}>
             <Text
@@ -88,12 +106,10 @@ export function SizeFinishPicker<T extends Choice>({
                         ),
                     ),
                   ) || matching[0];
-                const display =
-                  /with.cream|soft.icing|buttercream|whipped/i.test(value)
-                    ? `Soft icing · ${label(value)}`
-                    : /fondant|sugarpaste|hard.icing/i.test(value)
-                      ? `Hard icing · ${label(value)}`
-                      : label(value);
+                // Soft or hard icing is chosen separately in the DIY build step.
+                const display = /^with/i.test(value)
+                  ? label(value).replace(/^w/, "W")
+                  : label(value);
                 return (
                   <Pressable
                     key={value}
@@ -135,8 +151,7 @@ export function SizeFinishPicker<T extends Choice>({
       </Text>
       <Text style={{ color: colors.muted, fontSize: 12, lineHeight: 18 }}>
         Only published combinations are selectable. Changing one option may
-        update another to an available recipe. Hard/soft icing that is not
-        listed can be requested in Inspo for a kitchen quote.
+        update another to an available recipe.
       </Text>
     </View>
   );

@@ -1,5 +1,5 @@
 import { ConfettiBurst } from "@/components/ui/ConfettiBurst";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/api/client";
 import { LinearGradient } from "expo-linear-gradient";

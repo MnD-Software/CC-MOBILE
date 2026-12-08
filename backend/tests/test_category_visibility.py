@@ -23,3 +23,24 @@ def test_custom_category_hidden_until_operator_enables_it(system):
     assert c.put(path,json={'enabled':False,'revision':0}).status_code==409
     assert c.put(path,json={'enabled':False,'revision':1}).status_code==200
     assert c.get('/v1/catalogue/products').json()==[]
+
+
+def test_retired_christmas_log_is_not_browsable_or_orderable(system):
+    s=system; c=s['client']
+    with Session(s['engine']) as db:
+        product=db.get(AppProduct,12)
+        product.slug='christmas-themed-log-cake'
+        product.payload={**product.payload,'slug':product.slug,'name':'Christmas Themed Log Cake'}
+        db.commit()
+    for query in ('','?include=12','?search=christmas','?slug=christmas-themed-log-cake'):
+        assert c.get('/v1/catalogue/products'+query).json()==[]
+    assert c.get('/v1/experience/home').json()['products']==[]
+    assert c.post('/v1/app-checkout/quote',json=s['payload']).status_code==409
+    with Session(s['engine']) as db:
+        product=db.get(AppProduct,12)
+        assert product.enabled is True
+        assert product.payload['name']=='Christmas Themed Log Cake'
+        product.slug='chocolate-log-cake'
+        product.payload={**product.payload,'slug':product.slug,'name':'Chocolate Log Cake'}
+        db.commit()
+    assert len(c.get('/v1/catalogue/products').json())==1

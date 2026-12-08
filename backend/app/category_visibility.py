@@ -19,7 +19,7 @@ def category_enabled(db, category, policies=None):
 
 def product_visible(db, product, policies=None):
     parent = db.get(AppProduct, product.parent_id) if product.parent_id else product
-    return bool(parent) and all(category_enabled(db, c, policies) for c in parent.payload.get('categories', []) if isinstance(c, dict))
+    return bool(parent) and parent.id != 36035 and parent.slug != "christmas-themed-log-cake" and all(category_enabled(db, c, policies) for c in parent.payload.get('categories', []) if isinstance(c, dict))
 
 def category_settings(db):
     found = {}

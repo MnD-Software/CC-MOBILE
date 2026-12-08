@@ -2,7 +2,7 @@
 from datetime import UTC, datetime, timedelta
 from typing import Literal
 from uuid import uuid4
-from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import Boolean, CheckConstraint, DateTime, ForeignKey, Integer, JSON, String, select, update, func
@@ -174,8 +174,10 @@ def home(response: Response, actor=Depends(member), db: Session = Depends(get_db
     prefs = preferences(actor, db)
     from .app_catalogue import product_view
     from .product_rules import whole_cake, has_image
+    from .category_visibility import product_visible, visibility_policies
+    policies = visibility_policies(db)
     rows = list(db.scalars(select(AppProduct).where(AppProduct.parent_id.is_(None), AppProduct.enabled.is_(True)).order_by(AppProduct.price_minor, AppProduct.id).limit(500)))
-    rows = [p for p in rows if whole_cake(p) and has_image(p) and p.price_minor and (p.payload.get('order_mode') == 'made_to_order' or p.payload.get('type') == 'variable' or p.allocation-p.reserved-p.sold > 0)]
+    rows = [p for p in rows if product_visible(db, p, policies) and whole_cake(p) and has_image(p) and p.price_minor and (p.payload.get('order_mode') == 'made_to_order' or p.payload.get('type') == 'variable' or p.allocation-p.reserved-p.sold > 0)]
     if prefs['personalised']:
         if prefs['budget_minor']:
             rows = [p for p in rows if p.price_minor <= prefs['budget_minor']]
@@ -186,14 +188,41 @@ def home(response: Response, actor=Depends(member), db: Session = Depends(get_db
     summaries = [{'reference': o.reference, 'created_at': o.created_at, 'title': ', '.join(l.get('name','Cake') for l in o.snapshot.get('lines',[])[:2]), 'items': len(o.snapshot.get('lines',[]))} for o in orders[:3]]
     return {'preferences': prefs, 'usual': summaries, 'products': [product_view(p) for p in rows[:6]], 'reason': 'Your selected flavours and budget' if prefs['personalised'] and (prefs['flavours'] or prefs['budget_minor']) else 'Whole cakes, starting with lower prices'}
 
+@router.get('/purchased-products')
+def purchased_products(response: Response, product_ids: str = Query(max_length=500), actor=Depends(member), db: Session = Depends(get_db)):
+    response.headers['Cache-Control'] = 'private, no-store'
+    try:
+        requested = {int(value) for value in product_ids.split(',') if value}
+    except ValueError:
+        raise HTTPException(422, 'Choose valid product identifiers.')
+    if not requested or len(requested) > 30 or min(requested) < 1:
+        raise HTTPException(422, 'Choose between one and thirty products.')
+    matches = {}
+    orders = db.execute(select(AppOrder.reference, AppOrder.snapshot).where(
+        AppOrder.customer_id == actor.id, AppOrder.channel == 'app',
+        AppOrder.payment_state == 'completed',
+        AppOrder.state.notin_(['cancelled', 'payment_failed', 'refunded'])
+    ).order_by(AppOrder.created_at.desc(), AppOrder.id.desc()).execution_options(yield_per=50))
+    for reference, snapshot in orders:
+        for line in snapshot.get('lines', []):
+            identity = line.get('product_id')
+            if identity in requested and identity not in matches:
+                matches[identity] = reference
+        if len(matches) == len(requested):
+            break
+    return {'purchases': [{'product_id': identity, 'reference': reference} for identity, reference in matches.items()]}
+
+
 @router.post('/orders/{reference}/reorder')
-def reorder(reference: str, actor=Depends(member), db: Session = Depends(get_db)):
+def reorder(reference: str, product_id: int | None = Query(default=None, gt=0), actor=Depends(member), db: Session = Depends(get_db)):
     order = owned(db, actor, reference)
     from .product_rules import has_image
     from .app_catalogue import own_media
     proposal = []
     quantities = {}
     for line in order.snapshot.get('lines', []):
+        if product_id is not None and line.get('product_id') != product_id:
+            continue
         product = db.get(AppProduct, line.get('product_id'))
         if not product or not has_image(product):
             raise HTTPException(409, 'An item is no longer published. Choose a new cake from Shop.')
@@ -208,6 +237,9 @@ def reorder(reference: str, actor=Depends(member), db: Session = Depends(get_db)
         images=own_media(product.payload.get('images',[]))
         selection={**{k:v for k,v in line.get('selection',{}).items() if v is not None},'message':'','add_ons':[]}
         selection.pop('studio_quote_id',None)
+        # Tier sizes are recalculated at checkout; topper wording is personal like the message.
+        selection.pop('design_plan',None)
+        if isinstance(selection.get('design_spec'),dict): selection['design_spec']={**selection['design_spec'],'topper_text':''}
         proposal.append({'key':'','product_id':product.id,'slug':product.slug,'name':product.payload.get('name',product.slug),
             'image':images[0].get('src') if images else None,'price':sku.price_minor/100,'quantity':line['quantity'],'selection':selection})
     if not proposal: raise HTTPException(409,'This order has no repeatable items.')

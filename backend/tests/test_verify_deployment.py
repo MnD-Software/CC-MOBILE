@@ -45,6 +45,22 @@ def test_old_club_only_deployment_is_rejected(responses):
         checker.verify("https://api.example.com")
 
 
+@pytest.mark.parametrize("schema, field", [("Selection", "design_spec"), ("Design", "spec"), ("Design", "numbers")])
+def test_deployment_that_would_refuse_diy_cakes_is_rejected(responses, schema, field):
+    payloads, _ = responses
+    del payloads["/openapi.json"]["components"]["schemas"][schema]["properties"][field]
+    with pytest.raises(RuntimeError, match=f"missing request fields: {schema}.{field}"):
+        checker.verify("https://api.example.com")
+
+
+def test_checkout_that_collects_nothing_is_reported_although_it_is_available(responses):
+    payloads, _ = responses
+    payloads["/v1/payments/pesapal/config"]["test_checkout"] = True
+    result = checker.verify("https://api.example.com")
+    assert result["checkout_configured"] is True
+    assert result["configuration_blockers"] == ["Test checkout is on: orders are accepted without collecting payment."]
+
+
 def test_http_200_with_unready_database_is_rejected(responses):
     payloads, _ = responses
     payloads["/ready/db"] = {"status": "starting", "database": "unavailable"}

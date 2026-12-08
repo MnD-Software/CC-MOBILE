@@ -1,7 +1,7 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { View } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { router } from "expo-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/auth/AuthProvider";
@@ -29,6 +29,25 @@ import { RealCakeView } from "@/features/studio/RealCakeView";
 import { parsePlacement } from "@/features/studio/real-cake";
 import { useMotionAccessibilityPreference } from "@/design/useReducedMotion";
 import { useDeviceTier } from "@/design/device-tier";
+import { ModelScene } from "@/features/studio/ModelScene";
+import {
+  cakeSceneConfig,
+  cakeWeightKg,
+  sceneHtml,
+} from "@/features/studio/cake-scene";
+import {
+  BORDER_INFO,
+  ICING_INFO,
+  SHAPE_INFO,
+  TIER_NAMES,
+  decorScene,
+  parsePlan,
+  parseSpec,
+  sizeLabel,
+  swatchName,
+  type DiySpec,
+  type TierPlan,
+} from "@/features/studio/diy-spec";
 
 /**
  * The customer's DIY layout on the bakery photo: plaque, candles and
@@ -57,7 +76,12 @@ function CustomerLayout({
   return (
     <View
       testID="kitchen-customer-layout"
-      style={{ height: 220, borderRadius: 18, overflow: "hidden", marginVertical: 6 }}
+      style={{
+        height: 220,
+        borderRadius: 18,
+        overflow: "hidden",
+        marginVertical: 6,
+      }}
     >
       <RealCakeView
         image={item.image}
@@ -72,6 +96,182 @@ function CustomerLayout({
         readOnly
         tier={tier}
       />
+    </View>
+  );
+}
+
+type WorkItem = WorkOrder["items"][number];
+
+/** The customer's exact DIY design in 3D, loaded only when the kitchen asks. */
+function DiyModel({
+  item,
+  spec,
+  plan,
+  onCake,
+}: {
+  item: WorkItem;
+  spec: DiySpec;
+  plan: TierPlan[];
+  onCake: { name: string }[];
+}) {
+  const { colors } = useTheme();
+  const { reduceMotion } = useMotionAccessibilityPreference();
+  const tier = useDeviceTier();
+  const [failed, setFailed] = useState(false);
+  const size =
+    typeof item.selection?.size === "string" ? item.selection.size : "";
+  const message =
+    typeof item.selection?.message === "string" ? item.selection.message : "";
+  // The design is fixed once ordered; only display preferences change.
+  const config = useMemo(() => {
+    const scene = decorScene(onCake);
+    return cakeSceneConfig({
+      colour: spec.tiers[0].colour,
+      tierColours: spec.tiers.map((t) => t.colour),
+      message,
+      candles: false,
+      candleStyle: scene.candleStyle,
+      sprinkles: scene.sprinkles,
+      flower: scene.flower,
+      digits: spec.number,
+      topper: scene.topper ? spec.topper_text : null,
+      flavour: item.name,
+      sizeKg:
+        cakeWeightKg([{ value: size }]) ??
+        plan.reduce((total, t) => total + t.kg, 0),
+      shape: spec.shape,
+      icing: spec.icing,
+      border: spec.border,
+      accent: spec.accent,
+      reduceMotion,
+      quality: tier,
+      backdrop: [colors.surface, colors.surfaceRaised],
+    });
+  }, [
+    item.name,
+    size,
+    message,
+    spec,
+    plan,
+    onCake,
+    reduceMotion,
+    tier,
+    colors.surface,
+    colors.surfaceRaised,
+  ]);
+  const [html] = useState(() => sceneHtml(config));
+  if (failed)
+    return (
+      <Notice message="3D is not available on this device. Use the build sheet above." />
+    );
+  return (
+    <View
+      testID="kitchen-diy-3d"
+      style={{ height: 260, borderRadius: 16, overflow: "hidden" }}
+    >
+      <ModelScene
+        html={html}
+        config={config}
+        onUnavailable={() => setFailed(true)}
+      />
+    </View>
+  );
+}
+
+/**
+ * Everything the kitchen needs to make a DIY studio cake. It arrives with the
+ * paid order, so production starts without a separate design approval.
+ */
+function DiyBuildSheet({ item, order }: { item: WorkItem; order: WorkOrder }) {
+  const ui = useThemedStyles(baseUi);
+  const { colors } = useTheme();
+  const [show3d, setShow3d] = useState(false);
+  const spec = parseSpec(item.selection?.design_spec);
+  const plan = parsePlan(item.selection?.design_plan);
+  if (!spec || !plan || plan.length !== spec.tiers.length) return null;
+  const message =
+    typeof item.selection?.message === "string" ? item.selection.message : "";
+  const onCake = order.items.filter(
+    (other) => other.sku_id != null && spec.extras.includes(other.sku_id),
+  );
+  const names = TIER_NAMES[plan.length - 1];
+  const dot = (colour: string) => (
+    <View
+      style={{
+        width: 14,
+        height: 14,
+        borderRadius: 7,
+        backgroundColor: colour,
+        borderWidth: 1,
+        borderColor: colors.border,
+      }}
+    />
+  );
+  return (
+    <View
+      testID="kitchen-diy-sheet"
+      style={{
+        gap: 6,
+        padding: 12,
+        marginVertical: 6,
+        borderRadius: 16,
+        borderWidth: 1,
+        borderColor: colors.border,
+        backgroundColor: colors.brandLight,
+      }}
+    >
+      <Text style={ui.label}>DIY build sheet</Text>
+      <Text style={ui.body}>
+        {SHAPE_INFO[spec.shape]} · {plan.length} tier
+        {plan.length > 1 ? "s" : ""} · {ICING_INFO[spec.icing].title} (
+        {spec.icing === "soft" ? "cream / buttercream" : "fondant"}) ·{" "}
+        {BORDER_INFO[spec.border]}
+      </Text>
+      {plan
+        .map((t, i) => (
+          <View
+            key={i}
+            style={{ flexDirection: "row", alignItems: "center", gap: 8 }}
+          >
+            {dot(spec.tiers[i].colour)}
+            <Text style={[ui.body, { flex: 1 }]}>
+              {names[i]}: {swatchName(spec.tiers[i].colour)} ·{" "}
+              {sizeLabel(t, spec.shape)} × {t.height_cm} cm · {t.kg} kg
+            </Text>
+          </View>
+        ))
+        .reverse()}
+      {spec.border !== "clean" ? (
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+          {dot(spec.accent)}
+          <Text style={ui.body}>
+            {BORDER_INFO[spec.border]} colour: {swatchName(spec.accent)}
+          </Text>
+        </View>
+      ) : null}
+      {message ? (
+        <Text style={ui.body}>Message on the top tier: “{message}”</Text>
+      ) : null}
+      {spec.topper_text ? (
+        <Text style={ui.body}>Topper wording: “{spec.topper_text}”</Text>
+      ) : null}
+      {spec.number ? (
+        <Text style={ui.body}>Number candles: {spec.number}</Text>
+      ) : null}
+      {onCake.length ? (
+        <Text style={ui.body}>
+          On the cake: {onCake.map((other) => other.name).join(", ")}
+        </Text>
+      ) : null}
+      <Button
+        label={show3d ? "Hide 3D design" : "View 3D design"}
+        size="sm"
+        variant="outline"
+        onPress={() => setShow3d((v) => !v)}
+      />
+      {show3d ? (
+        <DiyModel item={item} spec={spec} plan={plan} onCake={onCake} />
+      ) : null}
     </View>
   );
 }
@@ -394,19 +594,27 @@ function WorkCard({
           <Text>
             {item.quantity} × {item.name}
           </Text>
-          {typeof item.selection?.message === "string" &&
-          item.selection.message ? (
-            <Text style={ui.body}>Cake message: {item.selection.message}</Text>
-          ) : null}
-          {typeof item.selection?.design_colour === "string" ? (
-            <Text style={ui.body}>
-              Icing colour: {item.selection.design_colour}
-              {item.selection.design_placement
-                ? " · layout placed by the customer"
-                : ""}
-            </Text>
-          ) : null}
-          <CustomerLayout item={item} order={order} />
+          {parseSpec(item.selection?.design_spec) ? (
+            <DiyBuildSheet item={item} order={order} />
+          ) : (
+            <>
+              {typeof item.selection?.message === "string" &&
+              item.selection.message ? (
+                <Text style={ui.body}>
+                  Cake message: {item.selection.message}
+                </Text>
+              ) : null}
+              {typeof item.selection?.design_colour === "string" ? (
+                <Text style={ui.body}>
+                  Icing colour: {swatchName(item.selection.design_colour)}
+                  {item.selection.design_placement
+                    ? " · layout placed by the customer"
+                    : ""}
+                </Text>
+              ) : null}
+              <CustomerLayout item={item} order={order} />
+            </>
+          )}
         </View>
       ))}
       <Text style={ui.body}>
@@ -449,15 +657,13 @@ function WorkCard({
           order.status === "paid" &&
           order.design &&
           order.design.state !== "approved" ? (
-            // Custom cakes cannot start until the customer approves the design.
+            // Only a proof a team member chose to send holds production.
             <Notice
-              message={`Custom design · ${
-                order.design.state === "awaiting_approval"
-                  ? "waiting for the customer to approve"
-                  : order.design.state === "changes_requested"
-                    ? "the customer asked for changes"
-                    : "not sent to the customer yet"
-              }. Publish it from the web workspace (Service & growth › Design approval); preparation can start once the customer approves.`}
+              message={`Design proof · ${
+                order.design.state === "changes_requested"
+                  ? "the customer asked for changes"
+                  : "waiting for the customer to answer"
+              }. Preparation starts once they respond to the proof your team sent (web workspace › Service & growth › Design approval).`}
             />
           ) : order.assigned_to && order.status === "paid" ? (
             <Button

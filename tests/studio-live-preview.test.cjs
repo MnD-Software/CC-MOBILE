@@ -88,10 +88,12 @@ function studio() {
     useMemo: (fn) => fn(),
     cakeSceneConfig: (x) => x,
     cakeScene: () => "<canvas/>",
+    sceneHtml: () => "<canvas/>",
     performHaptic: () => {},
     Pressable: "Pressable",
     View: "View",
     Text: "Text",
+    TextInput: "TextInput",
     GlassSurface: "GlassSurface",
     StageControl: "StageControl",
     LoadingImage: "LoadingImage",
@@ -122,13 +124,23 @@ test("DIY is live 3D only, with scissors and enlarge controls and no Real cake o
   assert.equal(findAll(tree, (n) => n.type === "LoadingImage").length, 0);
   // No Real cake tab or photo switch anywhere.
   assert.equal(
-    findAll(tree, (n) => /Real cake|bakery photo/i.test(String(n.props?.label ?? n.props?.accessibilityLabel ?? ""))).length,
+    findAll(tree, (n) =>
+      /Real cake|bakery photo/i.test(
+        String(n.props?.label ?? n.props?.accessibilityLabel ?? ""),
+      ),
+    ).length,
     0,
   );
   // The scissors (inside layers) sit beside the enlarge button inline.
-  const scissors = findAll(tree, (n) => n.props?.label === "Show inside layers");
+  const scissors = findAll(
+    tree,
+    (n) => n.props?.label === "Show inside layers",
+  );
   assert.equal(scissors.length, 1);
-  assert.equal(findAll(tree, (n) => n.props?.label === "Enlarge preview").length, 1);
+  assert.equal(
+    findAll(tree, (n) => n.props?.label === "Enlarge preview").length,
+    1,
+  );
   scissors[0].props.onPress();
   tree = s.render();
   assert.equal(
@@ -174,7 +186,105 @@ test("failed GPU shows a plain product photo, without the slice control", () => 
     0,
   );
 });
-test("Android glass gets a nonblocking finish without per-card blur; opaque/high-contrast surfaces stay solid", () => {
+test("typing pauses the live cake without changing its current design", () => {
+  const s = studio();
+  s.props.paused = true;
+  let tree = s.render();
+  const scene = findAll(tree, (n) => n.type === "ModelScene")[0];
+  assert.equal(scene.props.config.reduceMotion, true);
+  assert.equal(scene.props.config.colour, s.props.colour);
+  s.props.paused = false;
+  tree = s.render();
+  assert.equal(
+    findAll(tree, (n) => n.type === "ModelScene")[0].props.config.reduceMotion,
+    false,
+  );
+});
+
+test("the cake itself accepts typing, faces its icing toward the customer and keeps a single live scene", () => {
+  const s = studio();
+  s.props.messageEditor = {
+    value: "",
+    onChangeText: (value) => {
+      s.props.message = value;
+      s.props.messageEditor.value = value;
+    },
+  };
+  s.props.writing = true;
+  s.props.focusTarget = "message";
+  let tree = s.render();
+  const input = findAll(tree, (n) => n.type === "TextInput")[0];
+  assert.equal(input.props.style.color, "transparent");
+  assert.equal(input.props.accessibilityLabel, "Message on your cake");
+  assert.equal(input.props.disableFullscreenUI, true);
+  input.props.onChangeText("Happy Birthday Amani");
+  tree = s.render();
+  const scenes = findAll(tree, (n) => n.type === "ModelScene");
+  assert.equal(scenes.length, 1);
+  assert.equal(scenes[0].props.config.message, "Happy Birthday Amani");
+  assert.equal(scenes[0].props.config.view, "message");
+  assert.equal(scenes[0].props.config.slice, false);
+  assert.equal(scenes[0].props.config.reduceMotion, false);
+});
+
+test("Message retains the pencil, layers, enlarge, top view and size guide without a touch-blocking textbox", () => {
+  const s = studio();
+  s.props.messageEditor = { value: "Happy Birthday" };
+  s.props.message = "Happy Birthday";
+  let finished = 0,
+    focused = 0;
+  s.props.onFinishWriting = () => {
+    finished++;
+  };
+  let tree = s.render();
+  const input = findAll(tree, (n) => n.type === "TextInput")[0];
+  assert.equal(
+    input.props.style.width,
+    1,
+    "the canvas keeps its drag and pinch surface",
+  );
+  input.props.ref.current = {
+    focus() {
+      focused++;
+    },
+  };
+  const pencil = findAll(
+    tree,
+    (n) => n.props?.label === "Write on your cake",
+  )[0];
+  assert.equal(pencil.props.icon, "pencil");
+  pencil.props.onPress();
+  assert.equal(focused, 1);
+  s.props.message = "Happy Birthday";
+  tree = s.render();
+  findAll(
+    tree,
+    (n) => n.props?.accessibilityLabel === "Change message",
+  )[0].props.onPress();
+  assert.equal(focused, 2);
+  findAll(
+    tree,
+    (n) => n.props?.label === "Show inside layers",
+  )[0].props.onPress();
+  tree = s.render();
+  assert.equal(
+    findAll(tree, (n) => n.type === "ModelScene")[0].props.config.slice,
+    true,
+  );
+  findAll(tree, (n) => n.props?.label === "Enlarge preview")[0].props.onPress();
+  tree = s.render();
+  assert.equal(findAll(tree, (n) => n.type === "ModelScene").length, 1);
+  assert.equal(
+    findAll(tree, (n) => n.props?.label === "Show real size guide").length,
+    1,
+  );
+  assert.equal(
+    findAll(tree, (n) => n.props?.label === "View from the top").length,
+    1,
+  );
+  assert.equal(finished, 2);
+});
+test("Android cards stay glossy without per-card blur; the translucent dock blurs its target and high contrast stays solid", () => {
   let highContrast = false;
   const context = {
     exports: {},
@@ -187,13 +297,17 @@ test("Android glass gets a nonblocking finish without per-card blur; opaque/high
     }),
     useThemedStyles: () => ({ surface: { overflow: "hidden" } }),
     baseStyles: {},
+    tokens: { radius: { xl: 24 } },
     useContext: () => false,
     GlassPreferences: {},
     themeColor: (_, v) => v,
     View: "View",
     BlurView: "BlurView",
     LinearGradient: "LinearGradient",
-    StyleSheet: { absoluteFill: { position: "absolute" } },
+    StyleSheet: {
+      absoluteFill: { position: "absolute" },
+      flatten: (style) => style || {},
+    },
     liquidGlassAvailable: false,
   };
   const { GlassSurface } = loadFunctions(
@@ -211,11 +325,57 @@ test("Android glass gets a nonblocking finish without per-card blur; opaque/high
   assert.equal(
     findAll(GlassSurface({ opaque: true }), (n) => n.type === "LinearGradient")
       .length,
-    0,
+    2,
   );
+  const target = { current: {} };
+  const dock = GlassSurface({
+    blurTarget: target,
+    translucent: true,
+    intensity: 28,
+    tintColor: "rgba(255,255,255,0.18)",
+  });
+  assert.equal(dock.type, "BlurView");
+  assert.equal(dock.props.blurTarget, target);
+  assert.equal(dock.props.blurMethod, "dimezisBlurViewSdk31Plus");
+  assert.equal(dock.props.style[2].backgroundColor, "rgba(255,255,255,0.18)");
+  assert.equal(dock.props.tint, "light");
   highContrast = true;
   assert.equal(
     findAll(GlassSurface({}), (n) => n.type === "LinearGradient").length,
     0,
+  );
+});
+test("the enlarged preview adds a real-size guide and a top view", () => {
+  const s = studio();
+  s.props.caption = "Ø 26 cm · 2 kg · serves 20";
+  s.props.design = { shape: "square", tierColours: ["#FFFFFF", "#F7B6D2"] };
+  let tree = s.render();
+  // The compact strip keeps only the slice and enlarge controls.
+  assert.equal(
+    findAll(tree, (n) => n.props?.label === "Show real size guide").length,
+    0,
+  );
+  assert.equal(
+    findAll(tree, (n) => n.type === "ModelScene")[0].props.config.shape,
+    "square",
+  );
+  findAll(tree, (n) => n.props?.label === "Enlarge preview")[0].props.onPress();
+  tree = s.render();
+  findAll(
+    tree,
+    (n) => n.props?.label === "Show real size guide",
+  )[0].props.onPress();
+  tree = s.render();
+  findAll(
+    tree,
+    (n) => n.props?.label === "View from the top",
+  )[0].props.onPress();
+  tree = s.render();
+  const config = findAll(tree, (n) => n.type === "ModelScene")[0].props.config;
+  assert.equal(config.guide, true);
+  assert.equal(config.view, "top");
+  assert.ok(
+    findAll(tree, (n) => String(n.props?.children ?? "").includes("serves 20"))
+      .length,
   );
 });

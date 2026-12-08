@@ -7,7 +7,7 @@ function load() {
   const jsx = (type, props) => ({ type, props });
   const modules = {
     "react/jsx-runtime": { jsx, jsxs: jsx },
-    "@expo/vector-icons": { Ionicons: "Icon" },
+    "@expo/vector-icons/Ionicons": { __esModule: true, default: "Icon" },
     "react-native": { Pressable: "Pressable", View: "View" },
     "@/components/storefront/GlassSurface": { GlassSurface: "GlassSurface" },
     "@/theme/ThemeProvider": {

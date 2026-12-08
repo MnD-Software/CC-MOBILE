@@ -41,7 +41,11 @@ module.exports = ({ config }) => {
         "Cake City uses Face ID to unlock your signed-in account on this phone.",
     },
   ]);
-  plugins.push("expo-app-intents", "./plugins/with-cakecity-shortcuts");
+  plugins.push(
+    "expo-app-intents",
+    "./plugins/with-cakecity-shortcuts",
+    "./plugins/with-phone-architectures",
+  );
   if (
     !plugins.some(
       (plugin) =>

@@ -1,5 +1,5 @@
 import { Pressable } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { GlassSurface } from "@/components/storefront/GlassSurface";
 import { useTheme } from "@/theme/ThemeProvider";
 import { performHaptic } from "@/design/haptics";

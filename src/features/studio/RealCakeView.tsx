@@ -146,11 +146,20 @@ function Draggable({
         height: box.height,
         transform: [
           ...drag.getTranslateTransform(),
-          { scale: lift.interpolate({ inputRange: [0, 1], outputRange: [1, 1.08] }) },
+          {
+            scale: lift.interpolate({
+              inputRange: [0, 1],
+              outputRange: [1, 1.08],
+            }),
+          },
         ],
         // Web: stop the browser treating the drag as a text selection or scroll.
         ...(Platform.OS === "web"
-          ? ({ cursor: "grab", touchAction: "none", userSelect: "none" } as object)
+          ? ({
+              cursor: "grab",
+              touchAction: "none",
+              userSelect: "none",
+            } as object)
           : null),
       }}
     >
@@ -203,7 +212,11 @@ function Plaque({
         style={{
           width,
           height,
-          transform: [{ perspective: 600 }, { rotateX: "20deg" }, { rotate: "-3deg" }],
+          transform: [
+            { perspective: 600 },
+            { rotateX: "20deg" },
+            { rotate: "-3deg" },
+          ],
         }}
       >
         <LinearGradient
@@ -319,7 +332,9 @@ function Candle({
             {
               rotate: flicker.interpolate({
                 inputRange: FLICKER_STEPS,
-                outputRange: wave.map((v, i) => `${(v - 1) * (i % 2 ? 30 : -30)}deg`),
+                outputRange: wave.map(
+                  (v, i) => `${(v - 1) * (i % 2 ? 30 : -30)}deg`,
+                ),
               }),
             },
           ],
@@ -365,13 +380,26 @@ function Candle({
         }}
       >
         <LinearGradient
-          colors={[stripe, "#FFFFFF", stripe, "#FFFFFF", stripe, "#FFFFFF", stripe, "#FFFFFF"]}
+          colors={[
+            stripe,
+            "#FFFFFF",
+            stripe,
+            "#FFFFFF",
+            stripe,
+            "#FFFFFF",
+            stripe,
+            "#FFFFFF",
+          ]}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 0.42 }}
           style={StyleSheet.absoluteFill}
         />
         <LinearGradient
-          colors={["rgba(0,0,0,0.26)", "rgba(255,255,255,0.4)", "rgba(0,0,0,0.2)"]}
+          colors={[
+            "rgba(0,0,0,0.26)",
+            "rgba(255,255,255,0.4)",
+            "rgba(0,0,0,0.2)",
+          ]}
           locations={[0, 0.38, 1]}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 0 }}
@@ -414,7 +442,10 @@ function Topper({
     candleH = size * 0.09;
   const stripe = candleStripe(colour);
   return (
-    <View style={{ width: box.width, height: box.height }} pointerEvents="box-only">
+    <View
+      style={{ width: box.width, height: box.height }}
+      pointerEvents="box-only"
+    >
       {sprinkles
         ? (tier === "full" ? SPRINKLES : LITE_SPRINKLES).map((s) => {
             const start = s.delay / 1100;
@@ -547,24 +578,24 @@ export function RealCakeView({
     // The slow "breathing" zoom repaints the whole photo; lite phones skip it.
     if (tier === "full")
       loops.push(
-      Animated.loop(
-        Animated.sequence([
-          Animated.timing(breath, {
-            toValue: 1,
-            duration: 5200,
-            easing: Easing.inOut(Easing.sin),
-            useNativeDriver: native,
-            isInteraction: false,
-          }),
-          Animated.timing(breath, {
-            toValue: 0,
-            duration: 5200,
-            easing: Easing.inOut(Easing.sin),
-            useNativeDriver: native,
-            isInteraction: false,
-          }),
-        ]),
-      ),
+        Animated.loop(
+          Animated.sequence([
+            Animated.timing(breath, {
+              toValue: 1,
+              duration: 5200,
+              easing: Easing.inOut(Easing.sin),
+              useNativeDriver: native,
+              isInteraction: false,
+            }),
+            Animated.timing(breath, {
+              toValue: 0,
+              duration: 5200,
+              easing: Easing.inOut(Easing.sin),
+              useNativeDriver: native,
+              isInteraction: false,
+            }),
+          ]),
+        ),
       );
     if (candles)
       loops.push(
@@ -833,7 +864,11 @@ export function RealCakeView({
                   onMove={(plaque) => move({ plaque })}
                   readOnly={readOnly}
                 >
-                  <Plaque message={trimmed} colour={colour} width={plaqueWidth} />
+                  <Plaque
+                    message={trimmed}
+                    colour={colour}
+                    width={plaqueWidth}
+                  />
                 </Draggable>
               ) : null}
             </Animated.View>

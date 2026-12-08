@@ -1,7 +1,11 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { z } from "zod";
 import { recordPerformanceMetric } from "@/observability/commerce-events";
-import { storeProductSchema, type StoreProduct } from "./contracts";
+import {
+  isAppProductVisible,
+  storeProductSchema,
+  type StoreProduct,
+} from "./contracts";
 
 const CATALOGUE_CACHE_KEY = "cakecity.live-catalogue.v2";
 const MAX_PRODUCTS = 72;
@@ -136,6 +140,8 @@ export async function cachedLiveCatalogueProducts(query: CacheQuery) {
   const cache = await readCache();
   if (!cache || query.page !== 1) return null;
   return cache.products
-    .filter((product) => matches(product, query))
+    .filter(
+      (product) => isAppProductVisible(product) && matches(product, query),
+    )
     .slice(0, query.perPage);
 }

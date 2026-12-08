@@ -208,16 +208,17 @@ def decide_design(reference:str,data:DesignDecision,actor=Depends(member),db:Ses
     db.commit();db.refresh(row);return proof_view(row)
 
 def design_status(db,order):
-    """None for ordinary orders; otherwise where the custom design approval stands."""
+    """None unless a team member chose to send the customer a design proof.
+
+    DIY studio cakes carry their full build sheet in the order, so they go
+    straight to the kitchen without a separate approval step.
+    """
     row=db.get(DesignProof,order.id)
-    if not row and not any(line.get('selection',{}).get('design_colour') for line in order.snapshot.get('lines',[])):
-        return None
-    return {'state':row.state if row else 'not_published','revision':row.revision if row else 0}
+    return {'state':row.state,'revision':row.revision} if row else None
 
 def require_design_approval(db,order):
+    """Only an optional proof that is still waiting for the customer holds production."""
     row=db.get(DesignProof,order.id)
-    if not row and any(line.get('selection',{}).get('design_colour') for line in order.snapshot.get('lines',[])):
-        raise HTTPException(409,'Publish the custom cake design for customer approval before production begins.')
     if row and row.state!='approved': raise HTTPException(409,'The customer must approve the current design before production begins.')
 
 class ProductFacts(BaseModel):

@@ -1,7 +1,7 @@
 /**
  * Shared visual primitives for the native Cake City experience.
  *
- * Design language: glossy warm-white surfaces with Cake City pink, blue and
+ * Design language: glossy white surfaces with Cake City pink, blue and
  * cocoa used as deliberate, high-contrast accents. Screens and reusable
  * components should consume these semantic values instead of introducing
  * one-off colours, spacing, or elevation rules.
@@ -11,7 +11,7 @@ export const tokens = {
     // Canvas & surfaces
     background: "#FFFFFF",
     surface: "#FFFFFF",
-    surfaceRaised: "#F8F3F6",
+    surfaceRaised: "#FFFFFF",
     surfaceTint: "#FFEAF4",
     glass: "rgba(255, 255, 255, 0.82)",
     glassStrong: "rgba(255, 255, 255, 0.94)",
@@ -25,8 +25,8 @@ export const tokens = {
     mutedSoft: "#715F6A",
 
     // Lines
-    border: "#D4C1CD",
-    borderStrong: "#B888A1",
+    border: "#E1DAE0",
+    borderStrong: "#AF819B",
 
     // Brand
     brand: "#EC008C",
@@ -91,23 +91,23 @@ export const tokens = {
   },
   shadow: {
     subtle: {
-      shadowColor: "#51382D",
-      shadowOffset: { width: 0, height: 2 },
-      shadowOpacity: 0.05,
-      shadowRadius: 6,
+      shadowColor: "#344354",
+      shadowOffset: { width: 0, height: 3 },
+      shadowOpacity: 0.07,
+      shadowRadius: 9,
       elevation: 1,
     },
     card: {
-      shadowColor: "#51382D",
-      shadowOffset: { width: 0, height: 4 },
-      shadowOpacity: 0.12,
-      shadowRadius: 12,
+      shadowColor: "#344354",
+      shadowOffset: { width: 0, height: 6 },
+      shadowOpacity: 0.09,
+      shadowRadius: 18,
       elevation: 3,
     },
     floating: {
-      shadowColor: "#51382D",
+      shadowColor: "#344354",
       shadowOffset: { width: 0, height: 10 },
-      shadowOpacity: 0.18,
+      shadowOpacity: 0.14,
       shadowRadius: 22,
       elevation: 8,
     },

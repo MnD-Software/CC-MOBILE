@@ -1,6 +1,6 @@
 """Independent kitchen, dispatch and rider APIs. Odoo is optional."""
 from fastapi import APIRouter, Depends, HTTPException
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, FileResponse
 from pathlib import Path
 from pydantic import BaseModel, Field, EmailStr
 from typing import Literal
@@ -49,6 +49,15 @@ def bulk_work(data:BulkWork,actor:Customer=Depends(member),db:Session=Depends(ge
 def tracking_map():
     # Static shell only; private coordinates arrive from the authenticated app, never URLs.
     return HTMLResponse(Path(__file__).with_name("tracking-map.html").read_text(encoding="utf-8"), headers={"Cache-Control": "public, max-age=3600", "Referrer-Policy": "strict-origin-when-cross-origin"})
+
+
+@router.get("/v1/delivery-tracking/assets/{name}")
+def tracking_asset(name: str):
+    assets = {"leaflet.js": "application/javascript", "leaflet.css": "text/css"}
+    if name not in assets:
+        raise HTTPException(404, "Map asset not found")
+    return FileResponse(Path(__file__).with_name("tracking-assets") / name,
+        media_type=assets[name], headers={"Cache-Control": "public, max-age=86400", "X-Content-Type-Options": "nosniff"})
 
 
 def kitchen(customer: Customer = Depends(member)):

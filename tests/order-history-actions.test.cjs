@@ -44,7 +44,7 @@ function history(status = "completed") {
     react,
     "react/jsx-runtime": { jsx, jsxs: jsx },
     "react-native": { View: "View", Pressable: "Pressable" },
-    "@expo/vector-icons": { Ionicons: "Icon" },
+    "@expo/vector-icons/Ionicons": { __esModule: true, default: "Icon" },
     "@tanstack/react-query": {
       useInfiniteQuery: () => ({ data: { pages: [{ data: [order] }] } }),
     },

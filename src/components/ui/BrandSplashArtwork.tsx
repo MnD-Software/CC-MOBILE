@@ -63,7 +63,7 @@ export function BrandSplash() {
           }}
         >
           <Image
-            source={require("../../../assets/cake-city-celebration-hero.png")}
+            source={require("../../../assets/cake-city-celebration-hero.webp")}
             contentFit="contain"
             accessibilityLabel="A pink celebration cake with cream swirls and colourful ribbons"
             style={StyleSheet.absoluteFill}

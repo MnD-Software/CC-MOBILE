@@ -1,7 +1,7 @@
 import { OrderRefreshButton } from "./OrderRefreshButton";
 import { useEffect, useState } from "react";
 import { Linking, ScrollView, StyleSheet, View } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { LinearGradient } from "expo-linear-gradient";
 import { Text } from "@/components/ui/Typography";
 import { Button } from "@/components/ui/Button";
@@ -51,13 +51,13 @@ export function OrderJourney({
       ? null
       : visibleRiderPoint(moving?.position, now);
   const delivery = order.snapshot?.checkout.fulfilment !== "pickup";
-  const destination = (
-    moving
+  const destination =
+    !trips.length ||
+    (moving
       ? moving.destination_matches_checkout
-      : trips.some((trip) => trip.destination_matches_checkout)
-  )
-    ? trackingDestination(order)
-    : null;
+      : trips.some((trip) => trip.destination_matches_checkout))
+      ? trackingDestination(order)
+      : null;
   const completed = order.status === "completed";
   const currentStep = completed
     ? -1
@@ -299,7 +299,10 @@ export function OrderJourney({
             ))}
         </View>
       ) : null}
-      {delivery && !completed && trips.length ? (
+      {delivery &&
+      !["completed", "cancelled", "payment_failed", "refunded"].includes(
+        order.status,
+      ) ? (
         <View style={{ gap: 14 }}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
             <View
@@ -321,9 +324,7 @@ export function OrderJourney({
                 : "Your delivery"}
             </Text>
           </View>
-          {point || destination ? (
-            <LiveDeliveryMap position={point} destination={destination} />
-          ) : null}
+          <LiveDeliveryMap position={point} destination={destination} />
           <Text
             accessibilityLiveRegion="polite"
             style={{ color: colors.muted, fontSize: 12, lineHeight: 20 }}

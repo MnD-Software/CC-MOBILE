@@ -24,7 +24,17 @@ test("cold product links use targeted lookups and subsequent taps reuse validate
     api: {
       get: async (path, options) => {
         calls.push({ path, options });
-        return path.includes("missing") ? [] : [product];
+        return path.includes("missing")
+          ? []
+          : [
+              product,
+              {
+                ...product,
+                id: 36035,
+                slug: "christmas-themed-log-cake",
+                name: "Christmas Themed Log Cake",
+              },
+            ];
       },
     },
     ApiError: class extends Error {},
@@ -77,4 +87,23 @@ test("cold product links use targeted lookups and subsequent taps reuse validate
     2,
     "A missing product must not scan catalogue pages",
   );
+  await assert.rejects(shop.product("36035"));
+  await assert.rejects(shop.product("christmas-themed-log-cake"));
+  assert.equal(shop.cachedProduct("36035"), null);
+  const catalogue = await shop.products({ perPage: 2 });
+  assert.deepEqual(
+    Array.from(catalogue.data, (p) => p.id),
+    [42],
+  );
+  assert.equal(
+    catalogue.pages,
+    2,
+    "Filtering a retired item must not truncate later pages",
+  );
+  const browse = await shop.browseProducts({ perPage: 2 });
+  assert.deepEqual(
+    Array.from(browse.data, (p) => p.id),
+    [42],
+  );
+  assert.equal(browse.nextPage, 2);
 });

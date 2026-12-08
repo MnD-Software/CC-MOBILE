@@ -2,7 +2,7 @@ import { Pressable, View } from "react-native";
 import { useState } from "react";
 import { LinearGradient } from "expo-linear-gradient";
 import { membershipPalette } from "./member-card";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { Text } from "@/components/ui/Typography";
 import { Disclosure } from "@/components/ui/Disclosure";
 import { useTheme } from "@/theme/ThemeProvider";

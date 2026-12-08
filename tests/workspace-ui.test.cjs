@@ -57,7 +57,8 @@ function render(screen, customer, states = {}) {
       if (name === "expo-linear-gradient")
         return { LinearGradient: native.View };
       if (name === "expo-image-picker") return {};
-      if (name === "@expo/vector-icons") return { Ionicons: () => null };
+      if (name === "@expo/vector-icons/Ionicons")
+        return { __esModule: true, default: () => null };
       if (name.endsWith("/BottomSheet")) return { BottomSheet: () => null };
       if (name.endsWith("/Disclosure"))
         return {

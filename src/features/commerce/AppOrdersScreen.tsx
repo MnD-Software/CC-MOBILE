@@ -20,6 +20,7 @@ import { appOrders } from "./app-orders";
 import { isPastOrder } from "./order-history";
 import { InAppPayment } from "./InAppPayment";
 import { money } from "./contracts";
+import { parseSpec, specSummary } from "@/features/studio/diy-spec";
 import { api } from "@/api/client";
 import { appOrderSchema } from "./app-orders";
 import { appReceiptHtml } from "./app-receipt";
@@ -226,6 +227,11 @@ export function AppOrderScreen() {
                       )
                       .join("")
                   : ""}
+                {(() => {
+                  // DIY cakes show the build the kitchen is making.
+                  const spec = parseSpec(line.selection.design_spec);
+                  return spec ? `\n${specSummary(spec)}` : "";
+                })()}
               </Text>
             ))}
             {value.paid_at ? (

@@ -1,6 +1,6 @@
 import { CakeCityLoader as ActivityIndicator } from "@/components/ui/CakeCityLoader";
 import { useAuth } from "@/auth/AuthProvider";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { LoadingImage as Image } from "@/components/ui/LoadingImage";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
@@ -729,7 +729,7 @@ const baseStyles = StyleSheet.create({
     paddingLeft: 13,
     minHeight: 48,
     gap: 9,
-    backgroundColor: "#FFFFFF",
+    backgroundColor: "transparent",
   },
   searchInput: {
     fontFamily: brandFontFamily,

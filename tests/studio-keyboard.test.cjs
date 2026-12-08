@@ -1,0 +1,604 @@
+require("./register.cjs");
+const { test } = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const ts = require("typescript");
+const vm = require("node:vm");
+
+function hooks() {
+  const slots = [];
+  const cleanups = [];
+  let index = 0;
+  return {
+    reset() {
+      index = 0;
+    },
+    useState(initial) {
+      const i = index++;
+      if (!(i in slots))
+        slots[i] = typeof initial === "function" ? initial() : initial;
+      return [
+        slots[i],
+        (v) => {
+          slots[i] = typeof v === "function" ? v(slots[i]) : v;
+        },
+      ];
+    },
+    useRef(initial) {
+      const i = index++;
+      return (slots[i] ??= { current: initial });
+    },
+    useCallback(fn) {
+      return fn;
+    },
+    useEffect(effect) {
+      const i = index++;
+      if (!(i in slots)) {
+        slots[i] = true;
+        cleanups.push(effect());
+      }
+    },
+    cleanup() {
+      cleanups.forEach((fn) => fn?.());
+    },
+  };
+}
+
+function keyboard(os) {
+  const react = hooks(),
+    listeners = new Map(),
+    frames = new Map(),
+    scrolled = [];
+  let frameId = 0,
+    dismissed = 0;
+  const context = {
+    exports: {},
+    require(name) {
+      if (name === "react") return react;
+      if (name === "react-native")
+        return {
+          Platform: { OS: os },
+          Keyboard: {
+            dismiss() {
+              dismissed++;
+            },
+            addListener(name, listener) {
+              listeners.set(name, listener);
+              return {
+                remove() {
+                  listeners.delete(name);
+                },
+              };
+            },
+          },
+        };
+      throw Error(name);
+    },
+    requestAnimationFrame(fn) {
+      frames.set(++frameId, fn);
+      return frameId;
+    },
+    cancelAnimationFrame(id) {
+      frames.delete(id);
+    },
+  };
+  vm.runInNewContext(
+    ts.transpileModule(
+      fs.readFileSync("src/features/studio/useStudioKeyboard.ts", "utf8"),
+      {
+        compilerOptions: {
+          module: ts.ModuleKind.CommonJS,
+          target: ts.ScriptTarget.ES2022,
+        },
+      },
+    ).outputText,
+    context,
+  );
+  const render = () => {
+    react.reset();
+    return context.exports.useStudioKeyboard();
+  };
+  const api = render();
+  api.scrollRef.current = {
+    scrollResponderScrollNativeHandleToKeyboard(...args) {
+      scrolled.push(args);
+    },
+  };
+  return {
+    render,
+    scrolled,
+    listeners,
+    frames,
+    dismissed: () => dismissed,
+    emit(name) {
+      listeners.get(name)?.();
+    },
+    flush() {
+      while (frames.size) {
+        const batch = [...frames.values()];
+        frames.clear();
+        batch.forEach((fn) => fn());
+      }
+    },
+    cleanup: react.cleanup,
+  };
+}
+
+for (const os of ["ios", "android"]) {
+  test(`${os}: typing folds the studio immediately and scrolls the input clear of Done`, () => {
+    const k = keyboard(os),
+      input = {};
+    k.render().onFocus({ target: input }, "Your cake message");
+    assert.equal(k.render().editing, true);
+    assert.equal(k.render().field, "Your cake message");
+    k.flush();
+    assert.deepEqual(k.scrolled, [[input, 72, true]]);
+    k.emit("keyboardDidShow");
+    k.flush();
+    assert.equal(k.scrolled.length, 2);
+    k.render().dismiss();
+    assert.equal(k.render().editing, false);
+    assert.equal(k.dismissed(), 1);
+    k.emit("keyboardDidShow");
+    k.flush();
+    assert.equal(
+      k.render().editing,
+      false,
+      "late keyboard events cannot reopen editing after Done",
+    );
+    k.cleanup();
+  });
+
+  test(`${os}: native keyboard dismissal restores the studio and pending work is cancelled on unmount`, () => {
+    const k = keyboard(os);
+    k.render().onFocus({ target: {} }, "Your budget");
+    k.emit(os === "ios" ? "keyboardWillHide" : "keyboardDidHide");
+    assert.equal(k.render().editing, false);
+    k.cleanup();
+    assert.equal(k.listeners.size, 0);
+    assert.equal(k.frames.size, 0);
+  });
+}
+
+test("the fixed flavour search never attempts to measure an input outside the scroll view", () => {
+  const k = keyboard("android");
+  k.render().onFocus({ target: {} }, "Find your flavour", false);
+  k.emit("keyboardDidShow");
+  k.flush();
+  assert.equal(k.render().editing, true);
+  assert.equal(k.scrolled.length, 0);
+  k.cleanup();
+});
+
+test("switching fields keeps native typing mode open and only scrolls the new field", () => {
+  const k = keyboard("ios"),
+    first = {},
+    second = {};
+  k.render().onFocus({ target: first }, "Your occasion");
+  k.render().onBlur({ target: first });
+  k.render().onFocus({ target: second }, "Your design notes");
+  k.flush();
+  assert.equal(k.render().editing, true);
+  assert.deepEqual(k.scrolled, [[second, 72, true]]);
+  k.cleanup();
+});
+
+test("web: the active field scrolls into view and Done releases keyboard focus", () => {
+  const k = keyboard("web");
+  let revealed = 0,
+    blurred = 0;
+  const input = {
+    scrollIntoView() {
+      revealed++;
+    },
+    blur() {
+      blurred++;
+    },
+  };
+  k.render().onFocus({ target: input }, "Your design notes");
+  k.flush();
+  assert.equal(revealed, 1);
+  k.render().dismiss();
+  assert.equal(blurred, 1);
+  assert.equal(k.render().editing, false);
+  k.cleanup();
+});
+
+test("web: input blur must not remove Done before its click can finish", () => {
+  const k = keyboard("web"),
+    input = {};
+  k.render().onFocus({ target: input }, "Your cake message");
+  k.render().onBlur({ target: input });
+  assert.equal(k.render().editing, true);
+  k.render().dismiss();
+  assert.equal(k.render().editing, false);
+  k.cleanup();
+});
+
+const jsx = (type, props) => ({ type, props });
+function find(node, predicate) {
+  if (!node || typeof node !== "object") return [];
+  if (Array.isArray(node)) return node.flatMap((n) => find(n, predicate));
+  return [
+    ...(predicate(node) ? [node] : []),
+    ...find(node.props?.children, predicate),
+    ...find(node.props?.header, predicate),
+  ];
+}
+function editor(width, height) {
+  const react = hooks();
+  const cake = {
+    id: 1,
+    name: "Vanilla Cake",
+    price_minor: 300000,
+    variants: [],
+    attributes: [{ name: "Size", value: "3kg" }],
+  };
+  const keyboardState = {
+    editing: false,
+    field: "",
+    scrollRef: { current: null },
+    reveal() {},
+  };
+  keyboardState.onFocus = (_, label) => {
+    keyboardState.editing = true;
+    keyboardState.field = label;
+  };
+  keyboardState.onBlur = () => {};
+  keyboardState.dismiss = () => {
+    keyboardState.editing = false;
+  };
+  const context = {
+    exports: {},
+    require: () => ({ jsx, jsxs: jsx }),
+    ...react,
+    useEffect() {},
+    useWindowDimensions: () => ({ width, height }),
+    useStudioKeyboard: () => keyboardState,
+    useSafeAreaInsets: () => ({ top: 24, bottom: 20 }),
+    useTheme: () => ({ colors: new Proxy({}, { get: () => "#FFFFFF" }) }),
+    useAuth: () => ({ customer: { id: "buyer", first_name: "Amani" } }),
+    useToast: () => () => {},
+    useBag: (fn) => fn({ addBundle() {} }),
+    usePreferences: (fn) =>
+      fn({ designs: {}, saveDesign() {}, deleteDesign() {} }),
+    useQuery: ({ queryKey }) => ({
+      data:
+        queryKey[0] === "diy-inventory"
+          ? [cake]
+          : [
+              {
+                id: 34710,
+                name: "Number Candles",
+                image: "https://example.test/2.jpg",
+                price_minor: 10000,
+                variants: [],
+                attributes: [],
+                slug: "number-candles",
+              },
+            ],
+      isPending: false,
+      isError: false,
+    }),
+    randomUUID: () => "draft",
+    EMPTY_DESIGNS: [],
+    DEFAULT_TIERS: ["#FFF8EE", "#FFF8EE", "#FFF8EE"],
+    STEPS: ["Flavour", "Colours", "Build", "Extras", "Message"],
+    LAST_STEP: 4,
+    cash: (n) => String(n / 100),
+    tokens: require("../src/theme/tokens.ts").tokens,
+    ...require("../src/features/studio/diy-spec.ts"),
+    ...require("../src/features/studio/studio-choices.ts"),
+    cakeWeightKg: require("../src/features/studio/cake-scene.ts").cakeWeightKg,
+    appMedia: (v) => v,
+    Platform: { OS: "android" },
+    router: { canGoBack: () => true },
+  };
+  for (const name of [
+    "View",
+    "Text",
+    "Pressable",
+    "Screen",
+    "BrandLogo",
+    "NeonDiyShortcut",
+    "CustomerBagButton",
+    "Button",
+    "IconButton",
+    "LinearGradient",
+    "GlossSheen",
+    "Ionicons",
+    "TextInput",
+    "CakeStage",
+    "ScrollView",
+    "CustomCakeBrief",
+    "Input",
+    "Disclosure",
+    "LoadingImage",
+    "Skeleton",
+    "Notice",
+    "Feedback",
+    "SizeFinishPicker",
+    "SectionTitle",
+    "ChoiceCard",
+    "TierGlyph",
+    "IcingGlyph",
+    "SwatchGrid",
+    "TierStackPreview",
+  ])
+    context[name] = name;
+  const file = "src/features/studio/InventoryStudio.tsx";
+  const ast = ts.createSourceFile(
+    file,
+    fs.readFileSync(file, "utf8"),
+    ts.ScriptTarget.Latest,
+    true,
+    ts.ScriptKind.TSX,
+  );
+  const code = ast.statements
+    .find(
+      (n) => ts.isFunctionDeclaration(n) && n.name?.text === "InventoryEditor",
+    )
+    .getText(ast);
+  vm.runInNewContext(
+    ts.transpileModule(code, {
+      compilerOptions: {
+        jsx: ts.JsxEmit.ReactJSX,
+        module: ts.ModuleKind.CommonJS,
+        target: ts.ScriptTarget.ES2022,
+      },
+    }).outputText,
+    context,
+  );
+  return {
+    keyboardState,
+    render() {
+      react.reset();
+      return context.exports.InventoryEditor();
+    },
+    find,
+  };
+}
+
+for (const [width, height] of [
+  [320, 568],
+  [360, 640],
+  [430, 932],
+]) {
+  test(`${width}x${height}: typing keeps the live cake visible, preserves the message and restores Save/Next`, () => {
+    const s = editor(width, height);
+    let tree = s.render();
+    find(
+      tree,
+      (n) => n.type === "Pressable" && n.props.accessibilityRole === "radio",
+    )[0].props.onPress();
+    tree = s.render();
+    find(
+      tree,
+      (n) => n.props?.accessibilityLabel === "Step 5: Message",
+    )[0].props.onPress();
+    tree = s.render();
+    let message = find(tree, (n) => n.type === "CakeStage")[0].props
+      .messageEditor;
+    message.onChangeText("Happy birthday Amani");
+    message.onFocus({ target: {} });
+    tree = s.render();
+    assert.equal(
+      find(tree, (n) => n.props?.testID === "diy-preview-space")[0].props.style
+        .flex,
+      1,
+    );
+    assert.equal(
+      find(tree, (n) => n.type === "CakeStage").length,
+      1,
+      "the cake is retained, not unmounted",
+    );
+    assert.equal(
+      find(tree, (n) => n.type === "CakeStage")[0].props.paused,
+      false,
+    );
+    assert.equal(
+      find(tree, (n) => n.props?.testID === "diy-fixed-steps")[0].props.style
+        .display,
+      "none",
+    );
+    assert.equal(
+      find(tree, (n) => n.props?.testID === "diy-typing-actions").length,
+      1,
+    );
+    assert.equal(
+      find(tree, (n) => n.props?.testID === "diy-fixed-actions").length,
+      0,
+    );
+    find(tree, (n) => n.props?.label === "Done")[0].props.onPress();
+    tree = s.render();
+    assert.equal(
+      find(tree, (n) => n.type === "CakeStage")[0].props.messageEditor.value,
+      "Happy birthday Amani",
+    );
+    assert.equal(
+      find(tree, (n) => n.type === "CakeStage")[0].props.paused,
+      false,
+    );
+    assert.equal(
+      find(tree, (n) => n.props?.testID === "diy-fixed-actions").length,
+      1,
+    );
+    assert.equal(find(tree, (n) => n.props?.label === "Save sketch").length, 1);
+    assert.equal(
+      find(tree, (n) => n.props?.accessibilityLabel === "Step 5: Message")[0]
+        .props.accessibilityState.selected,
+      true,
+    );
+  });
+}
+
+test("Inspiration fields share typing mode and offer Done without showing DIY purchase actions", () => {
+  const s = editor(320, 568);
+  let tree = s.render();
+  find(
+    tree,
+    (n) => n.type === "Pressable" && n.props.accessibilityRole === "tab",
+  )[1].props.onPress();
+  tree = s.render();
+  find(tree, (n) => n.type === "CustomCakeBrief")[0].props.onFieldFocus(
+    { target: {} },
+    "Your design notes",
+  );
+  tree = s.render();
+  assert.equal(find(tree, (n) => n.props?.label === "Done").length, 1);
+  assert.equal(
+    find(tree, (n) => n.props?.testID === "diy-fixed-actions").length,
+    0,
+  );
+});
+
+test("flavour search shows compact results above the keyboard and a cake selection starts with Colours", () => {
+  const s = editor(320, 568);
+  let tree = s.render();
+  const search = find(tree, (n) => n.type === "TextInput")[0];
+  search.props.onChangeText("Vanilla");
+  search.props.onFocus({ target: {} });
+  tree = s.render();
+  const cake = find(
+    tree,
+    (n) => n.type === "Pressable" && n.props.accessibilityRole === "radio",
+  )[0];
+  assert.equal(cake.props.style.width, "100%");
+  assert.equal(
+    find(cake, (n) => n.type === "LoadingImage")[0].props.style.height,
+    48,
+  );
+  assert.equal(
+    find(tree, (n) => n.props?.label === "See matching cakes").length,
+    1,
+  );
+  cake.props.onPress();
+  tree = s.render();
+  assert.equal(s.keyboardState.editing, false);
+  assert.equal(
+    find(tree, (n) => n.props?.accessibilityLabel === "Step 2: Colours")[0]
+      .props.accessibilityState.selected,
+    true,
+  );
+  assert.equal(
+    find(tree, (n) => n.type === "CakeStage")[0].props.name,
+    "Vanilla Cake",
+  );
+});
+
+test("optional celebration numbers 1, 11 and 100 update the live candles and charge per digit without blocking the next step", () => {
+  const s = editor(320, 568);
+  let tree = s.render();
+  find(
+    tree,
+    (n) => n.type === "Pressable" && n.props.accessibilityRole === "radio",
+  )[0].props.onPress();
+  tree = s.render();
+  find(
+    tree,
+    (n) => n.props?.accessibilityLabel === "Step 4: Extras",
+  )[0].props.onPress();
+  tree = s.render();
+  find(
+    tree,
+    (n) => n.props?.accessibilityLabel === "Add number candles (optional)",
+  )[0].props.onPress();
+  for (const age of ["1", "11", "100"]) {
+    tree = s.render();
+    const input = find(
+      tree,
+      (n) => n.props?.label === "Your celebration number",
+    )[0];
+    input.props.onChangeText(age);
+    input.props.onFocus({ target: {} });
+    tree = s.render();
+    const stage = find(tree, (n) => n.type === "CakeStage")[0];
+    assert.equal(stage.props.design.digits, age);
+    assert.equal(stage.props.writing, true);
+    assert.equal(stage.props.focusTarget, "decor");
+    assert.equal(stage.props.price, String(3000 + age.length * 100));
+    find(tree, (n) => n.props?.label === "Done")[0].props.onPress();
+  }
+});
+
+test("any occasion can skip number candles; removing them clears the live design and their charge", () => {
+  const s = editor(320, 568);
+  let tree = s.render();
+  find(
+    tree,
+    (n) => n.type === "Pressable" && n.props.accessibilityRole === "radio",
+  )[0].props.onPress();
+  tree = s.render();
+  find(
+    tree,
+    (n) => n.props?.accessibilityLabel === "Step 4: Extras",
+  )[0].props.onPress();
+  tree = s.render();
+  const toggle = () =>
+    find(
+      tree,
+      (n) => n.props?.accessibilityLabel === "Add number candles (optional)",
+    )[0];
+  assert.equal(toggle().props.accessibilityState.checked, false);
+  assert.equal(
+    find(tree, (n) => n.props?.label === "Your celebration number").length,
+    0,
+  );
+  toggle().props.onPress();
+  tree = s.render();
+  find(
+    tree,
+    (n) => n.props?.label === "Your celebration number",
+  )[0].props.onChangeText("25");
+  tree = s.render();
+  assert.equal(
+    find(tree, (n) => n.type === "CakeStage")[0].props.price,
+    "3200",
+  );
+  toggle().props.onPress();
+  tree = s.render();
+  const stage = find(tree, (n) => n.type === "CakeStage")[0];
+  assert.equal(stage.props.design.digits, "");
+  assert.equal(stage.props.price, "3000");
+  find(
+    tree,
+    (n) => n.props?.accessibilityLabel === "Step 5: Message",
+  )[0].props.onPress();
+  tree = s.render();
+  find(tree, (n) => n.type === "CakeStage")[0].props.messageEditor.onChangeText(
+    "Congratulations Amani",
+  );
+  tree = s.render();
+  const finalStage = find(tree, (n) => n.type === "CakeStage")[0];
+  assert.equal(finalStage.props.messageEditor.value, "Congratulations Amani");
+  assert.equal(finalStage.props.design.digits, "");
+  assert.equal(
+    find(tree, (n) => n.props?.testID === "diy-fixed-actions").length,
+    1,
+  );
+});
+
+test("the build sheet displays a capture of the current 3D cake instead of the generic tier drawing", () => {
+  const s = editor(430, 932);
+  let tree = s.render();
+  find(
+    tree,
+    (n) => n.type === "Pressable" && n.props.accessibilityRole === "radio",
+  )[0].props.onPress();
+  tree = s.render();
+  find(
+    tree,
+    (n) => n.props?.accessibilityLabel === "Step 5: Message",
+  )[0].props.onPress();
+  tree = s.render();
+  const uri = "data:image/png;base64,aGVsbG8=";
+  find(tree, (n) => n.type === "CakeStage")[0].props.onPreviewImage(uri);
+  tree = s.render();
+  const sheet = find(tree, (n) => n.props?.testID === "diy-summary")[0];
+  assert.equal(find(sheet, (n) => n.type === "TierStackPreview").length, 0);
+  assert.equal(
+    find(sheet, (n) => n.props?.testID === "diy-build-sheet-preview")[0].props
+      .source.uri,
+    uri,
+  );
+});

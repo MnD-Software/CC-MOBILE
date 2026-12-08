@@ -1,5 +1,5 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { router } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { Animated, Pressable, View, useWindowDimensions } from "react-native";
@@ -58,7 +58,7 @@ export function HeaderActions() {
         flexDirection: "row",
         alignItems: "center",
         justifyContent: "flex-end",
-        flexWrap: "wrap",
+        flexWrap: "nowrap",
         flexShrink: 1,
         gap: 4,
       }}
@@ -119,7 +119,7 @@ export function HeaderActions() {
         }
         onPress={() => router.push("/notifications")}
         style={{
-          width: 40,
+          width: 44,
           height: 44,
           alignItems: "center",
           justifyContent: "center",

@@ -1,12 +1,14 @@
 import { ToastMessage } from "./ToastMessage";
+import { GlossSheen } from "./GlossSheen";
 import { CakeCityLoader as ActivityIndicator } from "@/components/ui/CakeCityLoader";
 import { BrandLogo } from "@/components/BrandLogo";
+import { WhiteGlossBackdrop } from "@/components/storefront/AuroraBackdrop";
 import { NeonDiyShortcut } from "@/components/storefront/NeonDiyShortcut";
 import {
   isPinkSimbaPackage,
   catalogueSelectionSize,
 } from "@/features/commerce/catalogue-kind";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { router } from "expo-router";
 import {
   Component,
@@ -100,7 +102,7 @@ export const ui = StyleSheet.create({
     fontSize: 10,
     lineHeight: 15,
     fontWeight: "800",
-    letterSpacing: 1.8,
+    letterSpacing: 1.2,
     color: tokens.color.brandStrong,
   },
   panel: {
@@ -110,13 +112,15 @@ export const ui = StyleSheet.create({
     backgroundColor: tokens.color.surface,
     borderWidth: 1,
     borderColor: tokens.color.border,
+    ...tokens.shadow.subtle,
   },
   line: { height: 1, backgroundColor: tokens.color.border },
   chip: {
+    overflow: "hidden",
     minHeight: 40,
     paddingHorizontal: 15,
     paddingVertical: 9,
-    borderRadius: 11,
+    borderRadius: 18,
     borderWidth: 1,
     borderColor: tokens.color.border,
     backgroundColor: tokens.color.surface,
@@ -190,6 +194,7 @@ export function IconButton({
         { opacity: pressed ? 0.65 : 1 },
       ]}
     >
+      {!plain ? <GlossSheen surface highlight={false} strength={0.65} /> : null}
       <Ionicons name={name} size={22} color={colors.ink} />
       {badge ? (
         <Animated.View
@@ -255,6 +260,7 @@ export function CommerceBrowseHeader({
   const { colors } = useTheme();
   return (
     <View style={[browseHeader.shell, { backgroundColor: colors.surface }]}>
+      <GlossSheen surface highlight={false} strength={0.4} />
       <View style={browseHeader.topRow}>
         <View style={browseHeader.brand}>{brand}</View>
         <NeonDiyShortcut />
@@ -278,16 +284,16 @@ const browseHeaderStyles = StyleSheet.create({
     alignSelf: "center",
     gap: 10,
     paddingHorizontal: 16,
-    paddingTop: 8,
+    paddingTop: 6,
     paddingBottom: 12,
     backgroundColor: "rgba(255,254,255,0.985)",
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: "rgba(236,0,140,0.12)",
-    shadowColor: "#51382D",
+    shadowColor: "#344354",
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.04,
+    shadowOpacity: 0.035,
     shadowRadius: 10,
-    elevation: 4,
+    elevation: 2,
     zIndex: 2,
   },
   topRow: {
@@ -300,9 +306,11 @@ const browseHeaderStyles = StyleSheet.create({
   brand: { flex: 1, minWidth: 0 },
   actions: {
     flex: 1,
+    minWidth: 0,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "flex-end",
+    flexShrink: 1,
   },
   search: { width: "100%", flexDirection: "row", alignItems: "center", gap: 8 },
 });
@@ -339,6 +347,7 @@ export function Screen({
       edges={["top", "left", "right"]}
       style={[themed.page, backgroundColor ? { backgroundColor } : undefined]}
     >
+      <WhiteGlossBackdrop backgroundColor={backgroundColor} />
       <KeyboardAvoidingView
         style={{ flex: 1 }}
         behavior={Platform.OS === "ios" ? "padding" : undefined}
@@ -502,6 +511,11 @@ export function Chip({
         selected && filled && { backgroundColor: colors.action },
       ]}
     >
+      <GlossSheen
+        surface={!selected || !filled}
+        highlight={false}
+        strength={selected ? 0.85 : 0.65}
+      />
       <Text
         style={[
           ui.label,
@@ -532,7 +546,8 @@ export function Notice({
   const themed = useThemedStyles(ui);
   const { colors } = useTheme();
   return (
-    <View
+    <GlassSurface
+      opaque
       accessibilityRole={error ? "alert" : undefined}
       accessibilityLiveRegion="polite"
       style={[
@@ -560,7 +575,7 @@ export function Notice({
       >
         {message}
       </Text>
-    </View>
+    </GlassSurface>
   );
 }
 export function Feedback({
@@ -578,18 +593,19 @@ export function Feedback({
   const { colors } = useTheme();
   if (loading)
     return (
-      <View
+      <GlassSurface
+        opaque
         accessibilityRole="progressbar"
         accessibilityLabel="Loading Cake City"
         style={[ui.panel, { minHeight: 140, justifyContent: "center" }]}
       >
         <ActivityIndicator color={colors.brandStrong} size="large" />
         <Text style={[ui.body, { textAlign: "center" }]}>Just a moment…</Text>
-      </View>
+      </GlassSurface>
     );
   if (error)
     return (
-      <View style={ui.panel}>
+      <GlassSurface opaque style={ui.panel}>
         <Ionicons name="cloud-offline-outline" size={32} color={colors.cocoa} />
         <Text style={ui.heading}>Let’s try that again</Text>
         <Text style={ui.body}>
@@ -600,11 +616,11 @@ export function Feedback({
         {onRetry ? (
           <Button variant="outline" label="Try again" onPress={onRetry} />
         ) : null}
-      </View>
+      </GlassSurface>
     );
   if (empty)
     return (
-      <View style={[ui.panel, { paddingVertical: 32 }]}>
+      <GlassSurface opaque style={[ui.panel, { paddingVertical: 32 }]}>
         <Ionicons
           name="sparkles-outline"
           size={34}
@@ -612,7 +628,7 @@ export function Feedback({
         />
         <Text style={ui.heading}>{empty}</Text>
         <Text style={ui.body}>Your next celebration starts here.</Text>
-      </View>
+      </GlassSurface>
     );
   return null;
 }
@@ -623,7 +639,7 @@ export function AccountRequired({ children }: PropsWithChildren) {
   if (restoring) return <Feedback loading />;
   if (!customer)
     return (
-      <View style={ui.panel}>
+      <GlassSurface opaque style={ui.panel}>
         <Ionicons
           name="person-circle-outline"
           size={42}
@@ -640,7 +656,7 @@ export function AccountRequired({ children }: PropsWithChildren) {
           label="Create an account"
           onPress={() => router.push("/register")}
         />
-      </View>
+      </GlassSurface>
     );
   return children;
 }
@@ -732,12 +748,18 @@ export const ProductTile = memo(function ProductTile({
   onPress,
   compact = false,
   layout = "card",
+  onReorder,
+  reordering = false,
+  reorderDisabled = false,
 }: {
   product: StoreProduct;
   width?: number;
   onPress?: () => void;
   compact?: boolean;
   layout?: "card" | "row";
+  onReorder?: () => void;
+  reordering?: boolean;
+  reorderDisabled?: boolean;
 }) {
   const { colors, isDark } = useTheme();
   const tileStyles = useThemedStyles(productTileStyles);
@@ -757,18 +779,24 @@ export const ProductTile = memo(function ProductTile({
     product.is_purchasable &&
     price !== null;
   const quickAddSize = catalogueSelectionSize(product);
-  const openProduct = () => {
+  const openProduct = (chooseOptions = false) => {
     trackCommerceEvent("product_viewed", {
       product_id: product.id,
       source: compact ? "product_rail" : "product_grid",
     });
-    if (onPress) {
+    if (onPress && !chooseOptions) {
       onPress();
       return;
     }
     router.push({
       pathname: "/product/[id]",
-      params: { id: String(product.id), slug: product.slug },
+      params: {
+        id: String(product.id),
+        slug: product.slug,
+        ...(chooseOptions
+          ? { options: "1", optionsRequest: String(Date.now()) }
+          : {}),
+      },
     });
   };
   const quickAdd = () => {
@@ -813,7 +841,7 @@ export const ProductTile = memo(function ProductTile({
         accessibilityLabel={
           plainText(product.name) + (price !== null ? ", " + money(price) : "")
         }
-        onPress={openProduct}
+        onPress={() => openProduct()}
         style={({ pressed }) => ({
           opacity: pressed ? 0.86 : 1,
           minWidth: 0,
@@ -857,7 +885,7 @@ export const ProductTile = memo(function ProductTile({
         </View>
         <View
           style={{
-            backgroundColor: colors.surface,
+            backgroundColor: "transparent",
             paddingHorizontal: compact ? 12 : 16,
             paddingTop: compact ? 14 : 18,
             paddingBottom: compact ? 62 : 14,
@@ -971,12 +999,17 @@ export const ProductTile = memo(function ProductTile({
         </View>
       ) : null}
       <Pressable
-        accessibilityLabel={`${!product.is_in_stock ? (product.order_mode === "made_to_order" ? "Ordering unavailable:" : "Out of stock:") : quickAddAllowed ? "Quick add to bag:" : "Choose options for:"} ${plainText(product.name)}`}
+        accessibilityLabel={`${onReorder ? (reordering ? "Adding previous selection:" : "Reorder:") : !product.is_in_stock ? (product.order_mode === "made_to_order" ? "Ordering unavailable:" : "Out of stock:") : quickAddAllowed ? "Quick add to bag:" : "Choose options for:"} ${plainText(product.name)}`}
         accessibilityRole="button"
-        accessibilityState={{ disabled: !product.is_in_stock }}
-        aria-disabled={!product.is_in_stock}
-        disabled={!product.is_in_stock}
-        onPress={quickAddAllowed ? quickAdd : openProduct}
+        accessibilityState={{
+          disabled: !product.is_in_stock || reorderDisabled,
+          busy: reordering,
+        }}
+        aria-disabled={!product.is_in_stock || reorderDisabled}
+        disabled={!product.is_in_stock || reorderDisabled}
+        onPress={
+          onReorder ?? (quickAddAllowed ? quickAdd : () => openProduct(true))
+        }
         style={({ pressed }) => [
           tileStyles.quickAdd,
           compact && {
@@ -995,7 +1028,9 @@ export const ProductTile = memo(function ProductTile({
       >
         {!(compact && width && width < 145) ? (
           <Ionicons
-            name={quickAddAllowed ? "add" : "options-outline"}
+            name={
+              onReorder ? "repeat" : quickAddAllowed ? "add" : "options-outline"
+            }
             size={20}
             color="#FFFFFF"
           />
@@ -1014,11 +1049,15 @@ export const ProductTile = memo(function ProductTile({
               ? product.order_mode === "made_to_order"
                 ? "Unavailable"
                 : "Sold out"
-              : partyPackage
-                ? "View package"
-                : quickAddAllowed
-                  ? "Add to bag"
-                  : "Choose options"}
+              : onReorder
+                ? reordering
+                  ? "Adding…"
+                  : "Reorder"
+                : partyPackage
+                  ? "View package"
+                  : quickAddAllowed
+                    ? "Add to bag"
+                    : "Choose options"}
           </Text>
         ) : null}
       </Pressable>

@@ -32,4 +32,3 @@ export function wipeLocalSession(
     clearLegacyWebsiteOrderHistory(),
   ]).then(() => undefined);
 }
-

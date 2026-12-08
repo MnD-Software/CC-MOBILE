@@ -1,10 +1,10 @@
 import { router } from "expo-router";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { LoadingImage as Image } from "@/components/ui/LoadingImage";
 import * as ImagePicker from "expo-image-picker";
 import * as Sharing from "expo-sharing";
 import { useEffect, useState } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, View, type TextInputProps } from "react-native";
 import { Text } from "@/components/ui/Typography";
 import { Button } from "@/components/ui/Button";
 import { Chip, ui as baseUi, useToast } from "@/components/ui/Commerce";
@@ -36,7 +36,16 @@ function assetFromResult(
     : null;
 }
 
-export function CustomCakeBrief() {
+export function CustomCakeBrief({
+  onFieldFocus,
+  onFieldBlur,
+}: {
+  onFieldFocus?: (
+    event: Parameters<NonNullable<TextInputProps["onFocus"]>>[0],
+    label: string,
+  ) => void;
+  onFieldBlur?: TextInputProps["onBlur"];
+}) {
   const ui = useThemedStyles(baseUi);
   const styles = useThemedStyles(baseStyles);
   const { colors } = useTheme();
@@ -242,32 +251,45 @@ export function CustomCakeBrief() {
 
       {occasion === "Other" ? (
         <Input
+          disableFullscreenUI
           label="Your occasion"
           placeholder="What are you celebrating?"
           value={otherOccasion}
           onChangeText={setOtherOccasion}
+          onFocus={(event) => onFieldFocus?.(event, "Your occasion")}
+          onBlur={onFieldBlur}
         />
       ) : null}
       <Input
+        disableFullscreenUI
         hint="For example: 12 December 2026"
         label="Preferred date"
         onChangeText={setDate}
         placeholder="When do you need it?"
         value={date}
+        onFocus={(event) => onFieldFocus?.(event, "Preferred date")}
+        onBlur={onFieldBlur}
+        returnKeyType="done"
       />
       <Input
+        disableFullscreenUI
         keyboardType="numeric"
         label="Budget (optional)"
         onChangeText={setBudget}
         placeholder="Your budget in KSh"
         value={budget}
+        onFocus={(event) => onFieldFocus?.(event, "Your budget")}
+        onBlur={onFieldBlur}
       />
       <Input
+        disableFullscreenUI
         label="Your design notes"
         multiline
         onChangeText={setNotes}
         placeholder="Theme, colours, flavour, serving size and message…"
         value={notes}
+        onFocus={(event) => onFieldFocus?.(event, "Your design notes")}
+        onBlur={onFieldBlur}
       />
 
       <Button

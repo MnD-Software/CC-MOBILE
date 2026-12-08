@@ -2,11 +2,12 @@ import { useReducedMotion } from "@/design/useReducedMotion";
 import { useScreenActive } from "@/design/useScreenActive";
 import { HomeWelcome } from "./HomeWelcome";
 import { PromotionsShelf } from "./PromotionsShelf";
+import { RecentlyViewedCakes } from "./RecentlyViewedCakes";
 import { useHomeOrders } from "./useHomeOrders";
 import { appMedia } from "./app-media";
 import { HeaderActions } from "@/components/storefront/HeaderActions";
 import { ActiveOrderCard } from "./ActiveOrderCard";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { CampaignStories } from "@/features/editorial/CampaignStories";
 import { Image } from "expo-image";
 import { LoadingImage } from "@/components/ui/LoadingImage";
@@ -113,15 +114,6 @@ const occasionIdeas: readonly OccasionIdea[] = [
     tint: "#FFF6DF",
   },
   {
-    id: "pink-simba",
-    title: "Pink Simba",
-    query: "pink simba",
-    image: appMedia(
-      "https://i0.wp.com/cakecity.co.ke/wp-content/uploads/2024/08/simba-Photoroom.webp?fit=520%2C520&ssl=1",
-    ),
-    tint: "#FFF0F8",
-  },
-  {
     id: "anniversary",
     title: "Anniversary",
     // The public catalogue does not return a reliable generic anniversary
@@ -133,6 +125,15 @@ const occasionIdeas: readonly OccasionIdea[] = [
       "https://cakecity.co.ke/wp-content/uploads/2025/08/FLORAL-27.avif",
     ),
     tint: "#FFF5F7",
+  },
+  {
+    id: "pink-simba",
+    title: "Pink Simba",
+    query: "pink simba",
+    image: appMedia(
+      "https://i0.wp.com/cakecity.co.ke/wp-content/uploads/2024/08/simba-Photoroom.webp?fit=520%2C520&ssl=1",
+    ),
+    tint: "#FFF0F8",
   },
 ];
 
@@ -451,22 +452,10 @@ export function HomeScreen() {
                 <View style={styles.sectionPadding}>
                   <Section compact title="Recently viewed" />
                 </View>
-                <FlatList
+                <RecentlyViewedCakes
                   contentContainerStyle={styles.productRail}
-                  data={continueShopping}
-                  horizontal
-                  initialNumToRender={3}
-                  keyExtractor={(product) => String(product.id)}
-                  maxToRenderPerBatch={3}
-                  renderItem={({ item }) => (
-                    <ProductTile
-                      compact
-                      product={item}
-                      width={productCardWidth}
-                    />
-                  )}
-                  showsHorizontalScrollIndicator={false}
-                  windowSize={3}
+                  products={continueShopping}
+                  width={productCardWidth}
                 />
               </View>
             ) : null}
@@ -567,7 +556,12 @@ function DealSlide({
         />
       ) : null}
       <LinearGradient
-        colors={["rgba(39,18,30,0.08)", "rgba(81,56,45,0.95)"]}
+        colors={[
+          "rgba(39,18,30,0)",
+          "rgba(39,18,30,0.08)",
+          "rgba(81,56,45,0.94)",
+        ]}
+        locations={[0, 0.35, 1]}
         end={{ x: 0.5, y: 1 }}
         start={{ x: 0.5, y: 0 }}
         style={StyleSheet.absoluteFill}
@@ -585,7 +579,7 @@ function DealSlide({
           {carouselProductTitle(product)}
         </Text>
         <View style={styles.dealFooter}>
-          <View>
+          <View style={{ flex: 1, minWidth: 0 }}>
             <Text style={styles.dealLabel}>
               {product.type === "variable" ? "FROM" : "CAKE CITY"}
             </Text>
@@ -900,8 +894,8 @@ const baseStyles = StyleSheet.create({
   },
   dealPrice: { color: "#FFFFFF", fontSize: 20, fontWeight: "900" },
   dealArrow: {
-    width: 39,
-    height: 39,
+    width: 44,
+    height: 44,
     alignItems: "center",
     justifyContent: "center",
     borderRadius: 15,

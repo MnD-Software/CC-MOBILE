@@ -14,7 +14,7 @@ function render(received) {
     react: React,
     "react/jsx-runtime": require("react/jsx-runtime"),
     "react-native": { View },
-    "@expo/vector-icons": { Ionicons: () => null },
+    "@expo/vector-icons/Ionicons": { __esModule: true, default: () => null },
     "expo-linear-gradient": { LinearGradient: View },
     "expo-router": { router: { push() {} } },
     "@tanstack/react-query": {

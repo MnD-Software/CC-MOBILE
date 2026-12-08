@@ -1,0 +1,3 @@
+# Vendored Leaflet files are served with Subresource Integrity hashes.
+# Store them byte-for-byte so every checkout matches those hashes.
+backend/app/tracking-assets/** -text

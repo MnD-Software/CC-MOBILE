@@ -10,6 +10,7 @@ from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
 
 from .commerce_models import AppCoupon, AppDeliveryZone, AppOrder, AppOrderEvent, AppPolicy, AppProduct, AppQuote, CommerceIssue, SalesRecord
+from .diy_spec import DiySpec, check_spec
 
 
 def digest(value):
@@ -44,10 +45,12 @@ class Selection(BaseModel):
     variation_attributes: list[dict[str, str]] = Field(default_factory=list, max_length=8)
     design_colour: str | None = Field(default=None, pattern=r"^#[0-9a-fA-F]{6}$")
     design_placement: DesignPlacement | None = None
+    # DIY studio build sheet: shape, tiers, icing, colours and on-cake extras.
+    design_spec: DiySpec | None = None
 
     @model_validator(mode="after")
     def placement_needs_design(self):
-        if self.design_placement is not None and not self.design_colour:
+        if (self.design_placement is not None or self.design_spec is not None) and not self.design_colour:
             raise ValueError("Placement applies only to a custom cake design.")
         return self
 
@@ -140,10 +143,13 @@ def calculate(db, customer_id, data):
             raise HTTPException(409, 'This product category is currently unavailable. Remove it from your bag to continue.')
         if not payment_test and not has_image(parent):
             raise HTTPException(409, 'This product is awaiting its photo and is not currently published. Remove it from your bag to continue.')
+        design_plan = None
         if item.design_colour:
             from .product_rules import whole_cake, cake_weight
             if not whole_cake(parent) or (cake_weight(product,parent) or 0)<2:
                 raise HTTPException(422, 'Custom cake creations start at 2 kg. Choose a whole cake of at least 2 kg.')
+            if item.design_spec:
+                design_plan = check_spec(item.design_spec, cake_weight(product, parent))
         from .config import get_settings
         settings = get_settings()
         if (settings.odoo_enabled and settings.odoo_require_mapped_products and not payment_test
@@ -187,7 +193,9 @@ def calculate(db, customer_id, data):
                       "slug": parent.slug, "quantity": item.quantity, "unit_minor": product.price_minor,
                       "line_minor": product.price_minor*item.quantity, "revision": product.revision,
                       "order_mode": "made_to_order" if made_to_order else "stocked",
-                      "selection": item.model_dump(exclude={"product_id", "quantity"})})
+                      "selection": {**item.model_dump(exclude={"product_id", "quantity"}),
+                                    # Server-calculated tier weights and sizes for the kitchen.
+                                    **({"design_plan": design_plan} if design_plan else {})}})
     subtotal = sum(line["line_minor"] for line in lines)
     fee, zone_revision, zone_name = 0, None, None
     route_snapshot = None
