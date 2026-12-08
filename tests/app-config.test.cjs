@@ -72,4 +72,12 @@ test("voice and Siri modules are configured for a new native runtime", () => {
     audio.microphonePermission,
     "Photo picker must not remove the microphone permission used by voice commands",
   );
+  const camera = resolved.plugins.find(
+    (plugin) => Array.isArray(plugin) && plugin[0] === "expo-camera",
+  )[1];
+  assert.equal(
+    camera.microphonePermission,
+    audio.microphonePermission,
+    "Camera must not remove the microphone permission used by voice commands",
+  );
 });

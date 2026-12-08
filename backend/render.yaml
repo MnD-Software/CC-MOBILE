@@ -15,10 +15,9 @@ services:
         sync: false
       - key: ENVIRONMENT
         value: production
-      # Presentation checkout: catalogue prices stay intact; KES 0 is collected.
-      # Set false to restore Pesapal after testing.
+      # Real releases must collect payment. Use the isolated beta blueprint for testing.
       - key: HOSTED_TEST_CHECKOUT_ENABLED
-        value: "true"
+        value: "false"
       - key: WOOCOMMERCE_STORE_URL
         value: https://cakecity.co.ke/wp-json/wc/store/v1
       - key: REDIS_URL

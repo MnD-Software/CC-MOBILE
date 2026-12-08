@@ -3,7 +3,7 @@
     "name": "Cake City",
     "slug": "cakecitymobiledev",
     "scheme": "cakecity",
-    "version": "0.3.4",
+    "version": "0.3.5",
     "orientation": "portrait",
     "icon": "./assets/cake-city-app-icon.png",
     "userInterfaceStyle": "automatic",
@@ -41,7 +41,7 @@
         {
           "cameraPermission": "Cake City uses your camera when you choose to scan a delivery or kitchen handover QR code.",
           "recordAudioAndroid": false,
-          "microphonePermission": false
+          "microphonePermission": "Cake City uses your microphone only when you record a voice command."
         }
       ],
       [
