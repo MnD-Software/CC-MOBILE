@@ -91,7 +91,7 @@ export function GlassSurface({
   children,
   intensity = 42,
   interactive = false,
-  glassStyle = "clear",
+  glassStyle = "regular",
   tintColor,
   opaque = false,
   translucent = false,
@@ -105,6 +105,7 @@ export function GlassSurface({
     ? themeColor("backgroundColor", tintColor, isDark)
     : undefined;
   const reduceTransparency = useContext(GlassPreferences);
+  const corner = StyleSheet.flatten(style)?.borderRadius ?? tokens.radius.xl;
   const surfaceFinish =
     !reduceTransparency && !highContrast ? (
       <View
@@ -133,7 +134,7 @@ export function GlassSurface({
                 : [
                     "rgba(255,255,255,0.68)",
                     "rgba(255,255,255,0.03)",
-                    "rgba(151,168,184,0.12)",
+                    "rgba(151,168,184,0.065)",
                   ]
           }
           locations={[0, 0.38, 1]}
@@ -171,6 +172,7 @@ export function GlassSurface({
             style={[
               baseStyles.reflectedRim,
               {
+                borderRadius: corner,
                 borderTopColor: isDark
                   ? "rgba(255,255,255,0.20)"
                   : "rgba(255,255,255,0.96)",
@@ -315,13 +317,14 @@ const baseStyles = StyleSheet.create({
   },
   surface: {
     overflow: "hidden",
+    borderCurve: "continuous",
     borderWidth: 1,
     borderColor: tokens.color.border,
-    shadowColor: "#526474",
-    shadowOffset: { width: 0, height: 5 },
-    shadowOpacity: 0.12,
-    shadowRadius: 14,
-    elevation: 3,
+    shadowColor: "#344354",
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.09,
+    shadowRadius: 18,
+    elevation: 2,
   },
   loading: {
     flex: 1,

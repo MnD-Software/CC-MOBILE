@@ -102,7 +102,7 @@ export const ui = StyleSheet.create({
     fontSize: 10,
     lineHeight: 15,
     fontWeight: "800",
-    letterSpacing: 1.8,
+    letterSpacing: 1.2,
     color: tokens.color.brandStrong,
   },
   panel: {
@@ -120,7 +120,7 @@ export const ui = StyleSheet.create({
     minHeight: 40,
     paddingHorizontal: 15,
     paddingVertical: 9,
-    borderRadius: 11,
+    borderRadius: 18,
     borderWidth: 1,
     borderColor: tokens.color.border,
     backgroundColor: tokens.color.surface,
@@ -194,6 +194,7 @@ export function IconButton({
         { opacity: pressed ? 0.65 : 1 },
       ]}
     >
+      {!plain ? <GlossSheen surface highlight={false} strength={0.65} /> : null}
       <Ionicons name={name} size={22} color={colors.ink} />
       {badge ? (
         <Animated.View
@@ -283,16 +284,16 @@ const browseHeaderStyles = StyleSheet.create({
     alignSelf: "center",
     gap: 10,
     paddingHorizontal: 16,
-    paddingTop: 8,
+    paddingTop: 6,
     paddingBottom: 12,
     backgroundColor: "rgba(255,254,255,0.985)",
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: "rgba(236,0,140,0.12)",
-    shadowColor: "#51382D",
+    shadowColor: "#344354",
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.04,
+    shadowOpacity: 0.035,
     shadowRadius: 10,
-    elevation: 4,
+    elevation: 2,
     zIndex: 2,
   },
   topRow: {
@@ -305,9 +306,11 @@ const browseHeaderStyles = StyleSheet.create({
   brand: { flex: 1, minWidth: 0 },
   actions: {
     flex: 1,
+    minWidth: 0,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "flex-end",
+    flexShrink: 1,
   },
   search: { width: "100%", flexDirection: "row", alignItems: "center", gap: 8 },
 });

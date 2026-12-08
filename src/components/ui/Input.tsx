@@ -6,7 +6,7 @@ import {
   type TextInputProps,
   View,
 } from "react-native";
-import { Text, brandFontFamily } from "@/components/ui/Typography";
+import { Text } from "@/components/ui/Typography";
 import { tokens } from "@/theme/tokens";
 import { useTheme, useThemedStyles } from "@/theme/ThemeProvider";
 import { GlossSheen } from "./GlossSheen";
@@ -64,7 +64,6 @@ export const Input = forwardRef<TextInputInstance, Props>(function Input(
             onBlur?.(event);
           }}
           style={[
-            { fontFamily: brandFontFamily },
             styles.input,
             multiline && styles.inputMultiline,
             focused && !error && styles.inputFocused,
@@ -90,7 +89,7 @@ const baseStyles = StyleSheet.create({
   label: {
     fontSize: 13,
     lineHeight: 17,
-    fontWeight: "700",
+    fontWeight: "600",
     color: tokens.color.ink,
   },
   input: {
@@ -114,14 +113,13 @@ const baseStyles = StyleSheet.create({
     textAlignVertical: "top",
   },
   inputFocused: {
-    borderColor: tokens.color.brand,
-    borderWidth: 2,
-    paddingHorizontal: 15,
+    borderColor: tokens.color.brandStrong,
+    borderWidth: 1,
+    backgroundColor: "rgba(184,0,104,0.025)",
   },
   inputError: {
     borderColor: tokens.color.error,
-    borderWidth: 2,
-    paddingHorizontal: 15,
+    borderWidth: 1,
   },
   inputDisabled: {
     backgroundColor: tokens.color.background,

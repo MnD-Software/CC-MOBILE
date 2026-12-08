@@ -58,7 +58,7 @@ export function HeaderActions() {
         flexDirection: "row",
         alignItems: "center",
         justifyContent: "flex-end",
-        flexWrap: "wrap",
+        flexWrap: "nowrap",
         flexShrink: 1,
         gap: 4,
       }}
@@ -119,7 +119,7 @@ export function HeaderActions() {
         }
         onPress={() => router.push("/notifications")}
         style={{
-          width: 40,
+          width: 44,
           height: 44,
           alignItems: "center",
           justifyContent: "center",

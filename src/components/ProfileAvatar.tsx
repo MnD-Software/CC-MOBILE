@@ -97,7 +97,13 @@ export function ProfileAvatarButton({ size = 42 }: { size?: number }) {
 }
 
 const baseStyles = StyleSheet.create({
-  button: { borderRadius: 18 },
+  button: {
+    borderRadius: 18,
+    minWidth: 44,
+    minHeight: 44,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   shell: {
     alignItems: "center",
     justifyContent: "center",

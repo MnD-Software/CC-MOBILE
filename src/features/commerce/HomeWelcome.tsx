@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { ClubAppearanceControl } from "@/features/account/ClubAppearance";
-import { Pressable, View } from "react-native";
+import { Animated, Pressable, View } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { router } from "expo-router";
@@ -9,7 +9,12 @@ import { useAuth } from "@/auth/AuthProvider";
 import { Text } from "@/components/ui/Typography";
 import { useTheme } from "@/theme/ThemeProvider";
 
+import { usePressMotion } from "@/design/usePressMotion";
+
+const MotionPressable = Animated.createAnimatedComponent(Pressable);
+
 export function HomeWelcome() {
+  const motion = usePressMotion();
   const [appearanceOpen, setAppearanceOpen] = useState(false);
   const { customer } = useAuth();
   const { colors } = useTheme();
@@ -19,11 +24,11 @@ export function HomeWelcome() {
   return (
     <View style={{ gap: 10, paddingTop: 0, paddingBottom: 2 }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-        <View style={{ gap: 4, flex: 1, paddingRight: 46 }}>
+        <View style={{ gap: 4, flex: 1, minWidth: 0, paddingRight: 46 }}>
           <Text
             style={{
               color: colors.ink,
-              fontSize: 24,
+              fontSize: 23,
               fontWeight: "800",
               letterSpacing: -0.7,
             }}
@@ -65,7 +70,10 @@ export function HomeWelcome() {
       >
         <ClubAppearanceControl />
       </BottomSheet>
-      <Pressable
+      <MotionPressable
+        onPressIn={motion.pressIn}
+        onPressOut={motion.pressOut}
+        style={{ transform: [{ scale: motion.scale }] }}
         accessibilityRole="button"
         accessibilityLabel="Open the cake playground"
         onPress={() => router.push("/(tabs)/custom")}
@@ -127,7 +135,7 @@ export function HomeWelcome() {
           </View>
           <Ionicons name="arrow-forward" color="#FFE1A5" size={21} />
         </LinearGradient>
-      </Pressable>
+      </MotionPressable>
     </View>
   );
 }

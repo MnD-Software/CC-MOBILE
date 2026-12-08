@@ -89,6 +89,8 @@ test("appearance and disclosure expose checked and expanded state through the re
 
 test("shared buttons announce busy and disabled states in the real web renderer", () => {
   const Button = component("src/components/ui/Button.tsx", "Button", {
+    MotionPressable: Pressable,
+    usePressMotion: () => ({ scale: 1, pressIn() {}, pressOut() {} }),
     tokens: { radius: {} },
     styles: {},
     variantStyles: { primary: {} },

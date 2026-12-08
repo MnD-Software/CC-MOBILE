@@ -84,13 +84,13 @@ export function NotificationCard({
       onPress={onPress}
       style={({ pressed }) => [
         { borderRadius: 24, ...tokens.shadow.subtle },
-        pressed && { opacity: 0.82 },
+        pressed && { opacity: 0.94 },
       ]}
     >
       <GlassSurface
-        glassStyle="clear"
+        glassStyle="regular"
         style={{ padding: 18, borderRadius: 24, gap: 12 }}
-        tintColor={isDark ? "rgba(42,30,42,0.55)" : "rgba(255,245,251,0.40)"}
+        tintColor={isDark ? "rgba(42,30,42,0.55)" : "rgba(255,255,255,0.86)"}
       >
         <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
           <View
@@ -105,7 +105,7 @@ export function NotificationCard({
           >
             <Ionicons name={presentation.icon} size={24} color={accent} />
           </View>
-          <View style={{ flex: 1, gap: 4 }}>
+          <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
             <Text
               style={{
                 color: accent,
@@ -116,7 +116,7 @@ export function NotificationCard({
             >
               {presentation.label.toUpperCase()}
             </Text>
-            <Text style={{ color: colors.muted, fontSize: 11 }}>
+            <Text style={{ color: colors.muted, fontSize: 12 }}>
               {dateLabel}
             </Text>
           </View>
@@ -135,14 +135,14 @@ export function NotificationCard({
         <Text
           style={{
             color: colors.ink,
-            fontWeight: "800",
+            fontWeight: "700",
             fontSize: 17,
             lineHeight: 23,
           }}
         >
           {item.title}
         </Text>
-        <Text style={{ color: colors.muted, fontSize: 13, lineHeight: 21 }}>
+        <Text style={{ color: colors.muted, fontSize: 14, lineHeight: 21 }}>
           {item.body}
         </Text>
         <View

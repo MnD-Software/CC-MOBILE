@@ -198,13 +198,17 @@ test("Android cards stay glossy without per-card blur; the translucent dock blur
     }),
     useThemedStyles: () => ({ surface: { overflow: "hidden" } }),
     baseStyles: {},
+    tokens: { radius: { xl: 24 } },
     useContext: () => false,
     GlassPreferences: {},
     themeColor: (_, v) => v,
     View: "View",
     BlurView: "BlurView",
     LinearGradient: "LinearGradient",
-    StyleSheet: { absoluteFill: { position: "absolute" } },
+    StyleSheet: {
+      absoluteFill: { position: "absolute" },
+      flatten: (style) => style || {},
+    },
     liquidGlassAvailable: false,
   };
   const { GlassSurface } = loadFunctions(

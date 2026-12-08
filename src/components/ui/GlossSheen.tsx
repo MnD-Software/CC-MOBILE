@@ -36,12 +36,12 @@ export function GlossSheen({
             ? [
                 a(0.6),
                 a(0.04),
-                `rgba(151,168,184,${(0.12 * Math.max(0, Math.min(1, strength))).toFixed(3)})`,
+                `rgba(151,168,184,${(0.075 * Math.max(0, Math.min(1, strength))).toFixed(3)})`,
                 a(0.24),
               ]
             : [a(0.25), a(0.04), a(0), a(0.08)]
         }
-        locations={[0, 0.34, 0.74, 1]}
+        locations={[0, 0.36, 0.88, 1]}
         start={{ x: 0.1, y: 0 }}
         end={{ x: 0.9, y: 1 }}
         style={StyleSheet.absoluteFill}
@@ -53,8 +53,8 @@ export function GlossSheen({
           top: 1,
           left: 2,
           right: 2,
-          height: "46%",
-          borderRadius: 28,
+          height: "40%",
+          borderRadius: 24,
         }}
       />
       {highlight ? (

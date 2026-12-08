@@ -1,5 +1,6 @@
 import { CakeCityLoader as ActivityIndicator } from "@/components/ui/CakeCityLoader";
 import {
+  Animated,
   Pressable,
   PressableProps,
   StyleProp,
@@ -11,7 +12,9 @@ import { GlossSheen } from "@/components/ui/GlossSheen";
 import { tokens } from "@/theme/tokens";
 import { selectionFeedback } from "@/native/haptics";
 import { useTheme } from "@/theme/ThemeProvider";
-import { getPressScale, useReducedMotion } from "@/design";
+import { usePressMotion } from "@/design/usePressMotion";
+
+const MotionPressable = Animated.createAnimatedComponent(Pressable);
 
 type Variant =
   | "primary"
@@ -81,10 +84,11 @@ export function Button({
   accessibilityState,
   hitSlop,
   onPress,
+  onPressIn,
+  onPressOut,
   ...rest
 }: Props) {
   const { colors } = useTheme();
-  const reduceMotion = useReducedMotion();
   const baseVariant = variantStyles[variant];
   const v =
     variant === "primary"
@@ -108,9 +112,10 @@ export function Button({
       accessibilityState?.disabled ||
       rest["aria-disabled"],
   );
+  const press = usePressMotion(isDisabled);
 
   return (
-    <Pressable
+    <MotionPressable
       {...rest}
       onPress={(event) => {
         void selectionFeedback();
@@ -129,8 +134,16 @@ export function Button({
       aria-selected={rest["aria-selected"] ?? accessibilityState?.selected}
       aria-expanded={rest["aria-expanded"] ?? accessibilityState?.expanded}
       disabled={isDisabled}
+      onPressIn={(event) => {
+        press.pressIn();
+        onPressIn?.(event);
+      }}
+      onPressOut={(event) => {
+        press.pressOut();
+        onPressOut?.(event);
+      }}
       hitSlop={hitSlop ?? (size === "sm" ? 4 : undefined)}
-      style={({ pressed }) => [
+      style={[
         styles.base,
         {
           backgroundColor: v.bg,
@@ -142,11 +155,8 @@ export function Button({
           borderRadius: s.radius,
         },
         isDisabled && styles.disabled,
-        pressed && !isDisabled && styles.pressed,
         {
-          transform: [
-            { scale: getPressScale(pressed && !isDisabled, reduceMotion) },
-          ],
+          transform: [{ scale: press.scale }],
         },
         style,
       ]}
@@ -179,7 +189,7 @@ export function Button({
           </Text>
         </>
       )}
-    </Pressable>
+    </MotionPressable>
   );
 }
 
@@ -195,10 +205,9 @@ const styles = StyleSheet.create({
     overflow: "hidden",
   },
   label: {
-    fontWeight: "800",
+    fontWeight: "700",
     flexShrink: 1,
     textAlign: "center",
   },
   disabled: { opacity: 0.52 },
-  pressed: { opacity: 0.84, transform: [{ scale: 0.99 }] },
 });
