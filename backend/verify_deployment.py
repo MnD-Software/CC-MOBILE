@@ -6,6 +6,9 @@ from urllib.request import urlopen
 
 
 REQUIRED_ROUTES = {
+    "/v1/diy/quote": {"post"},
+    "/v1/experience/purchased-products": {"get"},
+    "/v1/delivery-tracking/assets/{name}": {"get"},
     "/v1/account/home-orders": {"get"},
     "/v1/app-orders/{reference}/received": {"post"},
     "/v1/account/coupons/available": {"post"},
@@ -55,10 +58,17 @@ REQUIRED_ROUTES = {
     "/v1/admin/dashboard/products": {"get", "post"},
     "/v1/admin/dashboard/club": {"get"},
 }
+# Request fields added to existing routes. A backend without them refuses the
+# app's DIY cakes, although every route above is present.
+REQUIRED_FIELDS = {
+    "Design": {"numbers", "spec"},
+    "Selection": {"design_spec"},
+}
 
 
 def read_json(base, path):
-    with urlopen(base + path, timeout=45) as response:
+    # A sleeping Render service has taken about a minute to answer.
+    with urlopen(base + path, timeout=120) as response:
         return json.load(response)
 
 
@@ -73,11 +83,17 @@ def verify(base):
     health = read_json(base, "/health")
     if health.get("status") != "ok" or health.get("service") != "cakecity-api" or health.get("website_dependency") is not False:
         raise RuntimeError("The independent Cake City app backend is not healthy or is not deployed.")
-    paths = read_json(base, "/openapi.json")["paths"]
+    contract = read_json(base, "/openapi.json")
+    paths = contract["paths"]
     missing = [f"{method.upper()} {path}" for path, methods in REQUIRED_ROUTES.items()
                for method in sorted(methods) if method not in paths.get(path, {})]
     if missing:
         raise RuntimeError("Old/incomplete backend deployed; missing routes: " + ", ".join(missing))
+    schemas = contract["components"]["schemas"]
+    missing = [f"{name}.{field}" for name, fields in REQUIRED_FIELDS.items()
+               for field in sorted(fields) if field not in schemas.get(name, {}).get("properties", {})]
+    if missing:
+        raise RuntimeError("Old/incomplete backend deployed; missing request fields: " + ", ".join(missing))
     readiness = read_json(base, "/ready/db")
     if readiness.get("status") != "ready" or readiness.get("database") != "ok":
         raise RuntimeError("The app database is not ready.")
@@ -98,6 +114,8 @@ def verify(base):
         blockers.append("Pesapal settings or confirmed checkout policy are unavailable.")
     if payment.get("environment") != "live":
         blockers.append("Pesapal is not configured for the live environment.")
+    if payment.get("test_checkout"):
+        blockers.append("Test checkout is on: orders are accepted without collecting payment.")
     distance = options.get("distance_delivery", {})
     delivery_ready = bool(distance.get("enabled") and distance.get("maps_ready"))
     if not options.get("pickup_enabled") and not delivery_ready and not options.get("delivery_zones"):
