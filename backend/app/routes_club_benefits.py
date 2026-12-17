@@ -36,10 +36,12 @@ def benefits(customer: Customer = Depends(member), db: Session = Depends(get_db)
     profile = db.get(ClubProfile, customer.id)
     applied = db.get(ClubReferral, customer.id)
     referrals = db.scalars(select(ClubReferral).where(ClubReferral.inviter_id == customer.id)).all()
+    from .loyalty_program import program
+    cfg = program(db)
     return {"referral_code": "CC-"+customer.id,
         "referral_status": applied.status if applied else None,
         "referrals_completed": sum(item.status == "earned" for item in referrals),
-        "referral_points": 50, "referral_minimum_kes": 2000, "referral_annual_limit": 10,
+        "referral_points": cfg.referral_points, "referral_minimum_kes": cfg.referral_minimum_kes, "referral_annual_limit": cfg.referral_annual_limit,
         "birthday": {"month": profile.birthday_month, "day": profile.birthday_day} if profile and profile.birthday_month else None,
         "birthday_claimed": bool(db.scalar(select(ClubEntry.id).where(ClubEntry.event_key == f"birthday:{customer.id}:{local_today().year}")))}
 
@@ -86,11 +88,14 @@ def claim_birthday(customer: Customer = Depends(member), db: Session = Depends(g
     if (datetime.now(UTC)-created).days < 30 or value.spend_minor < 200000:
         raise HTTPException(409, "Birthday benefits require 30 days of membership and KES 2,000 qualifying spend")
     key = f"birthday:{customer.id}:{today.year}"
+    from .loyalty_program import birthday_product_reward
     if db.scalar(select(ClubEntry.id).where(ClubEntry.event_key == key)):
+        birthday_product_reward(db, customer.id, today.year)
         db.commit()
         return {"status": "already_claimed"}
     points = 150 if value.spend_minor >= 10000000 else 100 if value.spend_minor >= 5000000 else 75 if value.spend_minor >= 2000000 else 50
     grant(db, value, key, points, "Annual birthday benefit")
+    birthday_product_reward(db, customer.id, today.year)
     db.commit()
     return {"status": "awarded", "points": points}
 
@@ -139,6 +144,8 @@ def sync_referral(customer_id, order_id, status, db):
     from .odoo_loyalty import authoritative
     if authoritative():
         return
+    from .loyalty_program import program
+    cfg = program(db)
     initial = db.get(ClubReferral, customer_id)
     if not initial:
         return
@@ -158,19 +165,19 @@ def sync_referral(customer_id, order_id, status, db):
         value = accounts[referral.inviter_id]
         original = db.scalar(select(ClubEntry).where(ClubEntry.event_key == key))
         expired = db.scalar(select(ClubEntry.points).where(ClubEntry.event_key == f"expiry:{original.id}")) or 0
-        reclaim = 50+expired
+        reclaim = original.points+expired
         debit = min(value.points, reclaim)
         consume(db, value.customer_id, debit)
         value.points -= debit
         value.debt += reclaim-debit
         db.add(ClubEntry(id=str(uuid4()), customer_id=value.customer_id, event_key=f"referral-reverse:{customer_id}", points=-reclaim, remaining=0, description="Referral reward reversed after refund"))
         referral.status = "reversed"
-    elif referral.status == "pending" and status == "completed" and not order.refunded_minor and order.paid_minor >= 200000:
+    elif referral.status == "pending" and status == "completed" and not order.refunded_minor and order.paid_minor >= cfg.referral_minimum_kes * 100:
         # Only the first verified purchase can qualify, even if webhook delivery
         # arrives out of order for later purchases.
         year = local_today().year
         count = db.scalar(select(func.count()).select_from(ClubReferral).where(ClubReferral.inviter_id == referral.inviter_id, ClubReferral.reward_year == year))
-        if referral.order_id == order_id and count < 10:
-            grant(db, accounts[referral.inviter_id], key, 50, "A friend's first qualifying purchase")
+        if referral.order_id == order_id and count < cfg.referral_annual_limit:
+            grant(db, accounts[referral.inviter_id], key, cfg.referral_points, "A friend's first qualifying purchase")
             referral.status, referral.order_id, referral.reward_year = "earned", order_id, year
     db.commit()

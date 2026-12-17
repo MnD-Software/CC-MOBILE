@@ -168,6 +168,8 @@ async function main() {
   delete sharedEnvironment.EAS_BUILD_PROFILE;
   const backendEnvironment = {
     ...sharedEnvironment,
+    EXPO_PUBLIC_ODOO_RIDER_API_URL: "",
+    EXPO_PUBLIC_ODOO_RIDER_DATABASE: "",
     ENVIRONMENT: "development",
     DATABASE_URL:
       "sqlite:///" + path.join(directory, "review.db").replace(/\\/g, "/"),
@@ -190,6 +192,15 @@ async function main() {
     GOOGLE_MAPS_API_KEY: "",
     GOOGLE_MAPS_BROWSER_KEY: "",
     ODOO_ENABLED: "false",
+    WALLET_PUBLIC_URL: "",
+    APPLE_WALLET_PASS_TYPE: "",
+    APPLE_WALLET_TEAM_ID: "",
+    APPLE_WALLET_CERTIFICATE_PATH: "",
+    APPLE_WALLET_KEY_PATH: "",
+    APPLE_WALLET_WWDR_PATH: "",
+    APPLE_WALLET_ICON_PATH: "",
+    GOOGLE_WALLET_SERVICE_ACCOUNT_PATH: "",
+    GOOGLE_WALLET_CLASS_ID: "",
     CONCIERGE_ENABLED: "false",
     OPENAI_API_KEY: "",
     PUSH_ENABLED: "false",
@@ -264,6 +275,8 @@ async function main() {
       cwd: root,
       env: {
         ...sharedEnvironment,
+        EXPO_PUBLIC_ODOO_RIDER_API_URL: "",
+        EXPO_PUBLIC_ODOO_RIDER_DATABASE: "",
         EXPO_PUBLIC_API_URL: apiUrl,
         EXPO_PUBLIC_LOCAL_REVIEW: "1",
         METRO_FILE_MAP_MAX_WAIT_TIME: "240000",

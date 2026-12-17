@@ -145,7 +145,7 @@ class BranchLookup(BaseModel):
 @router.post("/v1/admin/club/lookup")
 async def branch_lookup(body: BranchLookup, customer: Customer = Depends(member), db: Session = Depends(get_db)):
     # The printed pass identifies a member; it never grants redemption authority.
-    if customer.role not in ("staff", "admin"):
+    if customer.role not in ("staff", "admin", "ecommerce_manager", "branch_manager", "sales"):
         raise HTTPException(403, "Staff access required")
     if not re.fullmatch(r"CC1:[A-Za-z0-9_-]{22}", body.barcode):
         raise HTTPException(422, "Invalid membership barcode")
@@ -219,15 +219,17 @@ def apply_order_event(event: OrderEvent, db: Session):
     delta = 0
     previous_spend, previous_lifetime = value.spend_minor, value.lifetime_points
     new_purchase = order is None
+    from .loyalty_program import multiplier
+    factor = multiplier(db, event.order_id)
     if not order:
-        earned = event.paid_minor // settings.club_earn_minor
+        earned = (event.paid_minor // settings.club_earn_minor) * factor
         order = ClubOrder(order_id=event.order_id, customer_id=event.customer_id,
             paid_minor=event.paid_minor, refunded_minor=0, points_awarded=earned, points_reversed=0, expired_reversed=0)
         db.add(order)
         value.spend_minor += event.paid_minor
         value.lifetime_points += earned
         delta = earned
-    target = order.points_awarded - ((order.paid_minor-event.refunded_minor) // settings.club_earn_minor)
+    target = order.points_awarded - ((order.paid_minor-event.refunded_minor) // settings.club_earn_minor) * factor
     delta -= target - order.points_reversed
     value.spend_minor -= event.refunded_minor - order.refunded_minor
     order.refunded_minor = event.refunded_minor
@@ -260,6 +262,9 @@ def apply_order_event(event: OrderEvent, db: Session):
     db.add(ClubEntry(id=str(uuid4()), customer_id=event.customer_id, event_key=key,
         points=delta+waived, remaining=remaining, order_id=event.order_id, description=description,
         expires_at=datetime.now(UTC)+timedelta(days=settings.club_expiry_days) if remaining else None))
+    db.flush()
+    from .loyalty_program import stamp_rewards
+    stamp_rewards(db, event.customer_id)
     db.commit()
     from .routes_club_benefits import sync_referral
     sync_referral(event.customer_id, event.order_id, None, db)

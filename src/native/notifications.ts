@@ -36,6 +36,8 @@ export function notificationRoute(data: Record<string, unknown>): Href | null {
     return { pathname: "/order/[reference]", params: { reference: match[1] } };
   const routes: Record<string, Href> = {
     "/requests": "/requests",
+    "/rewards": "/rewards",
+    "/odoo-rider": "/odoo-rider",
     "/notifications": "/notifications",
     "/account/rewards": "/rewards",
     "/account/moments": "/moments",

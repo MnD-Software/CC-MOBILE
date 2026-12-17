@@ -3,6 +3,29 @@ const assert = require("node:assert/strict");
 const configure = require("../app.config.js");
 const config = require("../app.json").expo;
 
+test("Android map configuration adds the SDK key while retaining other native plugins", () => {
+  const saved = process.env.GOOGLE_MAPS_ANDROID_API_KEY;
+  try {
+    delete process.env.GOOGLE_MAPS_ANDROID_API_KEY;
+    const baseline = configure({ config });
+    assert.equal(baseline.extra.riderAndroidMapConfigured, false);
+    process.env.GOOGLE_MAPS_ANDROID_API_KEY = "local-map-config-test";
+    const mapped = configure({ config });
+    assert.equal(mapped.extra.riderAndroidMapConfigured, true);
+    assert.deepEqual(mapped.plugins.slice(0, -1), baseline.plugins);
+    assert.deepEqual(mapped.plugins.at(-1), [
+      "react-native-maps",
+      { androidGoogleMapsApiKey: "local-map-config-test" },
+    ]);
+    assert.deepEqual(mapped.extra.eas, baseline.extra.eas);
+    assert.deepEqual(mapped.android, baseline.android);
+    assert.deepEqual(mapped.experiments, baseline.experiments);
+  } finally {
+    if (saved === undefined) delete process.env.GOOGLE_MAPS_ANDROID_API_KEY;
+    else process.env.GOOGLE_MAPS_ANDROID_API_KEY = saved;
+  }
+});
+
 test("resolved Expo configuration preserves iOS extension provisioning metadata", () => {
   const resolved = configure({ config });
   assert.deepEqual(resolved.extra.eas.build, config.extra.eas.build);

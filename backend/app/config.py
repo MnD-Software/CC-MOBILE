@@ -65,6 +65,15 @@ class Settings(BaseSettings):
     club_earn_minor: int = Field(default=10000, gt=0)
     club_point_value_minor: int = Field(default=100, gt=0)
     club_expiry_days: int = Field(default=365, ge=1, le=3650)
+    wallet_public_url: str = ""
+    apple_wallet_pass_type: str = ""
+    apple_wallet_team_id: str = ""
+    apple_wallet_certificate_path: str = ""
+    apple_wallet_key_path: str = ""
+    apple_wallet_wwdr_path: str = ""
+    apple_wallet_icon_path: str = ""
+    google_wallet_service_account_path: str = ""
+    google_wallet_class_id: str = ""
 
     model_config = SettingsConfigDict(env_file=(".env", ".env.odoo.local"), case_sensitive=False, extra="ignore")
 

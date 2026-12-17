@@ -89,6 +89,15 @@ export const appOrderSchema = z.object({
       subtotal_minor: z.number(),
       delivery_minor: z.number(),
       discount_minor: z.number(),
+      staff_benefit: z
+        .object({
+          cakes_25: z.number(),
+          cakes_10: z.number(),
+          year: z.number(),
+          discount_minor: z.number(),
+        })
+        .nullable()
+        .optional(),
       tax_minor: z.number(),
       pickup_instructions: z.string().optional(),
       fulfilment_window: z

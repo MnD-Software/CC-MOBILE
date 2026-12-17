@@ -1,3 +1,4 @@
+from . import staff_benefits, loyalty_program, loyalty_wallet
 """Add new tables without dropping existing customer/session data.
 Run once before a release; existing incompatible tables fail validation.
 """

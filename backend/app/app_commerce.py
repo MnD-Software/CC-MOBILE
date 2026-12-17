@@ -235,6 +235,10 @@ def calculate(db, customer_id, data):
         actual={int(sku):qty for sku,qty in quantities.items()}
         if actual!=quoted or subtotal!=document.payload.get('subtotal_minor',document.total_minor):raise HTTPException(409,'The basket or prices differ from your approved quotation. Ask your corporate team for a revised quote.')
         discount=document.payload.get('discount_minor',0)
+    from .staff_benefits import calculate as staff_saving
+    staff_benefit = None if payment_test or coupon_code or data.corporate_quote_id else staff_saving(db, customer_id, lines)
+    if staff_benefit:
+        discount = staff_benefit["discount_minor"]
     base = subtotal + fee - discount
     rate = 0 if payment_test else int(policy.get("tax_bps", 0))
     included = True if payment_test else bool(policy.get("prices_include_tax", True))
@@ -251,7 +255,9 @@ def calculate(db, customer_id, data):
             zero_review = True
         except HTTPException:
             pass
-    if not (0 < total <= 1_000_000_000 or zero_review):
+    reward_order = bool(total == 0 and coupon_code and coupon.customer_id == customer_id and
+                        coupon_code.startswith(("birthdaycake-", "stamp-", "ccclub-")))
+    if not (0 < total <= 1_000_000_000 or zero_review or reward_order):
         raise HTTPException(409, "This order total needs staff assistance.")
     pickup_instructions = "Simulated order. No money charged or physical fulfilment required." if payment_test else (policy.get("pickup_instructions", "") if data.fulfilment == "pickup" else "")
     if pickup_branch:
@@ -259,8 +265,8 @@ def calculate(db, customer_id, data):
     if route_snapshot and data.fulfilment == "pickup" and route_snapshot.get("pickup_location_id") != "hq":
         pickup_instructions = f"Collect from {route_snapshot['destination_name']}, {route_snapshot['destination_address']}, after your order is marked ready. Present your APP order reference."
     from .config import get_settings
-    return {**({'hosted_test_checkout': True} if get_settings().hosted_test_checkout_enabled else {}), **({'fulfilment_window':fulfilment_window} if fulfilment_window else {}), **({"payment_test": True} if payment_test else {}), "lines": lines, "quantities": {str(k): v for k, v in quantities.items()}, "subtotal_minor": subtotal,
-            "delivery_minor": fee, "discount_minor": discount, "tax_minor": tax, "prices_include_tax": included,
+    return {**({"reward_order": True} if reward_order else {}), **({'hosted_test_checkout': True} if get_settings().hosted_test_checkout_enabled else {}), **({'fulfilment_window':fulfilment_window} if fulfilment_window else {}), **({"payment_test": True} if payment_test else {}), "lines": lines, "quantities": {str(k): v for k, v in quantities.items()}, "subtotal_minor": subtotal,
+            "delivery_minor": fee, "discount_minor": discount, "staff_benefit": staff_benefit, "tax_minor": tax, "prices_include_tax": included,
             "total_minor": total, "currency": "KES", "coupon_code": coupon_code, "zone_revision": zone_revision,
             "zone_name": zone_name, "route": route_snapshot, "policy_digest": digest(policy), "checkout": data.model_dump(mode="json"), "pickup_instructions": pickup_instructions}
 
@@ -323,6 +329,8 @@ def place(db, customer_id, quote_id, request_key, account_id, environment, *, re
     saved = db.get(AppQuote, quote_id)
     if not saved or saved.customer_id != customer_id or utc(saved.expires_at) < datetime.now(UTC):
         raise HTTPException(409, "Your quote has expired. Review the current total before payment.")
+    from .staff_benefits import lock as lock_employee
+    lock_employee(db, customer_id)
     current = calculate(db, customer_id, CheckoutData.model_validate(saved.snapshot["checkout"]))
     if digest(current) != saved.request_digest:
         raise HTTPException(409, "Prices, stock or delivery rules changed. Review a new quote before paying.")
@@ -362,15 +370,22 @@ def place(db, customer_id, quote_id, request_key, account_id, environment, *, re
         reference = ("APP-TEST-" if current.get("payment_test") and not review else "APP-") + datetime.now(UTC).strftime("%Y%m%d") + "-" + uuid4().hex[:16].upper()
         order = AppOrder(reference=reference, customer_id=customer_id, request_key=request_key,
                          request_digest=digest({"quote_id": quote_id}), account_id=account_id, environment=environment,
-                         account_fingerprint=digest("simulation" if current.get("payment_test") else payment_account(account_id)["consumer_key"]),
+                         account_fingerprint=digest("simulation" if current.get("payment_test") else "loyalty-reward" if current.get("reward_order") else payment_account(account_id)["consumer_key"]),
                          snapshot=current, total_minor=current["total_minor"], subtotal_minor=current["subtotal_minor"],
                          discount_minor=current["discount_minor"], delivery_minor=current["delivery_minor"],
                          coupon_code=current["coupon_code"], channel="app_test" if current.get("payment_test") else "app")
         db.add(order)
         db.flush()
+        from .staff_benefits import reserve as reserve_employee_benefit
+        reserve_employee_benefit(db, order)
         from .experience import reserve_slot
         reserve_slot(db,order)
         record_event(db, order, "order_created", channel=order.channel, account_id=account_id)
+        if current.get("reward_order") and not review:
+            inventory_transition(db, order, paid=True)
+            order.payment_state, order.state, order.paid_at = "completed", "paid", datetime.now(UTC)
+            record_event(db, order, "payment_completed", collected_minor=0, loyalty_reward=True)
+            sale(db, order)
         db.commit()
         return order
     except IntegrityError:
@@ -390,6 +405,8 @@ def inventory_transition(db, order, paid=False):
         release_slot(db,order)
     if order.inventory_state != "reserved":
         return
+    from .staff_benefits import transition as employee_benefit_transition
+    employee_benefit_transition(db, order, paid)
     for identity, quantity in sorted(order.snapshot["quantities"].items(), key=lambda item: int(item[0])):
         line = next(line for line in order.snapshot["lines"] if line["sku_id"] == int(identity))
         if line.get("order_mode") == "made_to_order":

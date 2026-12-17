@@ -48,6 +48,7 @@ def create_app():
     if any(getattr(get_settings(), key) for key in (
         "pesapal_consumer_key", "pesapal_consumer_secret", "pesapal_accounts_json",
         "pesapal_public_url", "render_external_url", "sales_ingest_secret",
+        "wallet_public_url", "apple_wallet_certificate_path", "apple_wallet_key_path", "google_wallet_service_account_path",
         "google_maps_api_key", "google_maps_browser_key", "woocommerce_consumer_key",
         "woocommerce_consumer_secret", "club_event_secret", "woocommerce_webhook_secret", "redis_url",
     )):

@@ -32,6 +32,23 @@ export function staffRouteAllowed(role: string, path: string) {
       ) || path.startsWith("/order/")
     );
   if (path === "/workspace" || path === "/notifications") return true;
+  if (path === "/loyalty-tools")
+    return [
+      "admin",
+      "staff",
+      "ecommerce_manager",
+      "marketing_manager",
+      "branch_manager",
+      "sales",
+    ].includes(role);
+  if (
+    staffRoles.includes(role as (typeof staffRoles)[number]) &&
+    (/^\/(?:home|shop|search|loyalty|rewards|orders|account|cart|checkout|custom|celebration-builder|addresses|billing-details|branches|help|for-you|favourites|moments|requests|concierge|product|order|payment|offers|information|page|account-privacy)(?:\/|$)/.test(
+      path,
+    ) ||
+      path === "/")
+  )
+    return true;
   const managers = ["admin", "staff", "ecommerce_manager"];
   if (path === "/kitchen")
     return [...managers, "production", "head_chef"].includes(role);

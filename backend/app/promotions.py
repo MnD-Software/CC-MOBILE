@@ -46,6 +46,8 @@ def saving(rule, coupon, subtotal, delivery=0, lines=None):
     targets = set(rule.get('product_ids', []))
     if targets and rule.get('scope') != 'delivery':
         base = sum(line['line_minor'] for line in (lines or []) if line['product_id'] in targets)
+    if rule.get('single_unit'):
+        base = max([0] + [line['unit_minor'] for line in (lines or []) if not targets or line['product_id'] in targets])
     discount = (base * rule['percentage_bps'] // 10000) if rule.get('discount_type') == 'percentage' else coupon.amount_minor
     cap = rule.get('maximum_minor')
     return max(0, min(base, discount, cap if cap is not None else base))

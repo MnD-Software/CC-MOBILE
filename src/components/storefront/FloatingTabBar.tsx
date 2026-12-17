@@ -246,7 +246,7 @@ export function FloatingTabBar() {
   }, []);
   if (
     restoring ||
-    isStaffRole(customer?.role) ||
+    (isStaffRole(customer?.role) && ["/workspace", "/loyalty-tools", "/commerce-operations", "/campaign-studio", "/command-center", "/corporate"].includes(pathname)) ||
     keyboardVisible ||
     [
       "/concierge",
@@ -257,6 +257,7 @@ export function FloatingTabBar() {
       "/reset-password",
       "/rider",
       "/rider-login",
+      "/odoo-rider",
       "/kitchen",
       "/dispatch",
       "/splash-preview",

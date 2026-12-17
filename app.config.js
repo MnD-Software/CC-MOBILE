@@ -64,6 +64,10 @@ module.exports = ({ config }) => {
   ) {
     plugins.push("expo-sharing");
   }
+  const androidGoogleMapsApiKey =
+    process.env.GOOGLE_MAPS_ANDROID_API_KEY?.trim();
+  if (androidGoogleMapsApiKey)
+    plugins.push(["react-native-maps", { androidGoogleMapsApiKey }]);
   const projectId =
     process.env.EXPO_PUBLIC_EAS_PROJECT_ID?.trim() ||
     config.extra?.eas?.projectId ||
@@ -94,6 +98,7 @@ module.exports = ({ config }) => {
     },
     extra: {
       ...config.extra,
+      riderAndroidMapConfigured: !!androidGoogleMapsApiKey,
       ...(projectId ? { eas: { ...config.extra?.eas, projectId } } : {}),
     },
     android: {

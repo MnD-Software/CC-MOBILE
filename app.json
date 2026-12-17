@@ -39,7 +39,7 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "Cake City uses your camera when you choose to scan a delivery or kitchen handover QR code.",
+          "cameraPermission": "Cake City uses your camera to scan membership or handover codes and capture delivery proof when you choose.",
           "recordAudioAndroid": false,
           "microphonePermission": "Cake City uses your microphone only when you record a voice command."
         }
@@ -86,7 +86,7 @@
           "isIosBackgroundLocationEnabled": true,
           "isAndroidBackgroundLocationEnabled": true,
           "isAndroidForegroundServiceEnabled": true,
-          "locationAlwaysAndWhenInUsePermission": "Cake City shares your position with your delivery customer while you navigate or lock the phone, only when you enable background sharing for an assigned trip."
+          "locationAlwaysAndWhenInUsePermission": "Cake City shares your position with dispatch during an active rider trip, including while navigating or locking the phone. Customer delivery tracking is shared only for the assigned delivery."
         }
       ],
       [

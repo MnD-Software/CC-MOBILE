@@ -1,3 +1,4 @@
+import { unifiedLogin } from "@/auth/unified-login";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
@@ -52,6 +53,19 @@ export function AuthScreen({
     reset: "A fresh start.",
   }[mode];
   useEffect(() => {
+    if (mode !== "login" || auth.restoring || auth.customer) return;
+    let active = true;
+    void import("@/features/logistics/odoo-rider-api")
+      .then(async (rider) => {
+        if (rider.odooRiderEnabled && (await rider.riderSession()) && active)
+          router.replace("/odoo-rider");
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [mode, auth.restoring, auth.customer?.id]);
+  useEffect(() => {
     if (
       !navigation?.key ||
       auth.restoring ||
@@ -79,7 +93,11 @@ export function AuthScreen({
     setError("");
     setBusy(true);
     try {
-      if (mode !== "reset" && !z.email().safeParse(email.trim()).success)
+      if (
+        mode !== "reset" &&
+        mode !== "login" &&
+        !z.email().safeParse(email.trim()).success
+      )
         throw new Error("Enter a valid email address.");
       if (
         ["register", "reset"].includes(mode) &&
@@ -88,7 +106,16 @@ export function AuthScreen({
         throw new Error("Use a password between 8 and 128 characters.");
       if (mode === "login") {
         if (!password) throw new Error("Enter your password.");
-        await auth.login(email, password);
+        const rider = await import("@/features/logistics/odoo-rider-api");
+        const result = await unifiedLogin(email, password, {
+          customer: auth.login,
+          rider: rider.signInRider,
+          ridersEnabled: rider.odooRiderEnabled,
+        });
+        if (result === "rider") {
+          setPassword("");
+          router.replace("/odoo-rider");
+        }
         // The account effect routes once the authenticated role is available.
       }
       if (mode === "register") {
@@ -289,7 +316,7 @@ export function AuthScreen({
           ) : null}
           <View>
             <Text style={[ui.title, { fontSize: 28, lineHeight: 34 }]}>
-              {destination === "/rider" ? "Rider sign in" : title}
+              {title}
             </Text>
             <Text style={[ui.body, { marginTop: 6 }]}>
               {mode === "register"
@@ -338,7 +365,9 @@ export function AuthScreen({
             ) : null}
             {mode !== "reset" ? (
               <Input
-                label="Email address"
+                label={
+                  mode === "login" ? "Email or phone number" : "Email address"
+                }
                 value={email}
                 onChangeText={setEmail}
                 autoCapitalize="none"
@@ -451,31 +480,6 @@ export function AuthScreen({
                     Forgot password?
                   </Text>
                 </Pressable>
-                {destination !== "/rider" ? (
-                  <>
-                    <Pressable
-                      accessibilityRole="button"
-                      onPress={() => router.push("/rider-login")}
-                      style={{
-                        minHeight: 44,
-                        flexDirection: "row",
-                        gap: 5,
-                        alignItems: "center",
-                      }}
-                    >
-                      <Ionicons
-                        name="bicycle-outline"
-                        size={16}
-                        color={colors.muted}
-                      />
-                      <Text style={{ color: colors.muted, fontSize: 12 }}>
-                        Rider sign in
-                      </Text>
-                    </Pressable>
-                  </>
-                ) : (
-                  <Notice message="Use your provisioned rider or driver account. Dispatch assigns access; signing up as a customer does not grant rider access." />
-                )}
               </View>
             ) : null}
             {mode === "register" ? (

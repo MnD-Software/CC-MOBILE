@@ -1,3 +1,4 @@
+import { LoyaltyExtras } from "./LoyaltyExtras";
 import { ClubAppearanceControl, ClubPageTheme } from "./ClubAppearance";
 import { HeaderActions } from "@/components/storefront/HeaderActions";
 import { ClubMembership } from "./ClubMembership";
@@ -66,7 +67,15 @@ function RewardsContent() {
       }
     >
       <ClubWelcome name={customer?.first_name} />
+      {customer && customer.role !== "customer" ? (
+        <Button
+          label="Return to team workspace"
+          variant="outline"
+          onPress={() => router.push("/workspace")}
+        />
+      ) : null}
       <PromotionsShelf />
+      <LoyaltyExtras />
       <Disclosure title="Choose my page colours">
         <ClubAppearanceControl />
       </Disclosure>

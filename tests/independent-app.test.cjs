@@ -159,13 +159,12 @@ test("app receipt exports are escaped, app-referenced and require verified payme
   assert.match(html, /not an eTIMS tax invoice/);
 });
 
-test("active app orders, checkout and catalogue contain no website handoff", () => {
+test("commerce stays app-owned and Legal links only to the owner's privacy policy", () => {
   for (const file of [
     "src/features/commerce/PesapalCheckoutForm.tsx",
     "src/features/commerce/AppOrdersScreen.tsx",
     "src/features/account/OrdersScreen.tsx",
     "src/features/commerce/api.ts",
-    "app/legal.tsx",
   ]) {
     const source = fs.readFileSync(file, "utf8");
     assert.doesNotMatch(
@@ -174,4 +173,12 @@ test("active app orders, checkout and catalogue contain no website handoff", () 
       file,
     );
   }
+  const legal = fs.readFileSync("app/legal.tsx", "utf8");
+  assert.doesNotMatch(
+    legal,
+    /LegacyWebsiteCheckoutForm|fetchWebsiteOrder|prepareWebsiteCheckoutCart|websiteOrderUrl/,
+  );
+  const links = [...legal.matchAll(/Linking\.openURL\(([^)]+)\)/g)];
+  assert.equal(links.length, 1);
+  assert.equal(links[0][1], '"https://cakecity.co.ke/privacy-policy/"');
 });

@@ -131,10 +131,21 @@ async def drain(db, limit=50, transport=request):
 async def main(loop):
     from .config import validate_production_settings
     validate_production_settings(get_settings())
+    next_loyalty = datetime.now(UTC)
     while True:
         with SessionLocal() as db:
             from .marketing_crm import recover
             recover(db)
+            if datetime.now(UTC) >= next_loyalty:
+                from .loyalty_program import automate
+                from sqlalchemy.exc import IntegrityError
+                try:
+                    automate(db)
+                except IntegrityError:
+                    db.rollback()
+                from .loyalty_wallet import refresh
+                await refresh(db)
+                next_loyalty = datetime.now(UTC)+timedelta(minutes=1)
             print(await drain(db), flush=True)
         if not loop:
             return

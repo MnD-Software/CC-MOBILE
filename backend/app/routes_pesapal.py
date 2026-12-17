@@ -74,9 +74,10 @@ async def create_order(data: commerce.PlaceOrder,
     if saved and saved.snapshot.get("hosted_test_checkout"):
         raise HTTPException(409, "Checkout settings changed. Review a new total before continuing.")
     simulated = bool(saved and saved.customer_id == customer.id and saved.snapshot.get("payment_test"))
-    profile = {"environment": "sandbox"} if simulated else account()
+    reward = bool(saved and saved.customer_id == customer.id and saved.snapshot.get("reward_order"))
+    profile = {"environment": "live"} if reward else {"environment": "sandbox"} if simulated else account()
     order = commerce.place(db, customer.id, data.quote_id, idempotency_key,
-                           "simulation" if simulated else get_settings().pesapal_account_id, profile["environment"])
+                           "loyalty-reward" if reward else "simulation" if simulated else get_settings().pesapal_account_id, profile["environment"])
     return commerce.order_view(order)
 
 
@@ -168,6 +169,8 @@ async def start_payment(reference: str, customer: Customer = Depends(member), db
     if db.get(ClosedAccount, customer.id):
         raise HTTPException(401, "This account is closed.")
     order = owned(db, reference, customer.id)
+    if order.snapshot.get("reward_order"):
+        return commerce.order_view(order)
     if order.channel == "app_test":
         raise HTTPException(409, "Use the labelled simulation for this test order; Pesapal is not called.")
     profile = account(order.account_id)

@@ -224,6 +224,25 @@ export function StaffWorkspaceScreen() {
           onPress={() => setMode("simulation")}
         />
       </View>
+      <Button
+        label="Shop with my staff benefit"
+        variant="outline"
+        onPress={() => router.push("/(tabs)/shop")}
+      />
+      {[
+        "admin",
+        "staff",
+        "ecommerce_manager",
+        "marketing_manager",
+        "branch_manager",
+        "sales",
+      ].includes(customer?.role ?? "") ? (
+        <Button
+          label="Loyalty and staff benefits"
+          variant="outline"
+          onPress={() => router.push("/loyalty-tools")}
+        />
+      ) : null}
       {mode === "simulation" ? (
         <Notice message="Orders in review / KES 0 collected. These are separate from live sales." />
       ) : null}

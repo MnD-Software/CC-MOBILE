@@ -1,5 +1,6 @@
 import "react-native-gesture-handler";
 import "@/native/rider-background";
+import "@/native/odoo-rider-location";
 import { Image } from "expo-image";
 import { router, Stack, usePathname } from "expo-router";
 import { StatusBar } from "expo-status-bar";

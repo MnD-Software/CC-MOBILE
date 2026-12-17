@@ -1261,8 +1261,9 @@ function MembershipBenefits() {
             <Disclosure title="Birthday benefit details">
               <Text style={{ color: colors.ink, lineHeight: 23 }}>
                 Silver earns 50 points, Gold 75, Diamond 100 and Platinum 150.
-                Claim once a year on your saved birthday after 30 days of
-                membership and {money(2000)} qualifying spend. Contact support
+                Awarded once a year on your saved birthday after 30 days of
+                membership and {money(2000)} qualifying spend. You can also claim
+                here if your automatic benefit is still pending. Contact support
                 to correct a saved birthday.
               </Text>
             </Disclosure>

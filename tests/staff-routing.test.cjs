@@ -8,7 +8,7 @@ const {
   staffGreeting,
 } = require("../src/auth/staff-routing.ts");
 
-test("all staff roles land in an operational workspace and cannot open the customer catalogue", () => {
+test("staff keep operational workspaces and can buy cakes with verified benefits", () => {
   assert.equal(isStaffRole("customer"), false);
   assert.equal(isStaffRole(undefined), false);
   for (const role of staffRoles) {
@@ -22,7 +22,7 @@ test("all staff roles land in an operational workspace and cannot open the custo
       "/cart",
       "/product/cake",
     ])
-      assert.equal(staffRouteAllowed(role, path), false);
+      assert.equal(staffRouteAllowed(role, path), true);
   }
 });
 test("department routes restrict kitchen, dispatch, riders and reporting separately", () => {
