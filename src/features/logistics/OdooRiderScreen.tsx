@@ -1,3 +1,5 @@
+import { OrderDateField } from "@/features/commerce/OrderDateField";
+import { RiderPortrait } from "./RiderPortrait";
 import {
   RiderShell,
   RiderButton as Button,
@@ -56,6 +58,7 @@ export function OdooRiderScreen() {
   const [session, setSession] = useState<RiderSession | null>();
   const [error, setError] = useState("");
   const [signingOut, setSigningOut] = useState(false);
+  const [showProfile, setShowProfile] = useState(false);
   const cache = useQueryClient();
   const reset = async () => {
     await stopOdooLocation();
@@ -82,6 +85,17 @@ export function OdooRiderScreen() {
   return (
     <RiderShell
       name={session?.name}
+      onProfile={() => setShowProfile(true)}
+      portrait={
+        session ? (
+          <RiderPortrait
+            key={session.id}
+            session={session}
+            visible={showProfile}
+            close={() => setShowProfile(false)}
+          />
+        ) : null
+      }
       signingOut={signingOut}
       onSignOut={() => {
         setSigningOut(true);
@@ -890,7 +904,10 @@ function OdooEarnings({ owner }: { owner: string }) {
     queryFn: () => riderApi.earnings(from, to),
     gcTime: 0,
     retry: false,
-    enabled: /^\d{4}-\d{2}-\d{2}$/.test(from) && /^\d{4}-\d{2}-\d{2}$/.test(to),
+    enabled:
+      from <= to &&
+      /^\d{4}-\d{2}-\d{2}$/.test(from) &&
+      /^\d{4}-\d{2}-\d{2}$/.test(to),
   });
   return (
     <>
@@ -901,7 +918,9 @@ function OdooEarnings({ owner }: { owner: string }) {
             icon="refresh-outline"
             label="Refresh earnings"
             loading={query.isFetching}
-            onPress={() => void query.refetch()}
+            onPress={() => {
+              if (from <= to) void query.refetch();
+            }}
           />
         }
       />
@@ -910,10 +929,12 @@ function OdooEarnings({ owner }: { owner: string }) {
         updatedAt={query.dataUpdatedAt}
       />
       <Disclosure title="Choose a date range" icon="calendar-outline">
-        <Input label="From (YYYY-MM-DD)" value={from} onChangeText={setFrom} />
-        <Input label="To (YYYY-MM-DD)" value={to} onChangeText={setTo} />
+        <OrderDateField label="From" value={from} onChange={setFrom} />
+        <OrderDateField label="To" value={to} onChange={setTo} />
       </Disclosure>
-      {query.isPending ? (
+      {from > to ? (
+        <Text>Choose an end date on or after the start date.</Text>
+      ) : query.isPending ? (
         <Feedback loading />
       ) : query.isError ? (
         <Feedback error={query.error} onRetry={() => void query.refetch()} />
@@ -925,7 +946,7 @@ function OdooEarnings({ owner }: { owner: string }) {
             pending={query.data.pending}
             underReview={query.data.under_review}
           />
-          <RiderHeading title="Payment activity" caption={`${from} ? ${to}`} />
+          <RiderHeading title="Payment activity" caption={from + " to " + to} />
           {query.data.stops.length ? (
             query.data.stops.map((stop, index) => (
               <RiderEarningRow

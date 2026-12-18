@@ -17,7 +17,9 @@ function load(path) {
   return ctx.exports;
 }
 const success = load("src/features/commerce/checkout-success.ts");
-const { orderTracking } = load("src/features/commerce/order-tracking.ts");
+const { orderTracking, trackingSummary, trackingTime } = load(
+  "src/features/commerce/order-tracking.ts",
+);
 test("celebrations require verified positive payment and paid timestamp", () => {
   for (const payment_state of [
     "pending",
@@ -168,4 +170,42 @@ test("pending payment cannot settle a bag or trigger a success celebration", asy
   assert.equal(settled[0][1][0].variation_id, 123);
   assert.equal(settled[0][1][0].size, "3kg");
   assert.equal(celebrations[0], true);
+});
+
+test("tracking shows delivery, pickup, payment and exception states without promising an ETA", () => {
+  const order = {
+    status: "ready",
+    payment_state: "completed",
+    snapshot: { checkout: { fulfilment: "pickup" } },
+  };
+  assert.equal(trackingSummary(order).title, "Ready for pickup");
+  assert.equal(trackingSummary(order).showMap, false);
+  order.snapshot.checkout.fulfilment = "delivery";
+  assert.equal(trackingSummary(order).title, "Ready for dispatch");
+  assert.equal(
+    trackingSummary({ ...order, status: "out_for_delivery" }).showMap,
+    true,
+  );
+  assert.equal(
+    trackingSummary({ ...order, deliveries: [{ status: "failed" }] }).attention,
+    true,
+  );
+  assert.equal(
+    trackingSummary({ ...order, status: "completed" }).showMap,
+    false,
+  );
+  assert.equal(
+    trackingSummary({
+      ...order,
+      status: "awaiting_payment",
+      payment_state: "pending",
+    }).title,
+    "Awaiting payment",
+  );
+  assert.equal(
+    trackingSummary({ ...order, payment_state: "reversed" }).title,
+    "Payment reversed",
+  );
+  assert.equal(trackingTime("invalid"), "");
+  assert.match(trackingTime("2026-12-17T22:10:00Z"), /18/);
 });

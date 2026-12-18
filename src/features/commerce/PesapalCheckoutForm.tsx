@@ -137,7 +137,6 @@ function AppCheckout({
     area: "",
     city: "Nairobi",
     postcode: "",
-    kraPin: "",
   });
   const [fulfilment, setFulfilment] = useState<"pickup" | "delivery">(
     "delivery",
@@ -433,7 +432,6 @@ function AppCheckout({
               area: valid.area,
               city: valid.city,
               postcode: valid.postcode,
-              kra_pin: valid.kraPin,
             },
             notes,
             recipient_name: recipient,
@@ -880,18 +878,6 @@ function AppCheckout({
                 </View>
               ))}
             </View>
-            <Input
-              label="KRA PIN for your receipt (optional)"
-              value={billing.kraPin}
-              autoCapitalize="characters"
-              maxLength={11}
-              onChangeText={(value) =>
-                setBilling((b) => ({
-                  ...b,
-                  kraPin: value.toUpperCase().trim(),
-                }))
-              }
-            />
           </CheckoutSection>
           <CheckoutSection
             step="02"

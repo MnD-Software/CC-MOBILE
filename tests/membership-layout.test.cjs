@@ -127,3 +127,14 @@ test("membership measures natural content without a growing minimum-height feedb
     );
   }
 });
+
+test("issued rewards and Club artwork use valid characters and bundled icons", () => {
+  const source = fs.readFileSync(
+    "src/features/account/MembershipCard.tsx",
+    "utf8",
+  );
+  assert.equal(source.includes(String.fromCharCode(0xfffd)), false);
+  const glyphs = require("@expo/vector-icons/build/vendor/react-native-vector-icons/glyphmaps/Ionicons.json");
+  for (const [, name] of source.matchAll(/<Ionicons\s+name="([^"]+)"/g))
+    assert.ok(glyphs[name], name);
+});

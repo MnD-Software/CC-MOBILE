@@ -18,6 +18,7 @@
       }
     },
     "android": {
+      "softwareKeyboardLayoutMode": "resize",
       "adaptiveIcon": {
         "backgroundColor": "#FFC4E4",
         "foregroundImage": "./assets/cake-city-icon-foreground.png"

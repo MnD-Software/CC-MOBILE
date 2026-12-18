@@ -8,6 +8,7 @@ function entry(query, floating = true) {
   const routes = [],
     jsx = (type, props) => ({ type, props });
   const modules = {
+    "expo-linear-gradient": { LinearGradient: "Gradient" },
     react: { useState: (initial) => [initial, () => {}] },
     "react/jsx-runtime": { jsx, jsxs: jsx },
     "react-native": { View: "View", Pressable: "Pressable" },
@@ -64,4 +65,15 @@ test("empty floating rewards open Club while the empty inline coupon shelf stays
   r.nodes.find((node) => node.type === "Pressable").props.onPress();
   assert.deepEqual(r.routes, ["/loyalty"]);
   assert.equal(entry({ data: [] }, false).tree, null);
+});
+
+test("Home retains the original floating rewards capsule independently of Club coupons", () => {
+  const offers = { data: [{ code: "SAMPLE" }] };
+  const home = entry(offers);
+  const gradient = home.nodes.find((n) => n.type === "Gradient");
+  assert.deepEqual(Array.from(gradient.props.colors), ["#5A1743", "#AC0066"]);
+  assert.equal(gradient.props.style.minHeight, 44);
+  const action = home.nodes.find((n) => n.type === "Pressable");
+  assert.equal(action.props.style({ pressed: false }).borderRadius, 28);
+  assert.ok(!entry(offers, false).nodes.some((n) => n.type === "Gradient"));
 });

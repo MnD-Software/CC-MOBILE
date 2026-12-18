@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { AppState, Pressable, View } from "react-native";
+import { GlassSurface } from "@/components/storefront/GlassSurface";
+import { useGlassBackdropTarget } from "@/components/storefront/GlassBackdrop";
+import { AppState, Platform, Pressable, View } from "react-native";
 import { router, usePathname } from "expo-router";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -48,11 +50,12 @@ export function useOrderUpdates(poll = false) {
 
 /** Foreground inbox updates also work in Expo Go and without remote push credentials. */
 export function OrderUpdateBanner() {
+  const blurTarget = useGlassBackdropTarget();
   const path = usePathname();
   const { customer } = useAuth();
   const updates = useOrderUpdates(true);
   const cache = useQueryClient();
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
   const insets = useSafeAreaInsets();
   const seen = useRef<{ owner: string; ids: Set<string> } | null>(null);
   const [banner, setBanner] = useState<{
@@ -93,77 +96,112 @@ export function OrderUpdateBanner() {
       pointerEvents="box-none"
       style={{
         position: "absolute",
-        top: insets.top + 8,
-        left: 16,
-        right: 16,
+        top: insets.top + 5,
+        width: "88%",
+        maxWidth: 380,
+        alignSelf: "center",
+        shadowColor: "#181217",
+        shadowOpacity: 0.13,
+        shadowRadius: 12,
+        shadowOffset: { width: 0, height: 4 },
         zIndex: 2000,
-        elevation: 40,
+        elevation: 8,
       }}
     >
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLiveRegion="polite"
-        accessibilityLabel={`${banner.item.title}. View update`}
-        onPress={() => {
-          const path = notificationRoute(banner.item.data);
-          const identity = banner.item.id;
-          setBanner(null);
-          void api
-            .post(
-              `/v1/account/notifications/${encodeURIComponent(identity)}/read`,
-              {},
-              { auth: true },
-            )
-            .then(() => {
-              void cache.invalidateQueries({ queryKey: ["order-updates"] });
-              void cache.invalidateQueries({ queryKey: ["notifications"] });
-            })
-            .catch(() => undefined);
-          if (path) router.push(path);
-        }}
+      <GlassSurface
+        blurTarget={blurTarget}
+        translucent
+        intensity={64}
+        tintColor={isDark ? "rgba(30,30,34,0.78)" : "rgba(255,255,255,0.74)"}
         style={{
-          padding: 16,
-          paddingRight: 52,
-          gap: 6,
-          borderRadius: 20,
-          backgroundColor: colors.surface,
+          borderRadius: Platform.OS === "ios" ? 26 : 19,
+          overflow: "hidden",
           borderWidth: 1,
-          borderColor: colors.border,
-          borderLeftWidth: 4,
-          borderLeftColor: colors.brandStrong,
+          borderColor: isDark
+            ? "rgba(255,255,255,.17)"
+            : "rgba(255,255,255,.82)",
         }}
       >
-        <Text
-          numberOfLines={1}
-          style={{ color: colors.ink, fontSize: 14, fontWeight: "800" }}
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLiveRegion="polite"
+          accessibilityLabel={`${banner.item.title}. ${banner.item.body}. View update`}
+          onPress={() => {
+            const path = notificationRoute(banner.item.data);
+            const identity = banner.item.id;
+            setBanner(null);
+            void api
+              .post(
+                `/v1/account/notifications/${encodeURIComponent(identity)}/read`,
+                {},
+                { auth: true },
+              )
+              .then(() => {
+                void cache.invalidateQueries({ queryKey: ["order-updates"] });
+                void cache.invalidateQueries({ queryKey: ["notifications"] });
+              })
+              .catch(() => undefined);
+            if (path) router.push(path);
+          }}
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            minHeight: 56,
+            paddingLeft: 11,
+            paddingRight: 46,
+            paddingVertical: 8,
+            gap: 10,
+          }}
         >
-          {banner.item.title}
-        </Text>
-        <Text numberOfLines={1} style={{ color: colors.muted, fontSize: 12 }}>
-          {banner.item.body}
-        </Text>
-        <Text
-          style={{ color: colors.brandStrong, fontSize: 10, fontWeight: "700" }}
+          <View
+            style={{
+              width: 34,
+              height: 34,
+              borderRadius: 17,
+              backgroundColor: colors.brandLight,
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+          >
+            <Ionicons
+              name="bag-handle-outline"
+              color={colors.brandStrong}
+              size={18}
+            />
+          </View>
+          <View style={{ flex: 1, gap: 1 }}>
+            <Text
+              numberOfLines={1}
+              style={{ color: colors.ink, fontSize: 14, fontWeight: "700" }}
+            >
+              {banner.item.title}
+            </Text>
+            <Text
+              numberOfLines={1}
+              style={{ color: colors.cocoa, fontSize: 12 }}
+            >
+              {banner.item.body}
+            </Text>
+          </View>
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Dismiss update"
+          onPress={() => setBanner(null)}
+          style={{
+            position: "absolute",
+            right: 2,
+            top: "50%",
+            marginTop: -22,
+            width: 44,
+            height: 44,
+            alignItems: "center",
+            justifyContent: "center",
+          }}
         >
-          Tap to view order
-        </Text>
-      </Pressable>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Dismiss update"
-        onPress={() => setBanner(null)}
-        style={{
-          position: "absolute",
-          right: 5,
-          top: 5,
-          width: 44,
-          height: 44,
-          alignItems: "center",
-          justifyContent: "center",
-        }}
-      >
-        <Ionicons name="close" color={colors.muted} size={20} />
-      </Pressable>
+          <Ionicons name="close" color={colors.muted} size={17} />
+        </Pressable>
+      </GlassSurface>
     </View>
   );
 }

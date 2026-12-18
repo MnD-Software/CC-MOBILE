@@ -63,8 +63,18 @@ foreach ($folder in @('app','src','assets','patches','scripts','tests','plugins'
   & robocopy $from $to /MIR /XJ /R:2 /W:1 /NFL /NDL /NJH /NJS /NP | Out-Null
   if ($LASTEXITCODE -gt 7) { throw "Source staging failed for $folder (exit $LASTEXITCODE)." }
 }
-foreach ($file in @('package.json','package-lock.json','app.json','app.config.js','tsconfig.json','eas.json')) {
+foreach ($file in @('package.json','package-lock.json','app.json','app.config.js','metro.config.js','tsconfig.json','eas.json')) {
   Copy-Item -LiteralPath (Join-Path $sourceRoot $file) -Destination (Join-Path $root $file) -Force
+}
+# Frontend contract/dashboard tests read backend application source. Copy only
+# tracked files so local databases, environment files and Python caches stay out.
+$backendSources = & git -C $sourceRoot ls-files -- backend/app
+if ($LASTEXITCODE -ne 0) { throw 'Unable to list owned backend source for build checks.' }
+foreach ($relative in $backendSources) {
+  $target = Join-Path $root $relative
+  AssertStagedPath $target
+  New-Item -ItemType Directory -Force -Path (Split-Path -Parent $target) | Out-Null
+  Copy-Item -LiteralPath (Join-Path $sourceRoot $relative) -Destination $target -Force
 }
 Log "Source staged at $root"
 
@@ -72,6 +82,8 @@ Log "Source staged at $root"
 # bake a phone-local API address or a credential into the APK.
 $env:EXPO_NO_DOTENV = '1'
 $env:CAKECITY_BUILD_PROFILE = 'preview'
+$env:EXPO_PUBLIC_ODOO_RIDER_API_URL = 'https://test.cakecity.co.ke/cake/api/rider/v1'
+$env:EXPO_PUBLIC_ODOO_RIDER_DATABASE = ''
 $env:CI = '1'
 $javaCandidates = @($env:JAVA_HOME, 'C:\Program Files\Android\Android Studio\jbr')
 $portableJdks = Join-Path $env:LOCALAPPDATA 'CakeCity-Toolchains'

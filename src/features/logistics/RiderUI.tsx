@@ -1,10 +1,12 @@
+import { CakeCityLoader } from "@/components/ui/CakeCityLoader";
+import { LoadingBar } from "@/components/ui/LoadingBar";
+import { TypingScrollView } from "@/components/ui/TypingScrollView";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useState, type ReactNode } from "react";
 import {
-  ActivityIndicator,
   Platform,
   Pressable,
-  ScrollView,
+  KeyboardAvoidingView,
   StyleSheet,
   Text as NativeText,
   TextInput,
@@ -57,11 +59,15 @@ export function RiderText({ style, ...props }: TextProps) {
 export function RiderShell({
   children,
   name,
+  portrait,
+  onProfile,
   onSignOut,
   signingOut,
 }: {
   children: ReactNode;
   name?: string;
+  portrait?: ReactNode;
+  onProfile?: () => void;
   onSignOut?: () => void;
   signingOut?: boolean;
 }) {
@@ -87,20 +93,25 @@ export function RiderShell({
           </View>
           {name ? (
             <View style={s.row}>
-              <View
-                accessibilityLabel={`Signed in as ${name}`}
+              <Pressable
+                accessibilityLabel={`Rider profile, signed in as ${name}`}
+                accessibilityRole="button"
+                hitSlop={6}
+                onPress={onProfile}
                 style={[s.avatar, { backgroundColor: c.quiet }]}
               >
-                <RiderText style={s.avatarText}>
-                  {name
-                    .trim()
-                    .split(/\s+/)
-                    .slice(0, 2)
-                    .map((part) => part[0])
-                    .join("")
-                    .toUpperCase()}
-                </RiderText>
-              </View>
+                {portrait ?? (
+                  <RiderText style={s.avatarText}>
+                    {name
+                      .trim()
+                      .split(/\s+/)
+                      .slice(0, 2)
+                      .map((part) => part[0])
+                      .join("")
+                      .toUpperCase()}
+                  </RiderText>
+                )}
+              </Pressable>
               <RiderIconButton
                 icon="log-out-outline"
                 label="Sign out"
@@ -111,15 +122,20 @@ export function RiderShell({
           ) : null}
         </View>
       </View>
-      <ScrollView
-        keyboardShouldPersistTaps="handled"
-        contentContainerStyle={[
-          s.content,
-          { paddingBottom: Math.max(insets.bottom, 20) + 20 },
-        ]}
+      <KeyboardAvoidingView
+        style={{ flex: 1 }}
+        behavior={Platform.OS === "ios" ? "padding" : undefined}
       >
-        {children}
-      </ScrollView>
+        <TypingScrollView
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={[
+            s.content,
+            { paddingBottom: Math.max(insets.bottom, 20) + 20 },
+          ]}
+        >
+          {children}
+        </TypingScrollView>
+      </KeyboardAvoidingView>
     </View>
   );
 }
@@ -158,7 +174,7 @@ export function RiderIconButton({
       ]}
     >
       {loading ? (
-        <ActivityIndicator size="small" color={c.action} />
+        <CakeCityLoader size="small" color={c.action} />
       ) : (
         <Ionicons name={icon} size={21} color={c.title} />
       )}
@@ -217,7 +233,7 @@ export function RiderButton({
       ]}
     >
       {loading ? (
-        <ActivityIndicator size="small" color={color} />
+        <CakeCityLoader size="small" color={color} />
       ) : icon ? (
         <Ionicons name={icon} size={18} color={color} />
       ) : null}
@@ -296,13 +312,7 @@ export function RiderFeedback({
   onRetry?: () => void;
 }) {
   const c = useRiderColors();
-  if (loading)
-    return (
-      <View accessibilityLabel="Loading deliveries" style={s.loading}>
-        <ActivityIndicator color={c.action} />
-        <RiderText style={{ color: c.secondary }}>Loading…</RiderText>
-      </View>
-    );
+  if (loading) return <LoadingBar label="Loading deliveries" />;
   return (
     <View style={{ gap: 12 }}>
       <RiderNotice
@@ -1177,7 +1187,6 @@ const s = StyleSheet.create({
     padding: 13,
     gap: 9,
   },
-  loading: { paddingVertical: 35, gap: 14, alignItems: "center" },
   section: { borderRadius: 14, borderWidth: 1, overflow: "hidden" },
   sectionTrigger: {
     flexDirection: "row",

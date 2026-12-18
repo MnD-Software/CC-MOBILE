@@ -49,18 +49,3 @@ export function riderMapPoints(stops: OdooStop[], startIndex = 0) {
     ];
   });
 }
-
-export function riderMapRegion(points: ReturnType<typeof riderMapPoints>) {
-  const latitudes = points.map((p) => p.latitude);
-  const longitudes = points.map((p) => p.longitude);
-  const south = Math.min(...latitudes),
-    north = Math.max(...latitudes);
-  const west = Math.min(...longitudes),
-    east = Math.max(...longitudes);
-  return {
-    latitude: (south + north) / 2,
-    longitude: (west + east) / 2,
-    latitudeDelta: Math.max(0.015, (north - south) * 1.4),
-    longitudeDelta: Math.max(0.015, (east - west) * 1.4),
-  };
-}

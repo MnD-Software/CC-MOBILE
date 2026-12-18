@@ -24,6 +24,7 @@ export const storeProductSchema = z.object({
   id: z.number(),
   name: z.string(),
   slug: z.string(),
+  payment_test: z.boolean().optional(),
   type: z.string().default("simple"),
   description: z.string().default(""),
   short_description: z.string().default(""),
@@ -600,7 +601,18 @@ export function studioEstimate(
   return { total: Math.round(total * 100) / 100, breakdown };
 }
 
-/** Retired seasonal product; order history keeps its original snapshot. */
-export function isAppProductVisible(product: { id: number; slug: string }) {
-  return product.id !== 36035 && product.slug !== "christmas-themed-log-cake";
+/** Keep test and retired products out of browsing without changing order history. */
+export function isAppProductVisible(product: {
+  id: number;
+  slug: string;
+  name?: string;
+  payment_test?: boolean;
+}) {
+  return (
+    product.id !== 36035 &&
+    product.slug !== "christmas-themed-log-cake" &&
+    product.slug !== "test-celebration-cake" &&
+    !/^test celebration cake$/i.test(product.name?.trim() ?? "") &&
+    product.payment_test !== true
+  );
 }

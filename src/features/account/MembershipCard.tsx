@@ -119,10 +119,11 @@ export function MembershipCard({
     }).start();
   };
   const face = {
-    borderRadius: 26,
+    borderRadius: 21,
     padding: 20,
     gap: 8,
     minHeight: faceHeight,
+    justifyContent: "center",
     overflow: "hidden",
     borderWidth: 1,
     borderColor: "rgba(255,255,255,0.65)",
@@ -140,12 +141,12 @@ export function MembershipCard({
         accessibilityHint="Tap to turn your membership card"
         style={{
           minHeight: faceHeight,
-          borderRadius: 26,
+          borderRadius: 21,
           shadowColor: "#21131B",
-          shadowOpacity: 0.32,
-          shadowRadius: 22,
-          shadowOffset: { width: 0, height: 13 },
-          elevation: 10,
+          shadowOpacity: 0.13,
+          shadowRadius: 14,
+          shadowOffset: { width: 0, height: 7 },
+          elevation: 4,
         }}
       >
         <Animated.View
@@ -196,44 +197,34 @@ export function MembershipCard({
                 end={{ x: 0.8, y: 1 }}
                 style={StyleSheet.absoluteFill}
               />
-              <View
-                style={{
-                  position: "absolute",
-                  width: 340,
-                  height: 340,
-                  right: -150,
-                  top: -210,
-                  borderRadius: 170,
-                  borderWidth: 28,
-                  borderColor: "rgba(255,255,255,0.18)",
-                  transform: [{ scaleX: 1.5 }, { rotate: "-25deg" }],
-                }}
-              />
-              <View
-                style={{
-                  position: "absolute",
-                  left: 2,
-                  right: 2,
-                  top: 2,
-                  bottom: 2,
-                  borderRadius: 24,
-                  borderWidth: 1,
-                  borderTopColor: "rgba(255,255,255,0.9)",
-                  borderLeftColor: "rgba(255,255,255,0.6)",
-                  borderRightColor: "rgba(0,0,0,0.10)",
-                  borderBottomColor: "rgba(0,0,0,0.22)",
-                }}
-              />
+              {Array.from({ length: 7 }, (_, i) => (
+                <View
+                  key={i}
+                  style={{
+                    position: "absolute",
+                    width: 226 + i * 16,
+                    height: 226 + i * 16,
+                    borderRadius: 113 + i * 8,
+                    right: -137 - i * 8,
+                    top: -41 - i * 8,
+                    borderColor: palette.ink,
+                    borderWidth: 1,
+                    opacity: 0.075,
+                  }}
+                />
+              ))}
             </View>
             <View
               testID="membership-front-content"
               onLayout={measureFace("front")}
-              style={{ gap: 8 }}
+              style={{ gap: 16 }}
             >
               <View
                 style={{
                   flexDirection: "row",
                   alignItems: "center",
+                  gap: 8,
+                  flexWrap: "wrap",
                   justifyContent: "space-between",
                 }}
               >
@@ -241,98 +232,133 @@ export function MembershipCard({
                   style={{
                     color: palette.ink,
                     fontSize: 12,
-                    letterSpacing: 1.5,
+                    letterSpacing: 1.4,
                     fontWeight: "700",
                   }}
                 >
                   CAKE CITY CLUB
                 </Text>
-                <Ionicons name="diamond" size={25} color={palette.accent} />
+                <View
+                  style={{ flexDirection: "row", alignItems: "center", gap: 5 }}
+                >
+                  <Ionicons
+                    name="ribbon-outline"
+                    size={18}
+                    color={palette.accent}
+                  />
+                  <Text
+                    style={{
+                      color: palette.ink,
+                      fontWeight: "700",
+                      fontSize: 14,
+                    }}
+                  >
+                    {tier}
+                  </Text>
+                </View>
               </View>
-              <Text
-                style={{ color: palette.ink, fontSize: 22, fontWeight: "700" }}
-              >
-                {tier} membership
-              </Text>
-              <Text
-                style={{
-                  color: palette.ink,
-                  fontSize: 32,
-                  lineHeight: 39,
-                  fontWeight: "800",
-                }}
-              >
-                {points.toLocaleString()}{" "}
-                <Text style={{ fontSize: 16 }}>
-                  {points === 1 ? "point" : "points"}
+              <View style={{ gap: 2 }}>
+                <Text
+                  style={{
+                    color: palette.ink,
+                    fontSize: 40,
+                    letterSpacing: -1,
+                    lineHeight: 46,
+                    fontWeight: "700",
+                  }}
+                >
+                  {points.toLocaleString()}{" "}
+                  <Text
+                    style={{
+                      fontSize: 17,
+                      letterSpacing: 0,
+                      fontWeight: "600",
+                    }}
+                  >
+                    {points === 1 ? "point" : "points"}
+                  </Text>
                 </Text>
-              </Text>
-              <Text style={{ color: palette.muted, fontSize: 12 }}>
-                {progress
-                  ? `${progress.current} of ${progress.total} purchases to ${progress.target}`
-                  : points >= minimumRedemption
-                    ? "Your next reward is ready to explore"
-                    : `${minimumRedemption - points} ${minimumRedemption - points === 1 ? "point" : "points"} to your next reward`}
-              </Text>
-              <MilestoneProgressBar
-                current={
-                  progress?.current ?? Math.min(minimumRedemption, points)
-                }
-                total={progress?.total ?? minimumRedemption}
-                label={
-                  progress
-                    ? `${progress.current} of ${progress.total} purchases to ${progress.target}`
-                    : "Progress to your next reward"
-                }
-                color={palette.accent}
-                trackColor="rgba(100,110,125,0.22)"
-              />
-              {progress ? (
-                <Text style={{ color: palette.muted, fontSize: 12 }}>
-                  {progress.next}
+                <Text
+                  style={{ color: palette.muted, fontSize: 13, lineHeight: 18 }}
+                >
+                  {money(points * pointValue)} in points
+                  {rewards
+                    ? "  \u00b7  " +
+                      rewards +
+                      (rewards === 1 ? " reward" : " rewards")
+                    : ""}
                 </Text>
-              ) : null}
+              </View>
+              <View style={{ gap: 8 }}>
+                <Text
+                  style={{
+                    color: palette.ink,
+                    fontSize: 13,
+                    fontWeight: "500",
+                  }}
+                >
+                  {progress
+                    ? progress.current +
+                      " of " +
+                      progress.total +
+                      " purchases to " +
+                      progress.target
+                    : points >= minimumRedemption
+                      ? "Reward threshold reached"
+                      : minimumRedemption -
+                        points +
+                        " points to your next reward"}
+                </Text>
+                <MilestoneProgressBar
+                  current={
+                    progress?.current ?? Math.min(minimumRedemption, points)
+                  }
+                  total={progress?.total ?? minimumRedemption}
+                  label={
+                    progress
+                      ? "Purchases to " + progress.target
+                      : "Progress to your next reward"
+                  }
+                  color={palette.accent}
+                  trackColor="rgba(100,110,125,0.22)"
+                  height={5}
+                />
+              </View>
               <View
                 style={{
                   flexDirection: "row",
-                  justifyContent: "space-between",
-                  gap: 12,
-                  marginTop: 4,
-                }}
-              >
-                <Text style={{ color: palette.ink, fontSize: 12 }}>
-                  Points value {money(points * pointValue)}
-                </Text>
-                <Text style={{ color: palette.ink, fontSize: 12 }}>
-                  {rewards} issued rewards
-                </Text>
-              </View>
-              <View
-                style={{
-                  flexDirection: "row",
-                  justifyContent: "space-between",
                   alignItems: "center",
-                  gap: 10,
+                  gap: 8,
+                  borderTopWidth: StyleSheet.hairlineWidth,
+                  borderColor: palette.muted + "52",
+                  paddingTop: 13,
                 }}
               >
                 <Text
                   numberOfLines={1}
-                  style={{ color: palette.ink, fontWeight: "700", flex: 1 }}
+                  style={{
+                    color: palette.ink,
+                    fontWeight: "600",
+                    fontSize: 14,
+                    flex: 1,
+                  }}
                 >
                   {name}
                 </Text>
-                <View
-                  style={{ flexDirection: "row", alignItems: "center", gap: 5 }}
+                <Ionicons
+                  name="barcode-outline"
+                  size={22}
+                  color={palette.ink}
+                />
+                <Text
+                  style={{
+                    color: palette.ink,
+                    fontWeight: "600",
+                    fontSize: 12,
+                  }}
                 >
-                  <Text style={{ color: palette.muted, fontSize: 11 }}>
-                    Tap to flip
-                  </Text>
-                  <Ionicons
-                    name="sync-outline"
-                    size={18}
-                    color={palette.accent}
-                  />
-                </View>
+                  Show code
+                </Text>
               </View>
             </View>
             <View
@@ -422,16 +448,14 @@ export function MembershipCard({
               >
                 Your Club pass
               </Text>
-              <Text style={{ color: palette.muted, fontSize: 12 }}>
-                Your membership, ready at the counter.
-              </Text>
+
               <View
                 onLayout={(event) =>
                   setBarcodeWidth(event.nativeEvent.layout.width)
                 }
                 style={{
                   backgroundColor: "#FFFFFF",
-                  paddingVertical: 16,
+                  paddingVertical: 12,
                   alignItems: "center",
                   borderRadius: 12,
                   marginVertical: 8,

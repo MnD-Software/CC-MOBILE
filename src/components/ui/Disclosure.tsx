@@ -1,10 +1,9 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Pressable, View } from "react-native";
+import { Platform, Pressable, View } from "react-native";
 import { BottomSheet } from "./BottomSheet";
 import { Text } from "@/components/ui/Typography";
 import { useTheme } from "@/theme/ThemeProvider";
-import { GlossSheen } from "./GlossSheen";
 
 /** Secondary tools open in a focused sheet rather than expanding a long page. */
 export function Disclosure({
@@ -33,6 +32,9 @@ export function Disclosure({
         accessibilityState={{ expanded: open }}
         aria-expanded={open}
         onPress={() => setOpen(true)}
+        android_ripple={
+          Platform.OS === "android" ? { color: "#00000014" } : undefined
+        }
         style={({ pressed }) => ({
           minHeight: 64,
           padding: 16,
@@ -46,7 +48,6 @@ export function Disclosure({
           backgroundColor: pressed ? colors.brandLight : colors.surface,
         })}
       >
-        <GlossSheen surface strength={0.85} />
         <View
           style={{
             width: 34,
@@ -68,12 +69,17 @@ export function Disclosure({
             color: colors.ink,
             fontWeight: "700",
             fontSize: 14,
+            fontFamily: Platform.OS === "ios" ? "System" : undefined,
             flex: 1,
           }}
         >
           {title}
         </Text>
-        <Ionicons name="arrow-forward" size={18} color={colors.brandStrong} />
+        <Ionicons
+          name={Platform.OS === "android" ? "chevron-down" : "chevron-forward"}
+          size={18}
+          color={colors.muted}
+        />
       </Pressable>
       <BottomSheet visible={open} title={title} onClose={() => setOpen(false)}>
         {children}

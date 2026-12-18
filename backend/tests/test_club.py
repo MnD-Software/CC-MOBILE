@@ -196,7 +196,9 @@ def test_enquiries_are_account_scoped_and_quote_acceptance_checks_revision(clien
     with SessionLocal() as db:
         db.get(Customer, other).role = "staff"
         db.commit()
-    reply = {"revision": 1, "status": "quoted", "response": "Design and servings confirmed", "quote_minor": 500000, "quote_expires_at": (datetime.now(UTC)+timedelta(days=3)).isoformat()}
+    reply = {"revision": 1, "status": "quoted", "response": "Design and servings confirmed", "quote_minor": 740000, "quote_expires_at": (datetime.now(UTC)+timedelta(days=3)).isoformat()}
+    below = client.patch(f"/v1/admin/enquiries/{identity}", headers=other_headers, json={**reply, "quote_minor": 739999})
+    assert below.status_code == 422 and "7,400" in below.json()["detail"]
     assert client.patch(f"/v1/admin/enquiries/{identity}", headers=other_headers, json=reply).status_code == 200
     assert client.post(f"/v1/account/enquiries/{identity}/accept", headers=other_headers, json={"revision": 2}).status_code == 404
     assert client.post(f"/v1/account/enquiries/{identity}/accept", headers=headers, json={"revision": 1}).status_code == 409

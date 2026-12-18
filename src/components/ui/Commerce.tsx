@@ -1,6 +1,8 @@
+import { TypingScrollView } from "./TypingScrollView";
 import { ToastMessage } from "./ToastMessage";
+import { MessageSurface } from "./MessageSurface";
 import { GlossSheen } from "./GlossSheen";
-import { CakeCityLoader as ActivityIndicator } from "@/components/ui/CakeCityLoader";
+import { LoadingBar } from "./LoadingBar";
 import { BrandLogo } from "@/components/BrandLogo";
 import { WhiteGlossBackdrop } from "@/components/storefront/AuroraBackdrop";
 import { NeonDiyShortcut } from "@/components/storefront/NeonDiyShortcut";
@@ -28,7 +30,6 @@ import {
   KeyboardAvoidingView,
   Platform,
   Pressable,
-  ScrollView,
   StyleSheet,
   StyleProp,
   View,
@@ -259,8 +260,12 @@ export function CommerceBrowseHeader({
   const browseHeader = useThemedStyles(browseHeaderStyles);
   const { colors } = useTheme();
   return (
-    <View style={[browseHeader.shell, { backgroundColor: colors.surface }]}>
-      <GlossSheen surface highlight={false} strength={0.4} />
+    <View
+      style={[
+        browseHeader.shell,
+        { backgroundColor: colors.surface, borderBottomColor: colors.border },
+      ]}
+    >
       <View style={browseHeader.topRow}>
         <View style={browseHeader.brand}>{brand}</View>
         <NeonDiyShortcut />
@@ -282,22 +287,15 @@ const browseHeaderStyles = StyleSheet.create({
     width: "100%",
     maxWidth: 700,
     alignSelf: "center",
-    gap: 10,
+    gap: 8,
     paddingHorizontal: 16,
-    paddingTop: 6,
-    paddingBottom: 12,
-    backgroundColor: "rgba(255,254,255,0.985)",
+    paddingTop: Platform.OS === "android" ? 4 : 6,
+    paddingBottom: 10,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: "rgba(236,0,140,0.12)",
-    shadowColor: "#344354",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.035,
-    shadowRadius: 10,
-    elevation: 2,
     zIndex: 2,
   },
   topRow: {
-    minHeight: 44,
+    minHeight: Platform.OS === "android" ? 52 : 46,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
@@ -340,6 +338,7 @@ export function Screen({
 }) {
   const insets = useSafeAreaInsets();
   const themed = useThemedStyles(ui);
+  const { colors } = useTheme();
   // Small phones keep whole words in the title instead of breaking mid-word.
   const narrow = useWindowDimensions().width < 400;
   return (
@@ -356,9 +355,12 @@ export function Screen({
           <View
             style={{
               paddingHorizontal: 16,
-              paddingTop: 8,
-              paddingBottom: 12,
-              gap: 10,
+              paddingTop: Platform.OS === "android" ? 4 : 6,
+              paddingBottom: 10,
+              gap: 8,
+              borderBottomWidth: StyleSheet.hairlineWidth,
+              borderBottomColor: colors.border,
+              backgroundColor: backgroundColor ?? colors.surface,
               maxWidth: 900,
               width: "100%",
               alignSelf: "center",
@@ -378,7 +380,8 @@ export function Screen({
               >
                 {back ? (
                   <IconButton
-                    name="arrow-back"
+                    name={Platform.OS === "ios" ? "chevron-back" : "arrow-back"}
+                    plain
                     label="Go back"
                     onPress={() =>
                       router.canGoBack()
@@ -412,7 +415,11 @@ export function Screen({
                     accessibilityRole="header"
                     style={[
                       themed.title,
-                      narrow ? { fontSize: 23, lineHeight: 29 } : undefined,
+                      {
+                        fontSize: narrow ? 23 : 26,
+                        lineHeight: narrow ? 29 : 32,
+                        fontWeight: Platform.OS === "android" ? "600" : "700",
+                      },
                     ]}
                   >
                     {title}
@@ -424,7 +431,7 @@ export function Screen({
           </View>
         )}
         {scroll ? (
-          <ScrollView
+          <TypingScrollView
             ref={scrollRef}
             showsVerticalScrollIndicator={false}
             keyboardShouldPersistTaps="handled"
@@ -436,7 +443,7 @@ export function Screen({
             ]}
           >
             {children}
-          </ScrollView>
+          </TypingScrollView>
         ) : (
           children
         )}
@@ -511,11 +518,6 @@ export function Chip({
         selected && filled && { backgroundColor: colors.action },
       ]}
     >
-      <GlossSheen
-        surface={!selected || !filled}
-        highlight={false}
-        strength={selected ? 0.85 : 0.65}
-      />
       <Text
         style={[
           ui.label,
@@ -546,8 +548,7 @@ export function Notice({
   const themed = useThemedStyles(ui);
   const { colors } = useTheme();
   return (
-    <GlassSurface
-      opaque
+    <MessageSurface
       accessibilityRole={error ? "alert" : undefined}
       accessibilityLiveRegion="polite"
       style={[
@@ -559,6 +560,7 @@ export function Notice({
           flexDirection: "row",
           alignItems: "flex-start",
           gap: 10,
+          borderRadius: Platform.OS === "ios" ? 24 : 12,
         },
       ]}
     >
@@ -575,7 +577,7 @@ export function Notice({
       >
         {message}
       </Text>
-    </GlassSurface>
+    </MessageSurface>
   );
 }
 export function Feedback({
@@ -591,23 +593,12 @@ export function Feedback({
 }) {
   const ui = useThemedStyles(baseUi);
   const { colors } = useTheme();
-  if (loading)
-    return (
-      <GlassSurface
-        opaque
-        accessibilityRole="progressbar"
-        accessibilityLabel="Loading Cake City"
-        style={[ui.panel, { minHeight: 140, justifyContent: "center" }]}
-      >
-        <ActivityIndicator color={colors.brandStrong} size="large" />
-        <Text style={[ui.body, { textAlign: "center" }]}>Just a moment…</Text>
-      </GlassSurface>
-    );
+  if (loading) return <LoadingBar label="Loading Cake City" />;
   if (error)
     return (
       <GlassSurface opaque style={ui.panel}>
         <Ionicons name="cloud-offline-outline" size={32} color={colors.cocoa} />
-        <Text style={ui.heading}>Let’s try that again</Text>
+        <Text style={ui.heading}>Unable to load</Text>
         <Text style={ui.body}>
           {error instanceof Error
             ? error.message

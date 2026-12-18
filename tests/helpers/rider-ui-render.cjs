@@ -25,10 +25,18 @@ const Icon = ({ name, size, color }) =>
     String.fromCodePoint(glyphs[name] || glyphs["ellipse-outline"]),
   );
 const mocks = {
+  "@/components/ui/CakeCityLoader": {
+    CakeCityLoader: native.ActivityIndicator,
+  },
+  "@/components/ui/LoadingBar": {
+    LoadingBar: ({ label }) =>
+      el(native.ActivityIndicator, { accessibilityLabel: label }),
+  },
   "@expo/vector-icons/Ionicons": { __esModule: true, default: Icon },
   react: React,
   "react/jsx-runtime": require("react/jsx-runtime"),
   "react-native": native,
+  "@/components/ui/TypingScrollView": { TypingScrollView: native.ScrollView },
   "react-native-safe-area-context": {
     useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }),
   },

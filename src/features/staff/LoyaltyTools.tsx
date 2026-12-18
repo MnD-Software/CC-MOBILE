@@ -1,3 +1,5 @@
+import { CampaignDateField } from "@/components/ui/CampaignDateField";
+import { DurationField } from "@/components/ui/DurationField";
 import { useRef, useState } from "react";
 import { View } from "react-native";
 import { CameraView, useCameraPermissions } from "expo-camera";
@@ -218,8 +220,6 @@ function ProgramEditor() {
           ["referral_points", "Referral reward points"],
           ["referral_minimum_kes", "Referral minimum spend (KES)"],
           ["referral_annual_limit", "Referral annual limit"],
-          ["inactive_days", "Inactive after days"],
-          ["reminder_cooldown_days", "Minimum days between loyalty reminders"],
           ["stamps_target", "Stamps per card"],
           [
             "stamp_minimum_kes",
@@ -236,6 +236,24 @@ function ProgramEditor() {
           onChangeText={(v) => setDraft({ ...data, [key]: Number(v) })}
         />
       ))}
+      <DurationField
+        label="Inactive after"
+        unit="days"
+        minimum={7}
+        maximum={365}
+        value={data.inactive_days}
+        onChange={(inactive_days) => setDraft({ ...data, inactive_days })}
+      />
+      <DurationField
+        label="Between reminders"
+        unit="days"
+        minimum={7}
+        maximum={90}
+        value={data.reminder_cooldown_days}
+        onChange={(reminder_cooldown_days) =>
+          setDraft({ ...data, reminder_cooldown_days })
+        }
+      />
       <Input
         label="Stamp reward product ID (optional)"
         value={
@@ -269,22 +287,28 @@ function ProgramEditor() {
       </Text>
       {data.bonus_windows.map((window, i) => (
         <View key={i} style={{ gap: 8 }}>
-          {(
-            [
-              ["name", "Happy-hour name"],
-              ["starts_at", "Starts (ISO date with timezone)"],
-              ["ends_at", "Ends (ISO date with timezone)"],
-            ] as const
-          ).map(([key, label]) => (
-            <Input
+          <Input
+            label="Happy-hour name"
+            value={window.name}
+            onChangeText={(name) =>
+              setDraft({
+                ...data,
+                bonus_windows: data.bonus_windows.map((w, j) =>
+                  j === i ? { ...w, name } : w,
+                ),
+              })
+            }
+          />
+          {(["starts_at", "ends_at"] as const).map((key) => (
+            <CampaignDateField
               key={key}
-              label={label}
+              label={key === "starts_at" ? "Starts" : "Ends"}
               value={window[key]}
-              onChangeText={(v) =>
+              onChange={(value) =>
                 setDraft({
                   ...data,
                   bonus_windows: data.bonus_windows.map((w, j) =>
-                    j === i ? { ...w, [key]: v } : w,
+                    j === i ? { ...w, [key]: value } : w,
                   ),
                 })
               }

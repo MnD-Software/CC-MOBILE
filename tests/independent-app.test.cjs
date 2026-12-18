@@ -133,7 +133,7 @@ test("app receipt exports are escaped, app-referenced and require verified payme
     payment_state: "completed",
     total_minor: 250000,
     snapshot: {
-      checkout: {},
+      checkout: { billing: { kra_pin: "LEGACY-PIN" } },
       subtotal_minor: 250000,
       delivery_minor: 0,
       discount_minor: 0,
@@ -150,6 +150,7 @@ test("app receipt exports are escaped, app-referenced and require verified payme
     },
   };
   const html = appReceiptHtml(order);
+  assert.doesNotMatch(html, /LEGACY-PIN|KRA PIN/i);
   assert.match(html, /RCPT-APP-20261103-ABC/);
   assert.match(html, /<img class="logo" src="data:image\/png;base64,/);
   assert.doesNotMatch(html, /<h1>Cake City<\/h1>/);
@@ -181,4 +182,86 @@ test("commerce stays app-owned and Legal links only to the owner's privacy polic
   const links = [...legal.matchAll(/Linking\.openURL\(([^)]+)\)/g)];
   assert.equal(links.length, 1);
   assert.equal(links[0][1], '"https://cakecity.co.ke/privacy-policy/"');
+});
+
+function receiptExporter(os, granted = true) {
+  const removed = [],
+    writes = [],
+    shared = [];
+  const api = load("src/features/commerce/receipt-export.ts", {
+    "react-native": { Platform: { OS: os } },
+    "./app-receipt": { appReceiptHtml: () => "<main>Receipt</main>" },
+    "expo-print": {
+      printToFileAsync: async () => ({ uri: "cache/generated.pdf" }),
+    },
+    "expo-sharing": {
+      isAvailableAsync: async () => true,
+      shareAsync: async (uri) => shared.push(uri),
+    },
+    "expo-file-system/legacy": {
+      StorageAccessFramework: {
+        requestDirectoryPermissionsAsync: async () => ({
+          granted,
+          directoryUri: "documents",
+        }),
+        createFileAsync: async (dir, file, type) => {
+          assert.equal(type, "application/pdf");
+          return dir + "/" + file;
+        },
+      },
+      EncodingType: { Base64: "base64" },
+      readAsStringAsync: async () => "pdfbytes",
+      writeAsStringAsync: async (uri, data) => writes.push([uri, data]),
+      copyAsync: async ({ from, to }) => writes.push([to, from]),
+      deleteAsync: async (uri) => removed.push(uri),
+    },
+  });
+  return { ...api, removed, writes, shared };
+}
+test("Android writes only to a chosen folder and cleans temporary PDFs on cancellation", async () => {
+  for (const granted of [true, false]) {
+    const api = receiptExporter("android", granted);
+    const result = await api.downloadReceipt({ reference: "CC/1" });
+    assert.deepEqual(
+      api.writes,
+      granted ? [["documents/Cake-City-Receipt-CC-1.pdf", "pdfbytes"]] : [],
+    );
+    assert.match(result, granted ? /saved to/ : /not saved/);
+    assert.deepEqual(api.removed, ["cache/generated.pdf"]);
+  }
+});
+test("iOS shares a named receipt and releases both temporary files", async () => {
+  const api = receiptExporter("ios");
+  await api.downloadReceipt({ reference: "CC-1" });
+  assert.deepEqual(api.shared, ["cache/Cake-City-Receipt-CC-1.pdf"]);
+  assert.deepEqual(api.removed, [...api.shared, "cache/generated.pdf"]);
+});
+test("web receipts expose a print action and handle blocked windows", async () => {
+  const api = receiptExporter("web");
+  const order = { reference: "CC-1" };
+  await assert.rejects(api.downloadReceipt(order), /pop-ups/);
+  let button,
+    printed = false;
+  const page = {
+    document: {
+      open() {},
+      write(html) {
+        assert.match(html, /Receipt/);
+      },
+      close() {},
+      createElement: () => ({
+        append(child) {
+          button = child;
+        },
+      }),
+      body: { prepend() {} },
+    },
+    print() {
+      printed = true;
+    },
+  };
+  await api.downloadReceipt(order, page);
+  assert.match(button.textContent, /Download PDF/);
+  button.onclick();
+  assert.equal(printed, true);
 });

@@ -229,6 +229,26 @@ export function StaffWorkspaceScreen() {
         variant="outline"
         onPress={() => router.push("/(tabs)/shop")}
       />
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+        <Button
+          label="My Club"
+          size="sm"
+          variant="outline"
+          onPress={() => router.push("/(tabs)/loyalty")}
+        />
+        <Button
+          label="My orders"
+          size="sm"
+          variant="outline"
+          onPress={() => router.push("/(tabs)/orders")}
+        />
+        <Button
+          label="My account"
+          size="sm"
+          variant="outline"
+          onPress={() => router.push("/(tabs)/account")}
+        />
+      </View>
       {[
         "admin",
         "staff",

@@ -33,6 +33,7 @@ const sessionSchema = z.object({
   name: z.string(),
   origin: z.string(),
   id: z.string(),
+  portraitOwner: z.string().optional(),
 });
 export type RiderSession = z.infer<typeof sessionSchema>;
 const choice = z.object({ code: z.string(), label: z.string() });
@@ -199,7 +200,10 @@ export async function signInRider(login: string, password: string) {
     .object({
       api_key: z.string(),
       expires_at: z.string(),
-      rider: z.object({ name: z.string() }),
+      rider: z.object({
+        name: z.string(),
+        id: z.union([z.string(), z.number()]).nullish(),
+      }),
     })
     .parse(
       await riderRequest(
@@ -213,6 +217,10 @@ export async function signInRider(login: string, password: string) {
     expires_at: data.expires_at,
     name: data.rider.name,
     origin: configured + "|" + database,
+    portraitOwner:
+      data.rider.id != null
+        ? "id:" + data.rider.id
+        : "login:" + login.trim().toLowerCase(),
     id: randomUUID(),
   };
   if (Platform.OS === "web") await setStorageItem(KEY, JSON.stringify(session));

@@ -7,12 +7,13 @@ import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
 import { BackHandler, Platform, View } from "react-native";
 import { FloatingTabBar } from "@/components/storefront/FloatingTabBar";
+import { LoadingLayer } from "@/components/ui/LoadingBar";
 import { GlassBackdrop } from "@/components/storefront/GlassBackdrop";
 import { BrandEntrance } from "@/components/ui/BrandEntrance";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { AuthProvider } from "@/auth/AuthProvider";
 import { useAuth } from "@/auth/AuthProvider";
-import { isStaffRole } from "@/auth/staff-routing";
+import { isShoppingRoute, isStaffRole } from "@/auth/staff-routing";
 import { StaffRouteBoundary } from "@/auth/StaffRouteBoundary";
 import { QueryProvider } from "@/providers/QueryProvider";
 import { BiometricGate } from "@/auth/BiometricGate";
@@ -111,30 +112,38 @@ function AppShell() {
                   <StatusBar style={isDark ? "light" : "dark"} />
                   <ConfettiLayerProvider>
                     <CustomerPageTheme>
-                      <StaffRouteBoundary>
-                        <GlassBackdrop overlay={<FloatingTabBar />}>
-                          <Stack
-                            screenOptions={{
-                              headerShown: false,
-                              contentStyle: {
-                                backgroundColor: colors.background,
-                              },
-                            }}
+                      <LoadingLayer>
+                        <StaffRouteBoundary>
+                          <GlassBackdrop
+                            overlay={
+                              <>
+                                <FloatingTabBar />
+                                <CustomerUpdates />
+                              </>
+                            }
                           >
-                            <Stack.Screen name="(tabs)" />
-                            <Stack.Screen
-                              name="branches"
-                              options={{ presentation: "card" }}
-                            />
-                            <Stack.Screen
-                              name="cart"
-                              options={{ presentation: "card" }}
-                            />
-                          </Stack>
-                        </GlassBackdrop>
-                        <BrandEntrance />
-                        <CustomerUpdates />
-                      </StaffRouteBoundary>
+                            <Stack
+                              screenOptions={{
+                                headerShown: false,
+                                contentStyle: {
+                                  backgroundColor: colors.background,
+                                },
+                              }}
+                            >
+                              <Stack.Screen name="(tabs)" />
+                              <Stack.Screen
+                                name="branches"
+                                options={{ presentation: "card" }}
+                              />
+                              <Stack.Screen
+                                name="cart"
+                                options={{ presentation: "card" }}
+                              />
+                            </Stack>
+                          </GlassBackdrop>
+                          <BrandEntrance />
+                        </StaffRouteBoundary>
+                      </LoadingLayer>
                     </CustomerPageTheme>
                   </ConfettiLayerProvider>
                 </ToastProvider>
@@ -149,7 +158,9 @@ function AppShell() {
 
 function CustomerUpdates() {
   const { customer, restoring } = useAuth();
-  if (restoring || isStaffRole(customer?.role)) return null;
+  const path = usePathname();
+  if (restoring || (isStaffRole(customer?.role) && !isShoppingRoute(path)))
+    return null;
   return (
     <>
       <MilestoneCelebrationObserver

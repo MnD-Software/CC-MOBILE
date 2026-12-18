@@ -1,6 +1,6 @@
-import { CakeCityLoader as ActivityIndicator } from "@/components/ui/CakeCityLoader";
+import { CakeCityLoader } from "@/components/ui/CakeCityLoader";
 import {
-  Animated,
+  Platform,
   Pressable,
   PressableProps,
   StyleProp,
@@ -8,13 +8,8 @@ import {
   ViewStyle,
 } from "react-native";
 import { Text } from "@/components/ui/Typography";
-import { GlossSheen } from "@/components/ui/GlossSheen";
 import { tokens } from "@/theme/tokens";
-import { selectionFeedback } from "@/native/haptics";
 import { useTheme } from "@/theme/ThemeProvider";
-import { usePressMotion } from "@/design/usePressMotion";
-
-const MotionPressable = Animated.createAnimatedComponent(Pressable);
 
 type Variant =
   | "primary"
@@ -64,12 +59,11 @@ const variantStyles: Record<
 
 const sizeStyles: Record<
   Size,
-  { height: number; fontSize: number; paddingH: number; radius: number }
+  { height: number; fontSize: number; paddingH: number }
 > = {
-  // A compact visual size still receives a 48 dp hit area through hitSlop.
-  sm: { height: 40, fontSize: 13, paddingH: 14, radius: tokens.radius.pill },
-  md: { height: 48, fontSize: 14, paddingH: 18, radius: tokens.radius.pill },
-  lg: { height: 54, fontSize: 16, paddingH: 22, radius: tokens.radius.pill },
+  sm: { height: 40, fontSize: 13, paddingH: 14 },
+  md: { height: 48, fontSize: 14, paddingH: 18 },
+  lg: { height: 54, fontSize: 16, paddingH: 22 },
 };
 
 export function Button({
@@ -94,14 +88,14 @@ export function Button({
     variant === "primary"
       ? { bg: colors.action, border: colors.action, text: colors.onAction }
       : variant === "secondary"
-        ? { bg: colors.glass, text: colors.ink }
+        ? { bg: colors.surfaceRaised, border: colors.border, text: colors.ink }
         : variant === "success"
           ? { bg: colors.successLight, text: colors.success }
           : variant === "outline" || variant === "ghost"
             ? {
                 ...baseVariant,
-                bg: variant === "outline" ? colors.brandLight : "transparent",
-                border: undefined,
+                bg: "transparent",
+                border: variant === "outline" ? colors.borderStrong : undefined,
                 text: colors.brandStrong,
               }
             : baseVariant;
@@ -112,13 +106,13 @@ export function Button({
       accessibilityState?.disabled ||
       rest["aria-disabled"],
   );
-  const press = usePressMotion(isDisabled);
+  const android = Platform.OS === "android";
 
   return (
-    <MotionPressable
+    <Pressable
       {...rest}
       onPress={(event) => {
-        void selectionFeedback();
+        if (isDisabled) return;
         onPress?.(event);
       }}
       accessibilityRole="button"
@@ -135,41 +129,44 @@ export function Button({
       aria-expanded={rest["aria-expanded"] ?? accessibilityState?.expanded}
       disabled={isDisabled}
       onPressIn={(event) => {
-        press.pressIn();
         onPressIn?.(event);
       }}
       onPressOut={(event) => {
-        press.pressOut();
         onPressOut?.(event);
       }}
       hitSlop={hitSlop ?? (size === "sm" ? 4 : undefined)}
-      style={[
+      android_ripple={
+        android && !isDisabled
+          ? {
+              color:
+                variant === "primary" || variant === "danger"
+                  ? "#FFFFFF26"
+                  : "#00000014",
+              foreground: true,
+            }
+          : undefined
+      }
+      style={({ pressed }) => [
         styles.base,
         {
           backgroundColor: v.bg,
           borderColor: v.border ?? "transparent",
-          borderWidth: 0,
-          minHeight: s.height,
+          borderWidth:
+            v.border && (variant === "outline" || variant === "secondary")
+              ? StyleSheet.hairlineWidth
+              : 0,
+          minHeight: Math.max(s.height, android ? 48 : 44),
           paddingVertical: size === "sm" ? 9 : 12,
           paddingHorizontal: s.paddingH,
-          borderRadius: s.radius,
+          borderRadius: android ? 20 : 12,
+          opacity: pressed && !android && !isDisabled ? 0.65 : 1,
         },
         isDisabled && styles.disabled,
-        {
-          transform: [{ scale: press.scale }],
-        },
         style,
       ]}
     >
-      {variant !== "ghost" ? (
-        <GlossSheen
-          highlight={false}
-          surface={variant === "secondary" || variant === "outline"}
-          strength={variant === "secondary" ? 0.75 : 1}
-        />
-      ) : null}
       {loading ? (
-        <ActivityIndicator color={v.text} size="small" />
+        <CakeCityLoader color={v.text} size="small" />
       ) : (
         <>
           {icon}
@@ -180,6 +177,8 @@ export function Button({
               styles.label,
               {
                 color: v.text,
+                fontFamily: Platform.OS === "ios" ? "System" : undefined,
+                fontWeight: android ? "500" : "600",
                 fontSize: s.fontSize,
                 lineHeight: Math.ceil(s.fontSize * 1.35),
               },
@@ -189,7 +188,7 @@ export function Button({
           </Text>
         </>
       )}
-    </MotionPressable>
+    </Pressable>
   );
 }
 

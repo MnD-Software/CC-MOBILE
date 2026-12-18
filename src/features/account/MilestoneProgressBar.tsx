@@ -20,18 +20,18 @@ export function MilestoneProgressBar({
 }) {
   const reduce = useReducedMotion();
   const focused = useScreenActive();
-  const fill = useRef(new Animated.Value(0)).current;
   const fraction = Math.max(0, Math.min(1, current / Math.max(1, total)));
+  const fill = useRef(new Animated.Value(fraction)).current;
   useEffect(() => {
     fill.stopAnimation();
     if (reduce || !focused) {
       fill.setValue(fraction);
       return;
     }
-    fill.setValue(0);
     const motion = Animated.timing(fill, {
       toValue: fraction,
-      duration: 750,
+      duration: 380,
+      isInteraction: false,
       easing: Easing.out(Easing.cubic),
       useNativeDriver: false,
     });

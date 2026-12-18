@@ -1,4 +1,4 @@
-import { GlossSheen } from "./GlossSheen";
+import { TypingScrollView } from "./TypingScrollView";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import {
   createContext,
@@ -15,7 +15,6 @@ import {
   Modal,
   Platform,
   Pressable,
-  ScrollView,
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -31,12 +30,14 @@ export function BottomSheet({
   onClose,
   children,
   footer,
+  scrollable = true,
 }: {
   visible: boolean;
   title: string;
   onClose: () => void;
   children: ReactNode;
   footer?: ReactNode;
+  scrollable?: boolean;
 }) {
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
@@ -67,6 +68,7 @@ export function BottomSheet({
         transparent
         animationType="none"
         onRequestClose={onClose}
+        onAccessibilityEscape={onClose}
       >
         <KeyboardAvoidingView
           behavior={Platform.OS === "ios" ? "padding" : undefined}
@@ -101,8 +103,8 @@ export function BottomSheet({
               width: "100%",
               maxWidth: 700,
               alignSelf: "center",
-              borderTopLeftRadius: 30,
-              borderTopRightRadius: 30,
+              borderTopLeftRadius: Platform.OS === "android" ? 28 : 20,
+              borderTopRightRadius: Platform.OS === "android" ? 28 : 20,
               backgroundColor: colors.surface,
               paddingTop: 8,
               paddingBottom: Math.max(16, insets.bottom),
@@ -118,7 +120,6 @@ export function BottomSheet({
               ],
             }}
           >
-            <GlossSheen surface highlight={false} strength={0.9} />
             <View
               style={{
                 alignSelf: "center",
@@ -142,8 +143,9 @@ export function BottomSheet({
                 accessibilityRole="header"
                 style={{
                   flex: 1,
-                  fontSize: 21,
-                  fontWeight: "800",
+                  fontSize: Platform.OS === "android" ? 20 : 17,
+                  fontWeight: Platform.OS === "android" ? "500" : "600",
+                  fontFamily: Platform.OS === "ios" ? "System" : undefined,
                   color: colors.ink,
                 }}
               >
@@ -153,32 +155,51 @@ export function BottomSheet({
                 accessibilityRole="button"
                 accessibilityLabel={`Dismiss ${title}`}
                 onPress={onClose}
+                android_ripple={
+                  Platform.OS === "android"
+                    ? { color: "#00000014", borderless: true }
+                    : undefined
+                }
                 style={{
-                  minHeight: 44,
-                  minWidth: 44,
+                  minHeight: Platform.OS === "android" ? 48 : 44,
+                  minWidth: Platform.OS === "android" ? 48 : 44,
                   alignItems: "center",
                   justifyContent: "center",
                   borderRadius: 22,
-                  backgroundColor: colors.background,
+                  backgroundColor:
+                    Platform.OS === "ios" ? colors.background : "transparent",
                 }}
               >
-                <Ionicons name="close" size={24} color={colors.ink} />
+                <Ionicons name="close" size={20} color={colors.muted} />
               </Pressable>
             </View>
-            <ScrollView
-              nestedScrollEnabled
-              style={{ flexGrow: 0, flexShrink: 1 }}
-              keyboardShouldPersistTaps="handled"
-              keyboardDismissMode="on-drag"
-              showsVerticalScrollIndicator={false}
-              contentContainerStyle={{
-                paddingHorizontal: 22,
-                paddingBottom: 20,
-                gap: 14,
-              }}
-            >
-              {content.current.children}
-            </ScrollView>
+            {scrollable ? (
+              <TypingScrollView
+                nestedScrollEnabled
+                style={{ flexGrow: 0, flexShrink: 1 }}
+                keyboardShouldPersistTaps="handled"
+                keyboardDismissMode="on-drag"
+                showsVerticalScrollIndicator={false}
+                contentContainerStyle={{
+                  paddingHorizontal: 22,
+                  paddingBottom: 32,
+                  gap: 14,
+                }}
+              >
+                {content.current.children}
+              </TypingScrollView>
+            ) : (
+              <View
+                style={{
+                  paddingHorizontal: 22,
+                  paddingBottom: 12,
+                  gap: 12,
+                  flexShrink: 1,
+                }}
+              >
+                {content.current.children}
+              </View>
+            )}
             {content.current.footer ? (
               <View
                 style={{

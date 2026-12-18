@@ -113,8 +113,15 @@ def products(db, params):
         ids = {int(i) for i in str(params["include"]).split(",") if i.isdigit()}
         query = query.where(AppProduct.id.in_(ids))
     query = query.where(AppProduct.parent_id.is_not(None) if params.get("type") == "variation" else AppProduct.parent_id.is_(None))
-    rows = [r for r in db.scalars(query) if not r.payload.get("payment_test") and r.enabled and product_visible(db, r, policies)
-            and has_image(db.get(AppProduct, r.parent_id) if r.parent_id else r, copied)]
+    rows = [
+        r for r in db.scalars(query)
+        if r.enabled
+        and not r.payload.get("payment_test")
+        and str(r.payload.get("name", "")).strip().casefold() != "test celebration cake"
+        and r.slug != "test-celebration-cake"
+        and product_visible(db, r, policies)
+        and has_image(db.get(AppProduct, r.parent_id) if r.parent_id else r, copied)
+    ]
     if str(params.get("exclude_accessories", "")).lower() == "true":
         rows = [row for row in rows if not is_accessory(row)]
     if str(params.get("accessories_only", "")).lower() == "true":

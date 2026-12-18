@@ -7,7 +7,7 @@ function screen(coupons, code = "") {
   const changes = [];
   const jsx = (type, props) => ({ type, props });
   const modules = {
-    "expo-linear-gradient": { LinearGradient: "Gradient" },
+    "./PromotionPreview": { PromotionPreview: "PromotionPreview" },
     react: {
       useState(value) {
         return [value, () => {}];
@@ -69,7 +69,7 @@ function screen(coupons, code = "") {
     }
     return null;
   }
-  return { checkbox: find(tree), changes };
+  return { checkbox: find(tree), changes, tree };
 }
 const reward = {
   code: "club-reward",
@@ -95,4 +95,74 @@ test("a reward below the minimum spend is visible but cannot be selected", () =>
   ]);
   assert.equal(offered.checkbox.props.disabled, true);
   assert.equal(offered.changes.length, 0);
+});
+
+test("an empty offer list still accepts a private code without inventing a coupon", () => {
+  const empty = screen([]);
+  assert.equal(empty.checkbox, null);
+  const entry = empty.tree.props.children.find(
+    (child) => child?.type === "Disclosure",
+  );
+  assert.equal(entry.props.title, "Enter a coupon code");
+  entry.props.children.props.onChangeText("PRIVATE");
+  assert.deepEqual(empty.changes, ["PRIVATE"]);
+});
+
+test("coupon preview shows scope, terms, code and Nairobi expiry without inventing a deadline", () => {
+  const jsx = (type, props) => ({ type, props });
+  const modules = {
+    "react/jsx-runtime": { jsx, jsxs: jsx },
+    "react-native": { View: "View" },
+    "@expo/vector-icons/Ionicons": { __esModule: true, default: "Icon" },
+    "@/components/ui/Typography": { Text: "Text" },
+    "@/components/ui/LoadingImage": { LoadingImage: "Image" },
+    "@/theme/ThemeProvider": { useTheme: () => ({ colors: {} }) },
+    "@/features/editorial/content": { mediaSource: (value) => value },
+  };
+  const context = { exports: {}, require: (name) => modules[name] };
+  vm.runInNewContext(
+    ts.transpileModule(
+      fs.readFileSync("src/features/commerce/PromotionPreview.tsx", "utf8"),
+      {
+        compilerOptions: {
+          module: ts.ModuleKind.CommonJS,
+          jsx: ts.JsxEmit.ReactJSX,
+          target: ts.ScriptTarget.ES2022,
+        },
+      },
+    ).outputText,
+    context,
+  );
+  function text(node) {
+    if (Array.isArray(node)) return node.map(text).join("");
+    return typeof node === "string" ? node : textChildren(node);
+  }
+  function textChildren(node) {
+    return node?.props ? text(node.props.children) : "";
+  }
+  const preview = (offer) => text(context.exports.PromotionPreview({ offer }));
+  const compact = text(
+    context.exports.PromotionPreview({
+      offer: { ...reward, description: "Campaign copy" },
+      compact: true,
+    }),
+  );
+  assert.match(compact, /KES 100 off/);
+  assert.match(compact, /Min. KES 1,000/);
+  assert.doesNotMatch(compact, /club-reward|Campaign copy/);
+  const basic = preview(reward);
+  assert.match(basic, /KES 100 off/);
+  assert.match(basic, /club-reward/);
+  assert.doesNotMatch(basic, /Ends|Invalid Date/);
+  const delivery = preview({
+    ...reward,
+    discount_type: "percentage",
+    percentage_bps: 1250,
+    scope: "delivery",
+    first_order_only: true,
+    expires_at: "2026-12-18T22:00:00Z",
+  });
+  assert.match(delivery, /12.5% off delivery/);
+  assert.match(delivery, /First order only/);
+  assert.match(delivery, /Ends .*19.*2026/);
 });

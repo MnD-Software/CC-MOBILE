@@ -24,27 +24,27 @@ export function resolveAppearance(
 
 export const darkColors: ThemeColors = {
   ...tokens.color,
-  background: "#141016",
-  surface: "#211B24",
-  surfaceRaised: "#2C2430",
-  surfaceTint: "#30202B",
-  glass: "rgba(33,27,36,0.84)",
-  glassStrong: "rgba(33,27,36,0.96)",
+  background: "#121214",
+  surface: "#1D1D20",
+  surfaceRaised: "#28282C",
+  surfaceTint: "#28232A",
+  glass: "rgba(29,29,32,0.84)",
+  glassStrong: "rgba(29,29,32,0.96)",
   scrim: "rgba(8,5,10,0.42)",
-  ink: "#F6EDF2",
-  cocoa: "#EED5DE",
-  muted: "#D7C2CF",
-  mutedSoft: "#C4AABA",
-  border: "#695463",
-  borderStrong: "#A87996",
+  ink: "#FAF8F9",
+  cocoa: "#EBE7E9",
+  muted: "#C8C5CA",
+  mutedSoft: "#B4B1B8",
+  border: "#444348",
+  borderStrong: "#89858D",
   brand: "#EC008C",
-  brandStrong: "#F5A3CD",
+  brandStrong: "#FF99C9",
   action: "#A82169",
   onAction: "#FFFFFF",
-  brandLight: "#3A2031",
+  brandLight: "#39212E",
   violet: "#D7ABCB",
   violetStrong: "#E6B7D5",
-  violetLight: "#312435",
+  violetLight: "#312936",
   accent: "#66D7FF",
   accentStrong: "#87DBFF",
   accentLight: "#152D38",
@@ -166,7 +166,7 @@ export function themeColor(
       paleAlpha &&
       paleAlpha.slice(1, 4).every((channel) => Number(channel) >= 210)
     )
-      return `rgba(33,27,36,${paleAlpha[4]})`;
+      return `rgba(29,29,32,${paleAlpha[4]})`;
   }
   return value;
 }

@@ -98,6 +98,7 @@ function appearance() {
         ];
   return {
     disk,
+    appearance: () => context.exports.useClubAppearance(),
     hook: (value = tier) => context.exports.useCardColour(value),
     controls: () => radios(context.exports.ClubAppearanceControl()),
     switchAccount: (value, level = "Platinum") => {
@@ -142,4 +143,16 @@ test("a final member restores a saved colour and ignores malformed stored values
   app.hook();
   await app.hydrate();
   assert.equal(app.hook().tier, "Platinum");
+});
+
+test("Club starts in Cake City colours and keeps explicit tier preferences per account", async () => {
+  const app = appearance();
+  assert.equal(app.appearance().enabled, false);
+  await app.hydrate();
+  assert.equal(app.appearance().enabled, false);
+  app.appearance().setEnabled(true);
+  await app.hydrate();
+  assert.equal(app.appearance().enabled, true);
+  app.switchAccount("new-account");
+  assert.equal(app.appearance().enabled, false);
 });

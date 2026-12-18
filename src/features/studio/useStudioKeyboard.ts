@@ -10,7 +10,7 @@ type FocusEvent = Parameters<NonNullable<TextInputProps["onFocus"]>>[0];
 type InputTarget = FocusEvent["target"];
 
 /** Make room for typing without remounting the studio or losing a design. */
-export function useStudioKeyboard() {
+export function useStudioKeyboard(managedScroll = false) {
   const [editing, setEditing] = useState(false);
   const [field, setField] = useState("");
   const scrollRef = useRef<ScrollViewInstance | null>(null);
@@ -32,7 +32,7 @@ export function useStudioKeyboard() {
             scrollIntoView?: (options: { block: "nearest" }) => void;
           };
           element.scrollIntoView?.({ block: "nearest" });
-        } else {
+        } else if (!managedScroll) {
           // Leave room for the fixed Done bar above the native keyboard.
           scrollRef.current?.scrollResponderScrollNativeHandleToKeyboard(
             focused.current,
@@ -42,7 +42,7 @@ export function useStudioKeyboard() {
         }
       });
     });
-  }, []);
+  }, [managedScroll]);
 
   const dismiss = useCallback(() => {
     if (Platform.OS === "web") {

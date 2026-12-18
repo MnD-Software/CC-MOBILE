@@ -7,7 +7,11 @@ import { useReducedMotion } from "@/design/useReducedMotion";
 export function OrderRefreshButton({
   refresh,
   refreshing,
+  tint = "#FFFFFF",
+  background = "rgba(255,255,255,0.10)",
 }: {
+  tint?: string;
+  background?: string;
   refresh: () => Promise<unknown> | void;
   refreshing: boolean;
 }) {
@@ -61,9 +65,8 @@ export function OrderRefreshButton({
         alignItems: "center",
         justifyContent: "center",
         borderRadius: 22,
-        backgroundColor: pressed
-          ? "rgba(255,255,255,0.22)"
-          : "rgba(255,255,255,0.10)",
+        backgroundColor: background,
+        opacity: pressed ? 0.65 : 1,
       })}
     >
       <Animated.View
@@ -79,7 +82,7 @@ export function OrderRefreshButton({
           ],
         }}
       >
-        <Ionicons name="refresh-outline" size={20} color="#FFFFFF" />
+        <Ionicons name="refresh-outline" size={21} color={tint} />
       </Animated.View>
     </Pressable>
   );

@@ -1,5 +1,5 @@
+import { SearchIcon } from "@/components/ui/SearchIcon";
 import { CakeCityLoader as ActivityIndicator } from "@/components/ui/CakeCityLoader";
-import { useAuth } from "@/auth/AuthProvider";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { LoadingImage as Image } from "@/components/ui/LoadingImage";
@@ -40,7 +40,6 @@ import { ShopOptionsSheet, type ShopSheetMode } from "./ShopOptionsSheet";
 
 import { HeaderActions } from "@/components/storefront/HeaderActions";
 import { SearchPredictions } from "./SearchPredictions";
-import { TestProductTile } from "./TestProductTile";
 import { BrandLogo } from "@/components/BrandLogo";
 import {
   shopDepartments,
@@ -48,7 +47,6 @@ import {
   matchesShopSelection,
   type ShopDepartmentId,
 } from "./shop-departments";
-type CatalogueEntry = StoreProduct | { id: "staff-test"; kind: "test" };
 const knownIds: Record<string, number> = {
   "signature cakes": 229,
   "vanilla base sponge": 169,
@@ -66,10 +64,6 @@ const knownIds: Record<string, number> = {
 export function ShopScreen({ searchOnly = false }: { searchOnly?: boolean }) {
   const styles = useThemedStyles(baseStyles);
   const compactHeader = useWindowDimensions().width < 400;
-  const { customer } = useAuth();
-  const canTest =
-    !!customer &&
-    ["admin", "staff", "ecommerce_manager"].includes(customer.role);
   const { colors } = useTheme();
   const params = useLocalSearchParams<{
     category?: string;
@@ -81,7 +75,7 @@ export function ShopScreen({ searchOnly = false }: { searchOnly?: boolean }) {
   }>();
   const insets = useSafeAreaInsets();
   const searchInputRef = useRef<TextInputInstance>(null);
-  const listRef = useRef<FlatList<CatalogueEntry>>(null);
+  const listRef = useRef<FlatList<StoreProduct>>(null);
   const [predicting, setPredicting] = useState(false);
   const [search, setSearch] = useState(params.search ?? "");
   useFocusEffect(
@@ -183,18 +177,28 @@ export function ShopScreen({ searchOnly = false }: { searchOnly?: boolean }) {
     refetchOnMount: false,
     refetchOnWindowFocus: false,
   });
+  const catalogue = useMemo(() => {
+    const unique = new Map<number, StoreProduct>();
+    for (const page of products.data?.pages ?? []) {
+      for (const product of page.data) unique.set(product.id, product);
+    }
+    return Array.from(unique.values());
+  }, [products.data]);
   const rows = useMemo(
     () =>
-      [
-        ...new Map(
-          (products.data?.pages.flatMap((page) => page.data) ?? []).map(
-            (product) => [product.id, product],
+      debounced
+        ? catalogue
+        : catalogue.filter((product) =>
+            matchesShopSelection(product, department, subfilter),
           ),
-        ).values(),
-      ].filter((product) =>
-        debounced ? true : matchesShopSelection(product, department, subfilter),
-      ),
-    [products.data, department, subfilter, debounced],
+    [catalogue, department, subfilter, debounced],
+  );
+  const tileWidth = Math.max(0, (paneWidth - 40) / 2);
+  const renderProduct = useCallback(
+    ({ item }: { item: StoreProduct }) => (
+      <ProductTile product={item} compact width={tileWidth} />
+    ),
+    [tileWidth],
   );
   const hasBudget =
     budget.minimumKes !== undefined || budget.maximumKes !== undefined;
@@ -262,12 +266,19 @@ export function ShopScreen({ searchOnly = false }: { searchOnly?: boolean }) {
         >
           <GlassSurface opaque interactive style={styles.searchGlass}>
             <View style={styles.search}>
-              <IconButton
-                name="search-outline"
-                label="Search products"
-                plain
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Search products"
                 onPress={submitSearch}
-              />
+                style={{
+                  minWidth: 44,
+                  minHeight: 44,
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}
+              >
+                <SearchIcon size={34} />
+              </Pressable>
               <TextInput
                 ref={searchInputRef}
                 value={search}
@@ -488,10 +499,7 @@ export function ShopScreen({ searchOnly = false }: { searchOnly?: boolean }) {
                             subfilter === item.id
                               ? colors.brandLight
                               : colors.surface,
-                          shadowColor: colors.brand,
-                          shadowOpacity: subfilter === item.id ? 0.15 : 0,
-                          shadowRadius: 9,
-                          shadowOffset: { width: 0, height: 3 },
+                          overflow: "hidden",
                           elevation: subfilter === item.id ? 2 : 0,
                         }}
                       >
@@ -566,28 +574,11 @@ export function ShopScreen({ searchOnly = false }: { searchOnly?: boolean }) {
               testID="shop-products"
               ref={listRef}
               style={{ flex: 1 }}
-              data={
-                canTest &&
-                department === "all" &&
-                (!debounced || /\btest\b|testcake/i.test(debounced)) &&
-                !hasBudget
-                  ? [{ id: "staff-test", kind: "test" } as const, ...rows]
-                  : rows
-              }
+              data={rows}
               numColumns={2}
               columnWrapperStyle={{ gap: 12 }}
               keyExtractor={(item) => String(item.id)}
-              renderItem={({ item }) =>
-                item.id === "staff-test" ? (
-                  <TestProductTile width={Math.max(0, (paneWidth - 40) / 2)} />
-                ) : (
-                  <ProductTile
-                    product={item as StoreProduct}
-                    compact
-                    width={Math.max(0, (paneWidth - 40) / 2)}
-                  />
-                )
-              }
+              renderItem={renderProduct}
               contentContainerStyle={[
                 styles.content,
                 { paddingBottom: insets.bottom + 128 },
@@ -600,7 +591,7 @@ export function ShopScreen({ searchOnly = false }: { searchOnly?: boolean }) {
               maxToRenderPerBatch={6}
               windowSize={5}
               removeClippedSubviews={Platform.OS === "android"}
-              refreshing={false}
+              refreshing={products.isRefetching && !products.isFetchingNextPage}
               onRefresh={() => {
                 void products.refetch();
               }}
@@ -613,13 +604,6 @@ export function ShopScreen({ searchOnly = false }: { searchOnly?: boolean }) {
                 )
                   void products.fetchNextPage();
               }}
-              ListHeaderComponent={
-                rows.length &&
-                products.isFetching &&
-                !products.isFetchingNextPage ? (
-                  <SearchLoading compact />
-                ) : undefined
-              }
               ListEmptyComponent={
                 products.isPending ? (
                   <SearchLoading />

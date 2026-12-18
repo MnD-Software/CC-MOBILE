@@ -58,32 +58,19 @@ export function TrackOrderAction({
         paddingVertical: 10,
         borderRadius: 14,
         borderWidth: 1,
-        borderColor: colors.border,
-        backgroundColor: pressed ? colors.surfaceRaised : colors.brandLight,
+        borderColor: colors.action,
+        backgroundColor: pressed ? colors.brandPressed : colors.action,
       })}
     >
-      <View
-        style={{
-          width: 28,
-          height: 28,
-          alignItems: "center",
-          justifyContent: "center",
-        }}
-      >
-        {/* Steady status dot: no pulsing halo (owner asked for no flicker). */}
-        <View
-          style={{
-            width: 8,
-            height: 8,
-            borderRadius: 4,
-            backgroundColor: colors.success,
-          }}
-        />
-      </View>
+      <Ionicons
+        name={label === "Track order" ? "navigate-outline" : "receipt-outline"}
+        size={19}
+        color={colors.onAction}
+      />
       <Text
         style={{
           flex: 1,
-          color: colors.brandStrong,
+          color: colors.onAction,
           fontSize: 14,
           fontWeight: "700",
         }}
@@ -102,7 +89,7 @@ export function TrackOrderAction({
           ],
         }}
       >
-        <Ionicons name="arrow-forward" size={20} color={colors.brandStrong} />
+        <Ionicons name="arrow-forward" size={20} color={colors.onAction} />
       </Animated.View>
     </Pressable>
   );

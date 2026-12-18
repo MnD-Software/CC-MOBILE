@@ -23,9 +23,7 @@ import { money } from "./contracts";
 import { parseSpec, specSummary } from "@/features/studio/diy-spec";
 import { api } from "@/api/client";
 import { appOrderSchema } from "./app-orders";
-import { appReceiptHtml } from "./app-receipt";
-import * as Print from "expo-print";
-import * as Sharing from "expo-sharing";
+import { downloadReceipt, receiptWindow } from "./receipt-export";
 import { DeliveryComplete } from "./DeliveryComplete";
 import { OrderDesign } from "@/features/experience/OrderDesign";
 import { DeliveryCodes } from "@/features/experience/TripCode";
@@ -39,6 +37,7 @@ export function AppOrderScreen() {
   const { colors } = useTheme();
   const [payment, setPayment] = useState<string | null>(null);
   const [error, setError] = useState("");
+  const [receiptMessage, setReceiptMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const order = useQuery({
     queryKey: ["app-order", customer?.id, reference],
@@ -102,6 +101,9 @@ export function AppOrderScreen() {
   }
   const value = order.data;
   async function shareReceipt() {
+    if (busy) return;
+    setReceiptMessage("");
+    const page = receiptWindow();
     setBusy(true);
     setError("");
     try {
@@ -111,19 +113,10 @@ export function AppOrderScreen() {
           { auth: true },
         ),
       );
-      const pdf = await Print.printToFileAsync({
-        html: appReceiptHtml(receipt),
-      });
-      if (await Sharing.isAvailableAsync())
-        await Sharing.shareAsync(pdf.uri, {
-          mimeType: "application/pdf",
-          dialogTitle: `Receipt ${reference}`,
-        });
-      else
-        setError(
-          "Receipt sharing is unavailable on this device. Your receipt remains visible here.",
-        );
+      const message = await downloadReceipt(receipt, page);
+      setReceiptMessage(message);
     } catch (e) {
+      page?.close();
       setError(
         e instanceof Error ? e.message : "The receipt could not be exported.",
       );
@@ -133,7 +126,7 @@ export function AppOrderScreen() {
   }
   return (
     <Screen
-      title={value && isPastOrder(value) ? "Order details" : "Track your cake"}
+      title={value && isPastOrder(value) ? "Order details" : "Track order"}
       back
       right={
         <IconButton
@@ -156,7 +149,6 @@ export function AppOrderScreen() {
           {order.isRefetchError ? (
             <Notice message="Updates could not be refreshed. Your last tracking details are still shown. Tap the refresh icon to try again." />
           ) : null}
-          <OrderDesign reference={reference} />
           {value.status === "out_for_delivery" ? (
             <DeliveryCodes reference={reference} />
           ) : null}
@@ -181,6 +173,7 @@ export function AppOrderScreen() {
               refreshing={order.isFetching}
             />
           )}
+          <OrderDesign reference={reference} />
           <DeliveryComplete key={value.reference} order={value} />
           <Text style={{ color: colors.muted, fontSize: 12 }}>
             {money(value.total_minor / 100)}
@@ -235,18 +228,83 @@ export function AppOrderScreen() {
               </Text>
             ))}
             {value.paid_at ? (
-              <Notice
-                message={`${value.payment_test && !value.review_checkout ? "SIMULATED TEST receipt (no charge)" : "Payment receipt"}: RCPT-${value.reference}. ${value.payment_test && !value.review_checkout ? "Confirmed" : "Paid"} ${new Date(value.paid_at).toLocaleString()}. ${value.payment_state === "reversed" ? "Payment reversed; contact support." : ""} This is not an eTIMS tax invoice.`}
-              />
+              <View
+                style={{
+                  padding: 16,
+                  borderRadius: 18,
+                  backgroundColor: colors.surfaceRaised,
+                  gap: 10,
+                }}
+              >
+                <View
+                  style={{
+                    flexDirection: "row",
+                    gap: 10,
+                    alignItems: "center",
+                    flexWrap: "wrap",
+                  }}
+                >
+                  <View style={{ flexGrow: 1, gap: 4 }}>
+                    <Text
+                      style={{
+                        fontSize: 16,
+                        fontWeight: "700",
+                        color: colors.ink,
+                      }}
+                    >
+                      {value.review_checkout
+                        ? "Order confirmation"
+                        : value.payment_test
+                          ? "Test receipt"
+                          : "Payment receipt"}
+                    </Text>
+                    <Text
+                      selectable
+                      style={{ color: colors.muted, fontSize: 12 }}
+                    >
+                      RCPT-{value.reference}
+                    </Text>
+                  </View>
+                  <Text
+                    style={{
+                      color: colors.ink,
+                      fontSize: 17,
+                      fontWeight: "700",
+                    }}
+                  >
+                    {money(value.total_minor / 100)}
+                  </Text>
+                </View>
+                <Text style={{ color: colors.muted, fontSize: 12 }}>
+                  {new Date(value.paid_at).toLocaleString("en-KE", {
+                    timeZone: "Africa/Nairobi",
+                    day: "numeric",
+                    month: "short",
+                    year: "numeric",
+                    hour: "numeric",
+                    minute: "2-digit",
+                  })}
+                </Text>
+                {value.payment_state === "reversed" ? (
+                  <Notice
+                    error
+                    message="Payment reversed. Contact Cake City for support."
+                  />
+                ) : value.payment_test || value.review_checkout ? (
+                  <Notice message="No money was collected." />
+                ) : null}
+                <Button
+                  variant="outline"
+                  label="Download receipt PDF"
+                  disabled={busy}
+                  onPress={() => void shareReceipt()}
+                />
+                <Text style={{ fontSize: 11, color: colors.muted }}>
+                  This is not an eTIMS tax invoice.
+                </Text>
+              </View>
             ) : null}
-            {value.paid_at ? (
-              <Button
-                variant="outline"
-                label="Share receipt PDF"
-                disabled={busy}
-                onPress={() => void shareReceipt()}
-              />
-            ) : null}
+            {receiptMessage ? <Notice message={receiptMessage} /> : null}
             {value.paid_at && value.snapshot?.checkout?.recipient_name ? (
               <Button
                 variant="outline"

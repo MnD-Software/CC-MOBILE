@@ -1,15 +1,15 @@
 import { OrderRefreshButton } from "./OrderRefreshButton";
 import { useEffect, useState } from "react";
-import { Linking, ScrollView, StyleSheet, View } from "react-native";
+import { Linking, Pressable, StyleSheet, View } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { LinearGradient } from "expo-linear-gradient";
 import { Text } from "@/components/ui/Typography";
-import { Button } from "@/components/ui/Button";
+import { useToast } from "@/components/ui/Commerce";
 import { useTheme } from "@/theme/ThemeProvider";
-import { tokens } from "@/theme/tokens";
+
 import type { AppOrder } from "./app-orders";
-import { orderTracking } from "./order-tracking";
-import { orderStageLabel } from "./ActiveOrderCard";
+import { orderTracking, trackingSummary, trackingTime } from "./order-tracking";
+
 import { useScreenActive } from "@/design/useScreenActive";
 import { LiveDeliveryMap } from "./LiveDeliveryMap";
 import { LoadingImage } from "@/components/ui/LoadingImage";
@@ -30,6 +30,7 @@ export function OrderJourney({
   refreshing: boolean;
 }) {
   const { colors } = useTheme();
+  const toast = useToast();
   const active = useScreenActive();
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
@@ -50,7 +51,7 @@ export function OrderJourney({
     order.status === "completed"
       ? null
       : visibleRiderPoint(moving?.position, now);
-  const delivery = order.snapshot?.checkout.fulfilment !== "pickup";
+  const delivery = order.snapshot?.checkout.fulfilment === "delivery";
   const destination =
     !trips.length ||
     (moving
@@ -59,334 +60,325 @@ export function OrderJourney({
       ? trackingDestination(order)
       : null;
   const completed = order.status === "completed";
-  const currentStep = completed
-    ? -1
-    : steps.reduce((latest, step, index) => (step.at ? index : latest), -1);
-  const needsHelp = trips.some((trip) =>
-    ["failed", "rescheduled"].includes(trip.status),
+  const summary = trackingSummary(order);
+  const current = steps.reduce(
+    (last, step, index) => (step.at ? index : last),
+    -1,
   );
-  const copy = completed
-    ? "Your celebration has arrived. Enjoy every slice."
-    : needsHelp
-      ? "Dispatch is arranging the next step for your cake. Contact our team for help."
-      : order.status === "out_for_delivery"
-        ? "Your rider is bringing a little happiness your way."
-        : order.status === "ready"
-          ? delivery
-            ? "Freshly finished. Your cake is ready for the rider."
-            : "Freshly finished. Your cake is ready to collect."
-          : order.status === "preparing"
-            ? "A little care, a little craft. Your cake is in the kitchen."
-            : "Every great celebration begins with a little anticipation.";
+  const currentStep = completed ? -1 : current;
+  const accent = summary.attention
+    ? colors.warning
+    : completed
+      ? colors.success
+      : colors.brandStrong;
+  const tint = summary.attention
+    ? colors.warningLight
+    : completed
+      ? colors.successLight
+      : colors.brandLight;
+  const slot = order.snapshot?.fulfilment_window;
+  const route = order.snapshot?.route;
+  const sameDestination =
+    !trips.length || trips.every((trip) => trip.destination_matches_checkout);
+  const items =
+    order.snapshot?.lines?.map((line) => ({
+      name: line.name,
+      quantity: line.quantity,
+      image: line.image,
+      size: String(line.selection.size || ""),
+    })) ??
+    order.items ??
+    [];
+  const riders = trips.flatMap((trip, index) =>
+    trip.rider
+      ? [
+          {
+            id: trip.id,
+            ...trip.rider,
+            stage: tripStageLabel(trip.status),
+            number: index + 1,
+          },
+        ]
+      : [],
+  );
+  if (!riders.length && order.dispatch)
+    riders.push({
+      id: "dispatch",
+      role: "rider",
+      name: order.dispatch.rider_name,
+      phone: order.dispatch.rider_phone,
+      stage: "Assigned",
+      number: 1,
+    });
+  const phoneCall = async (phone: string) => {
+    try {
+      await Linking.openURL("tel:" + phone.replace(/[^+0-9]/g, ""));
+    } catch {
+      toast("Could not start a call. Use the number shown instead.");
+    }
+  };
   return (
-    <View testID="order-journey" style={{ gap: 24 }}>
-      <View style={{ borderRadius: 30, ...tokens.shadow.floating }}>
-        <LinearGradient
-          colors={
-            completed
-              ? ["#193F36", "#28634B", "#367552"]
-              : ["#32172D", "#672445", "#9E245F"]
-          }
-          style={styles.hero}
-        >
-          <View style={styles.top}>
-            <Text style={styles.kicker}>MADE FOR YOUR MOMENT</Text>
-            <OrderRefreshButton refresh={refresh} refreshing={refreshing} />
-            <View style={styles.mark}>
-              <Ionicons
-                name={
-                  completed
-                    ? "checkmark"
-                    : delivery
-                      ? "bicycle-outline"
-                      : "gift-outline"
-                }
-                size={25}
-                color={completed ? "#86EFAC" : "#FFE1A8"}
-              />
-            </View>
-          </View>
-          <Text style={styles.title}>
-            {!completed && needsHelp
-              ? "A delivery update"
-              : orderStageLabel(order.status)}
-          </Text>
-          <Text style={styles.copy}>{copy}</Text>
-          {order.snapshot?.lines?.length ? (
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={{ gap: 10, paddingVertical: 8 }}
+    <View testID="order-journey" style={{ gap: 18 }}>
+      <LinearGradient
+        colors={[tint, colors.surface]}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 0.8, y: 1 }}
+        style={{
+          padding: 17,
+          gap: 13,
+          borderRadius: 22,
+          borderWidth: 1,
+          borderColor: colors.border,
+        }}
+      >
+        <View style={styles.row}>
+          <View style={{ flex: 1, gap: 5 }}>
+            <Text style={{ color: accent, fontWeight: "600", fontSize: 13 }}>
+              {delivery
+                ? "Delivery"
+                : order.snapshot?.checkout.fulfilment === "pickup"
+                  ? "Pickup"
+                  : "Order"}
+            </Text>
+            <Text
+              accessibilityRole="header"
+              accessibilityLiveRegion="polite"
+              style={{
+                color: colors.ink,
+                fontSize: 26,
+                lineHeight: 30,
+                fontWeight: "700",
+                letterSpacing: -0.7,
+              }}
             >
-              {order.snapshot.lines.map((line, index) => (
-                <View
-                  key={`${line.sku_id}-${index}`}
-                  style={{
-                    backgroundColor: "rgba(255,255,255,0.09)",
-                    padding: 9,
-                    borderRadius: 18,
-                    flexDirection: "row",
-                    gap: 10,
-                    alignItems: "center",
-                    maxWidth: 250,
-                  }}
-                >
-                  {line.image ? (
-                    <LoadingImage
-                      source={{ uri: appMedia(line.image) }}
-                      contentFit="cover"
-                      style={{ width: 48, height: 48, borderRadius: 13 }}
-                    />
-                  ) : (
-                    <View
-                      style={{
-                        width: 42,
-                        height: 42,
-                        alignItems: "center",
-                        justifyContent: "center",
-                      }}
-                    >
-                      <Ionicons name="gift-outline" color="#FFE1A8" size={24} />
-                    </View>
-                  )}
-                  <View style={{ flex: 1, gap: 4 }}>
-                    <Text
-                      numberOfLines={2}
-                      style={{
-                        color: "white",
-                        fontWeight: "700",
-                        fontSize: 12,
-                      }}
-                    >
-                      {line.name}
-                    </Text>
-                    <Text style={{ color: "#F4DCE9", fontSize: 10 }}>
-                      {line.quantity} × {String(line.selection.size || "Cake")}
-                    </Text>
-                  </View>
-                </View>
-              ))}
-            </ScrollView>
-          ) : null}
-          <View style={styles.pips}>
-            {steps.map((step, index) => (
-              <View
-                key={step.label}
-                style={[
-                  styles.pip,
-                  {
-                    backgroundColor:
-                      step.at && index !== currentStep
-                        ? "#86EFAC"
-                        : index === currentStep
-                          ? "#FFFFFF"
-                          : "rgba(255,255,255,0.18)",
-                  },
-                ]}
-              />
-            ))}
+              {summary.title}
+            </Text>
           </View>
-          <Text selectable style={styles.reference}>
-            {order.reference}
-          </Text>
-        </LinearGradient>
-      </View>
-      {trips.some((t) => t.rider) ? (
-        <View style={{ gap: 12 }}>
-          {trips
-            .filter((t) => t.rider)
-            .map((trip) => (
-              <View
-                key={trip.id}
-                style={{
-                  padding: 20,
-                  borderRadius: 25,
-                  backgroundColor: colors.surface,
-                  borderWidth: 1,
-                  borderColor: colors.border,
-                  gap: 12,
-                }}
-              >
-                <View
-                  style={{
-                    flexDirection: "row",
-                    alignItems: "center",
-                    gap: 14,
-                  }}
-                >
-                  <LinearGradient
-                    colors={["#F8E2F0", "#EEC3DC"]}
-                    style={{
-                      width: 54,
-                      height: 54,
-                      borderRadius: 20,
-                      alignItems: "center",
-                      justifyContent: "center",
-                    }}
-                  >
-                    <Text
-                      style={{
-                        fontSize: 22,
-                        fontWeight: "800",
-                        color: "#722148",
-                      }}
-                    >
-                      {trip
-                        .rider!.name.split(" ")
-                        .map((p) => p[0])
-                        .slice(0, 2)
-                        .join("")}
-                    </Text>
-                  </LinearGradient>
-                  <View style={{ flex: 1, gap: 4 }}>
-                    <Text
-                      style={{
-                        color: colors.muted,
-                        fontSize: 10,
-                        letterSpacing: 1,
-                        fontWeight: "700",
-                      }}
-                    >
-                      YOUR {trip.rider!.role === "driver" ? "DRIVER" : "RIDER"}
-                    </Text>
-                    <Text
-                      style={{
-                        color: colors.ink,
-                        fontWeight: "800",
-                        fontSize: 18,
-                      }}
-                    >
-                      {trip.rider!.name}
-                    </Text>
-                    <Text
-                      style={{
-                        color:
-                          trip.status === "delivered"
-                            ? colors.success
-                            : colors.brandStrong,
-                        fontSize: 12,
-                        fontWeight: "600",
-                      }}
-                    >
-                      {tripStageLabel(trip.status)}
-                      {trips.length > 1
-                        ? ` · Delivery ${trips.indexOf(trip) + 1}`
-                        : ""}
-                    </Text>
-                  </View>
-                  {trip.rider!.phone ? (
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      label="Call rider"
-                      onPress={() =>
-                        void Linking.openURL(
-                          `tel:${trip.rider!.phone.replace(/[^+0-9]/g, "")}`,
-                        )
-                      }
-                    />
-                  ) : null}
-                </View>
-                {trip.rider!.phone ? (
-                  <Text
-                    selectable
-                    style={{ color: colors.muted, fontSize: 13 }}
-                  >
-                    {trip.rider!.phone}
-                  </Text>
-                ) : null}
-              </View>
-            ))}
+          <OrderRefreshButton
+            refresh={refresh}
+            refreshing={refreshing}
+            tint={accent}
+            background={colors.surface}
+          />
         </View>
-      ) : null}
-      {delivery &&
-      !["completed", "cancelled", "payment_failed", "refunded"].includes(
-        order.status,
-      ) ? (
-        <View style={{ gap: 14 }}>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+        <Text style={{ fontSize: 14, lineHeight: 20, color: colors.muted }}>
+          {summary.detail}
+        </Text>
+        <View style={{ flexDirection: "row", gap: 5 }} accessible={false}>
+          {steps.map((step, index) => (
+            <View
+              key={step.label}
+              style={{
+                flex: 1,
+                height: 5,
+                borderRadius: 4,
+                backgroundColor: step.at ? accent : colors.border,
+              }}
+            />
+          ))}
+        </View>
+        {slot && trackingTime(slot.starts_at) && trackingTime(slot.ends_at) ? (
+          <View style={styles.row}>
+            <Ionicons name="calendar-outline" size={18} color={accent} />
+            <Text
+              style={{
+                color: colors.ink,
+                flex: 1,
+                fontWeight: "600",
+                fontSize: 14,
+              }}
+            >
+              {slot.label}
+              {"\n"}
+              {trackingTime(slot.starts_at)}
+              {" \u2013 "}
+              {trackingTime(slot.ends_at, false)}
+            </Text>
+          </View>
+        ) : null}
+        <Text selectable style={{ color: colors.muted, fontSize: 12 }}>
+          {order.reference}
+        </Text>
+      </LinearGradient>
+      {summary.showMap && point ? (
+        <View style={{ gap: 8 }}>
+          <LiveDeliveryMap position={point} destination={destination} />
+          <View style={styles.row}>
             <View
               style={{
-                width: 6,
-                height: 6,
-                borderRadius: 3,
-                backgroundColor:
-                  point && !point.stale ? colors.success : colors.muted,
+                width: 7,
+                height: 7,
+                borderRadius: 4,
+                backgroundColor: point.stale ? colors.warning : colors.success,
               }}
             />
             <Text
-              style={{ fontWeight: "700", color: colors.ink, fontSize: 15 }}
+              accessibilityLiveRegion="polite"
+              style={{
+                flex: 1,
+                color: colors.muted,
+                fontSize: 12,
+                lineHeight: 18,
+              }}
             >
-              {point
-                ? point.stale
-                  ? "Last known rider location"
-                  : "Follow your delivery"
-                : "Your delivery"}
+              {point.stale
+                ? "Last known rider location"
+                : "Rider location updated"}{" "}
+              {trackingTime(point.recorded_at, false)}
+              {"  \u00b7  "}
+              {Math.round(point.accuracy)} m accuracy
             </Text>
           </View>
-          <LiveDeliveryMap position={point} destination={destination} />
-          <Text
-            accessibilityLiveRegion="polite"
-            style={{ color: colors.muted, fontSize: 12, lineHeight: 20 }}
-          >
-            {point
-              ? `${point.stale ? "Signal paused. Last update" : "Location updated"} ${new Date(point.recorded_at).toLocaleTimeString()}. GPS accuracy about ${Math.round(point.accuracy)} m.`
-              : "Waiting for the rider to collect your cake and share their location. Dispatch stages below update as the team progresses."}
-          </Text>
-          {point ? (
-            <Text style={{ color: colors.muted, fontSize: 11, lineHeight: 18 }}>
-              The pin follows GPS updates. Arrival time is not yet available.
-            </Text>
-          ) : null}
         </View>
+      ) : summary.showMap ? (
+        <Text style={{ color: colors.muted, fontSize: 14 }}>
+          Live location will appear when the rider shares it.
+        </Text>
       ) : null}
-      {order.dispatch && !trips.some((t) => t.rider) ? (
+      {riders.map((rider) => (
         <View
+          key={rider.id}
           style={[
-            styles.rider,
-            {
-              backgroundColor: colors.surface,
-              borderColor: colors.border,
-              ...tokens.shadow.card,
-            },
+            styles.row,
+            styles.panel,
+            { borderColor: colors.border, backgroundColor: colors.surface },
           ]}
         >
-          <View style={[styles.avatar, { backgroundColor: colors.brandLight }]}>
-            <Ionicons
-              name="bicycle-outline"
-              size={25}
-              color={colors.brandStrong}
-            />
-          </View>
-          <View style={{ flex: 1, gap: 5 }}>
+          <View
+            style={[styles.avatar, { backgroundColor: colors.accentLight }]}
+          >
             <Text
-              style={{ color: colors.muted, fontSize: 10, letterSpacing: 1 }}
+              style={{
+                color: colors.accentStrong,
+                fontWeight: "700",
+                fontSize: 17,
+              }}
             >
-              YOUR DELIVERY PARTNER
+              {rider.name
+                .trim()
+                .split(/\s+/)
+                .slice(0, 2)
+                .map((part) => part[0])
+                .join("")
+                .toUpperCase()}
+            </Text>
+          </View>
+          <View style={{ flex: 1, gap: 3 }}>
+            <Text style={{ color: colors.muted, fontSize: 12 }}>
+              {rider.role === "driver" ? "Your driver" : "Your rider"}
+              {trips.length > 1 ? "  \u00b7  Delivery " + rider.number : ""}
             </Text>
             <Text
               style={{ color: colors.ink, fontWeight: "700", fontSize: 16 }}
             >
-              {order.dispatch.rider_name}
+              {rider.name}
             </Text>
+            <Text style={{ fontSize: 13, color: colors.muted }}>
+              {rider.stage}
+            </Text>
+            {rider.phone ? (
+              <Text selectable style={{ color: colors.ink, fontSize: 13 }}>
+                {rider.phone}
+              </Text>
+            ) : null}
           </View>
-          {order.dispatch.rider_phone ? (
-            <Button
-              size="sm"
-              variant="outline"
-              label="Call rider"
-              onPress={() =>
-                void Linking.openURL(
-                  `tel:${order.dispatch!.rider_phone.replace(/[^+0-9]/g, "")}`,
-                )
-              }
-            />
+          {rider.phone ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={"Call " + rider.name}
+              onPress={() => void phoneCall(rider.phone)}
+              style={({ pressed }) => [
+                styles.avatar,
+                { backgroundColor: colors.action, opacity: pressed ? 0.7 : 1 },
+              ]}
+            >
+              <Ionicons name="call" size={20} color={colors.onAction} />
+            </Pressable>
           ) : null}
+        </View>
+      ))}
+      {delivery && route && sameDestination ? (
+        <View style={[styles.row, { alignItems: "flex-start" }]}>
+          <Ionicons
+            name="location-outline"
+            size={22}
+            color={colors.brandStrong}
+          />
+          <View style={{ flex: 1, gap: 3 }}>
+            <Text style={{ color: colors.muted, fontSize: 13 }}>
+              From {route.origin_name}
+            </Text>
+            <Text
+              style={{ color: colors.ink, fontWeight: "600", fontSize: 15 }}
+            >
+              {route.destination_name}
+            </Text>
+            {route.destination_address &&
+            route.destination_address !== route.destination_name ? (
+              <Text
+                style={{ color: colors.muted, fontSize: 13, lineHeight: 18 }}
+              >
+                {route.destination_address}
+              </Text>
+            ) : null}
+          </View>
+        </View>
+      ) : !delivery && order.snapshot?.pickup_instructions ? (
+        <View style={styles.row}>
+          <Ionicons
+            name="storefront-outline"
+            size={23}
+            color={colors.brandStrong}
+          />
+          <Text
+            style={{ flex: 1, color: colors.ink, fontSize: 14, lineHeight: 21 }}
+          >
+            {order.snapshot.pickup_instructions}
+          </Text>
+        </View>
+      ) : null}
+      {items.length ? (
+        <View style={{ gap: 10 }}>
+          {items.map((item, index) => (
+            <View key={index} style={styles.row}>
+              {item.image ? (
+                <LoadingImage
+                  source={{ uri: appMedia(item.image) }}
+                  contentFit="cover"
+                  style={{ height: 54, width: 54, borderRadius: 13 }}
+                />
+              ) : (
+                <View
+                  style={[
+                    styles.avatar,
+                    { backgroundColor: colors.brandLight },
+                  ]}
+                >
+                  <Ionicons
+                    name="gift-outline"
+                    size={23}
+                    color={colors.brandStrong}
+                  />
+                </View>
+              )}
+              <View style={{ flex: 1, gap: 4 }}>
+                <Text
+                  style={{ fontWeight: "600", fontSize: 15, color: colors.ink }}
+                >
+                  {item.name}
+                </Text>
+                <Text style={{ fontSize: 13, color: colors.muted }}>
+                  Qty {item.quantity}
+                  {item.size ? "  \u00b7  " + item.size : ""}
+                </Text>
+              </View>
+            </View>
+          ))}
         </View>
       ) : null}
       <View
         style={[
-          styles.panel,
+          { borderWidth: 1, borderRadius: 25, padding: 20 },
           { backgroundColor: colors.surface, borderColor: colors.border },
         ]}
       >
@@ -398,7 +390,7 @@ export function OrderJourney({
             marginBottom: 12,
           }}
         >
-          Your cake's journey
+          Your cake&apos;s journey
         </Text>
         {steps.map((step, index) => (
           <View
@@ -454,7 +446,7 @@ export function OrderJourney({
               </Text>
               {step.at ? (
                 <Text style={{ color: colors.muted, fontSize: 11 }}>
-                  {new Date(step.at).toLocaleString()}
+                  {trackingTime(step.at)}
                 </Text>
               ) : null}
             </View>
@@ -464,125 +456,47 @@ export function OrderJourney({
           <View
             key={trip.id}
             style={{
-              paddingVertical: 16,
+              gap: 8,
               borderTopWidth: StyleSheet.hairlineWidth,
               borderColor: colors.border,
-              gap: 10,
+              paddingTop: 13,
             }}
           >
             <Text
-              style={{ color: colors.ink, fontSize: 14, fontWeight: "700" }}
+              style={{ color: colors.ink, fontWeight: "600", fontSize: 14 }}
             >
-              {trips.length > 1 ? `Delivery ${index + 1} · ` : ""}
+              {trips.length > 1 ? "Delivery " + (index + 1) + "  \u00b7  " : ""}
               {tripStageLabel(trip.status)}
             </Text>
             {trip.events.map((event, i) => (
-              <View
-                key={i}
-                style={{
-                  flexDirection: "row",
-                  justifyContent: "space-between",
-                  gap: 12,
-                }}
-              >
-                <Text style={{ flex: 1, color: colors.muted, fontSize: 12 }}>
+              <View key={i} style={styles.row}>
+                <Text style={{ flex: 1, fontSize: 13, color: colors.muted }}>
                   {tripStageLabel(event.status)}
                 </Text>
-                <Text style={{ color: colors.muted, fontSize: 11 }}>
-                  {new Date(event.at).toLocaleTimeString([], {
-                    hour: "2-digit",
-                    minute: "2-digit",
-                  })}
+                <Text style={{ fontSize: 12, color: colors.muted }}>
+                  {trackingTime(event.at)}
                 </Text>
               </View>
             ))}
-            {trip.scheduled_at ? (
-              <Text style={{ color: colors.muted, fontSize: 12 }}>
-                Scheduled {new Date(trip.scheduled_at).toLocaleString()}
-                {trip.slot ? ` · ${trip.slot}` : ""}
+            {trackingTime(trip.scheduled_at) ? (
+              <Text style={{ color: colors.muted, fontSize: 13 }}>
+                Scheduled {trackingTime(trip.scheduled_at)}
+                {trip.slot ? "  \u00b7  " + trip.slot : ""}
               </Text>
             ) : null}
           </View>
         ))}
-        {order.snapshot?.route ? (
-          <View style={{ gap: 6, paddingBottom: 16 }}>
-            <Text style={{ color: colors.muted, fontSize: 12 }}>
-              From {order.snapshot.route.origin_name}
-            </Text>
-            <Text style={{ color: colors.ink, fontSize: 13, lineHeight: 20 }}>
-              {order.snapshot.route.destination_name}
-              {order.snapshot.route.destination_address
-                ? ` · ${order.snapshot.route.destination_address}`
-                : ""}
-            </Text>
-          </View>
-        ) : null}
-        {!delivery &&
-        typeof order.snapshot?.pickup_instructions === "string" ? (
-          <Text
-            style={{
-              color: colors.muted,
-              fontSize: 12,
-              lineHeight: 20,
-              marginBottom: 14,
-            }}
-          >
-            {order.snapshot.pickup_instructions}
-          </Text>
-        ) : null}
       </View>
     </View>
   );
 }
 const styles = StyleSheet.create({
-  hero: { padding: 26, borderRadius: 30, gap: 20, overflow: "hidden" },
-  top: { flexDirection: "row", alignItems: "center", gap: 12 },
-  kicker: {
-    flex: 1,
-    fontSize: 9,
-    lineHeight: 16,
-    letterSpacing: 1.6,
-    color: "#F6C9DC",
-    fontWeight: "700",
-  },
-  mark: {
-    width: 46,
-    height: 46,
-    borderRadius: 18,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: "rgba(255,255,255,0.09)",
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.14)",
-  },
-  title: {
-    color: "#FFFFFF",
-    fontSize: 31,
-    lineHeight: 38,
-    fontWeight: "700",
-    letterSpacing: -0.8,
-  },
-  copy: { color: "#F7DFE8", fontSize: 13, lineHeight: 22, maxWidth: 280 },
-  reference: { color: "#F6C9DC", fontSize: 10, letterSpacing: 0.3 },
-  pips: { flexDirection: "row", gap: 6, paddingTop: 8 },
-  pip: { height: 4, flex: 1, borderRadius: 2 },
-  panel: {
-    padding: 24,
-    borderRadius: 28,
-    borderWidth: StyleSheet.hairlineWidth,
-  },
-  rider: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 14,
-    padding: 18,
-    borderRadius: 24,
-    borderWidth: StyleSheet.hairlineWidth,
-  },
+  row: { flexDirection: "row", alignItems: "center", gap: 12 },
+  panel: { borderWidth: 1, borderRadius: 18, padding: 14 },
   avatar: {
     width: 46,
     height: 46,
-    borderRadius: 18,
+    borderRadius: 23,
     alignItems: "center",
     justifyContent: "center",
   },

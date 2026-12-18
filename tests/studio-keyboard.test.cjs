@@ -253,6 +253,8 @@ function editor(width, height) {
     require: () => ({ jsx, jsxs: jsx }),
     ...react,
     useEffect() {},
+    useFocusEffect() {},
+    useCallback: (fn) => fn,
     useWindowDimensions: () => ({ width, height }),
     useStudioKeyboard: () => keyboardState,
     useSafeAreaInsets: () => ({ top: 24, bottom: 20 }),
@@ -281,6 +283,7 @@ function editor(width, height) {
       isError: false,
     }),
     randomUUID: () => "draft",
+    SearchIcon: "SearchIcon",
     EMPTY_DESIGNS: [],
     DEFAULT_TIERS: ["#FFF8EE", "#FFF8EE", "#FFF8EE"],
     STEPS: ["Flavour", "Colours", "Build", "Extras", "Message"],
@@ -310,6 +313,9 @@ function editor(width, height) {
     "TextInput",
     "CakeStage",
     "ScrollView",
+    "TypingScrollView",
+    "StudioSlider",
+    "LoadingBar",
     "CustomCakeBrief",
     "Input",
     "Disclosure",
@@ -455,7 +461,14 @@ test("Inspiration fields share typing mode and offer Done without showing DIY pu
 test("flavour search shows compact results above the keyboard and a cake selection starts with Colours", () => {
   const s = editor(320, 568);
   let tree = s.render();
+  assert.equal(
+    find(tree, (n) => n.props?.testID === "diy-fixed-search").length,
+    0,
+  );
+  find(tree, (n) => n.type === "CakeStage")[0].props.onSearch();
+  tree = s.render();
   const search = find(tree, (n) => n.type === "TextInput")[0];
+  assert.equal(search.props.autoFocus, true);
   search.props.onChangeText("Vanilla");
   search.props.onFocus({ target: {} });
   tree = s.render();
@@ -601,4 +614,53 @@ test("the build sheet displays a capture of the current 3D cake instead of the g
       .source.uri,
     uri,
   );
+});
+
+test("closing search restores the previous step and selected cake", () => {
+  const app = editor(390, 844);
+  let tree = app.render();
+  find(tree, (n) => n.props?.accessibilityRole === "radio")[0].props.onPress();
+  tree = app.render();
+  const cake = find(tree, (n) => n.type === "CakeStage")[0].props;
+  cake.onSearch();
+  tree = app.render();
+  find(
+    tree,
+    (n) => n.props?.accessibilityLabel === "Close flavour search",
+  )[0].props.onPress();
+  tree = app.render();
+  assert.equal(
+    find(tree, (n) => n.type === "CakeStage")[0].props.name,
+    cake.name,
+  );
+  assert.equal(
+    find(tree, (n) => n.props?.accessibilityLabel === "Step 2: Colours")[0]
+      .props.accessibilityState.selected,
+    true,
+  );
+});
+
+test("dragging searched flavours or hiding the keyboard retains the same result layout", () => {
+  const app = editor(320, 568);
+  let tree = app.render();
+  assert.equal(
+    find(tree, (n) => n.props?.testID === "diy-fixed-search").length,
+    0,
+  );
+  find(tree, (n) => n.type === "CakeStage")[0].props.onSearch();
+  tree = app.render();
+  const search = find(tree, (n) => n.type === "TextInput")[0];
+  assert.equal(search.props.autoFocus, true);
+  search.props.onChangeText("Vanilla");
+  search.props.onFocus({ target: {} });
+  for (const editing of [true, false]) {
+    app.keyboardState.editing = editing;
+    tree = app.render();
+    const scroll = find(tree, (n) => n.type === "TypingScrollView")[0];
+    assert.equal(scroll.props.keyboardDismissMode, "none");
+    assert.equal(scroll.props.removeClippedSubviews, false);
+    const row = find(tree, (n) => n.props?.accessibilityRole === "radio")[0];
+    assert.equal(row.props.style.width, "100%");
+    assert.equal(find(tree, (n) => n.type === "CakeStage").length, 0);
+  }
 });

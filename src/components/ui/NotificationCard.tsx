@@ -1,8 +1,6 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { Pressable, View } from "react-native";
-import { GlassSurface } from "@/components/storefront/GlassSurface";
 import { useTheme } from "@/theme/ThemeProvider";
-import { tokens } from "@/theme/tokens";
 import { Text } from "./Typography";
 
 export type InboxUpdate = {
@@ -56,10 +54,10 @@ export function NotificationCard({
   disabled?: boolean;
   onPress: () => void;
 }) {
-  const { colors, isDark } = useTheme();
+  const { colors } = useTheme();
   const presentation = notificationPresentation(item.data);
-  const accent = presentation.success ? colors.success : colors.brandStrong;
-  const tint = presentation.success ? colors.successLight : colors.brandLight;
+  const accent = colors.brandStrong;
+  const tint = colors.brandLight;
   const date = new Date(item.created_at);
   const dateLabel = Number.isNaN(date.getTime())
     ? ""
@@ -83,90 +81,89 @@ export function NotificationCard({
       disabled={disabled}
       onPress={onPress}
       style={({ pressed }) => [
-        { borderRadius: 24, ...tokens.shadow.subtle },
-        pressed && { opacity: 0.94 },
+        {
+          borderRadius: 18,
+          backgroundColor: colors.surface,
+          borderWidth: 1,
+          borderColor: colors.border,
+          padding: 16,
+          gap: 10,
+        },
+        pressed && { opacity: 0.8 },
       ]}
     >
-      <GlassSurface
-        glassStyle="regular"
-        style={{ padding: 18, borderRadius: 24, gap: 12 }}
-        tintColor={isDark ? "rgba(42,30,42,0.55)" : "rgba(255,255,255,0.86)"}
-      >
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-          <View
-            style={{
-              width: 44,
-              height: 44,
-              borderRadius: 16,
-              backgroundColor: tint,
-              alignItems: "center",
-              justifyContent: "center",
-            }}
-          >
-            <Ionicons name={presentation.icon} size={24} color={accent} />
-          </View>
-          <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
-            <Text
-              style={{
-                color: accent,
-                fontSize: 10,
-                fontWeight: "800",
-                letterSpacing: 0.8,
-              }}
-            >
-              {presentation.label.toUpperCase()}
-            </Text>
-            <Text style={{ color: colors.muted, fontSize: 12 }}>
-              {dateLabel}
-            </Text>
-          </View>
-          {!item.read_at ? (
-            <View
-              accessibilityLabel="Unread"
-              style={{
-                width: 8,
-                height: 8,
-                borderRadius: 4,
-                backgroundColor: accent,
-              }}
-            />
-          ) : null}
-        </View>
-        <Text
-          style={{
-            color: colors.ink,
-            fontWeight: "700",
-            fontSize: 17,
-            lineHeight: 23,
-          }}
-        >
-          {item.title}
-        </Text>
-        <Text style={{ color: colors.muted, fontSize: 14, lineHeight: 21 }}>
-          {item.body}
-        </Text>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
         <View
           style={{
-            flexDirection: "row",
+            width: 44,
+            height: 44,
+            borderRadius: 16,
+            backgroundColor: tint,
             alignItems: "center",
-            gap: 10,
-            paddingTop: 2,
+            justifyContent: "center",
           }}
         >
-          <Text
-            numberOfLines={1}
-            style={{ flex: 1, color: colors.muted, fontSize: 11 }}
-          >
-            {typeof item.data.reference === "string"
-              ? `Order ${item.data.reference}`
-              : "Cake City"}
-          </Text>
-          <Text style={{ color: accent, fontSize: 12, fontWeight: "800" }}>
-            {item.data.workspace === "rider" ? "Open workspace" : "View update"}
-          </Text>
-          <Ionicons name="arrow-forward" color={accent} size={16} />
+          <Ionicons name={presentation.icon} size={24} color={accent} />
         </View>
-      </GlassSurface>
+        <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
+          <Text
+            style={{
+              color: accent,
+              fontSize: 12,
+              fontWeight: "800",
+              letterSpacing: 0,
+            }}
+          >
+            {presentation.label}
+          </Text>
+          <Text style={{ color: colors.muted, fontSize: 12 }}>{dateLabel}</Text>
+        </View>
+        {!item.read_at ? (
+          <View
+            accessibilityLabel="Unread"
+            style={{
+              width: 8,
+              height: 8,
+              borderRadius: 4,
+              backgroundColor: accent,
+            }}
+          />
+        ) : null}
+      </View>
+      <Text
+        style={{
+          color: colors.ink,
+          fontWeight: "700",
+          fontSize: 17,
+          lineHeight: 23,
+        }}
+      >
+        {item.title}
+      </Text>
+      <Text style={{ color: colors.muted, fontSize: 14, lineHeight: 21 }}>
+        {item.body}
+      </Text>
+      <View
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          gap: 10,
+          paddingTop: 2,
+        }}
+      >
+        <Text
+          numberOfLines={1}
+          style={{ flex: 1, color: colors.muted, fontSize: 11 }}
+        >
+          {typeof item.data.reference === "string"
+            ? `Order ${item.data.reference}`
+            : "Cake City"}
+        </Text>
+        <Text style={{ color: accent, fontSize: 12, fontWeight: "800" }}>
+          {item.data.workspace === "rider" ? "Open workspace" : "View update"}
+        </Text>
+        <Ionicons name="arrow-forward" color={accent} size={16} />
+      </View>
     </Pressable>
   );
 }

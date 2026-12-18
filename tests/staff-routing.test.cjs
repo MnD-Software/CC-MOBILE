@@ -43,3 +43,21 @@ test("workspace salutation follows morning, afternoon and evening boundaries", (
   assert.equal(staffGreeting(12), "Good afternoon");
   assert.equal(staffGreeting(17), "Good evening");
 });
+
+test("admin can reach customer screens and management links without granting customer privileges", () => {
+  for (const path of [
+    "/orders",
+    "/order/CC-1",
+    "/checkout",
+    "/account",
+    "/billing-details",
+    "/favourites",
+    "/offers/1",
+    "/legal",
+    "/command-center",
+    "/corporate",
+  ])
+    assert.equal(staffRouteAllowed("admin", path), true, path);
+  for (const path of ["/command-center", "/corporate", "/kitchen", "/dispatch"])
+    assert.equal(staffRouteAllowed("customer", path), false, path);
+});

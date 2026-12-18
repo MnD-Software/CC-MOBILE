@@ -120,7 +120,7 @@ function hooks() {
     },
     useEffect(fn, deps) {
       const i = index++;
-      if (!effects[i] || deps.some((v, j) => v !== effects[i].deps[j]))
+      if (!effects[i] || !deps || deps.some((v, j) => v !== effects[i].deps[j]))
         pending.push(() => {
           effects[i]?.cleanup?.();
           effects[i] = { deps, cleanup: fn() };
@@ -198,6 +198,9 @@ function studioContext(h, prefs, cakes, overrides = {}) {
     useBag: (fn) => fn({ addBundle: () => true }),
     usePreferences: (fn) => fn(prefs),
     randomUUID: () => "draft",
+    useCallback: (fn) => fn,
+    useFocusEffect() {},
+    SearchIcon: "SearchIcon",
     EMPTY_DESIGNS: [],
     tokens: require("../src/theme/tokens.ts").tokens,
     setTimeout: () => 1,
@@ -217,6 +220,9 @@ function studioContext(h, prefs, cakes, overrides = {}) {
     Button: "Button",
     Input: "Input",
     ScrollView: "ScrollView",
+    TypingScrollView: "TypingScrollView",
+    StudioSlider: "StudioSlider",
+    LoadingBar: "LoadingBar",
     TextInput: "TextInput",
     Ionicons: "Icon",
     CakeCanvas: "Canvas",
@@ -338,6 +344,13 @@ test("new DIY sketches preserve prior saves even when the same cake and size are
   const stage = find(tree, (n) => n.type === "CakeStage");
   assert.equal(stage.props.onPlacementChange, undefined);
   assert.equal(designs.alice[0].placement, undefined);
+  find(
+    tree,
+    (n) => n.props?.accessibilityRole === "tab" && n.key === "saved",
+  ).props.onPress();
+  render();
+  assert.ok(find(tree, (n) => n.props?.label === "Continue creating"));
+  assert.ok(!find(tree, (n) => n.type === "CakeStage"));
 });
 
 test("DIY offers colours, then shape, tiers and icing, and keeps every tier coloured", () => {

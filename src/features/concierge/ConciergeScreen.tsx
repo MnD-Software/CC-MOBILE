@@ -2,7 +2,6 @@ import { CakeCityLoader as ActivityIndicator } from "@/components/ui/CakeCityLoa
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import {
   Pressable,
-  ScrollView,
   StyleSheet,
   View,
   type ScrollViewInstance,
@@ -14,6 +13,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/auth/AuthProvider";
 import { Screen, Notice } from "@/components/ui/Commerce";
 import { Text } from "@/components/ui/Typography";
+import { TypingScrollView } from "@/components/ui/TypingScrollView";
 import { Input } from "@/components/ui/Input";
 import { Button } from "@/components/ui/Button";
 import { LoadingImage } from "@/components/ui/LoadingImage";
@@ -147,7 +147,7 @@ function Conversation({ signedIn }: { signedIn: boolean }) {
         </Pressable>
       }
     >
-      <ScrollView
+      <TypingScrollView
         ref={scroll}
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{
@@ -544,7 +544,7 @@ function Conversation({ signedIn }: { signedIn: boolean }) {
             details.
           </Text>
         </View>
-      </ScrollView>
+      </TypingScrollView>
     </Screen>
   );
 }

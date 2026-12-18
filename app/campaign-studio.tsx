@@ -1,3 +1,4 @@
+import { DurationField } from "@/components/ui/DurationField";
 import { useRef, useState } from "react";
 import { Pressable, View } from "react-native";
 import * as ImagePicker from "expo-image-picker";
@@ -488,7 +489,6 @@ export default function CampaignStudio() {
                 [
                   ["flavour", "Flavour", "e.g. Chocolate sponge"],
                   ["servings", "Servings", "e.g. 1 kg serves 10"],
-                  ["preparation_hours", "Preparation time in hours", "e.g. 24"],
                   [
                     "photography_notes",
                     "Photo captions (optional)",
@@ -501,9 +501,6 @@ export default function CampaignStudio() {
                   label={label}
                   placeholder={placeholder}
                   value={product[key]}
-                  keyboardType={
-                    key === "preparation_hours" ? "number-pad" : "default"
-                  }
                   multiline={key === "photography_notes"}
                   maxLength={
                     key === "photography_notes"
@@ -517,6 +514,26 @@ export default function CampaignStudio() {
                   }
                 />
               ))}
+              <DurationField
+                label="Preparation"
+                unit="hours"
+                minimum={0}
+                maximum={336}
+                value={
+                  product.preparation_hours === ""
+                    ? null
+                    : Number(product.preparation_hours)
+                }
+                onChange={(v) =>
+                  setProduct((old) => ({
+                    ...old,
+                    preparation_hours: String(v),
+                  }))
+                }
+                onClear={() =>
+                  setProduct((old) => ({ ...old, preparation_hours: "" }))
+                }
+              />
               <Section title="Extra photos" />
               {product.image_urls
                 .split("\n")

@@ -11,7 +11,7 @@ import { useTheme } from "@/theme/ThemeProvider";
 import { useCouponWallet, selectCouponCode } from "./coupon-wallet";
 import { money } from "./contracts";
 import { Skeleton } from "@/components/ui/Skeleton";
-import { LinearGradient } from "expo-linear-gradient";
+import { PromotionPreview } from "./PromotionPreview";
 
 const offersSchema = z.object({
   coupons: z.array(
@@ -20,6 +20,9 @@ const offersSchema = z.object({
       amount_minor: z.number(),
       saving_minor: z.number().optional(),
       title: z.string().optional(),
+      expires_at: z.string().nullable().optional(),
+      first_order_only: z.boolean().optional(),
+      maximum_minor: z.number().nullable().optional(),
       discount_type: z.string().optional(),
       percentage_bps: z.number().optional(),
       scope: z.string().optional(),
@@ -93,7 +96,9 @@ export function CheckoutCoupons({
     <Pressable
       key={coupon.code}
       accessibilityRole="checkbox"
-      accessibilityLabel={`Use coupon ${coupon.code}`}
+      accessibilityHint={
+        code === coupon.code ? "Remove from checkout" : "Select for checkout"
+      }
       accessibilityState={{
         checked: code === coupon.code,
         disabled: disabled || !coupon.eligible,
@@ -109,94 +114,33 @@ export function CheckoutCoupons({
           ),
         );
       }}
-      style={{
-        overflow: "hidden",
-        borderRadius: 14,
-        borderWidth: 1,
-        borderStyle: "solid",
-        borderColor: code === coupon.code ? colors.brandStrong : colors.border,
-        backgroundColor:
-          code === coupon.code ? colors.brandLight : colors.surface,
-        minHeight: 48,
-      }}
+      style={({ pressed }) => ({ opacity: pressed ? 0.75 : 1 })}
     >
-      <LinearGradient
-        colors={["#B80068", "#DF2588"]}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={{
-          paddingVertical: 7,
-          paddingHorizontal: 12,
-          flexDirection: "row",
-          alignItems: "center",
-          gap: 8,
-        }}
-      >
-        <Ionicons name="ticket-outline" size={16} color="#FFE6AF" />
-        <Text
-          style={{ color: "#FFFFFF", fontSize: 13, fontWeight: "800", flex: 1 }}
-        >
-          {coupon.discount_type === "percentage"
-            ? `${(coupon.percentage_bps || 0) / 100}% OFF`
-            : `${money(coupon.amount_minor / 100)} OFF`}
-          {coupon.scope === "delivery" ? " DELIVERY" : ""}
-        </Text>
-        {code === coupon.code ? (
-          <Ionicons name="checkmark-circle" size={16} color="#FFFFFF" />
-        ) : null}
-      </LinearGradient>
-      <View
-        style={{
-          flexDirection: "row",
-          alignItems: "center",
-          gap: 10,
-          paddingHorizontal: 10,
-          paddingVertical: 8,
-        }}
-      >
-        <Ionicons
-          name={code === coupon.code ? "checkbox" : "square-outline"}
-          size={24}
-          color={coupon.eligible ? colors.brandStrong : colors.muted}
-        />
-        <View style={{ flex: 1, gap: 4 }}>
-          <Text style={{ color: colors.ink, fontWeight: "700", fontSize: 15 }}>
-            {code === coupon.code
-              ? `${coupon.discount_type === "percentage" ? `${(coupon.percentage_bps || 0) / 100}% off` : coupon.scope === "delivery" ? "Delivery offer" : money((coupon.saving_minor ?? Math.min(coupon.amount_minor, subtotalMinor)) / 100) + " savings"} selected`
-              : coupon.discount_type === "percentage"
-                ? `${(coupon.percentage_bps || 0) / 100}% off ${coupon.scope === "delivery" ? "delivery" : "your order"}`
-                : `Save up to ${money(coupon.amount_minor / 100)}`}
-          </Text>
-          <Text style={{ color: colors.muted, fontSize: 12, lineHeight: 18 }}>
-            {coupon.eligible
-              ? `Minimum spend ${money(coupon.minimum_minor / 100)} · savings confirmed in your total`
-              : `Add ${money(coupon.remaining_to_minimum_minor / 100)} to meet the minimum spend`}
-          </Text>
-        </View>
-      </View>
+      <PromotionPreview
+        compact
+        offer={coupon}
+        selected={code === coupon.code}
+        requirement={
+          coupon.eligible
+            ? undefined
+            : "Add " +
+              money(coupon.remaining_to_minimum_minor / 100) +
+              " to qualify"
+        }
+      />
     </Pressable>
   );
-  if (!offers.data?.coupons.length) return null;
   return (
     <View
       testID="checkout-coupons"
       style={{
-        padding: 12,
-        borderRadius: 18,
-        borderWidth: 1,
-        borderColor: colors.border,
-        backgroundColor: colors.surface,
         gap: 8,
       }}
     >
       <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
         <Ionicons name="ticket-outline" size={20} color={colors.brandStrong} />
         <Text style={{ color: colors.ink, fontWeight: "800", fontSize: 16 }}>
-          {eligible.length
-            ? "You have a coupon for this order"
-            : coupons.length
-              ? "Your coupons"
-              : "Offers & rewards"}
+          Coupons
         </Text>
       </View>
       {offers.isPending ? <Skeleton height={64} radius={17} /> : null}
@@ -230,10 +174,16 @@ export function CheckoutCoupons({
         </Text>
       ) : null}
       <Disclosure
-        title={code && !selected ? "Your promotion code" : "Have another code?"}
+        title={
+          code && !selected
+            ? "Your promotion code"
+            : coupons.length
+              ? "Have another code?"
+              : "Enter a coupon code"
+        }
       >
         <Input
-          label="App coupon"
+          label="Coupon code"
           value={code}
           onChangeText={onChange}
           editable={!disabled}

@@ -31,17 +31,29 @@ export function useProfileAvatar() {
   return { avatar, customer, preset };
 }
 
-export function ProfileAvatar({ size = 42 }: { size?: number }) {
+export function ProfileAvatar({
+  size = 42,
+  portrait = false,
+}: {
+  size?: number;
+  portrait?: boolean;
+}) {
   const styles = useThemedStyles(baseStyles);
   const { colors } = useTheme();
   const { avatar, customer, preset } = useProfileAvatar();
-  const radius = Math.round(size * 0.36);
+  const radius = Math.round(size * (portrait ? 0.5 : 0.36));
 
   return (
     <View
       accessible={false}
       style={[
         styles.shell,
+        portrait && {
+          backgroundColor: colors.brandLight,
+          borderColor: colors.surface,
+          elevation: 0,
+          shadowOpacity: 0,
+        },
         { width: size, height: size, borderRadius: radius },
       ]}
     >
@@ -66,8 +78,17 @@ export function ProfileAvatar({ size = 42 }: { size?: number }) {
           />
         </View>
       ) : customer ? (
-        <Text style={[styles.initial, { fontSize: Math.max(14, size * 0.4) }]}>
-          {customer.first_name.slice(0, 1).toUpperCase()}
+        <Text
+          style={[
+            styles.initial,
+            { fontSize: Math.max(14, size * (portrait ? 0.35 : 0.4)) },
+          ]}
+        >
+          {(
+            [customer.first_name, portrait ? customer.last_name : null]
+              .map((part) => part?.trim().slice(0, 1))
+              .join("") || customer.email.slice(0, 1)
+          ).toUpperCase()}
         </Text>
       ) : (
         <Ionicons

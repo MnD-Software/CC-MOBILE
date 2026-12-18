@@ -1,3 +1,4 @@
+import { LinearGradient } from "expo-linear-gradient";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { Button } from "@/components/ui/Button";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -7,7 +8,6 @@ import { PromotionPreview } from "./PromotionPreview";
 import { useState } from "react";
 import { Pressable, View } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { LinearGradient } from "expo-linear-gradient";
 import { useQuery } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { z } from "zod";
@@ -44,7 +44,6 @@ export function PromotionsShelf({ floating = false }: { floating?: boolean }) {
   const wallet = useCouponWallet(customer?.id);
   const insets = useSafeAreaInsets();
   const [open, setOpen] = useState(false);
-  const [tab, setTab] = useState<"available" | "selected">("available");
   const [busy, setBusy] = useState(false);
   const active = useScreenActive();
   const query = useQuery({
@@ -69,16 +68,11 @@ export function PromotionsShelf({ floating = false }: { floating?: boolean }) {
     (o) => !o.expires_at || Date.parse(o.expires_at) > Date.now(),
   );
   const selected = offers.find((o) => o.code === wallet.selected);
-  const displayed =
-    tab === "selected"
-      ? offers.filter((o) => o.code === wallet.selected)
-      : offers;
   const openWallet = () => {
     if (floating && !offers.length && !query.isPending && !query.isError) {
       router.push("/loyalty");
       return;
     }
-    setTab("available");
     setOpen(true);
   };
   const choose = async (item: z.infer<typeof offer>) => {
@@ -93,9 +87,7 @@ export function PromotionsShelf({ floating = false }: { floating?: boolean }) {
         await selectCouponCode(wallet.scope, null);
       else await saveCouponCode(wallet.scope, item.code, true);
       toast(
-        wallet.selected === item.code
-          ? "Offer unselected."
-          : "Saved for checkout. Your total will confirm the savings.",
+        wallet.selected === item.code ? "Coupon removed." : "Coupon selected.",
       );
     } catch {
       toast("Your offer could not be saved. Please retry.");
@@ -137,239 +129,144 @@ export function PromotionsShelf({ floating = false }: { floating?: boolean }) {
               : "Your rewards and Club card"
           }
           onPress={openWallet}
-          style={({ pressed }) => ({
-            borderRadius: floating ? 28 : 22,
-            overflow: "hidden",
-            opacity: pressed ? 0.9 : 1,
-            ...tokens.shadow.floating,
-          })}
+          style={({ pressed }) =>
+            floating
+              ? {
+                  borderRadius: 28,
+                  overflow: "hidden",
+                  opacity: pressed ? 0.9 : 1,
+                  ...tokens.shadow.floating,
+                }
+              : {
+                  flexDirection: "row",
+                  alignItems: "center",
+                  gap: 10,
+                  minHeight: 48,
+                  paddingHorizontal: 16,
+                  paddingVertical: 14,
+                  borderRadius: 16,
+                  opacity: pressed ? 0.76 : 1,
+                  backgroundColor: colors.surface,
+                  borderWidth: 1,
+                  borderColor: colors.border,
+                }
+          }
         >
-          <LinearGradient
-            colors={["#5A1743", "#AC0066"]}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={{
-              flexDirection: "row",
-              alignItems: "center",
-              gap: 7,
-              minHeight: 44,
-              paddingHorizontal: floating ? 12 : 14,
-              paddingVertical: floating ? 6 : 10,
-            }}
-          >
-            <View
+          {floating ? (
+            <LinearGradient
+              colors={["#5A1743", "#AC0066"]}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
               style={{
-                width: 28,
-                height: 28,
-                borderRadius: 16,
-                backgroundColor: "#FFFFFF20",
+                flexDirection: "row",
                 alignItems: "center",
-                justifyContent: "center",
+                gap: 7,
+                minHeight: 44,
+                paddingHorizontal: 12,
+                paddingVertical: 6,
               }}
             >
-              <Ionicons
-                name={selected ? "checkmark-circle" : "gift-outline"}
-                color="#FFE1A8"
-                size={18}
-              />
-            </View>
-            <View style={{ gap: 2 }}>
-              <Text
-                style={{ color: "#FFFFFF", fontWeight: "800", fontSize: 13 }}
+              <View
+                style={{
+                  width: 28,
+                  height: 28,
+                  borderRadius: 16,
+                  backgroundColor: "#FFFFFF20",
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}
               >
-                Your rewards
-              </Text>
-              {!floating ? (
-                <Text style={{ color: "#F9D7E9", fontSize: 10 }}>
-                  {selected
-                    ? "Offer selected"
-                    : `${offers.length} ${offers.length === 1 ? "offer" : "offers"} to explore`}
+                <Ionicons
+                  name={selected ? "checkmark-circle" : "gift-outline"}
+                  color="#FFE1A8"
+                  size={18}
+                />
+              </View>
+              <View style={{ gap: 2 }}>
+                <Text
+                  style={{ color: "#FFFFFF", fontWeight: "800", fontSize: 13 }}
+                >
+                  Your rewards
                 </Text>
-              ) : null}
-            </View>
-            <Ionicons name="chevron-forward" color="#FFFFFF" size={16} />
-          </LinearGradient>
+              </View>
+              <Ionicons name="chevron-forward" color="#FFFFFF" size={16} />
+            </LinearGradient>
+          ) : (
+            <>
+              <Ionicons
+                name="ticket-outline"
+                color={colors.brandStrong}
+                size={22}
+              />
+              <View style={{ flex: 1, gap: 3 }}>
+                <Text
+                  style={{ color: colors.ink, fontWeight: "600", fontSize: 15 }}
+                >
+                  Coupons
+                </Text>
+                <Text style={{ color: colors.muted, fontSize: 13 }}>
+                  {selected
+                    ? "Selected for checkout"
+                    : offers.length + " available"}
+                </Text>
+              </View>
+              <Ionicons name="chevron-forward" color={colors.muted} size={17} />
+            </>
+          )}
         </Pressable>
       </View>
       <BottomSheet
         visible={open}
-        title="Your rewards & offers"
+        title="Coupon wallet"
         onClose={() => setOpen(false)}
       >
-        <View style={{ gap: 16 }}>
-          <View
-            style={{
-              padding: 16,
-              borderRadius: 21,
-              backgroundColor: colors.surfaceRaised,
-              gap: 9,
-            }}
-          >
-            <Text
-              style={{ color: colors.ink, fontSize: 20, fontWeight: "800" }}
-            >
-              A little extra, just for you.
-            </Text>
-            <Text style={{ color: colors.muted, fontSize: 12, lineHeight: 19 }}>
-              Choose one offer for checkout. Your Club card keeps the points and
-              milestones you earn with each celebration.
-            </Text>
-            <Button
-              size="sm"
-              label="View my Club card"
-              variant="outline"
-              onPress={() => {
-                setOpen(false);
-                router.push("/loyalty");
-              }}
-            />
-          </View>
-          <View
-            accessibilityRole="tablist"
-            style={{
-              flexDirection: "row",
-              padding: 4,
-              gap: 6,
-              borderRadius: 18,
-              backgroundColor: colors.surfaceRaised,
-            }}
-          >
-            {(["available", "selected"] as const).map((v) => (
-              <Pressable
-                key={v}
-                accessibilityRole="tab"
-                accessibilityState={{ selected: tab === v }}
-                onPress={() => setTab(v)}
-                style={{
-                  flex: 1,
-                  borderRadius: 14,
-                  padding: 12,
-                  backgroundColor:
-                    tab === v ? colors.brandLight : "transparent",
-                }}
-              >
-                <Text
-                  style={{
-                    textAlign: "center",
-                    color: tab === v ? colors.brandStrong : colors.muted,
-                    fontWeight: "700",
-                    fontSize: 12,
-                  }}
-                >
-                  {v === "available"
-                    ? `Available (${offers.length})`
-                    : `Selected (${selected ? 1 : 0})`}
-                </Text>
-              </Pressable>
-            ))}
-          </View>
+        <View style={{ gap: 10 }}>
           {query.isError ? (
             <Feedback
               error={query.error}
               onRetry={() => void query.refetch()}
             />
           ) : query.isPending ? (
-            <Skeleton height={150} radius={22} />
-          ) : displayed.length ? (
-            displayed.map((item) => (
-              <View
+            <Skeleton height={80} radius={15} />
+          ) : offers.length ? (
+            offers.map((item) => (
+              <Pressable
                 key={item.code}
-                style={{
-                  borderRadius: 23,
-                  overflow: "hidden",
-                  borderWidth: 1,
-                  borderColor:
-                    wallet.selected === item.code
-                      ? colors.brandStrong
-                      : colors.border,
+                accessibilityRole="checkbox"
+                accessibilityState={{
+                  checked: wallet.selected === item.code,
+                  disabled: busy,
                 }}
+                accessibilityHint={
+                  wallet.selected === item.code
+                    ? "Remove from checkout"
+                    : "Select for checkout"
+                }
+                disabled={busy}
+                onPress={() => void choose(item)}
+                style={({ pressed }) => ({ opacity: pressed ? 0.75 : 1 })}
               >
                 <PromotionPreview
+                  compact
                   offer={item}
                   selected={wallet.selected === item.code}
                 />
-                <View
-                  style={{
-                    padding: 12,
-                    paddingTop: 0,
-                    backgroundColor: colors.surface,
-                  }}
-                >
-                  <Pressable
-                    accessibilityRole="checkbox"
-                    accessibilityLabel={`Use coupon ${item.title || item.code}`}
-                    accessibilityState={{
-                      checked: wallet.selected === item.code,
-                      disabled: busy,
-                    }}
-                    disabled={busy}
-                    onPress={() => void choose(item)}
-                    style={{
-                      minHeight: 48,
-                      flexDirection: "row",
-                      alignItems: "center",
-                      gap: 10,
-                      padding: 12,
-                      borderRadius: 15,
-                      backgroundColor:
-                        wallet.selected === item.code
-                          ? colors.brandLight
-                          : colors.surfaceRaised,
-                    }}
-                  >
-                    <Ionicons
-                      name={
-                        wallet.selected === item.code
-                          ? "checkbox"
-                          : "square-outline"
-                      }
-                      size={23}
-                      color={colors.brandStrong}
-                    />
-                    <Text
-                      style={{
-                        color: colors.ink,
-                        fontWeight: "700",
-                        fontSize: 13,
-                      }}
-                    >
-                      {wallet.selected === item.code
-                        ? "Selected for checkout"
-                        : "Use at checkout"}
-                    </Text>
-                  </Pressable>
-                </View>
-              </View>
+              </Pressable>
             ))
           ) : (
-            <View style={{ padding: 24, gap: 8, alignItems: "center" }}>
-              <Ionicons
-                name="ticket-outline"
-                size={28}
-                color={colors.brandStrong}
-              />
-              <Text style={{ color: colors.ink, fontWeight: "700" }}>
-                {tab === "selected"
-                  ? "Your next saving starts here"
-                  : "More treats will be here soon"}
-              </Text>
-              <Text
-                style={{
-                  color: colors.muted,
-                  textAlign: "center",
-                  fontSize: 12,
-                }}
-              >
-                Choose an available offer when you are ready. Nothing is
-                redeemed until your order is confirmed.
-              </Text>
-            </View>
+            <Text style={{ color: colors.muted }}>No coupons available.</Text>
           )}
-          <Text style={{ color: colors.muted, fontSize: 11, lineHeight: 17 }}>
-            One coupon per order. Product, delivery and minimum-spend rules are
-            confirmed against your bag at checkout. An offer is separate from
-            your Club points balance.
-          </Text>
+          {floating ? (
+            <Button
+              label="View my Club card"
+              variant="ghost"
+              size="sm"
+              onPress={() => {
+                setOpen(false);
+                router.push("/loyalty");
+              }}
+            />
+          ) : null}
         </View>
       </BottomSheet>
     </>
