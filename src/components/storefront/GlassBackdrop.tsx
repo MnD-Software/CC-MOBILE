@@ -14,7 +14,7 @@ const BackdropTarget = createContext<
 >(undefined);
 export const useGlassBackdropTarget = () => useContext(BackdropTarget);
 
-/** Capture the screen, never the dock itself, for Android's single live blur. */
+/** Capture screen content below the Android navigation and update overlays. */
 export function GlassBackdrop({
   children,
   overlay,

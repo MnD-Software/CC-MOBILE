@@ -1,7 +1,15 @@
-import { tokens } from "@/theme/tokens";
+import { SearchIcon } from "@/components/ui/SearchIcon";
+import { TypingScrollView } from "@/components/ui/TypingScrollView";
+import { LoadingBar } from "@/components/ui/LoadingBar";
 import { randomUUID } from "expo-crypto";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import {
   Animated,
   Easing,
@@ -15,11 +23,10 @@ import {
 import { LinearGradient } from "expo-linear-gradient";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useQuery } from "@tanstack/react-query";
-import { router } from "expo-router";
+import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { api } from "@/api/client";
 import { useAuth } from "@/auth/AuthProvider";
 import { useBag, usePreferences } from "@/features/commerce/store";
-import { Disclosure } from "@/components/ui/Disclosure";
 import { LoadingImage } from "@/components/ui/LoadingImage";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { Text } from "@/components/ui/Typography";
@@ -27,7 +34,6 @@ import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { GlossSheen } from "@/components/ui/GlossSheen";
 import { BrandLogo } from "@/components/BrandLogo";
-import { NeonDiyShortcut } from "@/components/storefront/NeonDiyShortcut";
 import {
   Screen,
   CustomerBagButton,
@@ -526,13 +532,71 @@ export function TierStackPreview({
 
 export function InventoryStudio() {
   const { customer } = useAuth();
-  return <InventoryEditor key={customer?.id || "guest"} />;
+  const { saved } = useLocalSearchParams<{ saved?: string }>();
+  return <InventoryEditor key={customer?.id || "guest"} savedRequest={saved} />;
 }
 
-export function InventoryEditor() {
+type StudioMode = "diy" | "inspo" | "saved";
+function StudioSlider({ mode }: { mode: StudioMode }) {
+  const { reduceMotion, isResolved } = useMotionAccessibilityPreference();
+  const index = mode === "diy" ? 0 : mode === "inspo" ? 1 : 2;
+  const x = useRef(new Animated.Value(index)).current;
+  const [width, setWidth] = useState(0);
+  useEffect(() => {
+    const toValue = index;
+    if (!isResolved || reduceMotion) {
+      x.setValue(toValue);
+      return;
+    }
+    const slide = Animated.timing(x, {
+      toValue,
+      duration: 240,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: true,
+      isInteraction: false,
+    });
+    slide.start();
+    return () => slide.stop();
+  }, [index, reduceMotion, isResolved, x]);
+  return (
+    <View
+      pointerEvents="none"
+      onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
+      style={{ position: "absolute", top: 4, bottom: 4, left: 4, right: 4 }}
+    >
+      <Animated.View
+        style={{
+          width: width ? (width - 8) / 3 : "33.333%",
+          height: "100%",
+          transform: [
+            {
+              translateX: x.interpolate({
+                inputRange: [0, 2],
+                outputRange: [0, ((width + 4) * 2) / 3],
+              }),
+            },
+          ],
+        }}
+      >
+        <LinearGradient
+          colors={["#5A1743", "#AC0066"]}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={{ flex: 1, borderRadius: 16 }}
+        />
+      </Animated.View>
+    </View>
+  );
+}
+
+export function InventoryEditor({
+  savedRequest,
+}: { savedRequest?: string } = {}) {
   const viewport = useWindowDimensions();
-  const compact = viewport.height < 720 || viewport.width <= 380;
-  const keyboard = useStudioKeyboard();
+  const compact =
+    viewport.width <= 380 ||
+    (viewport.width > viewport.height && viewport.height < 420);
+  const keyboard = useStudioKeyboard(true);
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
   const { customer } = useAuth();
@@ -547,7 +611,11 @@ export function InventoryEditor() {
   const [previewImage, setPreviewImage] = useState<string | null>(null);
   const requestVersion = useRef(0);
   const [completedSteps, setCompletedSteps] = useState<number[]>([]);
-  const [mode, setMode] = useState<"diy" | "inspo">("diy");
+  const [mode, setMode] = useState<StudioMode>(savedRequest ? "saved" : "diy");
+  useEffect(() => {
+    if (savedRequest) setMode("saved");
+  }, [savedRequest]);
+  const [searchFrom, setSearchFrom] = useState<number | null>(null);
   const [step, setStep] = useState(0),
     [search, setSearch] = useState(""),
     [submitted, setSubmitted] = useState(""),
@@ -581,6 +649,17 @@ export function InventoryEditor() {
     const timer = setTimeout(() => setSubmitted(search.trim()), 300);
     return () => clearTimeout(timer);
   }, [search]);
+  const searching = mode === "diy" && step === 0 && searchFrom !== null;
+  function closeSearch() {
+    keyboard.dismiss();
+    setSearchFrom(null);
+    setSearch("");
+    setSubmitted("");
+  }
+  useEffect(() => {
+    if (mode === "diy" && step === 0)
+      keyboard.scrollRef.current?.scrollTo({ y: 0, animated: false });
+  }, [submitted, mode, step, keyboard.scrollRef]);
   const cakes = useQuery({
     enabled: mode === "diy",
     queryKey: ["diy-inventory", submitted],
@@ -590,7 +669,8 @@ export function InventoryEditor() {
         { signal },
       ),
     staleTime: 60000,
-    select: (items) =>
+    placeholderData: (previous: Item[] | undefined) => previous,
+    select: (items: Item[]) =>
       items.flatMap((item) => {
         const variants = icedVariants(item.variants ?? []);
         return (item.variants?.length && !variants.length) ||
@@ -685,9 +765,10 @@ export function InventoryEditor() {
     setIcing(value);
     if (!BORDERS[value].includes(border)) setBorder(BORDERS[value][0]);
   }
-  function newSketch() {
+  function newSketch(discard = false) {
     if (busy) return;
-    if (cake && !saved) saveDraft();
+    if (cake && !saved && !discard) saveDraft();
+    saveOnLeave.current = null;
     requestVersion.current += 1;
     setDraftId(randomUUID());
     setCake(null);
@@ -707,14 +788,13 @@ export function InventoryEditor() {
     setShowNumberCandles(false);
     setQuote(null);
     setError("");
-    setSearch("");
-    setSubmitted("");
+    closeSearch();
     setCompletedSteps([]);
     setStep(0);
     setMode("diy");
     setSaved(false);
   }
-  function saveDraft() {
+  function saveDraft(quiet = false) {
     if (!cake) return;
     saveDesign(owner, {
       id: draftId,
@@ -738,9 +818,16 @@ export function InventoryEditor() {
       message,
       updated_at: new Date().toISOString(),
     });
-    setSaved(true);
-    toast("Your creation is saved in your sketchbook on this device.");
+    if (!quiet) {
+      setSaved(true);
+      toast("Saved to Cake studio on this device.");
+    }
   }
+  const saveOnLeave = useRef<(() => void) | null>(null);
+  useEffect(() => {
+    saveOnLeave.current = cake && !saved ? () => saveDraft(true) : null;
+  });
+  useFocusEffect(useCallback(() => () => saveOnLeave.current?.(), []));
   async function restoreDraft(draft: (typeof drafts)[number]) {
     setBusy(true);
     setError("");
@@ -764,7 +851,9 @@ export function InventoryEditor() {
         throw Error(
           "This saved size or finish has changed. Choose a current inventory combination.",
         );
-      const available = await api.get<Item[]>("/v1/diy/inventory?group=decor");
+      const available = draft.selections.extras?.length
+        ? await api.get<Item[]>("/v1/diy/inventory?group=decor")
+        : [];
       const selected = available.filter((x) =>
         draft.selections.extras?.includes(String(x.id)),
       );
@@ -779,6 +868,7 @@ export function InventoryEditor() {
       const savedIcing: Icing =
         draft.selections.icing?.[0] === "hard" ? "hard" : "soft";
       const savedBorder = draft.selections.border?.[0] as Border | undefined;
+      if (cake && !saved && draftId !== draft.id) saveDraft(true);
       setDraftId(draft.id);
       setCake(chosen);
       setVariant(chosenVariant || null);
@@ -807,6 +897,9 @@ export function InventoryEditor() {
       setNumber(draft.selections.number?.[0] || "");
       setShowNumberCandles(!!draft.selections.number?.[0]);
       setMessage(draft.message);
+      closeSearch();
+      setMode("diy");
+      setCompletedSteps([0, 1, 2, 3]);
       setStep(LAST_STEP);
     } catch (e) {
       setError(
@@ -938,7 +1031,12 @@ export function InventoryEditor() {
               />
               <BrandLogo width={48} />
             </View>
-            <NeonDiyShortcut />
+            <Text
+              accessibilityRole="header"
+              style={{ fontWeight: "700", fontSize: 18, color: colors.ink }}
+            >
+              Cake studio
+            </Text>
             <View
               style={{
                 flex: 1,
@@ -956,7 +1054,7 @@ export function InventoryEditor() {
                   size="sm"
                   variant="outline"
                   disabled={busy}
-                  onPress={newSketch}
+                  onPress={() => newSketch()}
                 />
               ) : null}
               <CustomerBagButton />
@@ -973,7 +1071,7 @@ export function InventoryEditor() {
             size="sm"
             variant="outline"
             disabled={busy}
-            onPress={newSketch}
+            onPress={() => newSketch()}
             style={{ alignSelf: "center" }}
           />
         ) : undefined
@@ -996,86 +1094,74 @@ export function InventoryEditor() {
           style={{
             display: keyboard.editing ? "none" : "flex",
             flexDirection: "row",
-            gap: 6,
-            padding: 5,
+            gap: 4,
+            padding: 4,
             borderRadius: 20,
             backgroundColor: colors.surfaceRaised,
+            borderWidth: 1,
+            borderColor: colors.border,
           }}
+          accessibilityRole="tablist"
         >
-          {(["diy", "inspo"] as const).map((value) => (
+          <StudioSlider mode={mode} />
+          {(["diy", "inspo", "saved"] as const).map((value) => (
             <Pressable
               key={value}
               accessibilityRole="tab"
               accessibilityState={{ selected: mode === value }}
-              onPress={() => setMode(value)}
-              style={{
-                flex: 1,
-                borderRadius: 19,
-                shadowColor: tokens.color.brandStrong,
-                shadowOpacity: mode === value ? 0.22 : 0,
-                shadowRadius: 10,
-                shadowOffset: { width: 0, height: 4 },
-                elevation: mode === value ? 4 : 0,
+              onPress={() => {
+                if (searching && value !== mode) closeSearch();
+                if (value === "saved" && cake && !saved) saveDraft();
+                setMode(value);
               }}
+              style={({ pressed }) => ({ flex: 1, opacity: pressed ? 0.8 : 1 })}
             >
-              <LinearGradient
-                colors={
-                  mode === value
-                    ? tokens.gradient.primary
-                    : [colors.surfaceRaised, colors.surfaceRaised]
-                }
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 1 }}
+              <View
                 style={{
-                  minHeight: 48,
-                  borderRadius: 19,
+                  minHeight: 46,
+                  borderRadius: 16,
                   flexDirection: "row",
                   alignItems: "center",
                   justifyContent: "center",
-                  gap: compact ? 6 : 9,
-                  padding: compact ? 8 : 12,
-                  borderWidth: 1,
-                  borderColor:
-                    mode === value ? "rgba(255,255,255,0.45)" : colors.border,
+                  gap: 7,
+                  paddingHorizontal: 6,
                 }}
               >
-                <Ionicons
-                  name={value === "diy" ? "color-wand" : "images"}
-                  size={compact ? 20 : 24}
-                  color={mode === value ? "#FFFFFF" : colors.brandStrong}
-                />
-                <View style={{ gap: 3, flexShrink: 1 }}>
-                  <Text
-                    style={{
-                      color: mode === value ? "#FFFFFF" : colors.ink,
-                      fontWeight: "800",
-                      fontSize: compact ? 15 : 17,
-                      letterSpacing: 0.3,
-                    }}
-                  >
-                    {value === "diy" ? "DIY" : "Inspiration"}
-                  </Text>
-                  {!compact ? (
-                    <Text
-                      style={{
-                        color: mode === value ? "#FFFFFF" : colors.muted,
-                        fontSize: 10,
-                      }}
-                    >
-                      {value === "diy"
-                        ? "Mix. Match. Magic."
-                        : "Dream it. Make it."}
-                    </Text>
-                  ) : null}
-                </View>
-              </LinearGradient>
+                {!compact && (
+                  <Ionicons
+                    name={
+                      value === "diy"
+                        ? "color-palette-outline"
+                        : value === "saved"
+                          ? "bookmark-outline"
+                          : "images-outline"
+                    }
+                    size={16}
+                    color={mode === value ? "#FFFFFF" : colors.brandStrong}
+                  />
+                )}
+                <Text
+                  style={{
+                    color: mode === value ? "#FFFFFF" : colors.ink,
+                    fontSize: 14,
+                    fontWeight: "700",
+                    flexShrink: 1,
+                  }}
+                >
+                  {value === "diy"
+                    ? "DIY"
+                    : value === "saved"
+                      ? "Saved"
+                      : "Inspiration"}
+                </Text>
+              </View>
             </Pressable>
           ))}
         </View>
-        {mode === "diy" && step === 0 ? (
+        {searching ? (
           <View
             testID="diy-fixed-search"
-            style={{ paddingTop: compact ? 6 : 10 }}
+            style={{ paddingTop: compact ? 6 : 10, gap: 4 }}
           >
             <View
               style={{
@@ -1096,12 +1182,9 @@ export function InventoryEditor() {
               }}
             >
               <GlossSheen surface highlight={false} strength={0.8} />
-              <Ionicons
-                name="search-outline"
-                size={22}
-                color={colors.brandStrong}
-              />
+              <SearchIcon size={32} />
               <TextInput
+                autoFocus
                 disableFullscreenUI
                 accessibilityLabel="Search flavours, cake styles or themes"
                 placeholder="Chocolate, vanilla, caramel?"
@@ -1121,38 +1204,37 @@ export function InventoryEditor() {
                 style={{
                   flex: 1,
                   color: colors.ink,
-                  fontSize: 15,
+                  fontSize: 16,
                   paddingVertical: 14,
                   minWidth: 0,
                 }}
               />
-              {search ? (
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Clear flavour search"
-                  hitSlop={8}
-                  onPress={() => {
-                    setSearch("");
-                    setSubmitted("");
-                  }}
-                  style={{
-                    width: 32,
-                    height: 36,
-                    alignItems: "center",
-                    justifyContent: "center",
-                  }}
-                >
-                  <Ionicons
-                    name="close-circle"
-                    size={22}
-                    color={colors.muted}
-                  />
-                </Pressable>
-              ) : null}
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Close flavour search"
+                onPress={() => {
+                  setStep(searchFrom ?? 0);
+                  closeSearch();
+                }}
+                style={{
+                  width: 36,
+                  height: 44,
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}
+                hitSlop={4}
+              >
+                <Ionicons name="close-circle" size={24} color={colors.muted} />
+              </Pressable>
             </View>
           </View>
         ) : null}
-        {mode === "diy" ? (
+        {mode === "diy" &&
+        step === 0 &&
+        (cakes.isFetching || search.trim() !== submitted) ? (
+          <LoadingBar label="Finding flavours" />
+        ) : null}
+        {mode === "diy" && !searching ? (
           <View
             testID="diy-preview-space"
             pointerEvents={keyboard.editing && !onCakeTyping ? "none" : "auto"}
@@ -1170,6 +1252,11 @@ export function InventoryEditor() {
           >
             <CakeStage
               key={cake?.id || "new"}
+              onSearch={() => {
+                setSearchFrom(step);
+                setStep(0);
+                keyboard.scrollRef.current?.scrollTo({ y: 0, animated: false });
+              }}
               image={variant?.image || cake?.image || null}
               name={cake?.name || ""}
               colour={colours[0]}
@@ -1237,7 +1324,8 @@ export function InventoryEditor() {
                 accessibilityLabel={`Step ${i + 1}: ${label}`}
                 accessibilityState={{ selected: step === i }}
                 onPress={() => {
-                  keyboard.dismiss();
+                  if (searching) closeSearch();
+                  else keyboard.dismiss();
                   setStep(i);
                 }}
                 style={{
@@ -1286,7 +1374,7 @@ export function InventoryEditor() {
           </View>
         ) : null}
       </View>
-      <ScrollView
+      <TypingScrollView
         ref={keyboard.scrollRef}
         key={`${mode}-${step}`}
         style={{
@@ -1297,15 +1385,123 @@ export function InventoryEditor() {
         onLayout={keyboard.reveal}
         onContentSizeChange={keyboard.reveal}
         contentContainerStyle={{
-          padding: keyboard.editing ? 8 : 16,
-          paddingBottom: 20,
-          gap: keyboard.editing ? 10 : 18,
+          paddingHorizontal: 16,
+          paddingTop: 12,
+          paddingBottom:
+            keyboard.editing || (mode === "diy" && (step > 0 || !!cake))
+              ? 40
+              : insets.bottom + 108,
+          gap: 16,
         }}
         keyboardShouldPersistTaps="handled"
-        keyboardDismissMode="on-drag"
+        keyboardDismissMode="none"
+        removeClippedSubviews={false}
         showsVerticalScrollIndicator={false}
       >
-        {mode === "inspo" ? (
+        {mode === "saved" ? (
+          <>
+            <Text
+              accessibilityRole="header"
+              style={{ fontSize: 22, fontWeight: "700", color: colors.ink }}
+            >
+              Saved designs
+            </Text>
+            {error ? <Notice error message={error} /> : null}
+            {busy ? <LoadingBar label="Opening design" /> : null}
+            {!drafts.some((d) => d.version.startsWith("inventory-")) ? (
+              <View style={{ gap: 16 }}>
+                <Text style={{ color: colors.muted }}>
+                  Your saved cakes will appear here on this device.
+                </Text>
+                <Button label="Design a cake" onPress={() => setMode("diy")} />
+              </View>
+            ) : null}
+            {drafts
+              .filter((d) => d.version.startsWith("inventory-"))
+              .map((d) => (
+                <View key={d.id} style={{ gap: 10, paddingVertical: 12 }}>
+                  <View
+                    style={{
+                      borderRadius: 22,
+                      overflow: "hidden",
+                      backgroundColor:
+                        d.version === "inventory-v2"
+                          ? colors.surfaceRaised
+                          : "#38243B",
+                      borderWidth: 1,
+                      borderColor: colors.border,
+                    }}
+                  >
+                    {d.version === "inventory-v2" ? (
+                      <TierStackPreview
+                        colours={
+                          d.selections.tier_colours?.length
+                            ? d.selections.tier_colours
+                            : [d.selections.colour?.[0] || "#FFF3D6"]
+                        }
+                        shape={
+                          d.selections.shape?.[0] === "square"
+                            ? "square"
+                            : "round"
+                        }
+                        accent={d.selections.accent?.[0] || "#FFFFFF"}
+                        border={
+                          (d.selections.border?.[0] as Border) || "rosettes"
+                        }
+                      />
+                    ) : (
+                      <CakeCanvas
+                        compact
+                        colour={d.selections.colour?.[0] || "#FFF3D6"}
+                        message={d.message}
+                        decorations={d.selections.candle_ring?.length || 0}
+                      />
+                    )}
+                    <Text
+                      style={{
+                        color:
+                          d.version === "inventory-v2"
+                            ? colors.muted
+                            : "#EED9E5",
+                        fontSize: 11,
+                        paddingHorizontal: 14,
+                        paddingBottom: 12,
+                      }}
+                    >
+                      Your saved design preview
+                    </Text>
+                  </View>
+                  <Text style={{ color: colors.ink, fontWeight: "700" }}>
+                    {d.name}
+                  </Text>
+                  <Text style={{ color: colors.muted, fontSize: 12 }}>
+                    {d.message || "A little magic in the making"}
+                  </Text>
+                  <View style={{ flexDirection: "row", gap: 10 }}>
+                    <Button
+                      label="Continue creating"
+                      size="sm"
+                      disabled={busy}
+                      onPress={() => void restoreDraft(d)}
+                    />
+                    <Button
+                      label="Remove"
+                      size="sm"
+                      variant="ghost"
+                      disabled={busy}
+                      onPress={() => {
+                        if (d.id === draftId) {
+                          newSketch(true);
+                          setMode("saved");
+                        }
+                        deleteDesign(owner, d.id);
+                      }}
+                    />
+                  </View>
+                </View>
+              ))}
+          </>
+        ) : mode === "inspo" ? (
           <CustomCakeBrief
             onFieldFocus={keyboard.onFocus}
             onFieldBlur={keyboard.onBlur}
@@ -1314,36 +1510,52 @@ export function InventoryEditor() {
           <>
             {step === 0 ? (
               <>
-                <Text
-                  style={{
-                    display: keyboard.editing ? "none" : "flex",
-                    color: colors.ink,
-                    fontWeight: "800",
-                    fontSize: 22,
-                  }}
-                >
-                  {customer?.first_name?.trim()
-                    ? `${customer.first_name.trim().split(/\s+/)[0]}, what is your flavour?`
-                    : "Choose your favourite flavour"}
-                </Text>
-                {!keyboard.editing && !cakes.isPending && !cakes.isError ? (
+                {!searching ? (
+                  <View
+                    style={{
+                      flexDirection: "row",
+                      alignItems: "center",
+                      gap: 10,
+                    }}
+                  >
+                    <Text
+                      accessibilityRole="header"
+                      style={{
+                        flex: 1,
+                        color: colors.ink,
+                        fontWeight: "700",
+                        fontSize: 22,
+                        letterSpacing: -0.5,
+                      }}
+                    >
+                      Choose your flavour
+                    </Text>
+                    <Ionicons
+                      name="color-palette-outline"
+                      size={22}
+                      color={colors.brandStrong}
+                    />
+                  </View>
+                ) : null}
+                {!searching &&
+                !cakes.isPending &&
+                !cakes.isError &&
+                !cakes.data?.length ? (
                   <Text
                     accessibilityLiveRegion="polite"
-                    style={{ color: colors.muted, fontSize: 12 }}
+                    style={{ color: colors.muted }}
                   >
-                    {cakes.data?.length
-                      ? `${cakes.data.length} cake${cakes.data.length === 1 ? "" : "s"} to make your own`
-                      : "No cakes match yet. Try a different flavour."}
+                    Try a different flavour.
                   </Text>
                 ) : null}
                 {cakes.isPending ? (
                   <View style={{ flexDirection: "row", gap: 12 }}>
                     <Skeleton
-                      height={keyboard.editing ? 64 : 210}
+                      height={searching ? 64 : 210}
                       radius={23}
-                      width={keyboard.editing ? "100%" : "48%"}
+                      width={searching ? "100%" : "48%"}
                     />
-                    {!keyboard.editing ? (
+                    {!searching ? (
                       <Skeleton height={210} radius={23} width="48%" />
                     ) : null}
                   </View>
@@ -1355,12 +1567,12 @@ export function InventoryEditor() {
                 ) : (
                   <View
                     style={{
-                      flexDirection: keyboard.editing ? "column" : "row",
-                      flexWrap: "wrap",
-                      gap: keyboard.editing ? 8 : 12,
+                      flexDirection: searching ? "column" : "row",
+                      flexWrap: searching ? "nowrap" : "wrap",
+                      gap: searching ? 8 : 12,
                     }}
                   >
-                    {keyboard.editing && !cakes.data.length ? (
+                    {searching && !cakes.data.length ? (
                       <Text
                         accessibilityLiveRegion="polite"
                         style={{ color: colors.muted, padding: 8 }}
@@ -1371,10 +1583,14 @@ export function InventoryEditor() {
                     {cakes.data.map((item) => (
                       <Pressable
                         key={item.id}
+                        disabled={
+                          cakes.isPlaceholderData ||
+                          (search.trim() !== submitted && !!cakes.isFetching)
+                        }
                         accessibilityRole="radio"
                         accessibilityState={{ checked: cake?.id === item.id }}
                         onPress={() => {
-                          keyboard.dismiss();
+                          closeSearch();
                           const start = item.canvas_colour || "#FFF8EE";
                           setCake(item);
                           setCompletedSteps([0]);
@@ -1384,14 +1600,16 @@ export function InventoryEditor() {
                           setStep(1);
                         }}
                         style={{
-                          width: keyboard.editing ? "100%" : "48%",
-                          flexDirection: keyboard.editing ? "row" : "column",
-                          alignItems: keyboard.editing ? "center" : undefined,
-                          borderRadius: 24,
+                          width: searching ? "100%" : "47.5%",
+                          flexGrow: searching ? 0 : 1,
+                          maxWidth: searching ? "100%" : "49%",
+                          flexDirection: searching ? "row" : "column",
+                          alignItems: searching ? "center" : undefined,
+                          borderRadius: 16,
                           padding: 0,
                           gap: 0,
                           overflow: "hidden",
-                          borderWidth: 2,
+                          borderWidth: 1,
                           borderColor:
                             cake?.id === item.id
                               ? colors.brandStrong
@@ -1405,7 +1623,7 @@ export function InventoryEditor() {
                           }}
                           contentFit="cover"
                           style={
-                            keyboard.editing
+                            searching
                               ? {
                                   width: 48,
                                   height: 48,
@@ -1414,47 +1632,71 @@ export function InventoryEditor() {
                                 }
                               : {
                                   width: "100%",
-                                  aspectRatio: 1,
-                                  borderTopLeftRadius: 22,
-                                  borderTopRightRadius: 22,
+                                  aspectRatio: 1.02,
                                 }
                           }
                         />
                         <View
                           style={
-                            keyboard.editing
-                              ? { flex: 1, minWidth: 0 }
-                              : undefined
+                            searching
+                              ? { flex: 1, minWidth: 0, padding: 6 }
+                              : {
+                                  padding: 12,
+                                  gap: 6,
+                                  flex: 1,
+                                  justifyContent: "space-between",
+                                }
                           }
                         >
                           <Text
                             numberOfLines={2}
                             style={{
                               color: colors.ink,
-                              fontWeight: "800",
                               fontSize: 15,
-                              paddingHorizontal: 12,
-                              paddingTop: keyboard.editing ? 4 : 12,
-                              minHeight: keyboard.editing ? undefined : 54,
+                              lineHeight: 19,
+                              fontWeight: "700",
                             }}
                           >
                             {item.name}
                           </Text>
-                          <Text
+                          <View
                             style={{
-                              color: colors.brandStrong,
-                              fontWeight: "700",
-                              paddingHorizontal: 12,
-                              paddingTop: keyboard.editing ? 2 : 6,
-                              paddingBottom: keyboard.editing ? 4 : 14,
+                              flexDirection: "row",
+                              alignItems: "center",
+                              gap: 4,
                             }}
                           >
-                            From{" "}
-                            {cash(
-                              item.variants?.[0]?.price_minor ||
-                                item.price_minor,
-                            )}
-                          </Text>
+                            <Text
+                              style={{
+                                flex: 1,
+                                color: colors.brandStrong,
+                                fontWeight: "600",
+                                fontSize: 13,
+                              }}
+                            >
+                              From{" "}
+                              {cash(
+                                item.variants?.[0]?.price_minor ||
+                                  item.price_minor,
+                              )}
+                            </Text>
+                            <View
+                              style={{
+                                backgroundColor: colors.brandLight,
+                                width: 26,
+                                height: 26,
+                                borderRadius: 13,
+                                alignItems: "center",
+                                justifyContent: "center",
+                              }}
+                            >
+                              <Ionicons
+                                name="arrow-forward"
+                                size={15}
+                                color={colors.brandStrong}
+                              />
+                            </View>
+                          </View>
                         </View>
                       </Pressable>
                     ))}
@@ -2146,91 +2388,9 @@ export function InventoryEditor() {
               </>
             ) : null}
             {error ? <Notice error message={error} /> : null}
-            {drafts.some((d) => d.version.startsWith("inventory-")) ? (
-              <Disclosure title="Your saved creations">
-                {drafts
-                  .filter((d) => d.version.startsWith("inventory-"))
-                  .map((d) => (
-                    <View key={d.id} style={{ gap: 10, paddingVertical: 12 }}>
-                      <View
-                        style={{
-                          borderRadius: 22,
-                          overflow: "hidden",
-                          backgroundColor:
-                            d.version === "inventory-v2"
-                              ? colors.surfaceRaised
-                              : "#38243B",
-                          borderWidth: 1,
-                          borderColor: colors.border,
-                        }}
-                      >
-                        {d.version === "inventory-v2" ? (
-                          <TierStackPreview
-                            colours={
-                              d.selections.tier_colours?.length
-                                ? d.selections.tier_colours
-                                : [d.selections.colour?.[0] || "#FFF3D6"]
-                            }
-                            shape={
-                              d.selections.shape?.[0] === "square"
-                                ? "square"
-                                : "round"
-                            }
-                            accent={d.selections.accent?.[0] || "#FFFFFF"}
-                            border={
-                              (d.selections.border?.[0] as Border) || "rosettes"
-                            }
-                          />
-                        ) : (
-                          <CakeCanvas
-                            compact
-                            colour={d.selections.colour?.[0] || "#FFF3D6"}
-                            message={d.message}
-                            decorations={d.selections.candle_ring?.length || 0}
-                          />
-                        )}
-                        <Text
-                          style={{
-                            color:
-                              d.version === "inventory-v2"
-                                ? colors.muted
-                                : "#EED9E5",
-                            fontSize: 11,
-                            paddingHorizontal: 14,
-                            paddingBottom: 12,
-                          }}
-                        >
-                          Your saved design preview
-                        </Text>
-                      </View>
-                      <Text style={{ color: colors.ink, fontWeight: "700" }}>
-                        {d.name}
-                      </Text>
-                      <Text style={{ color: colors.muted, fontSize: 12 }}>
-                        {d.message || "A little magic in the making"}
-                      </Text>
-                      <View style={{ flexDirection: "row", gap: 10 }}>
-                        <Button
-                          label="Continue creating"
-                          size="sm"
-                          disabled={busy}
-                          onPress={() => void restoreDraft(d)}
-                        />
-                        <Button
-                          label="Remove"
-                          size="sm"
-                          variant="ghost"
-                          disabled={busy}
-                          onPress={() => deleteDesign(owner, d.id)}
-                        />
-                      </View>
-                    </View>
-                  ))}
-              </Disclosure>
-            ) : null}
           </>
         )}
-      </ScrollView>
+      </TypingScrollView>
       {keyboard.editing ? (
         <View
           testID="diy-typing-actions"
@@ -2251,13 +2411,13 @@ export function InventoryEditor() {
             }}
           />
         </View>
-      ) : mode === "diy" ? (
+      ) : mode === "diy" && (step > 0 || !!cake) ? (
         <View
           testID="diy-fixed-actions"
           style={{
             paddingHorizontal: 16,
             paddingTop: 8,
-            paddingBottom: Math.max(12, insets.bottom + 8),
+            paddingBottom: insets.bottom + 88,
             borderTopWidth: 1,
             borderTopColor: colors.border,
             backgroundColor: colors.surface,
@@ -2280,7 +2440,7 @@ export function InventoryEditor() {
               size={compact ? "sm" : "md"}
               variant={saved ? "success" : "outline"}
               disabled={busy}
-              onPress={saveDraft}
+              onPress={() => saveDraft()}
               style={{ maxWidth: "42%" }}
             />
           ) : null}

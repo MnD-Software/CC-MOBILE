@@ -1,3 +1,4 @@
+import { LoyaltyExtras } from "./LoyaltyExtras";
 import { ClubAppearanceControl, ClubPageTheme } from "./ClubAppearance";
 import { HeaderActions } from "@/components/storefront/HeaderActions";
 import { ClubMembership } from "./ClubMembership";
@@ -6,7 +7,6 @@ import { ClubWelcome } from "./ClubWelcome";
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { View, type ScrollViewInstance } from "react-native";
-import { Text } from "@/components/ui/Typography";
 import { useAuth } from "@/auth/AuthProvider";
 import { Screen, CommerceBrowseHeader } from "@/components/ui/Commerce";
 import { Button } from "@/components/ui/Button";
@@ -58,25 +58,33 @@ function RewardsContent() {
         <CommerceBrowseHeader
           brand={<BrandLogo width={105} />}
           right={<HeaderActions />}
-        >
-          <Text style={{ color: colors.muted, fontSize: 12 }}>
-            A little extra with every celebration
-          </Text>
-        </CommerceBrowseHeader>
+          children={null}
+        />
       }
     >
       <ClubWelcome name={customer?.first_name} />
-      <PromotionsShelf />
-      <Disclosure title="Choose my page colours">
-        <ClubAppearanceControl />
-      </Disclosure>
+      {customer && customer.role !== "customer" ? (
+        <Button
+          label="Return to team workspace"
+          variant="outline"
+          onPress={() => router.push("/workspace")}
+        />
+      ) : null}
       <View onLayout={(event) => setMemberY(event.nativeEvent.layout.y)}>
         <ClubMembership
           key={wallet.scope}
           walletScope={wallet.scope}
+          couponWallet={<PromotionsShelf />}
           revealToken={milestone}
         />
       </View>
+      {customer ? (
+        <Disclosure title="Club appearance">
+          <ClubAppearanceControl />
+        </Disclosure>
+      ) : null}
+      <LoyaltyExtras />
+      {!customer ? <PromotionsShelf /> : null}
       {!customer ? (
         <Button
           label="Sign in to Club"

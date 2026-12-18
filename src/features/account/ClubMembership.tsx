@@ -28,15 +28,18 @@ import { milestoneProgress } from "./milestones";
 import { MilestoneProgressBar } from "./MilestoneProgressBar";
 import { ClubJourney } from "./ClubJourney";
 import { BottomSheet } from "@/components/ui/BottomSheet";
+import { LoadingBar } from "@/components/ui/LoadingBar";
 import { NumberWheel } from "@/components/ui/NumberWheel";
 import { useCardColour } from "./ClubAppearance";
 import { trackCommerceEvent } from "@/observability/commerce-events";
 
 export function ClubMembership({
   walletScope,
+  couponWallet,
   revealToken,
 }: {
   walletScope: string;
+  couponWallet?: import("react").ReactNode;
   revealToken?: string;
 }) {
   const { customer } = useAuth();
@@ -55,9 +58,7 @@ export function ClubMembership({
   const redemptionAttempt = useRef<{ points: number; key: string } | null>(
     null,
   );
-  const [panel, setPanel] = useState<
-    "rewards" | "perks" | "celebrations" | null
-  >(null);
+  const [panel, setPanel] = useState<"perks" | "celebrations" | null>(null);
   const query = useQuery({
     queryKey: key,
     queryFn: ({ signal }) => clubApi.overview(signal),
@@ -129,10 +130,9 @@ export function ClubMembership({
       <Notice message="Sign in to see your Club membership and save celebrations across devices." />
     );
   return (
-    <View testID="club-membership" style={{ gap: 22 }}>
-      {query.isPending ? (
-        <Notice message="Loading your verified membership…" />
-      ) : null}
+    <View testID="club-membership" style={{ gap: 18 }}>
+      {!data ? couponWallet : null}
+      {query.isPending ? <LoadingBar label="Loading membership" /> : null}
       {query.isError ? (
         <>
           <Notice
@@ -173,45 +173,186 @@ export function ClubMembership({
           <SuccessBurst trigger={celebrationTrigger} />
           <View
             style={{
-              gap: 12,
-              padding: 20,
-              borderRadius: 24,
-              backgroundColor: colors.surfaceRaised,
+              flexDirection: "row",
+              alignItems: "flex-start",
+              paddingVertical: 6,
             }}
-            testID="club-next-reward"
           >
-            <Text
-              style={{ color: colors.ink, fontSize: 18, fontWeight: "700" }}
-            >
-              Your next treat
-            </Text>
-            <Text style={{ color: colors.muted, fontSize: 14, lineHeight: 21 }}>
-              {data.points >= data.rules.minimum_redemption
-                ? `Turn up to ${maximumPoints} points into ${money(maximumPoints * data.rules.point_value_kes)} off a future order`
-                : `${Math.max(0, data.rules.minimum_redemption - data.points)} points to a ${money(data.rules.minimum_redemption * data.rules.point_value_kes)} reward`}
-            </Text>
-            <MilestoneProgressBar
-              current={Math.min(data.points, data.rules.minimum_redemption)}
-              total={data.rules.minimum_redemption}
-              color={colors.brandStrong}
-              trackColor={colors.brandLight}
-              label="Points to next reward"
-              height={6}
-            />
-            <Button
-              label={
-                data.points >= data.rules.minimum_redemption
-                  ? "Review my reward"
-                  : "Find my next cake"
-              }
-              variant="outline"
-              onPress={() =>
-                data.points >= data.rules.minimum_redemption
-                  ? setReviewReward(true)
-                  : router.push("/(tabs)/shop")
-              }
-            />
+            {(
+              [
+                {
+                  id: "history",
+                  title: "View Club transactions",
+                  short: "History",
+                  icon: "receipt-outline",
+                },
+                {
+                  id: "perks",
+                  title: "Member perks",
+                  short: "Perks",
+                  icon: "gift-outline",
+                },
+                {
+                  id: "celebrations",
+                  title: "My celebrations",
+                  short: "Dates",
+                  icon: "calendar-outline",
+                },
+              ] as const
+            ).map((item) => (
+              <Pressable
+                key={item.id}
+                accessibilityRole="button"
+                accessibilityLabel={item.title}
+                accessibilityState={{
+                  expanded:
+                    item.id === "history"
+                      ? transactionsOpen
+                      : panel === item.id,
+                }}
+                onPress={() =>
+                  item.id === "history"
+                    ? setTransactionsOpen(true)
+                    : setPanel(item.id)
+                }
+                style={({ pressed }) => ({
+                  flex: 1,
+                  gap: 7,
+                  alignItems: "center",
+                  opacity: pressed ? 0.65 : 1,
+                })}
+              >
+                <View
+                  style={{
+                    width: 46,
+                    height: 46,
+                    borderRadius: 16,
+                    backgroundColor:
+                      item.id === "history"
+                        ? colors.accentLight
+                        : item.id === "perks"
+                          ? colors.brandLight
+                          : colors.sunshineLight,
+                    alignItems: "center",
+                    justifyContent: "center",
+                  }}
+                >
+                  <Ionicons
+                    name={item.icon}
+                    size={22}
+                    color={
+                      item.id === "history"
+                        ? colors.accentStrong
+                        : item.id === "perks"
+                          ? colors.brandStrong
+                          : colors.sunshineStrong
+                    }
+                  />
+                </View>
+                <Text
+                  style={{ fontSize: 14, fontWeight: "600", color: colors.ink }}
+                >
+                  {item.short}
+                </Text>
+              </Pressable>
+            ))}
           </View>
+          <View
+            testID="club-next-reward"
+            style={{
+              gap: 12,
+              padding: 16,
+              backgroundColor: colors.surface,
+              borderRadius: 20,
+              borderWidth: 1,
+              borderColor: colors.border,
+            }}
+          >
+            <View
+              style={{ flexDirection: "row", alignItems: "center", gap: 12 }}
+            >
+              <View style={{ flex: 1, gap: 3 }}>
+                <Text
+                  style={{
+                    color: colors.muted,
+                    fontSize: 13,
+                    fontWeight: "500",
+                  }}
+                >
+                  {data.points >= minimumPoints
+                    ? "Available reward"
+                    : "Next reward"}
+                </Text>
+                <Text
+                  style={{
+                    color: colors.ink,
+                    fontSize: 22,
+                    fontWeight: "700",
+                    letterSpacing: -0.5,
+                  }}
+                >
+                  {money(
+                    (data.points >= minimumPoints
+                      ? maximumPoints
+                      : minimumPoints) * data.rules.point_value_kes,
+                  )}{" "}
+                  off
+                </Text>
+              </View>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() =>
+                  data.points >= minimumPoints
+                    ? setReviewReward(true)
+                    : router.push("/(tabs)/shop")
+                }
+                style={({ pressed }) => ({
+                  minHeight: 44,
+                  borderRadius: 22,
+                  backgroundColor: colors.brandLight,
+                  paddingHorizontal: 12,
+                  flexDirection: "row",
+                  gap: 4,
+                  alignItems: "center",
+                  opacity: pressed ? 0.65 : 1,
+                })}
+              >
+                <Text
+                  style={{
+                    color: colors.brandStrong,
+                    fontSize: 14,
+                    fontWeight: "600",
+                  }}
+                >
+                  {data.points >= minimumPoints
+                    ? "Review reward"
+                    : "Browse cakes"}
+                </Text>
+                <Ionicons
+                  name="chevron-forward"
+                  size={15}
+                  color={colors.brandStrong}
+                />
+              </Pressable>
+            </View>
+            {data.points < minimumPoints ? (
+              <>
+                <MilestoneProgressBar
+                  current={data.points}
+                  total={minimumPoints}
+                  color={colors.brandStrong}
+                  trackColor={colors.brandLight}
+                  label="Points to next reward"
+                  height={6}
+                />
+                <Text style={{ color: colors.muted, fontSize: 13 }}>
+                  {minimumPoints - data.points}{" "}
+                  {minimumPoints - data.points === 1 ? "point" : "points"} to go
+                </Text>
+              </>
+            ) : null}
+          </View>
+          {couponWallet}
           {reviewReward ? (
             <BottomSheet
               visible
@@ -314,191 +455,28 @@ export function ClubMembership({
           {data.journey ? (
             <ClubJourney
               points={data.points}
-              minimum={data.rules.minimum_redemption}
+              minimum={minimumPoints}
               journey={data.journey}
             />
           ) : null}
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="View Club transactions"
-            onPress={() => setTransactionsOpen(true)}
-            style={{
-              minHeight: 48,
-              flexDirection: "row",
-              alignItems: "center",
-              justifyContent: "center",
-              gap: 8,
-              borderRadius: 16,
-              borderWidth: 1,
-              borderColor: colors.border,
-              backgroundColor: colors.surface,
-            }}
-          >
-            <Ionicons
-              name="receipt-outline"
-              size={18}
-              color={colors.brandStrong}
-            />
-            <Text
-              style={{
-                color: colors.brandStrong,
-                fontSize: 14,
-                fontWeight: "700",
-              }}
-            >
-              View transactions
-            </Text>
-            <Ionicons
-              name="chevron-forward"
-              size={16}
-              color={colors.brandStrong}
-            />
-          </Pressable>
           {transactionsOpen ? (
             <ClubTransactions
               key={customer.id}
               onClose={() => setTransactionsOpen(false)}
             />
           ) : null}
-          {!data.journey ? (
-            <View
-              style={{
-                padding: 16,
-                borderRadius: 22,
-                backgroundColor: colors.surface,
-                borderWidth: 1,
-                borderColor: colors.border,
-                gap: 10,
-              }}
-            >
-              <View
-                style={{ flexDirection: "row", alignItems: "center", gap: 10 }}
-              >
-                <Ionicons
-                  name={
-                    progress
-                      ? progress.current >= progress.total
-                        ? "trophy-outline"
-                        : "sparkles-outline"
-                      : data.points >= data.rules.minimum_redemption
-                        ? "gift-outline"
-                        : "sparkles-outline"
-                  }
-                  size={22}
-                  color={colors.brandStrong}
-                />
-                <View style={{ flex: 1, gap: 3 }}>
-                  <Text
-                    style={{
-                      color: colors.ink,
-                      fontSize: 13,
-                      fontWeight: "700",
-                    }}
-                  >
-                    {progress
-                      ? progress.current >= progress.total
-                        ? `${progress.target} unlocked!`
-                        : `${progress.total - progress.current} more purchase${progress.total - progress.current === 1 ? "" : "s"} to ${progress.target}`
-                      : data.points >= data.rules.minimum_redemption
-                        ? "You've reached your next reward"
-                        : `${data.rules.minimum_redemption - data.points} points to your next reward`}
-                  </Text>
-                  <Text style={{ color: colors.muted, fontSize: 11 }}>
-                    {progress
-                      ? progress.next
-                      : data.purchase_progress?.next_tier
-                        ? `${data.purchase_progress.next_tier.purchases_remaining} more purchase${data.purchase_progress.next_tier.purchases_remaining === 1 ? "" : "s"} to ${data.purchase_progress.next_tier.name}`
-                        : data.next_tier
-                          ? `${money(data.next_tier.spend_required_kes)} qualifying spend to ${data.next_tier.name}`
-                          : "Enjoy your highest Club tier"}
-                  </Text>
-                </View>
-              </View>
-              <MilestoneProgressBar
-                current={
-                  progress?.current ??
-                  Math.min(data.rules.minimum_redemption, data.points)
-                }
-                total={progress?.total ?? data.rules.minimum_redemption}
-                color={colors.brandStrong}
-                trackColor={colors.brandLight}
-                label={
-                  progress
-                    ? `Overall progress to ${progress.target}`
-                    : "Progress to your next reward"
-                }
-                height={5}
-              />
-            </View>
+          {!data.journey && !progress && data.next_tier ? (
+            <Text style={{ color: colors.muted, fontSize: 14 }}>
+              {money(data.next_tier.spend_required_kes)} qualifying spend to{" "}
+              {data.next_tier.name}
+            </Text>
           ) : null}
-          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
-            {(
-              [
-                {
-                  id: "perks",
-                  title: "Member perks",
-                  short: "Perks",
-                  icon: "gift-outline",
-                },
-                {
-                  id: "celebrations",
-                  title: "My celebrations",
-                  short: "Dates",
-                  icon: "calendar-outline",
-                },
-              ] as const
-            ).map((item) => (
-              <Pressable
-                key={item.id}
-                accessibilityRole="button"
-                accessibilityLabel={item.title}
-                accessibilityState={{ expanded: panel === item.id }}
-                aria-expanded={panel === item.id}
-                onPress={() => setPanel(panel === item.id ? null : item.id)}
-                style={{
-                  flexGrow: 1,
-                  flexBasis: 0,
-                  minWidth: 0,
-                  padding: 12,
-                  borderRadius: 16,
-                  borderWidth: 1,
-                  borderColor:
-                    panel === item.id ? colors.brandStrong : colors.border,
-                  backgroundColor:
-                    panel === item.id ? colors.brandLight : colors.surface,
-                  gap: 7,
-                }}
-              >
-                <Ionicons
-                  name={item.icon}
-                  size={20}
-                  color={colors.brandStrong}
-                />
-                <Text
-                  style={{ fontSize: 13, fontWeight: "700", color: colors.ink }}
-                >
-                  {item.short}
-                </Text>
-              </Pressable>
-            ))}
-          </View>
           <BottomSheet
             visible={!!panel}
-            title={
-              panel === "rewards"
-                ? "My rewards"
-                : panel === "perks"
-                  ? "Member perks"
-                  : "My celebrations"
-            }
+            title={panel === "perks" ? "Member perks" : "My celebrations"}
             onClose={() => setPanel(null)}
           >
-            {panel === "rewards" ? (
-              <Text style={text}>
-                Keep earning points with every celebration. Your next reward
-                appears on your Club card.
-              </Text>
-            ) : panel === "perks" ? (
+            {panel === "perks" ? (
               <MembershipBenefits />
             ) : panel === "celebrations" ? (
               <Celebrations />
@@ -1261,9 +1239,10 @@ function MembershipBenefits() {
             <Disclosure title="Birthday benefit details">
               <Text style={{ color: colors.ink, lineHeight: 23 }}>
                 Silver earns 50 points, Gold 75, Diamond 100 and Platinum 150.
-                Claim once a year on your saved birthday after 30 days of
-                membership and {money(2000)} qualifying spend. Contact support
-                to correct a saved birthday.
+                Awarded once a year on your saved birthday after 30 days of
+                membership and {money(2000)} qualifying spend. You can also
+                claim here if your automatic benefit is still pending. Contact
+                support to correct a saved birthday.
               </Text>
             </Disclosure>
           </View>

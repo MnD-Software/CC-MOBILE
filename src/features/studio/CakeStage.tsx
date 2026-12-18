@@ -15,6 +15,7 @@ import { useDeviceTier } from "@/design/device-tier";
 import { ModelScene } from "./ModelScene";
 import { cakeSceneConfig, sceneHtml, type CakeDesign } from "./cake-scene";
 import { StageControl } from "./StageControl";
+import { FlavourSearchButton } from "./FlavourSearchButton";
 import { GlassSurface } from "@/components/storefront/GlassSurface";
 import { useScreenActive } from "@/design/useScreenActive";
 import { BottomSheet } from "@/components/ui/BottomSheet";
@@ -66,6 +67,7 @@ export function CakeStage({
   focusTarget,
   messageEditor,
   onFinishWriting,
+  onSearch,
   onPreviewImage,
 }: {
   image: string | null;
@@ -87,6 +89,7 @@ export function CakeStage({
     TextInputProps,
     "value" | "onChangeText" | "onFocus" | "onBlur" | "onSubmitEditing"
   >;
+  onSearch?: () => void;
   onFinishWriting?: () => void;
   onPreviewImage?: (uri: string) => void;
 }) {
@@ -210,6 +213,9 @@ export function CakeStage({
               onUnavailable={() => setGlFailed(true)}
             />
           )}
+          {onSearch && !large && !writing ? (
+            <FlavourSearchButton onPress={onSearch} />
+          ) : null}
           {messageEditor ? (
             <>
               <TextInput

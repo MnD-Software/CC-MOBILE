@@ -20,7 +20,7 @@ function releaseProblems(
     );
   }
   const api = environment.EXPO_PUBLIC_API_URL?.trim() || "";
-  if (api || profile === "production") {
+  if (api || profile === "production" || profile === "beta") {
     try {
       const url = new URL(api);
       if (
@@ -40,9 +40,25 @@ function releaseProblems(
       );
     }
   }
+  if (profile === "beta" && api) {
+    try {
+      const productionApi =
+        require("../eas.json").build.production.env.EXPO_PUBLIC_API_URL;
+      if (new URL(api).hostname === new URL(productionApi).hostname) {
+        problems.push(
+          "The beta profile requires an isolated sandbox API; the live API host is forbidden.",
+        );
+      }
+    } catch {
+      // Invalid API URLs are reported above.
+    }
+  }
   const projectId =
     environment.EXPO_PUBLIC_EAS_PROJECT_ID?.trim() || committedProjectId;
-  if (profile === "production" && !EAS_PROJECT_ID.test(projectId)) {
+  if (
+    (profile === "production" || profile === "beta") &&
+    !EAS_PROJECT_ID.test(projectId)
+  ) {
     problems.push(
       "Set the real EXPO_PUBLIC_EAS_PROJECT_ID for production push/build identity.",
     );

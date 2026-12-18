@@ -1,11 +1,11 @@
 import { View } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { LinearGradient } from "expo-linear-gradient";
 import { LoadingImage } from "@/components/ui/LoadingImage";
 import { Text } from "@/components/ui/Typography";
 import { useTheme } from "@/theme/ThemeProvider";
 import { mediaSource } from "@/features/editorial/content";
 export type PreviewOffer = {
+  code?: string;
   title?: string;
   description?: string;
   banner_url?: string;
@@ -21,88 +21,202 @@ export type PreviewOffer = {
 export function PromotionPreview({
   offer: item,
   selected = false,
+  compact = false,
+  requirement,
 }: {
   offer: PreviewOffer;
   selected?: boolean;
+  compact?: boolean;
+  requirement?: string;
 }) {
   const { colors } = useTheme();
   const value =
     item.discount_type === "percentage"
       ? `${(item.percentage_bps || 0) / 100}%`
       : `KES ${(item.amount_minor / 100).toLocaleString("en-KE")}`;
+  const expiry = item.expires_at ? new Date(item.expires_at) : null;
+  const terms = [
+    item.minimum_minor > 0
+      ? "Min. KES " + (item.minimum_minor / 100).toLocaleString("en-KE")
+      : null,
+    item.maximum_minor
+      ? "Up to KES " + (item.maximum_minor / 100).toLocaleString("en-KE")
+      : null,
+    item.first_order_only ? "First order only" : null,
+    expiry && Number.isFinite(expiry.getTime())
+      ? "Ends " +
+        expiry.toLocaleDateString("en-KE", {
+          day: "numeric",
+          month: "short",
+          year: "numeric",
+          timeZone: "Africa/Nairobi",
+        })
+      : null,
+  ].filter(Boolean);
+  const disabled = Boolean(requirement);
+  const accent = disabled ? colors.muted : colors.brandStrong;
   return (
     <View
       style={{
-        borderRadius: 22,
-        overflow: "hidden",
+        flexDirection: "row",
+        alignItems: "stretch",
+        minHeight: 72,
+        borderRadius: 14,
         backgroundColor: colors.surface,
+        borderColor: selected ? colors.brandStrong : colors.border,
+        borderWidth: 1,
+        overflow: "hidden",
       }}
     >
-      {item.banner_url ? (
-        <LoadingImage
-          source={{ uri: mediaSource(item.banner_url) }}
-          contentFit="cover"
-          style={{ width: "100%", height: 82 }}
-        />
-      ) : null}
-      <LinearGradient
-        colors={["#B80068", "#DF2588"]}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={{ padding: 12, gap: 4 }}
+      <View
+        style={{
+          flex: 1,
+          minWidth: 0,
+          justifyContent: "center",
+          paddingHorizontal: 14,
+          paddingVertical: 12,
+          gap: 4,
+        }}
+      >
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 7 }}>
+          <Ionicons
+            name={
+              item.scope === "delivery" ? "bicycle-outline" : "pricetag-outline"
+            }
+            color={accent}
+            size={18}
+          />
+          <Text
+            style={{
+              flexShrink: 1,
+              color: disabled ? colors.muted : colors.ink,
+              fontWeight: "700",
+              fontSize: 18,
+              letterSpacing: -0.4,
+              lineHeight: 21,
+            }}
+          >
+            {value} off{item.scope === "delivery" ? " delivery" : ""}
+          </Text>
+        </View>
+        {item.title && item.title !== item.code ? (
+          <Text
+            numberOfLines={2}
+            style={{ color: colors.ink, fontWeight: "600", fontSize: 13 }}
+          >
+            {item.title}
+          </Text>
+        ) : null}
+        {terms.length ? (
+          <View
+            style={{
+              flexDirection: "row",
+              flexWrap: "wrap",
+              columnGap: 9,
+              rowGap: 1,
+            }}
+          >
+            {terms.map((term) => (
+              <Text
+                key={term}
+                style={{ color: colors.muted, fontSize: 12, lineHeight: 17 }}
+              >
+                {term}
+              </Text>
+            ))}
+          </View>
+        ) : null}
+        {requirement ? (
+          <Text style={{ color: colors.ink, fontWeight: "600", fontSize: 12 }}>
+            {requirement}
+          </Text>
+        ) : null}
+        {!compact && item.code ? (
+          <Text selectable style={{ color: colors.ink, fontSize: 12 }}>
+            {item.code}
+          </Text>
+        ) : null}
+        {!compact && item.description ? (
+          <Text style={{ color: colors.muted, fontSize: 12 }}>
+            {item.description}
+          </Text>
+        ) : null}
+        {!compact && item.banner_url ? (
+          <LoadingImage
+            source={{ uri: mediaSource(item.banner_url) }}
+            contentFit="cover"
+            style={{ width: "100%", aspectRatio: 3 }}
+          />
+        ) : null}
+      </View>
+      <View
+        style={{
+          justifyContent: "center",
+          alignItems: "center",
+          width: 80,
+          backgroundColor: disabled
+            ? colors.surfaceRaised
+            : selected
+              ? colors.action
+              : colors.brandLight,
+        }}
       >
         <View
           style={{
-            flexDirection: "row",
-            justifyContent: "space-between",
+            position: "absolute",
+            left: 0,
+            top: 8,
+            bottom: 8,
+            borderLeftWidth: 1,
+            borderStyle: "dashed",
+            borderColor: selected ? colors.brandStrong : colors.borderStrong,
+          }}
+        />
+        {([-1, 1] as const).map((side) => (
+          <View
+            key={side}
+            style={{
+              position: "absolute",
+              left: -6,
+              ...(side < 0 ? { top: -7 } : { bottom: -7 }),
+              width: 13,
+              height: 13,
+              borderRadius: 7,
+              backgroundColor: colors.background,
+              borderColor: selected ? colors.brandStrong : colors.border,
+              borderWidth: 1,
+            }}
+          />
+        ))}
+        <View
+          style={{
+            minHeight: 44,
             alignItems: "center",
+            justifyContent: "center",
+            gap: 3,
           }}
         >
+          {selected || disabled ? (
+            <Ionicons
+              name={disabled ? "lock-closed-outline" : "checkmark-circle"}
+              size={18}
+              color={disabled ? colors.muted : colors.onAction}
+            />
+          ) : null}
           <Text
             style={{
-              color: "#FFDAEC",
-              fontSize: 10,
-              fontWeight: "800",
-              letterSpacing: 1.3,
+              fontSize: 13,
+              fontWeight: "700",
+              color: disabled
+                ? colors.muted
+                : selected
+                  ? colors.onAction
+                  : colors.brandStrong,
             }}
           >
-            YOUR LITTLE EXTRA
+            {disabled ? "Locked" : selected ? "Selected" : "Apply"}
           </Text>
-          <Ionicons
-            name={selected ? "checkmark-circle" : "ticket-outline"}
-            color="#FFFFFF"
-            size={20}
-          />
         </View>
-        <Text style={{ color: "#FFFFFF", fontSize: 23, fontWeight: "800" }}>
-          {value} OFF
-        </Text>
-        <Text numberOfLines={2} style={{ color: "#FFF1F8", fontSize: 13 }}>
-          {item.title || "A little more celebration"}
-          {item.scope === "delivery" ? " - delivery" : ""}
-        </Text>
-      </LinearGradient>
-      <View
-        style={{
-          padding: 10,
-          gap: 4,
-          borderTopWidth: 1,
-          borderStyle: "dashed",
-          borderColor: colors.border,
-        }}
-      >
-        <Text style={{ color: colors.ink, fontWeight: "700", fontSize: 12 }}>
-          {selected ? "Selected for checkout" : "Select this offer at checkout"}
-        </Text>
-        <Text style={{ color: colors.muted, fontSize: 11, lineHeight: 17 }}>
-          Min. KES {item.minimum_minor / 100}
-          {item.first_order_only ? " - First order only" : ""}
-          {item.maximum_minor ? ` - Up to KES ${item.maximum_minor / 100}` : ""}
-          {item.expires_at
-            ? ` - Until ${new Date(item.expires_at).toLocaleDateString()}`
-            : ""}
-          . One coupon per order. {item.description}
-        </Text>
       </View>
     </View>
   );

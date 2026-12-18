@@ -15,6 +15,7 @@ class Settings(BaseSettings):
     cors_origins: str = "*"
     woocommerce_store_url: str = "https://cakecity.co.ke/wp-json/wc/store/v1"
     environment: str = "development"
+    beta_sandbox_only: bool = False
     # Explicit deployment switch; never controlled by the mobile client.
     hosted_test_checkout_enabled: bool = False
     club_minimum_redemption: int = Field(default=1, ge=1, le=500)
@@ -64,6 +65,15 @@ class Settings(BaseSettings):
     club_earn_minor: int = Field(default=10000, gt=0)
     club_point_value_minor: int = Field(default=100, gt=0)
     club_expiry_days: int = Field(default=365, ge=1, le=3650)
+    wallet_public_url: str = ""
+    apple_wallet_pass_type: str = ""
+    apple_wallet_team_id: str = ""
+    apple_wallet_certificate_path: str = ""
+    apple_wallet_key_path: str = ""
+    apple_wallet_wwdr_path: str = ""
+    apple_wallet_icon_path: str = ""
+    google_wallet_service_account_path: str = ""
+    google_wallet_class_id: str = ""
 
     model_config = SettingsConfigDict(env_file=(".env", ".env.odoo.local"), case_sensitive=False, extra="ignore")
 
@@ -87,6 +97,22 @@ def get_settings() -> Settings:
 
 def validate_production_settings(settings: Settings) -> None:
     """Apply on every launch path; errors name keys, never their values."""
+    if settings.beta_sandbox_only:
+        import json
+        if settings.pesapal_environment != "sandbox" or settings.hosted_test_checkout_enabled:
+            raise RuntimeError("BETA_SANDBOX_ONLY requires PESAPAL_ENVIRONMENT=sandbox and HOSTED_TEST_CHECKOUT_ENABLED=false.")
+        if settings.odoo_enabled or settings.odoo_loyalty_authority or settings.sales_ingest_secret:
+            raise RuntimeError("BETA_SANDBOX_ONLY forbids Odoo integration and SALES_INGEST_SECRET.")
+        if settings.pesapal_accounts_json:
+            try:
+                profiles = json.loads(settings.pesapal_accounts_json)
+                if not isinstance(profiles, dict) or not profiles or any(
+                    not isinstance(profile, dict) or profile.get("environment") != "sandbox"
+                    for profile in profiles.values()
+                ):
+                    raise ValueError()
+            except (ValueError, TypeError):
+                raise RuntimeError("BETA_SANDBOX_ONLY requires every PESAPAL_ACCOUNTS_JSON profile to use sandbox.") from None
     if settings.hosted_test_checkout_enabled and (settings.odoo_enabled or settings.odoo_loyalty_authority):
         raise RuntimeError("Disable ODOO_ENABLED and ODOO_LOYALTY_AUTHORITY for hosted test checkout.")
     if settings.environment.casefold() != "production":

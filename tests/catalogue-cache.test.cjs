@@ -70,3 +70,14 @@ test("offline catalogue expires in memory as well as on disk, including future t
   saved = JSON.stringify({ savedAt: now + 1000, products: [product] });
   assert.equal(await cache.cachedLiveCatalogueProducts(query), null);
 });
+
+test("normal celebration products remain visible while test entries stay hidden", () => {
+  const cake = { id: 88, slug: "celebration", name: "Celebration Cake" };
+  assert.equal(isAppProductVisible(cake), true);
+  for (const change of [
+    { payment_test: true },
+    { name: " Test Celebration Cake " },
+    { slug: "test-celebration-cake" },
+  ])
+    assert.equal(isAppProductVisible({ ...cake, ...change }), false);
+});

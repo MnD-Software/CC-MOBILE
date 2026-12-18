@@ -2,11 +2,14 @@
 
 ## Supported baseline
 
-Expo SDK 57 targets React Native 0.86 / React 19.2.3, with Node 22.13+, Android
-7/API 24+, compile/target API 36, and iOS 16.4+ / Xcode 26.4+. Check store
-submission rules at publication time. These are the
-[versioned SDK requirements](https://docs.expo.dev/versions/v57.0.0/), not a claim
-that every compatible handset has been tested.
+The app uses Expo SDK 58. The required SDK 57 documentation in AGENTS.md must
+still be read before edits; that instruction is not a request to downgrade the
+installed SDK. Use the [SDK 58 reference](https://docs.expo.dev/versions/v58.0.0/)
+for installed APIs and `expo install --check` to verify package compatibility.
+Use a Node version allowed by package.json. Store submission compatibility and
+real-device acceptance must be checked separately before distribution.
+
+For the isolated TestFlight beta, follow [the beta preparation report](TESTFLIGHT_PREFLIGHT_2026-12-08.md).
 
 ## Environment
 

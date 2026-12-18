@@ -1,0 +1,42 @@
+# Deployment template only. Creating this service incurs hosting costs.
+# Supply a NEW beta database and Redis instance; never reuse the live data stores.
+services:
+  - type: web
+    name: cakecity-beta-api
+    runtime: python
+    plan: starter
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: python -m app.start
+    healthCheckPath: /ready/db
+    envVars:
+      - key: ENVIRONMENT
+        value: production
+      - key: BETA_SANDBOX_ONLY
+        value: "true"
+      - key: PESAPAL_ENVIRONMENT
+        value: sandbox
+      - key: HOSTED_TEST_CHECKOUT_ENABLED
+        value: "false"
+      - key: DATABASE_URL
+        sync: false
+      - key: REDIS_URL
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: CORS_ORIGINS
+        value: ""
+      - key: PESAPAL_CONSUMER_KEY
+        sync: false
+      - key: PESAPAL_CONSUMER_SECRET
+        sync: false
+      - key: PASSWORD_RECOVERY_ENABLED
+        value: "false"
+      - key: PUSH_ENABLED
+        value: "false"
+      - key: ODOO_ENABLED
+        value: "false"
+      - key: ODOO_LOYALTY_AUTHORITY
+        value: "false"
+      - key: CONCIERGE_ENABLED
+        value: "false"

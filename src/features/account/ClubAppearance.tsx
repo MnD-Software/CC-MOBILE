@@ -124,7 +124,7 @@ export function useCardColour(tier?: string) {
 export function useClubAppearance() {
   const { customer } = useAuth();
   const owner = customer?.id ? String(customer.id) : "guest";
-  const enabled = choices((s) => s.values[owner] ?? owner !== "guest");
+  const enabled = choices((s) => s.values[owner] ?? false);
   const [error, setError] = useState(false);
   const interacted = useRef<string | null>(null);
   useEffect(() => {
@@ -139,7 +139,7 @@ export function useClubAppearance() {
             choices.getState().values[owner] === undefined
           )
             choices.setState((s) => ({
-              values: { ...s.values, [owner]: value !== "0" },
+              values: { ...s.values, [owner]: value === "1" },
             }));
         })
         .catch(() => {
@@ -189,7 +189,7 @@ export function ClubAppearanceControl() {
       {colour.canChoose ? (
         <View style={{ gap: 8, paddingBottom: 12 }}>
           <Text style={{ color: colors.ink, fontSize: 16, fontWeight: "800" }}>
-            Your card. Your colour.
+            Card colour
           </Text>
           <Text style={{ color: colors.muted, fontSize: 12, lineHeight: 18 }}>
             Platinum unlocks all four colours. Choose a look for your card and
@@ -256,7 +256,7 @@ export function ClubAppearanceControl() {
             Match Club to my card
           </Text>
           <Text style={{ color: colors.muted, fontSize: 12, lineHeight: 18 }}>
-            Your entire Club page, dressed in your membership colour.
+            Your card keeps its milestone colour. Use it on the Club page too.
           </Text>
         </View>
         <Switch
@@ -311,7 +311,10 @@ export function CustomerPageTheme({ children }: PropsWithChildren) {
   const pages = useCardPages();
   const parent = useTheme();
   const enabled =
-    customer?.role === "customer" && !!page && pages.values?.[page] === true;
+    !!customer &&
+    customer.role !== "corporate_client" &&
+    !!page &&
+    pages.values?.[page] === true;
   const query = useQuery({
     queryKey: ["club", customer?.id, null],
     queryFn: ({ signal }) => clubApi.overview(signal),

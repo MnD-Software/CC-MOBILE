@@ -221,8 +221,7 @@ export function GlassSurface({
 
   // A BlurView without a target does not show the content beneath it on
   // Android, but it can still cost a full compositing pass for every product
-  // card. Keep the Android fallback glossy and light; reserve real blur for
-  // the single floating dock that supplies a target.
+  // card. Only the dock and floating updates supply a live blur target.
   if (reduceTransparency || (Platform.OS === "android" && !blurTarget)) {
     return (
       <View

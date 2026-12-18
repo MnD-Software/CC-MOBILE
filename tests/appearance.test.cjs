@@ -34,7 +34,7 @@ test("dark style mapping changes neutral paint without inverting brand buttons o
   assert.equal(themeColor("borderColor", "#EEE6E4", true), darkColors.border);
   assert.equal(
     themeColor("backgroundColor", "rgba(255,255,255,0.82)", true),
-    "rgba(33,27,36,0.82)",
+    "rgba(29,29,32,0.82)",
   );
   const original = {
     card: { backgroundColor: "#FFFFFF", opacity: 0.8, borderRadius: 30 },

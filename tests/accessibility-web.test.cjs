@@ -90,6 +90,7 @@ test("appearance and disclosure expose checked and expanded state through the re
 test("shared buttons announce busy and disabled states in the real web renderer", () => {
   const Button = component("src/components/ui/Button.tsx", "Button", {
     MotionPressable: Pressable,
+    Platform: { OS: "web" },
     usePressMotion: () => ({ scale: 1, pressIn() {}, pressOut() {} }),
     tokens: { radius: {} },
     styles: {},
@@ -98,7 +99,7 @@ test("shared buttons announce busy and disabled states in the real web renderer"
     useTheme: () => ({ colors: {} }),
     useReducedMotion: () => true,
     getPressScale: () => 1,
-    ActivityIndicator: () => null,
+    CakeCityLoader: () => null,
     GlossSheen: () => null,
     selectionFeedback: async () => {},
   });

@@ -169,3 +169,37 @@ test("order detail polling stops on every server terminal state", () => {
   ])
     assert.match(poll, new RegExp(`"${state}"`));
 });
+
+test("a DIY cake survives persisted storage, account changes and reopening", async () => {
+  await turn();
+  claimDeviceState("design-owner");
+  const draft = {
+    id: "sketch-1",
+    name: "Strawberry",
+    version: "inventory-v2",
+    selections: {
+      cake: ["108"],
+      variant: ["111"],
+      tier_colours: ["#FFEEDD", "#FFEECD"],
+      extras: [],
+      number: ["7"],
+    },
+    message: "Happy birthday",
+    updated_at: "2026-12-18T10:00:00Z",
+  };
+  usePreferences.getState().saveDesign("design-owner", draft);
+  await turn();
+  const stored = disk.get("cakecity.preferences.v3");
+  assert.ok(stored);
+  usePreferences.setState({ designs: {} });
+  disk.set("cakecity.preferences.v3", stored);
+  await usePreferences.persist.rehydrate();
+  releaseDeviceState();
+  claimDeviceState("different-owner");
+  assert.equal(usePreferences.getState().designs["different-owner"], undefined);
+  claimDeviceState("design-owner");
+  assert.deepEqual(usePreferences.getState().designs["design-owner"], [draft]);
+  usePreferences.getState().deleteDesign("design-owner", draft.id);
+  await usePreferences.persist.rehydrate();
+  assert.deepEqual(usePreferences.getState().designs["design-owner"], []);
+});

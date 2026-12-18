@@ -224,6 +224,45 @@ export function StaffWorkspaceScreen() {
           onPress={() => setMode("simulation")}
         />
       </View>
+      <Button
+        label="Shop with my staff benefit"
+        variant="outline"
+        onPress={() => router.push("/(tabs)/shop")}
+      />
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+        <Button
+          label="My Club"
+          size="sm"
+          variant="outline"
+          onPress={() => router.push("/(tabs)/loyalty")}
+        />
+        <Button
+          label="My orders"
+          size="sm"
+          variant="outline"
+          onPress={() => router.push("/(tabs)/orders")}
+        />
+        <Button
+          label="My account"
+          size="sm"
+          variant="outline"
+          onPress={() => router.push("/(tabs)/account")}
+        />
+      </View>
+      {[
+        "admin",
+        "staff",
+        "ecommerce_manager",
+        "marketing_manager",
+        "branch_manager",
+        "sales",
+      ].includes(customer?.role ?? "") ? (
+        <Button
+          label="Loyalty and staff benefits"
+          variant="outline"
+          onPress={() => router.push("/loyalty-tools")}
+        />
+      ) : null}
       {mode === "simulation" ? (
         <Notice message="Orders in review / KES 0 collected. These are separate from live sales." />
       ) : null}

@@ -9,16 +9,21 @@ import type { OrderDateProps } from "./OrderDateField";
 import { useTheme } from "@/theme/ThemeProvider";
 const calendarDate = (date: Date) =>
   `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
-export function OrderDateField({ label, value, onChange }: OrderDateProps) {
+export function OrderDateField({
+  label,
+  value,
+  onChange,
+  clearable,
+}: OrderDateProps) {
   const { colors, isDark } = useTheme();
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState(new Date());
   const selected = value ? new Date(value + "T12:00:00") : new Date();
   return (
-    <View style={{ flex: 1, minWidth: 0 }}>
+    <View style={{ flexGrow: 1, flexShrink: 1, minWidth: 0 }}>
       <Button
         variant="outline"
-        label={`${label}: ${value || "Any date"}`}
+        label={`${label}: ${value ? selected.toLocaleDateString("en-KE", { day: "numeric", month: "short", year: "numeric" }) : "Choose date"}`}
         style={{ paddingHorizontal: 8 }}
         onPress={() => {
           if (Platform.OS === "android")
@@ -35,6 +40,14 @@ export function OrderDateField({ label, value, onChange }: OrderDateProps) {
           }
         }}
       />
+      {clearable && value ? (
+        <Button
+          variant="ghost"
+          size="sm"
+          label="Clear date"
+          onPress={() => onChange("")}
+        />
+      ) : null}
       {open ? (
         <BottomSheet
           visible

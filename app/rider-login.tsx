@@ -1,4 +1,4 @@
-import { AuthScreen } from "@/features/auth/AuthScreen";
+import { Redirect } from "expo-router";
 export default function RiderLogin() {
-  return <AuthScreen mode="login" destination="/rider" />;
+  return <Redirect href="/sign-in" />;
 }

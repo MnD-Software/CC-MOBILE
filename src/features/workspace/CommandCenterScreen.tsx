@@ -1,6 +1,10 @@
 import { useState } from "react";
 import { View } from "react-native";
 import { router } from "expo-router";
+import {
+  CUSTOM_CAKE_PRICE_NOTE,
+  validCakeBudget,
+} from "@/features/studio/custom-budget";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { z } from "zod";
 import { api } from "@/api/client";
@@ -193,7 +197,9 @@ function Reply({
     },
   });
   const validAmount =
-    /^[1-9]\d{0,6}$/.test(amount) && Number(amount) <= 10000000;
+    row.kind === "custom_cake"
+      ? validCakeBudget(amount)
+      : /^[1-9]\d{0,7}$/.test(amount) && Number(amount) <= 10000000;
   return (
     <View style={[ui.panel, { gap: 12 }]}>
       <Text style={ui.heading}>{row.subject}</Text>
@@ -226,6 +232,9 @@ function Reply({
           {row.kind !== "support" ? (
             <Input
               label="Quotation amount in KES (whole shillings)"
+              hint={
+                row.kind === "custom_cake" ? CUSTOM_CAKE_PRICE_NOTE : undefined
+              }
               keyboardType="number-pad"
               value={amount}
               onChangeText={(v) => {

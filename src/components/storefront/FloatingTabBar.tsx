@@ -13,7 +13,6 @@ import {
   View,
   useWindowDimensions,
 } from "react-native";
-import { LinearGradient } from "expo-linear-gradient";
 import { Text } from "@/components/ui/Typography";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useReducedMotion } from "@/design/useReducedMotion";
@@ -27,7 +26,7 @@ import { TabSelectionLens } from "./TabSelectionLens";
 const destinations = [
   { name: "index", label: "Home", icon: "home-outline", active: "home" },
   { name: "shop", label: "Shop", icon: "grid-outline", active: "grid" },
-  { name: "loyalty", label: "Club", icon: "ribbon", active: "ribbon" },
+  { name: "loyalty", label: "Club", icon: "ribbon-outline", active: "ribbon" },
   {
     name: "orders",
     label: "Orders",
@@ -51,6 +50,8 @@ export function FloatingTabBar() {
   const blurTarget = useGlassBackdropTarget();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
+  // A tall navigation inset needs a continuous surface behind the Android buttons.
+  const docked = Platform.OS === "android" && insets.bottom >= 40;
   const reduceMotion = useReducedMotion();
   const [keyboardVisible, setKeyboardVisible] = useState(false);
   const [railWidth, setRailWidth] = useState(0);
@@ -60,22 +61,30 @@ export function FloatingTabBar() {
   const currentX = useRef(0);
   const lens = useRef(new Animated.Value(0)).current;
   const dragging = useRef(false);
+  const page = pathname.split("/")[1] || "index";
   const activeIndex = destinations.findIndex(
     (destination) =>
       destination.name ===
-      (pathname === "/"
-        ? "index"
-        : pathname.startsWith("/product") ||
-            pathname.startsWith("/cart") ||
-            pathname.startsWith("/search")
-          ? "shop"
-          : pathname.startsWith("/order")
-            ? "orders"
-            : pathname.startsWith("/loyalty")
-              ? "loyalty"
-              : pathname.startsWith("/campaign-studio")
-                ? "account"
-                : pathname.split("/")[1]),
+      ([
+        "product",
+        "cart",
+        "search",
+        "checkout",
+        "custom",
+        "celebration-builder",
+        "offers",
+        "favourites",
+      ].includes(page)
+        ? "shop"
+        : ["order", "orders"].includes(page)
+          ? "orders"
+          : ["rewards", "loyalty"].includes(page)
+            ? "loyalty"
+            : ["index", "home", "for-you", "moments", "concierge"].includes(
+                  page,
+                )
+              ? "index"
+              : "account"),
   );
   const tabWidth = Math.max(
     0,
@@ -114,7 +123,7 @@ export function FloatingTabBar() {
   };
   const navigateTo = (index: number, bounce = true) => {
     const destination = destinations[index];
-    if (activeIndex !== index) {
+    if (activeIndex !== index || page !== destination.name) {
       router.navigate(
         destination.name === "index"
           ? "/(tabs)"
@@ -246,17 +255,24 @@ export function FloatingTabBar() {
   }, []);
   if (
     restoring ||
-    isStaffRole(customer?.role) ||
+    (isStaffRole(customer?.role) &&
+      [
+        "/workspace",
+        "/loyalty-tools",
+        "/commerce-operations",
+        "/campaign-studio",
+        "/command-center",
+        "/corporate",
+      ].includes(pathname)) ||
     keyboardVisible ||
     [
-      "/concierge",
-      "/custom",
       "/sign-in",
       "/register",
       "/forgot-password",
       "/reset-password",
       "/rider",
       "/rider-login",
+      "/odoo-rider",
       "/kitchen",
       "/dispatch",
       "/splash-preview",
@@ -266,21 +282,49 @@ export function FloatingTabBar() {
   return (
     <View
       pointerEvents="box-none"
-      style={[styles.position, { bottom: insets.bottom + 10 }]}
+      style={[
+        styles.position,
+        {
+          left: insets.left,
+          right: insets.right,
+          bottom: docked ? 0 : insets.bottom + 8,
+        },
+        docked && {
+          paddingBottom: insets.bottom,
+          backgroundColor: colors.surface,
+          borderTopWidth: StyleSheet.hairlineWidth,
+          borderTopColor: colors.border,
+        },
+      ]}
     >
       <View
         style={[
-          styles.shadow,
-          { width: Math.min(width - insets.left - insets.right - 32, 480) },
+          !docked && styles.shadow,
+          {
+            width: Math.min(
+              width - insets.left - insets.right - (docked ? 0 : 24),
+              480,
+            ),
+          },
         ]}
       >
         <GlassSurface
-          blurTarget={blurTarget}
+          opaque={docked}
+          blurTarget={docked ? undefined : blurTarget}
           translucent
           glassStyle="clear"
           intensity={28}
-          tintColor={isDark ? "rgba(33,27,36,0.30)" : "rgba(255,255,255,0.18)"}
-          style={styles.dock}
+          tintColor={
+            docked
+              ? colors.surface
+              : isDark
+                ? "rgba(29,29,32,0.88)"
+                : "rgba(255,255,255,0.18)"
+          }
+          style={[
+            styles.dock,
+            docked && { borderRadius: 0, borderWidth: 0, paddingVertical: 4 },
+          ]}
         >
           <View
             {...swipe.panHandlers}
@@ -314,7 +358,17 @@ export function FloatingTabBar() {
                   },
                 ]}
               >
-                <TabSelectionLens interactive={!reduceMotion} />
+                {Platform.OS === "android" ? (
+                  <View
+                    style={{
+                      flex: 1,
+                      borderRadius: 20,
+                      backgroundColor: colors.brandLight,
+                    }}
+                  />
+                ) : (
+                  <TabSelectionLens interactive={!reduceMotion} />
+                )}
               </Animated.View>
             ) : null}
             {destinations.map((destination) => {
@@ -336,40 +390,14 @@ export function FloatingTabBar() {
                   ]}
                 >
                   <View style={styles.tabContent}>
-                    {isClub ? (
-                      <View style={styles.tabIcon}>
-                        <View pointerEvents="none" style={styles.clubHalo} />
-                        <LinearGradient
-                          colors={["#CD4389", "#B00065", "#85074F"]}
-                          start={{ x: 0, y: 0 }}
-                          end={{ x: 1, y: 1 }}
-                          style={styles.clubJewel}
-                        >
-                          <Ionicons name="ribbon" size={22} color="#FFFFFF" />
-                        </LinearGradient>
-                        <Ionicons
-                          name="sparkles"
-                          size={9}
-                          color={colors.brandStrong}
-                          style={styles.clubSparkle}
-                        />
-                      </View>
-                    ) : (
-                      <View style={styles.tabIcon}>
-                        <Ionicons
-                          name={focused ? destination.active : destination.icon}
-                          size={22}
-                          color={focused ? colors.brandStrong : colors.cocoa}
-                        />
-                      </View>
-                    )}
-                    <Text
-                      style={[
-                        styles.label,
-                        focused && styles.activeLabel,
-                        isClub && styles.clubIdleLabel,
-                      ]}
-                    >
+                    <View style={styles.tabIcon}>
+                      <Ionicons
+                        name={focused ? destination.active : destination.icon}
+                        size={23}
+                        color={focused ? colors.brandStrong : colors.muted}
+                      />
+                    </View>
+                    <Text style={[styles.label, focused && styles.activeLabel]}>
                       {destination.label}
                     </Text>
                   </View>
@@ -388,7 +416,7 @@ const baseStyles = StyleSheet.create({
   shadow: {
     borderRadius: 34,
     shadowColor: "#526474",
-    shadowOpacity: 0.14,
+    shadowOpacity: 0.09,
     shadowOffset: { width: 0, height: 8 },
     shadowRadius: 20,
     elevation: 8,
@@ -402,7 +430,7 @@ const baseStyles = StyleSheet.create({
     bottom: 0,
     borderRadius: 28,
     shadowColor: tokens.color.brandStrong,
-    shadowOpacity: 0.15,
+    shadowOpacity: 0.05,
     shadowOffset: { width: 0, height: 3 },
     shadowRadius: 8,
   },
@@ -419,7 +447,7 @@ const baseStyles = StyleSheet.create({
     minHeight: 50,
     alignItems: "center",
     justifyContent: "center",
-    gap: 4,
+    gap: 1,
   },
   tabIcon: {
     width: 32,
@@ -427,34 +455,12 @@ const baseStyles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  clubHalo: {
-    position: "absolute",
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: "rgba(236,0,140,0.10)",
-    shadowColor: tokens.color.brand,
-    shadowOpacity: 0.25,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 0 },
-  },
-  clubJewel: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
-    alignItems: "center",
-    justifyContent: "center",
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.75)",
-  },
-  clubSparkle: { position: "absolute", right: -4, top: -2 },
   pressed: { transform: [{ scale: 0.96 }] },
   label: {
-    fontSize: 11,
-    lineHeight: 14,
+    fontSize: 12,
+    lineHeight: 15,
     fontWeight: "600",
     color: tokens.color.cocoa,
   },
   activeLabel: { fontWeight: "800", color: tokens.color.brandStrong },
-  clubIdleLabel: { color: tokens.color.brandStrong, fontWeight: "800" },
 });

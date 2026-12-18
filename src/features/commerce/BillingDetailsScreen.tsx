@@ -51,7 +51,6 @@ function BillingForm({
     area: "",
     city: "Nairobi",
     postcode: "",
-    kraPin: "",
   });
   const [ready, setReady] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -108,7 +107,6 @@ function BillingForm({
           ["area", "Area"],
           ["city", "City"],
           ["postcode", "Postal code"],
-          ["kraPin", "KRA PIN (optional)"],
         ] as const
       ).map(([key, label]) => (
         <Input
@@ -126,19 +124,13 @@ function BillingForm({
                   : "default"
           }
           autoComplete={key === "postcode" ? "postal-code" : undefined}
-          maxLength={key === "postcode" ? 5 : key === "kraPin" ? 11 : undefined}
+          maxLength={key === "postcode" ? 5 : undefined}
           hint={
             key === "postcode"
               ? "Enter the postal code for your address."
               : undefined
           }
-          autoCapitalize={
-            key === "email"
-              ? "none"
-              : key === "kraPin"
-                ? "characters"
-                : "sentences"
-          }
+          autoCapitalize={key === "email" ? "none" : "sentences"}
           onChangeText={(text) => {
             setValue((current) => ({ ...current, [key]: text }));
             setMessage("");

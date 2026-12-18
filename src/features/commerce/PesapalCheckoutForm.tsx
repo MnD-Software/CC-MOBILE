@@ -56,6 +56,15 @@ const quoteSchema = z.object({
   subtotal_minor: z.number(),
   delivery_minor: z.number(),
   discount_minor: z.number(),
+  staff_benefit: z
+    .object({
+      cakes_25: z.number(),
+      cakes_10: z.number(),
+      year: z.number(),
+      discount_minor: z.number(),
+    })
+    .nullable()
+    .optional(),
   tax_minor: z.number(),
 });
 const optionsSchema = z.object({
@@ -128,7 +137,6 @@ function AppCheckout({
     area: "",
     city: "Nairobi",
     postcode: "",
-    kraPin: "",
   });
   const [fulfilment, setFulfilment] = useState<"pickup" | "delivery">(
     "delivery",
@@ -424,7 +432,6 @@ function AppCheckout({
               area: valid.area,
               city: valid.city,
               postcode: valid.postcode,
-              kra_pin: valid.kraPin,
             },
             notes,
             recipient_name: recipient,
@@ -871,18 +878,6 @@ function AppCheckout({
                 </View>
               ))}
             </View>
-            <Input
-              label="KRA PIN for your receipt (optional)"
-              value={billing.kraPin}
-              autoCapitalize="characters"
-              maxLength={11}
-              onChangeText={(value) =>
-                setBilling((b) => ({
-                  ...b,
-                  kraPin: value.toUpperCase().trim(),
-                }))
-              }
-            />
           </CheckoutSection>
           <CheckoutSection
             step="02"
@@ -1206,9 +1201,19 @@ function AppCheckout({
                 />
                 {quote.discount_minor > 0 ? (
                   <PriceRow
-                    label="Promotion savings"
+                    label={
+                      quote.staff_benefit
+                        ? "Staff cake savings"
+                        : "Promotion savings"
+                    }
                     value={-quote.discount_minor}
                   />
+                ) : null}
+                {quote.staff_benefit ? (
+                  <Text>
+                    {quote.staff_benefit.cakes_25} cakes at 25% off ?{" "}
+                    {quote.staff_benefit.cakes_10} cakes at 10% off
+                  </Text>
                 ) : null}
                 {quote.tax_minor > 0 ? (
                   <Text style={{ fontSize: 12, color: colors.muted }}>
@@ -1284,7 +1289,9 @@ function AppCheckout({
                 quote
                   ? zeroPayment || options.data?.test_checkout
                     ? "Place order / KES 0 due now"
-                    : `Pay ${money(quote.total_minor / 100)}`
+                    : quote.total_minor === 0
+                      ? "Place reward order"
+                      : `Pay ${money(quote.total_minor / 100)}`
                   : "Review confirmed total"
               }
               loading={busy}

@@ -7,7 +7,10 @@
     "development": {
       "developmentClient": true,
       "distribution": "internal",
-      "environment": "development"
+      "environment": "development",
+      "env": {
+        "EXPO_PUBLIC_ODOO_RIDER_API_URL": "https://test.cakecity.co.ke/cake/api/rider/v1"
+      }
     },
     "preview": {
       "channel": "preview",
@@ -19,7 +22,8 @@
       },
       "env": {
         "CAKECITY_BUILD_PROFILE": "preview",
-        "EXPO_PUBLIC_API_URL": "https://cc-mobile-1.onrender.com"
+        "EXPO_PUBLIC_API_URL": "https://cc-mobile-1.onrender.com",
+        "EXPO_PUBLIC_ODOO_RIDER_API_URL": "https://test.cakecity.co.ke/cake/api/rider/v1"
       }
     },
     "ios-simulator": {
@@ -51,11 +55,26 @@
       },
       "env": {
         "CAKECITY_BUILD_PROFILE": "production",
-        "EXPO_PUBLIC_API_URL": "https://cc-mobile-1.onrender.com"
+        "EXPO_PUBLIC_API_URL": "https://cc-mobile-1.onrender.com",
+        "EXPO_PUBLIC_ODOO_RIDER_API_URL": "https://test.cakecity.co.ke/cake/api/rider/v1"
+      }
+    },
+    "beta": {
+      "distribution": "store",
+      "channel": "beta",
+      "autoIncrement": true,
+      "environment": "preview",
+      "ios": {
+        "simulator": false
+      },
+      "env": {
+        "CAKECITY_BUILD_PROFILE": "beta",
+        "EXPO_PUBLIC_ODOO_RIDER_DISABLED": "1"
       }
     }
   },
   "submit": {
-    "production": {}
+    "production": {},
+    "beta": {}
   }
 }

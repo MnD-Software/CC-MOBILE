@@ -24,6 +24,10 @@ function render(screen, customer, states = {}) {
   const context = {
     exports: {},
     require(name) {
+      if (name === "@/components/ui/CampaignDateField")
+        return { CampaignDateField: native.View };
+      if (name === "@/features/commerce/OrderDateField")
+        return { OrderDateField: native.View };
       if (name.endsWith("/PesapalCheckoutForm"))
         return { PesapalCheckoutForm: () => null };
       if (name.endsWith("/commerce/contracts"))

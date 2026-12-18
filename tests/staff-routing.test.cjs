@@ -8,7 +8,7 @@ const {
   staffGreeting,
 } = require("../src/auth/staff-routing.ts");
 
-test("all staff roles land in an operational workspace and cannot open the customer catalogue", () => {
+test("staff keep operational workspaces and can buy cakes with verified benefits", () => {
   assert.equal(isStaffRole("customer"), false);
   assert.equal(isStaffRole(undefined), false);
   for (const role of staffRoles) {
@@ -22,7 +22,7 @@ test("all staff roles land in an operational workspace and cannot open the custo
       "/cart",
       "/product/cake",
     ])
-      assert.equal(staffRouteAllowed(role, path), false);
+      assert.equal(staffRouteAllowed(role, path), true);
   }
 });
 test("department routes restrict kitchen, dispatch, riders and reporting separately", () => {
@@ -42,4 +42,22 @@ test("workspace salutation follows morning, afternoon and evening boundaries", (
   assert.equal(staffGreeting(11), "Good morning");
   assert.equal(staffGreeting(12), "Good afternoon");
   assert.equal(staffGreeting(17), "Good evening");
+});
+
+test("admin can reach customer screens and management links without granting customer privileges", () => {
+  for (const path of [
+    "/orders",
+    "/order/CC-1",
+    "/checkout",
+    "/account",
+    "/billing-details",
+    "/favourites",
+    "/offers/1",
+    "/legal",
+    "/command-center",
+    "/corporate",
+  ])
+    assert.equal(staffRouteAllowed("admin", path), true, path);
+  for (const path of ["/command-center", "/corporate", "/kitchen", "/dispatch"])
+    assert.equal(staffRouteAllowed("customer", path), false, path);
 });

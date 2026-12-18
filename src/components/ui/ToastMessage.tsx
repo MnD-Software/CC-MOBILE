@@ -1,22 +1,24 @@
 import { useEffect, useRef } from "react";
-import { Animated, View } from "react-native";
+import { Animated, Platform, View } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { GlassSurface } from "@/components/storefront/GlassSurface";
+import { MessageSurface } from "./MessageSurface";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useReducedMotion } from "@/design/useReducedMotion";
 import { useTheme } from "@/theme/ThemeProvider";
-import { tokens } from "@/theme/tokens";
 import { Text } from "./Typography";
 
 /** A touch-through status capsule, with no modal or dimming backdrop. */
 export function ToastMessage({ message }: { message: string }) {
   const { colors } = useTheme();
+  const android = Platform.OS === "android";
+  const insets = useSafeAreaInsets();
   const reduced = useReducedMotion();
   const progress = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     progress.setValue(reduced ? 1 : 0);
     const animation = Animated.timing(progress, {
       toValue: 1,
-      duration: reduced ? 0 : 240,
+      duration: reduced ? 0 : 160,
       useNativeDriver: true,
       isInteraction: false,
     });
@@ -29,12 +31,13 @@ export function ToastMessage({ message }: { message: string }) {
       accessibilityLiveRegion="polite"
       style={{
         position: "absolute",
-        bottom: 112,
-        width: "90%",
-        maxWidth: 480,
+        bottom: Math.max(insets.bottom + 88, 104),
+        width: "87%",
+        maxWidth: 380,
         alignSelf: "center",
-        borderRadius: 24,
-        ...tokens.shadow.floating,
+        borderRadius: android ? 4 : 24,
+        opacity: progress,
+        elevation: android ? 3 : 0,
         transform: [
           {
             translateY: progress.interpolate({
@@ -45,43 +48,48 @@ export function ToastMessage({ message }: { message: string }) {
         ],
       }}
     >
-      <GlassSurface
+      <MessageSurface
         style={{
-          borderRadius: 24,
-          padding: 14,
+          borderRadius: android ? 4 : 24,
+          backgroundColor: android ? "#323232" : undefined,
+          paddingHorizontal: 13,
+          paddingVertical: 10,
           flexDirection: "row",
-          gap: 12,
+          gap: 9,
           alignItems: "center",
         }}
       >
-        <View
-          style={{
-            width: 36,
-            height: 36,
-            borderRadius: 13,
-            backgroundColor: colors.brandLight,
-            alignItems: "center",
-            justifyContent: "center",
-          }}
-        >
-          <Ionicons
-            name="notifications-outline"
-            size={20}
-            color={colors.brandStrong}
-          />
-        </View>
+        {Platform.OS === "ios" ? (
+          <View
+            style={{
+              width: 30,
+              height: 30,
+              borderRadius: 13,
+              backgroundColor: colors.brandLight,
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+          >
+            <Ionicons
+              name="notifications-outline"
+              size={17}
+              color={colors.brandStrong}
+            />
+          </View>
+        ) : null}
         <Text
           style={{
             flex: 1,
-            color: colors.ink,
-            fontSize: 13,
+            color: android ? "#FFFFFF" : colors.ink,
+            fontSize: 14,
             lineHeight: 20,
-            fontWeight: "600",
+            fontWeight: android ? "400" : "600",
+            fontFamily: Platform.OS === "ios" ? "System" : undefined,
           }}
         >
           {message}
         </Text>
-      </GlassSurface>
+      </MessageSurface>
     </Animated.View>
   );
 }

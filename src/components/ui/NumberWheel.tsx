@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { FlatList, Pressable, View } from "react-native";
+import { FlatList, Platform, Pressable, View } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { Text } from "./Typography";
 import { useTheme } from "@/theme/ThemeProvider";
@@ -12,6 +12,7 @@ export function NumberWheel({
   onChange,
   label,
   disabled = false,
+  formatValue,
 }: {
   minimum: number;
   maximum: number;
@@ -19,6 +20,7 @@ export function NumberWheel({
   onChange: (value: number) => void;
   label: string;
   disabled?: boolean;
+  formatValue?: (value: number) => string;
 }) {
   const { colors } = useTheme();
   const list = useRef<FlatList<number>>(null);
@@ -35,7 +37,22 @@ export function NumberWheel({
         animated: false,
       });
   }, [minimum, maximum, ready]);
+  const settling = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(settling.current), []);
+  function settle(offset: number) {
+    clearTimeout(settling.current);
+    if (disabled) return;
+    const index = Math.max(
+      0,
+      Math.min(values.length - 1, Math.round(offset / ROW)),
+    );
+    if (values[index] !== undefined) onChange(values[index]);
+    if (Math.abs(offset - index * ROW) > 1) {
+      list.current?.scrollToOffset({ offset: index * ROW, animated: false });
+    }
+  }
   function choose(next: number) {
+    clearTimeout(settling.current);
     const safe = Math.max(minimum, Math.min(maximum, next));
     onChange(safe);
     list.current?.scrollToOffset({
@@ -82,6 +99,7 @@ export function NumberWheel({
       <View
         style={{
           width: 140,
+          flexShrink: 1,
           height: ROW * 3,
           overflow: "hidden",
           borderRadius: 24,
@@ -104,6 +122,7 @@ export function NumberWheel({
         />
         <FlatList
           ref={list}
+          nestedScrollEnabled
           data={values}
           keyExtractor={(n) => String(n)}
           scrollEnabled={!disabled}
@@ -126,22 +145,29 @@ export function NumberWheel({
               animated: false,
             });
           }}
-          onMomentumScrollEnd={(e) => {
-            const index = Math.max(
-              0,
-              Math.min(
-                values.length - 1,
-                Math.round(e.nativeEvent.contentOffset.y / ROW),
-              ),
-            );
-            if (!disabled && values[index] !== undefined)
-              onChange(values[index]);
+          onScroll={
+            Platform.OS === "web"
+              ? (event) => {
+                  const offset = event.nativeEvent.contentOffset.y;
+                  clearTimeout(settling.current);
+                  settling.current = setTimeout(() => settle(offset), 120);
+                }
+              : undefined
+          }
+          onScrollEndDrag={(event) => {
+            const offset = event.nativeEvent.contentOffset.y;
+            clearTimeout(settling.current);
+            settling.current = setTimeout(() => settle(offset), 120);
           }}
+          onMomentumScrollBegin={() => clearTimeout(settling.current)}
+          onMomentumScrollEnd={(event) =>
+            settle(event.nativeEvent.contentOffset.y)
+          }
           renderItem={({ item }) => (
             <Pressable
               accessibilityRole="radio"
               accessibilityState={{ checked: current === item, disabled }}
-              accessibilityLabel={`${item} ${label}`}
+              accessibilityLabel={`${formatValue?.(item) ?? item} ${label}`}
               disabled={disabled}
               onPress={() => choose(item)}
               style={{
@@ -153,11 +179,17 @@ export function NumberWheel({
               <Text
                 style={{
                   color: current === item ? colors.ink : colors.muted,
-                  fontSize: current === item ? 30 : 20,
+                  fontSize: formatValue
+                    ? current === item
+                      ? 21
+                      : 16
+                    : current === item
+                      ? 30
+                      : 20,
                   fontWeight: current === item ? "800" : "500",
                 }}
               >
-                {item}
+                {formatValue?.(item) ?? item}
               </Text>
             </Pressable>
           )}

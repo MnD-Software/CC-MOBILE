@@ -1,4 +1,3 @@
-import { GlassSurface } from "@/components/storefront/GlassSurface";
 import { repeatOrder } from "@/features/experience/ExperienceScreen";
 import { useBag } from "./store";
 import { useEffect, useRef, useState } from "react";
@@ -6,7 +5,6 @@ import { Pressable, View } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { router, useLocalSearchParams } from "expo-router";
-import { LinearGradient } from "expo-linear-gradient";
 import { useAuth } from "@/auth/AuthProvider";
 import { useTheme } from "@/theme/ThemeProvider";
 import { useScreenActive } from "@/design/useScreenActive";
@@ -135,7 +133,6 @@ export function OrdersHistoryScreen() {
   return (
     <Screen
       title="Your orders"
-      subtitle="Every celebration, easy to find."
       back
       right={
         <IconButton
@@ -145,36 +142,6 @@ export function OrdersHistoryScreen() {
         />
       }
     >
-      <LinearGradient
-        colors={["#32172D", "#672445", "#9E245F"]}
-        style={{ padding: 22, borderRadius: 26, gap: 12 }}
-      >
-        <Text
-          style={{
-            color: "#F6C9DC",
-            fontSize: 10,
-            letterSpacing: 1.5,
-            fontWeight: "700",
-          }}
-        >
-          BAKED INTO YOUR STORY
-        </Text>
-        <Text
-          style={{
-            color: "#FFFFFF",
-            fontSize: 26,
-            lineHeight: 32,
-            fontWeight: "700",
-          }}
-        >
-          {tab === "active" ? "Your next celebration." : "Good moments, saved."}
-        </Text>
-        <Text style={{ color: "#F7DFE8", fontSize: 13, lineHeight: 20 }}>
-          {tab === "active"
-            ? "Follow current orders from our kitchen to your door."
-            : "Find your cakes, receipts and previous celebrations."}
-        </Text>
-      </LinearGradient>
       {customer ? (
         <>
           {awaitingCount > 0 ? (
@@ -231,8 +198,8 @@ export function OrdersHistoryScreen() {
             style={{
               flexDirection: "row",
               backgroundColor: colors.surfaceRaised,
-              padding: 5,
-              borderRadius: 18,
+              padding: 4,
+              borderRadius: 14,
               gap: 6,
             }}
           >
@@ -255,12 +222,12 @@ export function OrdersHistoryScreen() {
                   alignItems: "center",
                   justifyContent: "center",
                   backgroundColor:
-                    tab === value ? colors.action : "transparent",
+                    tab === value ? colors.surface : "transparent",
                 }}
               >
                 <Text
                   style={{
-                    color: tab === value ? "#FFFFFF" : colors.ink,
+                    color: tab === value ? colors.brandStrong : colors.muted,
                     fontWeight: "700",
                     fontSize: 14,
                   }}
@@ -350,25 +317,70 @@ export function OrdersHistoryScreen() {
       ) : orders.isError ? (
         <Feedback error={orders.error} onRetry={() => void orders.refetch()} />
       ) : !rows.length ? (
-        <Notice
-          message={
-            awaitingReceipt
+        <View
+          style={{
+            paddingVertical: 32,
+            paddingHorizontal: 16,
+            alignItems: "center",
+            gap: 12,
+          }}
+        >
+          <Ionicons
+            name={filtered ? "search-outline" : "receipt-outline"}
+            size={38}
+            color={colors.brandStrong}
+          />
+          <Text
+            accessibilityRole="header"
+            style={{
+              fontSize: 20,
+              fontWeight: "700",
+              color: colors.ink,
+              textAlign: "center",
+            }}
+          >
+            {awaitingReceipt
+              ? "All caught up"
+              : filtered
+                ? "No matching orders"
+                : tab === "active"
+                  ? "No active orders"
+                  : "No past orders"}
+          </Text>
+          <Text
+            style={{
+              fontSize: 14,
+              lineHeight: 21,
+              color: colors.muted,
+              textAlign: "center",
+              maxWidth: 300,
+            }}
+          >
+            {awaitingReceipt
               ? "No orders are awaiting receipt confirmation."
               : filtered
-                ? "No orders match these filters. Try another date or cake."
+                ? "Try a different date or cake name."
                 : tab === "active"
-                  ? "No active orders. Your completed celebrations are in Past orders."
-                  : "Your completed and closed orders will appear here."
-          }
-        />
+                  ? "Once you place an order, you can track it here."
+                  : "Completed orders and receipts will appear here."}
+          </Text>
+          <Button
+            variant="outline"
+            label={filtered ? "Clear filters" : "Browse cakes"}
+            onPress={filtered ? reset : () => router.push("/(tabs)/shop")}
+          />
+        </View>
       ) : (
         rows.map((order) => (
-          <GlassSurface
+          <View
             key={order.reference}
             testID={`order-card-${order.reference}`}
             style={{
-              padding: 18,
-              borderRadius: 22,
+              padding: 16,
+              borderRadius: 18,
+              backgroundColor: colors.surface,
+              borderColor: colors.border,
+              borderWidth: 1,
               gap: 12,
             }}
           >
@@ -377,8 +389,8 @@ export function OrdersHistoryScreen() {
             >
               <View
                 style={{
-                  width: 42,
-                  height: 42,
+                  width: 60,
+                  height: 60,
                   borderRadius: 14,
                   backgroundColor:
                     order.status === "completed"
@@ -392,7 +404,7 @@ export function OrdersHistoryScreen() {
                   <LoadingImage
                     source={{ uri: appMedia(order.items[0].image) }}
                     contentFit="cover"
-                    style={{ width: 42, height: 42, borderRadius: 14 }}
+                    style={{ width: 60, height: 60, borderRadius: 14 }}
                   />
                 ) : (
                   <Ionicons
@@ -436,8 +448,10 @@ export function OrdersHistoryScreen() {
               </View>
               <Text
                 style={{
-                  color: colors.brandStrong,
-                  fontWeight: "800",
+                  color: colors.ink,
+                  maxWidth: "40%",
+                  textAlign: "right",
+                  fontWeight: "700",
                   fontSize: 15,
                 }}
               >
@@ -524,7 +538,7 @@ export function OrdersHistoryScreen() {
                 ) : null}
               </>
             )}
-          </GlassSurface>
+          </View>
         ))
       )}
       {customer && rows.length ? (

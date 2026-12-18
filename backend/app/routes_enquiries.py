@@ -127,6 +127,8 @@ def reply(identity: str, data: StaffReply, actor: Customer = Depends(require("en
     if data.status == "quoted":
         if record.kind == "support" or data.quote_minor is None or not data.quote_expires_at or data.quote_expires_at.tzinfo is None or data.quote_expires_at <= datetime.now(UTC):
             raise HTTPException(422, "A future, timezone-aware quote expiry and amount are required")
+        if record.kind == "custom_cake" and data.quote_minor < 740_000:
+            raise HTTPException(422, "Custom cake quotes start at KES 7,400.")
     if len(data.response.strip()) < 3:
         raise HTTPException(422, "A meaningful response is required")
     changed = db.execute(update(Enquiry).where(Enquiry.id == identity, Enquiry.revision == data.revision,

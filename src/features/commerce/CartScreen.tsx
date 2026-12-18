@@ -206,7 +206,7 @@ export function CartScreen() {
           <Disclosure title="Make it extra special · optional extras">
             <CartSuggestions lines={bag.lines} />
           </Disclosure>
-          <GlassSurface opaque style={styles.totalCard}>
+          <View style={styles.totalCard}>
             <View style={styles.totalRow}>
               <Text style={styles.totalLabel}>Bag total</Text>
               <Text style={styles.totalValue}>{money(subtotal)}</Text>
@@ -215,7 +215,7 @@ export function CartScreen() {
               Cake City confirms availability, delivery and the final total in
               one secure checkout for every item in this bag.
             </Text>
-          </GlassSurface>
+          </View>
 
           <View style={styles.bagActions}>
             <Button

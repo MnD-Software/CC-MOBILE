@@ -1,3 +1,5 @@
+import { CampaignDateField } from "@/components/ui/CampaignDateField";
+import { OrderDateField } from "@/features/commerce/OrderDateField";
 import { router } from "expo-router";
 import { PesapalCheckoutForm } from "@/features/commerce/PesapalCheckoutForm";
 import { bagLineSchema, type BagLine } from "@/features/commerce/contracts";
@@ -238,7 +240,12 @@ export function BusinessPortal() {
         })),
         linked_id: form.linked_id || null,
         reference: form.reference || "",
-        notes: form.notes || "",
+        notes: [
+          form.deliveryDate ? "Delivery date: " + form.deliveryDate : "",
+          form.notes,
+        ]
+          .filter(Boolean)
+          .join("\n"),
         amount_minor: Math.round(amount * 100),
       },
       { auth: true },
@@ -1081,7 +1088,15 @@ export function BusinessPortal() {
                   ),
                 )}
               </Text>
-              {field("notes", "Design, delivery date and requirements")}
+              <OrderDateField
+                label="Delivery date"
+                clearable
+                value={form.deliveryDate || ""}
+                onChange={(deliveryDate) =>
+                  setForm((f) => ({ ...f, deliveryDate }))
+                }
+              />
+              {field("notes", "Design and requirements")}
               <Notice message="Prices come from inventory. Availability, delivery and tax treatment are reviewed by your corporate team before acceptance." />
             </>
           ) : null}
@@ -1154,10 +1169,18 @@ export function BusinessPortal() {
                 ))}
               </View>
               {field("note", "Conversation or next action")}
-              {field(
-                "followup",
-                "Follow-up date and time (optional, e.g. 2026-11-20T10:00)",
-              )}
+              <CampaignDateField
+                label="Follow-up (optional)"
+                value={form.followup || ""}
+                onChange={(followup) => setForm((f) => ({ ...f, followup }))}
+              />
+              {form.followup ? (
+                <Button
+                  variant="ghost"
+                  label="Clear follow-up"
+                  onPress={() => setForm((f) => ({ ...f, followup: "" }))}
+                />
+              ) : null}
             </>
           ) : null}
           {mode === "assign" ? (

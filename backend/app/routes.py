@@ -16,7 +16,8 @@ router = APIRouter(tags=["platform"])
 
 @router.get("/health")
 def health() -> dict[str, str | bool]:
-    return {"status": "ok", "service": "cakecity-api", "release": "independent-app-commerce-v1", "website_dependency": False}
+    return {"status": "ok", "service": "cakecity-api", "release": "independent-app-commerce-v1", "website_dependency": False,
+            "beta_sandbox_only": get_settings().beta_sandbox_only}
 
 
 @router.get("/ready")

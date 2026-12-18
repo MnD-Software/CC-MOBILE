@@ -1,16 +1,27 @@
+import { CustomCakeBudget } from "./CustomCakeBudget";
+import { DEFAULT_BUDGET, validCakeBudget } from "./custom-budget";
 import { router } from "expo-router";
 import Ionicons from "@expo/vector-icons/Ionicons";
+import { CelebrationCake } from "./CelebrationCake";
+import { LinearGradient } from "expo-linear-gradient";
+import { OrderDateField } from "@/features/commerce/OrderDateField";
 import { LoadingImage as Image } from "@/components/ui/LoadingImage";
 import * as ImagePicker from "expo-image-picker";
 import * as Sharing from "expo-sharing";
 import { useEffect, useState } from "react";
-import { Pressable, StyleSheet, View, type TextInputProps } from "react-native";
+import {
+  Pressable,
+  StyleSheet,
+  View,
+  useWindowDimensions,
+  type TextInputProps,
+} from "react-native";
 import { Text } from "@/components/ui/Typography";
 import { Button } from "@/components/ui/Button";
-import { Chip, ui as baseUi, useToast } from "@/components/ui/Commerce";
+import { Chip, useToast } from "@/components/ui/Commerce";
 import { Input } from "@/components/ui/Input";
 import { tokens } from "@/theme/tokens";
-import { useTheme, useThemedStyles } from "@/theme/ThemeProvider";
+import { useThemedStyles } from "@/theme/ThemeProvider";
 
 type Inspiration = Pick<
   ImagePicker.ImagePickerAsset,
@@ -46,15 +57,14 @@ export function CustomCakeBrief({
   ) => void;
   onFieldBlur?: TextInputProps["onBlur"];
 }) {
-  const ui = useThemedStyles(baseUi);
   const styles = useThemedStyles(baseStyles);
-  const { colors } = useTheme();
+  const { width } = useWindowDimensions();
   const toast = useToast();
   const [occasion, setOccasion] = useState(occasions[0]);
   const [otherOccasion, setOtherOccasion] = useState("");
   const [choosing, setChoosing] = useState(false);
   const [date, setDate] = useState("");
-  const [budget, setBudget] = useState("");
+  const [budget, setBudget] = useState(DEFAULT_BUDGET);
   const [notes, setNotes] = useState("");
   const [inspiration, setInspiration] = useState<Inspiration | null>(null);
 
@@ -114,51 +124,36 @@ export function CustomCakeBrief({
     });
   }
 
-  async function messageCakeCity() {
+  function reviewQuote() {
     const summary = [
       "Hello Cake City, I would like a custom cake quote.",
       `Occasion: ${occasion === "Other" ? otherOccasion.trim() || "Other" : occasion}`,
-      date.trim() ? `Preferred date: ${date.trim()}` : null,
-      budget.trim() ? `Budget: KSh ${budget.trim()}` : null,
       notes.trim() ? `Design notes: ${notes.trim()}` : null,
       inspiration
-        ? "I have an inspiration image and will attach it in this chat."
+        ? "I have a reference photo to share separately."
         : "I would love help choosing a design.",
     ]
       .filter(Boolean)
       .join("\n");
     router.push({
       pathname: "/requests",
-      params: { kind: "custom_cake", details: summary },
+      params: {
+        kind: "custom_cake",
+        details: summary,
+        budget,
+        preferredDate: date,
+      },
     });
   }
 
   return (
     <View style={styles.wrapper}>
       <View style={styles.inspirationCard}>
-        <View style={styles.inspirationHeader}>
-          <View style={styles.inspirationIcon}>
-            <Ionicons
-              color={colors.brandStrong}
-              name="images-outline"
-              size={20}
-            />
-          </View>
-          <View style={styles.inspirationCopy}>
-            <Text style={styles.inspirationTitle}>
-              Start with your inspiration
-            </Text>
-            <Text style={styles.inspirationText}>
-              Add a photo of the cake you have in mind. Make it yours with the
-              details below.
-            </Text>
-          </View>
-        </View>
         {inspiration ? (
           <View style={styles.previewFrame}>
             <Image
               cachePolicy="memory-disk"
-              contentFit="cover"
+              contentFit="contain"
               source={{ uri: inspiration.uri }}
               style={styles.preview}
             />
@@ -183,22 +178,52 @@ export function CustomCakeBrief({
               pressed && styles.pressed,
             ]}
           >
-            <Ionicons
-              color={colors.brandStrong}
-              name="add-circle-outline"
-              size={26}
-            />
-            <Text style={styles.pickText}>
-              {choosing
-                ? "Opening your photos..."
-                : "Add your inspiration photo"}
-            </Text>
+            <LinearGradient
+              colors={["#FFF0EA", "#FFE3E8", "#F5D9EB"]}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={styles.canvas}
+            >
+              <CelebrationCake />
+              <View style={styles.pickCopy}>
+                <Text
+                  style={[styles.pickTitle, width < 360 && styles.compactTitle]}
+                >
+                  Have a design{"\n"}in mind?
+                </Text>
+                <View
+                  style={{
+                    alignSelf: "flex-start",
+                    flexDirection: "row",
+                    alignItems: "center",
+                    gap: 6,
+                    borderRadius: 22,
+                    minHeight: 44,
+                    backgroundColor: "#A31159",
+                    paddingHorizontal: 13,
+                  }}
+                >
+                  <Ionicons name="images-outline" size={17} color="#FFFFFF" />
+                  <Text
+                    style={{
+                      color: "#FFFFFF",
+                      fontWeight: "700",
+                      flexShrink: 1,
+                      fontSize: 13,
+                    }}
+                  >
+                    {choosing ? "Opening..." : "Add photo"}
+                  </Text>
+                </View>
+              </View>
+            </LinearGradient>
           </Pressable>
         )}
-        <Text style={styles.privacyNote}>
-          Your selected photo stays on this device until you choose an app in
-          the share sheet.
-        </Text>
+        {inspiration ? (
+          <Text style={styles.privacyNote}>
+            Your photo stays on this device until you share it.
+          </Text>
+        ) : null}
         {inspiration ? (
           <View style={styles.actions}>
             <Button
@@ -217,24 +242,9 @@ export function CustomCakeBrief({
           </View>
         ) : null}
       </View>
-      <View style={[ui.panel, styles.intro]}>
-        <View style={styles.introIcon}>
-          <Ionicons
-            color={colors.brandStrong}
-            name="color-palette-outline"
-            size={22}
-          />
-        </View>
-        <View style={styles.introCopy}>
-          <Text style={ui.eyebrow}>CUSTOM CAKE BRIEF</Text>
-          <Text style={ui.heading}>Bring your idea to life.</Text>
-          <Text style={ui.body}>
-            Tell us what makes your celebration special. Your Cake City team
-            will help shape your design and confirm your quote.
-          </Text>
-        </View>
-      </View>
-
+      <Text accessibilityRole="header" style={styles.inspirationTitle}>
+        Cake details
+      </Text>
       <View style={styles.occasionSection}>
         <Text style={styles.fieldLabel}>What are we celebrating?</Text>
         <View style={styles.chips}>
@@ -253,6 +263,7 @@ export function CustomCakeBrief({
         <Input
           disableFullscreenUI
           label="Your occasion"
+          maxLength={120}
           placeholder="What are you celebrating?"
           value={otherOccasion}
           onChangeText={setOtherOccasion}
@@ -260,30 +271,17 @@ export function CustomCakeBrief({
           onBlur={onFieldBlur}
         />
       ) : null}
-      <Input
-        disableFullscreenUI
-        hint="For example: 12 December 2026"
+      <OrderDateField
         label="Preferred date"
-        onChangeText={setDate}
-        placeholder="When do you need it?"
         value={date}
-        onFocus={(event) => onFieldFocus?.(event, "Preferred date")}
-        onBlur={onFieldBlur}
-        returnKeyType="done"
+        onChange={setDate}
+        clearable
       />
-      <Input
-        disableFullscreenUI
-        keyboardType="numeric"
-        label="Budget (optional)"
-        onChangeText={setBudget}
-        placeholder="Your budget in KSh"
-        value={budget}
-        onFocus={(event) => onFieldFocus?.(event, "Your budget")}
-        onBlur={onFieldBlur}
-      />
+      <CustomCakeBudget onChange={setBudget} value={budget} />
       <Input
         disableFullscreenUI
         label="Your design notes"
+        maxLength={3500}
         multiline
         onChangeText={setNotes}
         placeholder="Theme, colours, flavour, serving size and message…"
@@ -293,17 +291,13 @@ export function CustomCakeBrief({
       />
 
       <Button
-        label="Send and track a quote request"
-        variant="outline"
-        onPress={() => router.push("/requests")}
-      />
-      <Button
-        label="Message Cake City for a quote"
-        onPress={() => void messageCakeCity()}
+        label="Review quote request"
+        disabled={!validCakeBudget(budget)}
+        onPress={reviewQuote}
       />
       <Text style={styles.handoffNote}>
-        After sharing your photo, open the Cake City in-app support message and
-        send your brief. The team will confirm availability and the final price.
+        {inspiration ? "Share your photo separately. " : ""}You can review your
+        details before sending.
       </Text>
     </View>
   );
@@ -311,65 +305,41 @@ export function CustomCakeBrief({
 
 const baseStyles = StyleSheet.create({
   wrapper: { gap: 16 },
-  intro: { flexDirection: "row", alignItems: "flex-start", gap: 12 },
-  introIcon: {
-    width: 42,
-    height: 42,
-    alignItems: "center",
-    justifyContent: "center",
-    borderRadius: 15,
-    backgroundColor: tokens.color.brandLight,
-  },
-  introCopy: { flex: 1, gap: 4 },
   occasionSection: { gap: 8 },
   fieldLabel: { color: tokens.color.ink, fontSize: 13, fontWeight: "800" },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   inspirationCard: {
     gap: 12,
-    padding: 15,
-    borderWidth: 1,
+    paddingBottom: 18,
+    borderBottomWidth: 1,
     borderColor: tokens.color.border,
-    borderRadius: 22,
-    backgroundColor: tokens.color.surface,
   },
-  inspirationHeader: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    gap: 10,
-  },
-  inspirationIcon: {
-    width: 38,
-    height: 38,
-    alignItems: "center",
-    justifyContent: "center",
-    borderRadius: 14,
-    backgroundColor: tokens.color.brandLight,
-  },
-  inspirationCopy: { flex: 1, gap: 2 },
   inspirationTitle: {
     color: tokens.color.ink,
-    fontSize: 14,
-    fontWeight: "900",
+    fontSize: 21,
+    fontWeight: "700",
+    letterSpacing: -0.4,
   },
-  inspirationText: { color: tokens.color.muted, fontSize: 12, lineHeight: 17 },
-  pickArea: {
-    minHeight: 116,
-    alignItems: "center",
+  pickArea: { borderRadius: 24, overflow: "hidden" },
+  canvas: {
+    paddingVertical: 20,
+    paddingHorizontal: 16,
+    minHeight: 158,
     justifyContent: "center",
-    gap: 7,
-    borderWidth: 1,
-    borderStyle: "dashed",
-    borderColor: tokens.color.borderStrong,
-    borderRadius: 17,
-    backgroundColor: tokens.color.brandLight,
+    overflow: "hidden",
   },
-  pickText: {
-    color: tokens.color.brandStrong,
-    fontSize: 13,
-    fontWeight: "800",
+  pickCopy: { alignItems: "flex-start", gap: 14, width: "53%" },
+  pickTitle: {
+    fontSize: 22,
+    lineHeight: 27,
+    textAlign: "left",
+    letterSpacing: -0.5,
+    fontWeight: "700",
+    color: "#522039",
   },
+  compactTitle: { fontSize: 19, lineHeight: 23 },
   previewFrame: {
-    height: 188,
+    height: 244,
     overflow: "hidden",
     borderRadius: 17,
     backgroundColor: tokens.color.surfaceTint,
@@ -379,11 +349,11 @@ const baseStyles = StyleSheet.create({
     position: "absolute",
     top: 9,
     right: 9,
-    width: 31,
-    height: 31,
+    width: 44,
+    height: 44,
     alignItems: "center",
     justifyContent: "center",
-    borderRadius: 16,
+    borderRadius: 22,
     backgroundColor: "rgba(37,25,20,0.75)",
   },
   privacyNote: { color: tokens.color.muted, fontSize: 11, lineHeight: 16 },

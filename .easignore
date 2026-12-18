@@ -20,6 +20,8 @@ docs/*.png
 docs/prompt.txt
 
 # Local environment, credentials, caches, and logs
+.env
+.env.*
 .env*.local
 .venv/
 *.db
@@ -47,3 +49,10 @@ GoogleService-Info.plist
 # Unrelated local integration work is not part of this mobile build
 integrations/woocommerce/cakecity-pesapal-bridge/
 integrations/woocommerce/tests/
+
+# Reference images have separate WebP assets used by the app.
+/assets/cake-city-celebration-hero.png
+/assets/cake-city-ui-reference.png
+/backend/
+/docs/
+/tests/

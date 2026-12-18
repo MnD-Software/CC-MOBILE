@@ -1,6 +1,4 @@
 import { NotificationCard } from "@/components/ui/NotificationCard";
-import { GlossSheen } from "@/components/ui/GlossSheen";
-import { tokens } from "@/theme/tokens";
 import { useState } from "react";
 import { Linking, Platform, View } from "react-native";
 import { router } from "expo-router";
@@ -17,7 +15,6 @@ import { Feedback, Notice, Screen } from "@/components/ui/Commerce";
 import { Text } from "@/components/ui/Typography";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { Disclosure } from "@/components/ui/Disclosure";
-import { LinearGradient } from "expo-linear-gradient";
 import { useTheme } from "@/theme/ThemeProvider";
 import { useScreenActive } from "@/design/useScreenActive";
 import {
@@ -89,11 +86,7 @@ export function NotificationsScreen() {
   }
   const items = inbox.data?.pages.flat() || [];
   return (
-    <Screen
-      title="Notifications"
-      subtitle="Your order updates, all in one place."
-      back
-    >
+    <Screen title="Notifications" back>
       {!customer ? (
         <Button
           label="Sign in to view notifications"
@@ -101,32 +94,56 @@ export function NotificationsScreen() {
         />
       ) : (
         <>
-          <LinearGradient
-            colors={tokens.gradient.hero}
+          <View
             style={{
-              padding: 24,
-              borderRadius: 28,
-              gap: 10,
-              overflow: "hidden",
+              flexDirection: "row",
+              alignItems: "center",
+              gap: 14,
+              borderWidth: 1,
+              borderColor: colors.border,
+              backgroundColor: colors.surface,
+              padding: 16,
+              borderRadius: 18,
             }}
           >
-            <GlossSheen highlight={false} strength={0.45} />
-            <Ionicons name="notifications-outline" size={29} color="#F7D7E7" />
-            <Text style={{ color: "white", fontSize: 26, fontWeight: "800" }}>
-              Little updates. Lovely moments.
-            </Text>
-            <Text style={{ color: "#F3DCE8", lineHeight: 21 }}>
-              {items.filter((i) => !i.read_at).length} unread updates · Your
-              cake’s progress, quietly kept here.
-            </Text>
-          </LinearGradient>
+            <View
+              style={{
+                width: 44,
+                height: 44,
+                borderRadius: 15,
+                backgroundColor: colors.brandLight,
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
+              <Ionicons
+                name="notifications-outline"
+                size={23}
+                color={colors.brandStrong}
+              />
+            </View>
+            <View style={{ flex: 1, gap: 3 }}>
+              <Text
+                style={{ color: colors.ink, fontSize: 18, fontWeight: "700" }}
+              >
+                {items.some((i) => !i.read_at)
+                  ? items.filter((i) => !i.read_at).length + " unread"
+                  : "Inbox"}
+              </Text>
+              <Text
+                style={{ color: colors.muted, fontSize: 13, lineHeight: 19 }}
+              >
+                Order updates and Club rewards
+              </Text>
+            </View>
+          </View>
           <Disclosure title="Alert preferences & phone settings">
             <View
               style={{
                 padding: 20,
                 gap: 12,
                 borderRadius: 22,
-                backgroundColor: colors.brandLight,
+                backgroundColor: colors.surface,
               }}
             >
               <Text

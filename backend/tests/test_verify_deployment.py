@@ -38,6 +38,23 @@ def test_current_api_passes_and_only_reads_public_configuration(responses):
     assert not any("/start" in path or "/verify" in path or "/admin" in path for path in calls)
 
 
+def test_sandbox_preflight_requires_sandbox_payments(responses):
+    payloads, _ = responses
+    result = checker.verify("https://beta.example.com", "sandbox")
+    assert "Pesapal is not configured for the sandbox environment." in result["configuration_blockers"]
+    assert "The sandbox-only backend startup guard is not enabled." in result["configuration_blockers"]
+    payloads["/v1/payments/pesapal/config"]["environment"] = "sandbox"
+    payloads["/health"]["beta_sandbox_only"] = True
+    assert checker.verify("https://beta.example.com", "sandbox")["configuration_blockers"] == []
+
+
+def test_sandbox_preflight_refuses_live_api_before_any_requests(responses):
+    _, calls = responses
+    with pytest.raises(RuntimeError, match="isolated sandbox"):
+        checker.verify("https://cc-mobile-1.onrender.com", "sandbox")
+    assert calls == []
+
+
 def test_old_club_only_deployment_is_rejected(responses):
     payloads, _ = responses
     del payloads["/openapi.json"]["paths"]["/v1/app-checkout/quote"]["post"]

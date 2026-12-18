@@ -3,6 +3,19 @@ const assert = require("node:assert/strict");
 const configure = require("../app.config.js");
 const config = require("../app.json").expo;
 
+test("online rider directions do not load an embedded map SDK", () => {
+  const resolved = configure({ config });
+  assert.ok(
+    !resolved.plugins.some(
+      (p) => (Array.isArray(p) ? p[0] : p) === "react-native-maps",
+    ),
+  );
+  assert.equal(
+    require("../package.json").dependencies["react-native-maps"],
+    undefined,
+  );
+});
+
 test("resolved Expo configuration preserves iOS extension provisioning metadata", () => {
   const resolved = configure({ config });
   assert.deepEqual(resolved.extra.eas.build, config.extra.eas.build);
@@ -71,5 +84,13 @@ test("voice and Siri modules are configured for a new native runtime", () => {
     picker.microphonePermission,
     audio.microphonePermission,
     "Photo picker must not remove the microphone permission used by voice commands",
+  );
+  const camera = resolved.plugins.find(
+    (plugin) => Array.isArray(plugin) && plugin[0] === "expo-camera",
+  )[1];
+  assert.equal(
+    camera.microphonePermission,
+    audio.microphonePermission,
+    "Camera must not remove the microphone permission used by voice commands",
   );
 });

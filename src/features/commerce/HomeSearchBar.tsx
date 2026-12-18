@@ -1,3 +1,4 @@
+import { SearchIcon } from "@/components/ui/SearchIcon";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { router } from "expo-router";
 import { useRef, useState } from "react";
@@ -36,12 +37,7 @@ export function HomeSearchBar() {
   return (
     <GlassSurface opaque style={styles.surface}>
       <View style={styles.row}>
-        <Ionicons
-          accessible={false}
-          color={colors.brandStrong}
-          name="search-outline"
-          size={20}
-        />
+        <SearchIcon size={32} />
         <TextInput
           ref={input}
           accessibilityLabel="Search cakes, flavours and themes"
@@ -53,7 +49,7 @@ export function HomeSearchBar() {
           }}
           onFocus={() => setFocused(true)}
           onSubmitEditing={() => submit()}
-          placeholder="Search cakes, flavours, themes…"
+          placeholder="Search cakes"
           placeholderTextColor={colors.muted}
           returnKeyType="search"
           style={[styles.input, { color: colors.cocoa }]}
@@ -114,11 +110,11 @@ const styles = StyleSheet.create({
     borderColor: tokens.color.border,
   },
   row: {
-    minHeight: 48,
+    minHeight: 52,
     flexDirection: "row",
     alignItems: "center",
-    gap: 10,
-    paddingLeft: 12,
+    gap: 7,
+    paddingLeft: 7,
     paddingRight: 4,
   },
   input: {
@@ -129,8 +125,8 @@ const styles = StyleSheet.create({
     paddingVertical: 0,
   },
   button: {
-    width: 40,
-    height: 40,
+    width: 44,
+    height: 44,
     borderRadius: 12,
     alignItems: "center",
     justifyContent: "center",

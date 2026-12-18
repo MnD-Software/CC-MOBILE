@@ -1,3 +1,4 @@
+from . import staff_benefits, loyalty_program, loyalty_wallet
 from .marketing_crm import router as marketing_crm_router
 from .experience import router as experience_router
 from .journey import router as journey_router
@@ -148,3 +149,8 @@ def database_ready():
 
 app.include_router(marketing_crm_router)
 app.include_router(experience_router)
+
+app.include_router(staff_benefits.router)
+app.include_router(loyalty_program.router)
+
+app.include_router(loyalty_wallet.router)

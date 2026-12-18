@@ -89,21 +89,44 @@ function redirectFor(screens, target) {
     ]),
   );
   const redirects = [];
+  const actions = [];
   const policy = load(
     fs.readFileSync(
       "node_modules/expo-router/build/standard-navigation/useVisibleTabsWithRedirect.js",
       "utf8",
     ),
     {
-      react: { useMemo: (fn) => fn(), useEffect: (fn) => fn() },
+      react: {
+        use: (context) => context,
+        useMemo: (fn) => fn(),
+        useEffect: (fn) => fn(),
+      },
       "../Route": { useRouteNode: () => ({}) },
       "../constants": { NOT_FOUND_ROUTE_NAME: "+not-found" },
       "../global-state/useRouterActions": {
         useRouterActions: () => ({ replace: (href) => redirects.push(href) }),
       },
-      "../layouts/GuardContext": { useGuardRedirect: () => undefined },
+      "../global-state/routingQueueContext": {
+        useEnqueueRoutingIntent: () => (action) => actions.push(action),
+      },
+      "../layouts/GuardContext": { useResolvedGuard: () => undefined },
+      "../matchers": { getContextKey: (key) => key },
+      "../react-navigation/core/useNavigationState": {
+        NavigatorStateContext: { key: "tabs" },
+      },
       "../link/preview/PreviewRouteContext": { useIsPreview: () => false },
-      "../react-navigation/native": { useIsFocused: () => true },
+      "../react-navigation/native": {
+        useIsFocused: () => true,
+        NavigationContext: null,
+      },
+      "../react-navigation/routers/TabRouter": {
+        TabActions: {
+          replace: (name, params) => ({
+            type: "REPLACE",
+            payload: { name, params },
+          }),
+        },
+      },
       "../routeNode": { getValidInitialRouteName: () => "index" },
       "../utils/orderRoutesByRouteNames": {
         orderRoutesByRouteNames: (routes) => routes,
@@ -117,14 +140,15 @@ function redirectFor(screens, target) {
     focusedRouteKey: target,
     descriptors,
   });
-  return { state, redirects };
+  return { state, redirects, actions };
 }
 
 test("DIY and search remain focused when opened from app buttons on the installed Expo Router", () => {
   for (const target of ["custom", "search"]) {
-    const { state, redirects } = redirectFor(declarations(), target);
+    const { state, redirects, actions } = redirectFor(declarations(), target);
     assert.ok(state.focusedIndex >= 0, `${target} must remain reachable`);
     assert.deepEqual(redirects, []);
+    assert.deepEqual(actions, []);
   }
 });
 
@@ -132,7 +156,12 @@ test("regression reproduces the hidden-tab redirect that made DIY taps appear to
   const old = declarations().map((screen) =>
     screen.name === "custom" ? { ...screen, options: { href: null } } : screen,
   );
-  const { state, redirects } = redirectFor(old, "custom");
+  const { state, redirects, actions } = redirectFor(old, "custom");
   assert.equal(state.focusedIndex, -1);
-  assert.deepEqual(redirects, ["/index"]);
+  assert.deepEqual(redirects, []);
+  assert.equal(actions.length, 1);
+  assert.equal(actions[0].type, "ACTION");
+  assert.equal(actions[0].payload.action.type, "REPLACE");
+  assert.equal(actions[0].payload.action.payload.name, "index");
+  assert.equal(actions[0].payload.action.target, "tabs");
 });

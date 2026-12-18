@@ -18,12 +18,6 @@ const billingProfileSchema = z.object({
   // Older saved profiles retain their contact/address fields and ask for the
   // missing postal code on their next save or checkout.
   postcode: z.string().trim().max(16).default(""),
-  kraPin: z
-    .string()
-    .trim()
-    .toUpperCase()
-    .regex(/^$|^[A-Z]\d{9}[A-Z]$/, "Enter an 11-character KRA PIN.")
-    .default(""),
 });
 
 export type BillingProfile = z.infer<typeof billingProfileSchema>;

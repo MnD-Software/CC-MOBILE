@@ -1,3 +1,4 @@
+import { DurationField } from "@/components/ui/DurationField";
 import { useState } from "react";
 import { Pressable, View } from "react-native";
 import { useQuery } from "@tanstack/react-query";
@@ -156,23 +157,32 @@ export function MarketingSegments() {
       {cfg ? (
         <Disclosure title="Segment thresholds & checkout reminders">
           <View style={{ gap: 12 }}>
-            {[
-              ["high_spender_minor", "High spender threshold (KES)", 100],
-              ["inactive_days", "Inactive after days", 1],
-              ["reminder_minutes", "Checkout reminder after minutes", 1],
-            ].map(([id, label, factor]) => (
-              <Input
-                key={String(id)}
-                label={String(label)}
-                value={String(
-                  (cfg[id as keyof Settings] as number) / Number(factor),
-                )}
-                keyboardType="numeric"
-                onChangeText={(value) =>
-                  setDraft({ ...cfg, [id]: Number(value) * Number(factor) })
-                }
-              />
-            ))}
+            <Input
+              label="High spender threshold (KES)"
+              value={String(cfg.high_spender_minor / 100)}
+              keyboardType="numeric"
+              onChangeText={(value) =>
+                setDraft({ ...cfg, high_spender_minor: Number(value) * 100 })
+              }
+            />
+            <DurationField
+              label="Inactive after"
+              unit="days"
+              minimum={7}
+              maximum={730}
+              value={cfg.inactive_days}
+              onChange={(inactive_days) => setDraft({ ...cfg, inactive_days })}
+            />
+            <DurationField
+              label="Checkout reminder"
+              unit="minutes"
+              minimum={15}
+              maximum={1440}
+              value={cfg.reminder_minutes}
+              onChange={(reminder_minutes) =>
+                setDraft({ ...cfg, reminder_minutes })
+              }
+            />
             <Button
               label={
                 cfg.reminders_enabled ? "Reminders enabled" : "Reminders paused"

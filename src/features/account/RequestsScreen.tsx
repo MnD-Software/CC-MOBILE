@@ -10,6 +10,14 @@ import { useAuth } from "@/auth/AuthProvider";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Notice, Screen, ui as baseUi } from "@/components/ui/Commerce";
+import { OrderDateField } from "@/features/commerce/OrderDateField";
+import { CustomCakeBudget } from "@/features/studio/CustomCakeBudget";
+import {
+  DEFAULT_BUDGET,
+  customRequestDetails,
+  preferredCakeDate,
+  validCakeBudget,
+} from "@/features/studio/custom-budget";
 import { money } from "@/features/commerce/contracts";
 import { useThemedStyles } from "@/theme/ThemeProvider";
 import { useScreenActive } from "@/design/useScreenActive";
@@ -55,6 +63,8 @@ function RequestForm({ owner }: { owner: string }) {
   const initial = useLocalSearchParams<{
     kind?: string;
     details?: string;
+    budget?: string;
+    preferredDate?: string;
     reference?: string;
   }>();
   const reference =
@@ -70,10 +80,40 @@ function RequestForm({ owner }: { owner: string }) {
   const key = ["enquiries", owner];
   const requestKey = useRef(randomUUID());
   const [kind, setKind] = useState<"custom_cake" | "corporate" | "support">(
-    initial.kind === "support" ? "support" : "custom_cake",
+    initial.kind === "support" || initial.kind === "corporate"
+      ? initial.kind
+      : "custom_cake",
   );
-  const [subject, setSubject] = useState("");
-  const [details, setDetails] = useState(initial.details?.slice(0, 4000) || "");
+  const isCustom = !reference && kind === "custom_cake";
+  const [budget, setBudget] = useState(() =>
+    validCakeBudget(initial.budget) ? initial.budget : DEFAULT_BUDGET,
+  );
+  const [preferredDate, setPreferredDate] = useState(() =>
+    preferredCakeDate(initial.preferredDate),
+  );
+  const [drafts, setDrafts] = useState(() => {
+    const fields = { subject: "", details: "" };
+    const values = { custom_cake: fields, corporate: fields, support: fields };
+    values[kind] = {
+      subject:
+        isCustom && initial.kind === "custom_cake" && initial.details
+          ? "Custom cake quote"
+          : "",
+      details: typeof initial.details === "string" ? initial.details : "",
+    };
+    return values;
+  });
+  const { subject, details } = drafts[kind];
+  const requestDetails = isCustom
+    ? customRequestDetails(details, budget, preferredDate)
+    : details.trim();
+  function updateDraft(fields: Partial<typeof drafts.custom_cake>) {
+    setDrafts((current) => ({
+      ...current,
+      [kind]: { ...current[kind], ...fields },
+    }));
+    requestKey.current = randomUUID();
+  }
   const [notice, setNotice] = useState("");
   const query = useQuery({
     enabled: active,
@@ -101,16 +141,18 @@ function RequestForm({ owner }: { owner: string }) {
             : {
                 kind,
                 subject: subject.trim(),
-                details: details.trim(),
+                details: requestDetails,
                 request_key: requestKey.current,
               },
           { auth: true },
         ),
       ),
     onSuccess: async () => {
-      requestKey.current = randomUUID();
-      setSubject("");
-      setDetails("");
+      updateDraft({ subject: "", details: "" });
+      if (isCustom) {
+        setBudget(DEFAULT_BUDGET);
+        setPreferredDate("");
+      }
       setNotice("Request saved. Open this screen to check for replies.");
       await client.invalidateQueries({ queryKey: key });
     },
@@ -134,9 +176,11 @@ function RequestForm({ owner }: { owner: string }) {
   return (
     <View style={{ gap: 16 }}>
       <Text style={ui.body}>
-        For custom or corporate cakes, include your occasion, preferred date,
-        servings, flavour and budget. For support, include your order number. Do
-        not send passwords or payment credentials.
+        {isCustom
+          ? "Include the occasion, servings, flavour and any design ideas."
+          : !reference && kind === "corporate"
+            ? "Include your event, servings, flavour and budget."
+            : "Include your order number. Keep passwords and payment credentials private."}
       </Text>
       {reference ? (
         <>
@@ -190,21 +234,45 @@ function RequestForm({ owner }: { owner: string }) {
         <Input
           label="Subject"
           value={subject}
-          onChangeText={(value) => {
-            setSubject(value);
-            requestKey.current = randomUUID();
-          }}
+          onChangeText={(value) => updateDraft({ subject: value })}
           editable={!submit.isPending}
           maxLength={160}
         />
       ) : null}
+      {isCustom ? (
+        <View
+          pointerEvents={submit.isPending ? "none" : "auto"}
+          style={{ gap: 16 }}
+        >
+          <OrderDateField
+            label="Preferred date"
+            value={preferredDate}
+            clearable
+            onChange={(value) => {
+              setPreferredDate(value);
+              requestKey.current = randomUUID();
+            }}
+          />
+          <CustomCakeBudget
+            value={budget}
+            onChange={(value) => {
+              setBudget(value);
+              requestKey.current = randomUUID();
+            }}
+          />
+        </View>
+      ) : null}
       <Input
         label="Request details"
         value={details}
-        onChangeText={(value) => {
-          setDetails(value);
-          requestKey.current = randomUUID();
-        }}
+        onChangeText={(value) => updateDraft({ details: value })}
+        error={
+          requestDetails.length > 4000
+            ? "Shorten your request by " +
+              (requestDetails.length - 4000) +
+              " characters."
+            : undefined
+        }
         editable={!submit.isPending}
         multiline
         maxLength={4000}
@@ -215,6 +283,8 @@ function RequestForm({ owner }: { owner: string }) {
         disabled={
           (!reference && subject.trim().length < 3) ||
           details.trim().length < 10 ||
+          requestDetails.length > 4000 ||
+          (isCustom && !validCakeBudget(budget)) ||
           submit.isPending
         }
         onPress={() => submit.mutate()}

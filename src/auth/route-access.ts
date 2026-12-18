@@ -5,6 +5,7 @@ export const authRoutes = [
   "/forgot-password",
   "/reset-password",
   "/rider-login",
+  "/odoo-rider",
 ];
 export function publicEntryRoute(path: string) {
   return (

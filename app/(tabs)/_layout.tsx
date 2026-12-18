@@ -3,7 +3,6 @@ import { BlurView } from "expo-blur";
 import { Tabs } from "expo-router";
 import { Redirect } from "expo-router";
 import { useAuth } from "@/auth/AuthProvider";
-import { isStaffRole } from "@/auth/staff-routing";
 import { Platform, StyleSheet } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { tokens } from "@/theme/tokens";
@@ -36,7 +35,7 @@ export default function TabLayout() {
   if (!customer) return <Redirect href="/sign-in" />;
   if (customer.role === "corporate_client")
     return <Redirect href="/corporate" />;
-  if (isStaffRole(customer.role)) return <Redirect href="/workspace" />;
+
   return (
     <Tabs
       tabBar={() => null}

@@ -1,4 +1,5 @@
 import { router } from "expo-router";
+import { Linking } from "react-native";
 import { Text } from "@/components/ui/Typography";
 import {
   Screen,
@@ -14,17 +15,19 @@ export default function Legal() {
   return (
     <Screen title="The important details." back>
       <Text style={ui.body}>
-        Read Cake City's published policy copies here in the app. Contact in-app
-        support if a document is unavailable.
+        Read Cake City's privacy policy on our website and other published
+        policy copies here in the app.
       </Text>
       <Button
         variant="outline"
         label="Privacy policy"
         onPress={() =>
-          router.push({
-            pathname: "/information/[slug]",
-            params: { slug: "privacy-policy" },
-          })
+          void Linking.openURL("https://cakecity.co.ke/privacy-policy/").catch(
+            () =>
+              toast(
+                "The privacy policy could not be opened. Please try again.",
+              ),
+          )
         }
       />
       <Button
