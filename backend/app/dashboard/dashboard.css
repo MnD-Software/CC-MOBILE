@@ -489,6 +489,17 @@ td button {
   object-fit: contain;
   background: #f4eef2;
 }
+.campaign img.simba-preview,
+.form-grid .simba-preview {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+.form-grid .simba-preview {
+  max-width: 390px;
+  border-radius: 24px;
+  justify-self: center;
+}
 .campaign .body {
   padding: 22px;
 }

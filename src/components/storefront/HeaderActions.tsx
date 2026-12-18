@@ -7,7 +7,6 @@ import { ProfileAvatarButton } from "@/components/ProfileAvatar";
 import { useTheme } from "@/theme/ThemeProvider";
 import { useReducedMotion } from "@/design/useReducedMotion";
 import { useScreenActive } from "@/design/useScreenActive";
-import { useOrderUpdates } from "@/features/account/OrderUpdates";
 
 export function HeaderActions() {
   const { colors } = useTheme();
@@ -16,8 +15,6 @@ export function HeaderActions() {
   const active = useScreenActive();
   const [newcomer, setNewcomer] = useState(false);
   const glow = useRef(new Animated.Value(0)).current;
-  const updates = useOrderUpdates();
-  const unread = updates.data?.some((item) => !item.read_at);
   useEffect(() => {
     let mounted = true;
     void AsyncStorage.getItem("cakecity.celebration.discovered.v1")
@@ -111,34 +108,6 @@ export function HeaderActions() {
           size={23}
           color={colors.brandStrong}
         />
-      </Pressable>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={
-          unread ? "Notifications, unread order updates" : "Notifications"
-        }
-        onPress={() => router.push("/notifications")}
-        style={{
-          width: 44,
-          height: 44,
-          alignItems: "center",
-          justifyContent: "center",
-        }}
-      >
-        <Ionicons name="notifications-outline" size={22} color={colors.ink} />
-        {unread ? (
-          <View
-            style={{
-              position: "absolute",
-              right: 7,
-              top: 7,
-              height: 7,
-              width: 7,
-              borderRadius: 4,
-              backgroundColor: colors.action,
-            }}
-          />
-        ) : null}
       </Pressable>
       {!compact ? <ProfileAvatarButton /> : null}
     </View>

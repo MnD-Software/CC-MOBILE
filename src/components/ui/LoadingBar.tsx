@@ -9,7 +9,6 @@ import {
   type ReactNode,
 } from "react";
 import { StyleSheet, View } from "react-native";
-import { useTheme } from "@/theme/ThemeProvider";
 
 type ShowLoader = (label: string) => () => void;
 const LoadingContext = createContext<ShowLoader | null>(null);
@@ -17,7 +16,6 @@ const LoadingContext = createContext<ShowLoader | null>(null);
 /** One non-blocking overlay for the focused page, even when multiple queries start. */
 export function LoadingLayer({ children }: { children: ReactNode }) {
   const [pending, setPending] = useState<{ label: string }[]>([]);
-  const { colors } = useTheme();
   const show = useCallback<ShowLoader>((label) => {
     const request = { label };
     setPending((items) => [...items, request]);
@@ -36,26 +34,10 @@ export function LoadingLayer({ children }: { children: ReactNode }) {
             { alignItems: "center", justifyContent: "center", zIndex: 100 },
           ]}
         >
-          <View
-            style={{
-              width: 64,
-              height: 64,
-              alignItems: "center",
-              justifyContent: "center",
-              borderRadius: 32,
-              backgroundColor: colors.glassStrong,
-              shadowColor: "#38182E",
-              shadowRadius: 10,
-              shadowOffset: { width: 0, height: 6 },
-              shadowOpacity: 0.055,
-              elevation: 3,
-            }}
-          >
-            <CakeCityLoader
-              size={44}
-              accessibilityLabel={pending[pending.length - 1].label}
-            />
-          </View>
+          <CakeCityLoader
+            size={44}
+            accessibilityLabel={pending[pending.length - 1].label}
+          />
         </View>
       ) : null}
     </LoadingContext.Provider>

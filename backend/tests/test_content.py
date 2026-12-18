@@ -31,6 +31,34 @@ def campaign(**overrides):
     return {"title": "Cake spotlight", "description": "Real cake photography", "image_url": "https://cakecity.co.ke/photo.jpg", "starts_at": (now - timedelta(hours=1)).isoformat(), "ends_at": (now + timedelta(hours=1)).isoformat(), "product_slugs": ["lotus-cake"], "published": True, **overrides}
 
 
+def test_home_slide_is_an_unpublished_draft_until_an_editor_publishes(client):
+    reader = session(client)
+    editor = session(client, staff=True)
+    path = "/v1/admin/content/home-carousel/pink-simba"
+
+    def slides():
+        return [row for row in client.get("/v1/admin/content", headers=editor).json()
+                if row["kind"] == "home_slide"]
+
+    draft, = slides()
+    assert draft["id"] == "home-pink-simba" and draft["published"] is False
+    assert client.get("/v1/content").json()["home_carousel"] == []
+    assert client.get("/admin/assets/pink-simba.svg").status_code == 200
+    publish = {"published": True, "revision": draft["revision"]}
+    assert client.put(path, json=publish, headers=reader).status_code == 403
+    live = client.put(path, json=publish, headers=editor)
+    assert live.status_code == 200
+    assert client.put(path, json=publish, headers=editor).status_code == 409
+    assert len(slides()) == 1
+    content = client.get("/v1/content", headers=reader).json()
+    assert content["home_carousel"] == ["pink-simba"]
+    assert not any(row["id"] == draft["id"] for row in content["campaigns"])
+    hide = {"published": False, "revision": live.json()["revision"]}
+    assert client.put(path, json=hide, headers=editor).status_code == 200
+    assert client.get("/v1/content").json()["home_carousel"] == []
+    assert slides()[0]["published"] is False
+
+
 def test_only_staff_can_edit_and_stale_edits_are_rejected(client):
     customer = session(client)
     editor = session(client, staff=True)

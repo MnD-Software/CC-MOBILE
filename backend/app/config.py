@@ -35,6 +35,7 @@ class Settings(BaseSettings):
     render_external_url: str = ""
     redis_url: str = ""
     password_recovery_enabled: bool = False
+    resend_api_key: str = ""
     smtp_host: str = ""
     smtp_port: int = Field(default=587, ge=1, le=65535)
     smtp_username: str = ""
@@ -135,10 +136,12 @@ def validate_production_settings(settings: Settings) -> None:
             "SMTP_PASSWORD": settings.smtp_password,
             "SMTP_SENDER_EMAIL": settings.smtp_sender_email,
         }
+        if settings.resend_api_key.strip():
+            required = {"SMTP_SENDER_EMAIL": settings.smtp_sender_email}
         missing = [key for key, value in required.items() if not value.strip()]
         if missing:
             raise RuntimeError(
-                "Configure SMTP_HOST, SMTP_USERNAME, SMTP_PASSWORD and SMTP_SENDER_EMAIL "
+                "Configure SMTP_HOST, SMTP_USERNAME, SMTP_PASSWORD and SMTP_SENDER_EMAIL or RESEND_API_KEY and SMTP_SENDER_EMAIL "
                 "before enabling PASSWORD_RECOVERY_ENABLED."
             )
         sender = settings.smtp_sender_email.strip()

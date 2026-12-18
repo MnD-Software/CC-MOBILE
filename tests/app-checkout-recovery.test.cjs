@@ -6,7 +6,7 @@ const ts = require("typescript");
 const { randomUUID } = require("node:crypto");
 const z = require("zod").z;
 const pause = () => new Promise((resolve) => setImmediate(resolve));
-function checkout(optionOverrides = {}, queryState = {}) {
+function checkout(optionOverrides = {}, queryState = {}, recovered = null) {
   const states = [],
     refs = [],
     deps = [],
@@ -17,7 +17,7 @@ function checkout(optionOverrides = {}, queryState = {}) {
     tree,
     creation = 0,
     starts = 0;
-  const order = {
+  const order = recovered || {
     reference: "APP-RECOVERED",
     status: "awaiting_payment",
     environment: "live",
@@ -26,6 +26,19 @@ function checkout(optionOverrides = {}, queryState = {}) {
     total_minor: 250000,
     snapshot: { lines: [] },
   };
+  if (recovered)
+    saved.set(
+      "cakecity.app-checkout.buyer",
+      JSON.stringify({
+        owner: "buyer",
+        reference: recovered.reference,
+        attempt: {
+          quote_id: randomUUID(),
+          key: randomUUID(),
+          fingerprint: "old",
+        },
+      }),
+    );
   const options = {
     pickup_enabled: true,
     pickup_instructions: "Collect from your selected branch",
@@ -62,6 +75,7 @@ function checkout(optionOverrides = {}, queryState = {}) {
     },
   };
   const bag = {
+    settled: recovered?.paid_at ? [recovered.reference] : [],
     lines: [
       {
         key: "cake",
@@ -160,7 +174,10 @@ function checkout(optionOverrides = {}, queryState = {}) {
     },
     "./store": { useBag: (f) => f(bag) },
     "./contracts": { money: (v) => `KES ${v}` },
-    "./checkout-success": { isVerifiedPayment: () => false },
+    "./checkout-success": {
+      isVerifiedPayment: (o) =>
+        o.payment_state === "completed" && !!o.paid_at && o.total_minor > 0,
+    },
     "./usePaymentSuccess": {
       usePaymentSuccess: () => ({ celebrate: false, endCelebration() {} }),
     },
@@ -421,4 +438,48 @@ test("pickup cannot request a price until a branch is selected", async () => {
       .disabled,
     false,
   );
+});
+
+test("a second bag can be quoted without reopening a previous paid, failed or cancelled checkout", async () => {
+  for (const state of ["completed", "failed", "cancelled"]) {
+    const c = checkout(
+      {},
+      {},
+      {
+        reference: "APP-FIRST",
+        payment_state: state,
+        paid_at: state === "completed" ? "2026-12-18" : null,
+        total_minor: 250000,
+      },
+    );
+    await c.flush();
+    assert.ok(
+      c.buttons().some((b) => b.props.label === "Review confirmed total"),
+    );
+    assert.equal(c.saved.has("cakecity.app-checkout.buyer"), false);
+    assert.equal(c.starts(), 0);
+  }
+});
+test("pending payment never opens or charges automatically when a new bag is checked out", async () => {
+  const c = checkout(
+    {},
+    {},
+    {
+      reference: "APP-FIRST",
+      payment_state: "pending",
+      paid_at: null,
+      total_minor: 250000,
+    },
+  );
+  await c.flush();
+  assert.ok(c.buttons().some((b) => b.props.label === "Check previous order"));
+  c.buttons()
+    .find((b) => b.props.label === "Continue with current bag")
+    .props.onPress();
+  await c.flush();
+  assert.ok(
+    c.buttons().some((b) => b.props.label === "Review confirmed total"),
+  );
+  assert.equal(c.starts(), 0);
+  assert.ok(c.saved.has("cakecity.app-checkout.buyer"));
 });

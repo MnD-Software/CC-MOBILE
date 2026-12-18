@@ -98,7 +98,7 @@ export function CartScreen() {
 
           <View style={styles.list}>
             {bag.lines.map((line) => (
-              <GlassSurface opaque key={line.key} style={styles.lineCard}>
+              <GlassSurface key={line.key} style={styles.lineCard}>
                 <View style={styles.lineTop}>
                   <View style={styles.imageFrame}>
                     {line.image ? (

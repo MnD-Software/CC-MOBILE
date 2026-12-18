@@ -284,66 +284,75 @@ test("Message retains the pencil, layers, enlarge, top view and size guide witho
   );
   assert.equal(finished, 2);
 });
-test("Android cards stay glossy without per-card blur; the translucent dock blurs its target and high contrast stays solid", () => {
-  let highContrast = false;
-  const context = {
-    exports: {},
-    require: () => ({ jsx, jsxs: jsx }),
-    Platform: { OS: "android" },
-    useTheme: () => ({
-      colors: { surface: "#FFF" },
-      isDark: false,
-      highContrast,
-    }),
-    useThemedStyles: () => ({ surface: { overflow: "hidden" } }),
-    baseStyles: {},
-    tokens: { radius: { xl: 24 } },
-    useContext: () => false,
-    GlassPreferences: {},
-    themeColor: (_, v) => v,
-    View: "View",
-    BlurView: "BlurView",
-    LinearGradient: "LinearGradient",
-    StyleSheet: {
-      absoluteFill: { position: "absolute" },
-      flatten: (style) => style || {},
-    },
-    liquidGlassAvailable: false,
-  };
-  const { GlassSurface } = loadFunctions(
-    "src/components/storefront/GlassSurface.tsx",
-    ["GlassSurface"],
-    context,
-  );
-  let tree = GlassSurface({ children: "Content" });
-  assert.equal(findAll(tree, (n) => n.type === "BlurView").length, 0);
-  assert.equal(findAll(tree, (n) => n.type === "LinearGradient").length, 2);
-  assert.equal(
-    findAll(tree, (n) => n.props?.pointerEvents === "none").length,
-    1,
-  );
-  assert.equal(
-    findAll(GlassSurface({ opaque: true }), (n) => n.type === "LinearGradient")
-      .length,
-    2,
-  );
+test("the navbar keeps its glass behind the controls and respects accessibility settings", () => {
+  const colors = { surface: "#FFFFFF", glass: "rgba(255,255,255,0.82)" };
   const target = { current: {} };
-  const dock = GlassSurface({
-    blurTarget: target,
-    translucent: true,
-    intensity: 28,
-    tintColor: "rgba(255,255,255,0.18)",
-  });
-  assert.equal(dock.type, "BlurView");
-  assert.equal(dock.props.blurTarget, target);
-  assert.equal(dock.props.blurMethod, "dimezisBlurViewSdk31Plus");
-  assert.equal(dock.props.style[2].backgroundColor, "rgba(255,255,255,0.18)");
-  assert.equal(dock.props.tint, "light");
-  highContrast = true;
-  assert.equal(
-    findAll(GlassSurface({}), (n) => n.type === "LinearGradient").length,
-    0,
-  );
+  for (const [OS, Version, liquidGlass, solid, highContrast, expected] of [
+    ["ios", 26, true, false, false, "GlassView"],
+    ["ios", 18, false, false, false, "BlurView"],
+    ["android", 34, false, false, false, "BlurView"],
+    ["android", 30, false, false, false, "tint"],
+    ["ios", 26, true, true, false, "solid"],
+    ["android", 34, false, false, true, "solid"],
+  ]) {
+    const { BarGlass } = loadFunctions(
+      "src/components/storefront/FloatingTabBar.tsx",
+      ["BarGlass"],
+      {
+        exports: {},
+        require: () => ({ jsx, jsxs: jsx }),
+        useState: () => [solid, () => {}],
+        useEffect: () => {},
+        useTheme: () => ({ colors, highContrast, isDark: false }),
+        Platform: { OS, Version },
+        StyleSheet: { absoluteFill: {} },
+        liquidGlass,
+        View: "View",
+        GlassView: "GlassView",
+        BlurView: "BlurView",
+      },
+    );
+    const tree = BarGlass({ blurTarget: target, docked: OS === "android" });
+    assert.equal(tree.props.pointerEvents, "none");
+    const effects = findAll(tree, (node) =>
+      ["GlassView", "BlurView"].includes(node.type),
+    );
+    if (expected === "solid" || expected === "tint") {
+      assert.equal(effects.length, 0);
+      const fill = expected === "solid" ? tree : tree.props.children.at(-1);
+      assert.equal(
+        fill.props.style.at(-1).backgroundColor,
+        expected === "solid" ? colors.surface : colors.glass,
+      );
+    } else {
+      assert.equal(effects.length, 1);
+      assert.equal(effects[0].type, expected);
+      if (OS === "android") assert.equal(effects[0].props.blurTarget, target);
+    }
+  }
+});
+test("shared cards have a solid theme surface without overlays", () => {
+  for (const surface of ["#FFFFFF", "#1D1D20"]) {
+    const { GlassSurface } = loadFunctions(
+      "src/components/storefront/GlassSurface.tsx",
+      ["GlassSurface"],
+      {
+        exports: {},
+        require: () => ({ jsx, jsxs: jsx }),
+        View: "View",
+        useTheme: () => ({ colors: { surface, border: "#888888" } }),
+        baseStyles: { surface: { overflow: "hidden" } },
+      },
+    );
+    const tree = GlassSurface({ children: "Content", style: { padding: 10 } });
+    assert.equal(tree.type, "View");
+    assert.equal(tree.props.children, "Content");
+    assert.equal(
+      Object.assign({}, ...tree.props.style).backgroundColor,
+      surface,
+    );
+    assert.equal(Object.assign({}, ...tree.props.style).padding, 10);
+  }
 });
 test("the enlarged preview adds a real-size guide and a top view", () => {
   const s = studio();

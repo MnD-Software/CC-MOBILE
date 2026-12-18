@@ -15,20 +15,26 @@ import {
   mediaSource,
 } from "./content";
 
+export function useHomeContent() {
+  const focused = useIsFocused();
+  const { customer } = useAuth();
+  return useQuery({
+    queryKey: ["editorial-campaigns", "home", customer?.id],
+    queryFn: ({ signal }) => contentApi.home(signal),
+    staleTime: 30_000,
+    retry: 1,
+    enabled: focused,
+    refetchInterval: focused ? 60_000 : false,
+    refetchIntervalInBackground: false,
+  });
+}
+
 export function CampaignStories({ members = false }: { members?: boolean }) {
   const focused = useIsFocused();
   const { customer } = useAuth();
   const { colors } = useTheme();
   const [now, setNow] = useState(Date.now());
-  const query = useQuery({
-    queryKey: ["editorial-campaigns", customer?.id],
-    queryFn: ({ signal }) => contentApi.campaigns(signal),
-    staleTime: 30_000,
-    retry: 1,
-    enabled: focused,
-    refetchInterval: focused ? 120_000 : false,
-    refetchIntervalInBackground: false,
-  });
+  const query = useHomeContent();
   useEffect(() => {
     if (!focused) return;
     let timer: ReturnType<typeof setInterval> | undefined;
@@ -45,8 +51,8 @@ export function CampaignStories({ members = false }: { members?: boolean }) {
       listener.remove();
     };
   }, [focused]);
-  const stories = activeCampaigns(query.data ?? [], now).filter((item) =>
-    members ? item.member_only : !item.member_only || !!customer,
+  const stories = activeCampaigns(query.data?.campaigns ?? [], now).filter(
+    (item) => (members ? item.member_only : !item.member_only || !!customer),
   );
   if (!stories.length) return null;
   return (

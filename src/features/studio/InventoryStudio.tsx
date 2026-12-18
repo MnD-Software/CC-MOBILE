@@ -13,7 +13,6 @@ import {
 import {
   Animated,
   Easing,
-  Platform,
   Pressable,
   ScrollView,
   TextInput,
@@ -32,7 +31,6 @@ import { Skeleton } from "@/components/ui/Skeleton";
 import { Text } from "@/components/ui/Typography";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
-import { GlossSheen } from "@/components/ui/GlossSheen";
 import { BrandLogo } from "@/components/BrandLogo";
 import {
   Screen,
@@ -77,7 +75,7 @@ import {
   type TierPlan,
 } from "./diy-spec";
 import { appMedia } from "@/features/commerce/app-media";
-import { useScreenActive } from "@/design/useScreenActive";
+import { SavedCakePreview } from "./SavedCakePreview";
 import { useStudioKeyboard } from "./useStudioKeyboard";
 import { icedVariants, numberCandleChoices } from "./studio-choices";
 
@@ -117,230 +115,6 @@ const DEFAULT_TIERS = ["#FFF8EE", "#FFF8EE", "#FFF8EE"];
 const cash = (n: number) => `KES ${(n / 100).toLocaleString("en-KE")}`;
 const EMPTY_DESIGNS: never[] = [];
 
-export function CakeCanvas({
-  colour,
-  message,
-  decorations,
-  compact = false,
-}: {
-  colour: string;
-  message: string;
-  decorations: number;
-  compact?: boolean;
-}) {
-  const { reduceMotion, isResolved } = useMotionAccessibilityPreference();
-  const active = useScreenActive();
-  const motion = useRef(new Animated.Value(0)).current;
-  useEffect(() => {
-    if (compact || !isResolved || reduceMotion || !active) return;
-    const loop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(motion, {
-          toValue: 1,
-          duration: 2200,
-          easing: Easing.inOut(Easing.sin),
-          useNativeDriver: Platform.OS !== "web",
-          isInteraction: false,
-        }),
-        Animated.timing(motion, {
-          toValue: 0,
-          duration: 2200,
-          easing: Easing.inOut(Easing.sin),
-          useNativeDriver: Platform.OS !== "web",
-          isInteraction: false,
-        }),
-      ]),
-    );
-    loop.start();
-    return () => loop.stop();
-  }, [motion, isResolved, reduceMotion, active, compact]);
-  return (
-    <View
-      accessibilityLabel={`Illustrative cake canvas, colour ${colour}${message ? `, message ${message}` : ""}`}
-      style={{
-        height: compact ? 160 : 220,
-        alignItems: "center",
-        justifyContent: "center",
-        overflow: "hidden",
-      }}
-    >
-      <View
-        style={{
-          position: "absolute",
-          width: 215,
-          height: 215,
-          borderRadius: 110,
-          backgroundColor: "rgba(255,255,255,0.07)",
-        }}
-      />
-      {[0, 1, 2, 3, 4].map((i) => (
-        <Animated.View
-          key={i}
-          style={{
-            position: "absolute",
-            left: `${10 + i * 18}%`,
-            top: i % 2 ? 35 : 155,
-            opacity: motion.interpolate({
-              inputRange: [0, 1],
-              outputRange: [0.35, 0.9],
-            }),
-            transform: [
-              {
-                translateY: motion.interpolate({
-                  inputRange: [0, 1],
-                  outputRange: [0, -12],
-                }),
-              },
-            ],
-          }}
-        >
-          <Ionicons name="sparkles" size={12 + i * 2} color="#FFE5A5" />
-        </Animated.View>
-      ))}
-      <Animated.View
-        style={{
-          width: 225,
-          height: 190,
-          alignItems: "center",
-          transform: [
-            { scale: compact ? 0.72 : 1 },
-            {
-              translateY: motion.interpolate({
-                inputRange: [0, 1],
-                outputRange: [0, -6],
-              }),
-            },
-          ],
-        }}
-      >
-        <View
-          style={{
-            position: "absolute",
-            bottom: 2,
-            width: 230,
-            height: 35,
-            borderRadius: 120,
-            backgroundColor: "rgba(0,0,0,0.15)",
-            transform: [{ scaleY: 0.5 }],
-          }}
-        />
-        <LinearGradient
-          colors={["#FFF8EE", "#CFC0C9"]}
-          style={{
-            position: "absolute",
-            bottom: 15,
-            width: 224,
-            height: 35,
-            borderRadius: 120,
-          }}
-        />
-        <LinearGradient
-          colors={[colour, "#FFFFFF"]}
-          start={{ x: 0, y: 1 }}
-          end={{ x: 1, y: 0 }}
-          style={{
-            position: "absolute",
-            bottom: 29,
-            width: 188,
-            height: 106,
-            borderBottomLeftRadius: 42,
-            borderBottomRightRadius: 42,
-            borderTopLeftRadius: 32,
-            borderTopRightRadius: 32,
-          }}
-        />
-        <View
-          style={{
-            position: "absolute",
-            bottom: 103,
-            width: 188,
-            height: 56,
-            borderRadius: 100,
-            backgroundColor: colour,
-            borderWidth: 2,
-            borderColor: "rgba(255,255,255,0.7)",
-          }}
-        />
-        {Array.from({ length: 12 }, (_, i) => (
-          <View
-            key={i}
-            style={{
-              position: "absolute",
-              left: 23 + i * 15,
-              bottom: 100 - (i % 3) * 5,
-              width: 13,
-              height: 20 + (i % 3) * 7,
-              borderBottomLeftRadius: 9,
-              borderBottomRightRadius: 9,
-              backgroundColor: colour,
-            }}
-          />
-        ))}
-        <View
-          style={{
-            position: "absolute",
-            bottom: 112,
-            width: 150,
-            alignItems: "center",
-          }}
-        >
-          <Text
-            numberOfLines={2}
-            style={{
-              color: "#4A2438",
-              fontSize: 13,
-              fontWeight: "800",
-              textAlign: "center",
-              lineHeight: 17,
-            }}
-          >
-            {message || "Made for your moment"}
-          </Text>
-        </View>
-        {Array.from({ length: decorations > 0 ? 8 : 0 }, (_, i) => (
-          <View
-            key={i}
-            style={{
-              position: "absolute",
-              left: 108 + Math.cos((i / 8) * Math.PI * 2) * 73,
-              bottom: 137 + Math.sin((i / 8) * Math.PI * 2) * 19,
-              width: 8,
-              height: 30,
-              borderRadius: 3,
-              backgroundColor: i % 2 ? "#EA5FA0" : "#F2C968",
-              transform: [{ rotate: `${i % 2 ? 6 : -6}deg` }],
-            }}
-          >
-            <View
-              style={{
-                position: "absolute",
-                top: -12,
-                left: 0,
-                width: 8,
-                height: 13,
-                borderRadius: 8,
-                backgroundColor: "#FFE39A",
-              }}
-            />
-          </View>
-        ))}
-      </Animated.View>
-      <Text
-        style={{
-          position: "absolute",
-          bottom: 4,
-          color: "#F5D6E6",
-          fontSize: 10,
-          letterSpacing: 1,
-        }}
-      >
-        YOUR DESIGN CANVAS · ILLUSTRATION
-      </Text>
-    </View>
-  );
-}
-
-/** A large radio card used for shape, tiers and icing. */
 function ChoiceCard({
   selected,
   disabled = false,
@@ -469,67 +243,6 @@ function SwatchGrid({
   );
 }
 
-/** Flat front view of the tiers, used for saved designs and the summary. */
-export function TierStackPreview({
-  colours,
-  shape,
-  accent,
-  border,
-}: {
-  colours: string[];
-  shape: CakeShape;
-  accent: string;
-  border: Border;
-}) {
-  const widths =
-    colours.length === 1
-      ? [150]
-      : colours.length === 2
-        ? [150, 104]
-        : [150, 116, 82];
-  const height = colours.length === 1 ? 62 : colours.length === 2 ? 46 : 36;
-  return (
-    <View
-      accessibilityLabel={`${colours.length}-tier ${shape} cake preview`}
-      style={{
-        alignItems: "center",
-        justifyContent: "flex-end",
-        paddingVertical: 10,
-      }}
-    >
-      {colours
-        .map((colour, i) => (
-          <View
-            key={i}
-            style={{
-              width: widths[i],
-              height,
-              backgroundColor: colour,
-              borderTopLeftRadius: shape === "round" ? 16 : 4,
-              borderTopRightRadius: shape === "round" ? 16 : 4,
-              borderBottomLeftRadius: shape === "round" ? 10 : 3,
-              borderBottomRightRadius: shape === "round" ? 10 : 3,
-              borderWidth: 1,
-              borderColor: "rgba(68,35,56,0.18)",
-              borderBottomWidth: border === "clean" ? 1 : 5,
-              borderBottomColor:
-                border === "clean" ? "rgba(68,35,56,0.18)" : accent,
-            }}
-          />
-        ))
-        .reverse()}
-      <View
-        style={{
-          width: widths[0] + 30,
-          height: 7,
-          borderRadius: 4,
-          backgroundColor: "#E2BE72",
-        }}
-      />
-    </View>
-  );
-}
-
 export function InventoryStudio() {
   const { customer } = useAuth();
   const { saved } = useLocalSearchParams<{ saved?: string }>();
@@ -609,6 +322,16 @@ export function InventoryEditor({
   const [draftId, setDraftId] = useState(() => randomUUID());
   const [saved, setSaved] = useState(false);
   const [previewImage, setPreviewImage] = useState<string | null>(null);
+  // Generate gallery images one at a time so a full sketchbook never opens 20 WebViews.
+  const [thumbnails, setThumbnails] = useState<
+    Record<string, { at: string; uri: string | null }>
+  >({});
+  const nextPreview = drafts.find(
+    (d) =>
+      d.version.startsWith("inventory-") &&
+      thumbnails[d.id]?.at !== d.updated_at,
+  );
+  const quoteAfterRestore = useRef(false);
   const requestVersion = useRef(0);
   const [completedSteps, setCompletedSteps] = useState<number[]>([]);
   const [mode, setMode] = useState<StudioMode>(savedRequest ? "saved" : "diy");
@@ -724,6 +447,15 @@ export function InventoryEditor({
     ? []
     : [...number].map((d) => digitItems.get(d) as Item);
   const scene = decorScene(extras);
+  // Reaching the last step can complete a sketch without changing the drawing.
+  useEffect(() => {
+    if (
+      saved &&
+      step === LAST_STEP &&
+      !drafts.find((d) => d.id === draftId)?.selections.finished?.length
+    )
+      setSaved(false);
+  }, [saved, step, drafts, draftId]);
   const estimate =
     (sku?.price_minor || 0) +
     extras.reduce((s, x) => s + x.price_minor, 0) +
@@ -769,6 +501,7 @@ export function InventoryEditor({
     if (busy) return;
     if (cake && !saved && !discard) saveDraft();
     saveOnLeave.current = null;
+    quoteAfterRestore.current = false;
     requestVersion.current += 1;
     setDraftId(randomUUID());
     setCake(null);
@@ -796,12 +529,23 @@ export function InventoryEditor({
   }
   function saveDraft(quiet = false) {
     if (!cake) return;
+    const at = new Date().toISOString();
     saveDesign(owner, {
       id: draftId,
       name: cake.name,
       version: "inventory-v2",
       selections: {
         cake: [String(cake.id)],
+        weight_kg: kg ? [String(kg)] : [],
+        decor_names: extras.map((x) => x.name),
+        saved_step: [String(searchFrom ?? step)],
+        autosaved: quiet ? ["yes"] : [],
+        finished:
+          (searchFrom ?? step) === LAST_STEP &&
+          (!cake.variants?.length || variant) &&
+          !missingDigit
+            ? ["yes"]
+            : [],
         variant: variant ? [String(variant.id)] : [],
         extras: extras.map((x) => String(x.id)),
         colour: [colours[0]],
@@ -813,22 +557,58 @@ export function InventoryEditor({
         border: [border],
         topper: topperText ? [topperText] : [],
         number: number ? [number] : [],
+        rendered_number: spec.number ? [spec.number] : [],
         candle_ring: scene.candleStyle ? ["yes"] : [],
       },
       message,
-      updated_at: new Date().toISOString(),
+      updated_at: at,
     });
     if (!quiet) {
+      saveOnLeave.current = null;
       setSaved(true);
       toast("Saved to Cake studio on this device.");
     }
   }
   const saveOnLeave = useRef<(() => void) | null>(null);
+  // Keep a single draft per design. Leaving the screen flushes even the final keystroke.
   useEffect(() => {
-    saveOnLeave.current = cake && !saved ? () => saveDraft(true) : null;
-  });
+    if (!cake || saved) {
+      saveOnLeave.current = null;
+      return;
+    }
+    const flush = () => {
+      if (saveOnLeave.current !== flush) return;
+      saveOnLeave.current = null;
+      saveDraft(true);
+    };
+    saveOnLeave.current = flush;
+    const timer = setTimeout(flush, 650);
+    return () => clearTimeout(timer);
+  }, [
+    owner,
+    cake,
+    draftId,
+    saved,
+    variant,
+    extras,
+    message,
+    shape,
+    tierCount,
+    icing,
+    border,
+    tierColours,
+    accent,
+    topperText,
+    number,
+    step,
+    searchFrom,
+    missingDigit,
+  ]);
   useFocusEffect(useCallback(() => () => saveOnLeave.current?.(), []));
-  async function restoreDraft(draft: (typeof drafts)[number]) {
+  async function restoreDraft(
+    draft: (typeof drafts)[number],
+    requestQuote = false,
+  ) {
     setBusy(true);
     setError("");
     try {
@@ -854,13 +634,14 @@ export function InventoryEditor({
       const available = draft.selections.extras?.length
         ? await api.get<Item[]>("/v1/diy/inventory?group=decor")
         : [];
-      const selected = available.filter((x) =>
-        draft.selections.extras?.includes(String(x.id)),
-      );
-      if (selected.length !== (draft.selections.extras?.length || 0))
-        throw Error(
-          "An extra in this design is unavailable. Choose current decorations before continuing.",
-        );
+      const selected = (draft.selections.extras ?? []).map((id) => {
+        const extra = available.find((item) => String(item.id) === id);
+        if (!extra)
+          throw Error(
+            "An extra in this design is unavailable. Choose current decorations before continuing.",
+          );
+        return extra;
+      });
       const first = draft.selections.colour?.[0] || "#FFF8EE";
       const savedColours = draft.selections.tier_colours?.length
         ? draft.selections.tier_colours
@@ -899,8 +680,18 @@ export function InventoryEditor({
       setMessage(draft.message);
       closeSearch();
       setMode("diy");
-      setCompletedSteps([0, 1, 2, 3]);
-      setStep(LAST_STEP);
+      const target = requestQuote
+        ? LAST_STEP
+        : Math.max(
+            0,
+            Math.min(
+              LAST_STEP,
+              Number(draft.selections.saved_step?.[0] ?? LAST_STEP) || 0,
+            ),
+          );
+      setCompletedSteps(STEPS.map((_, i) => i).slice(0, target));
+      quoteAfterRestore.current = requestQuote;
+      setStep(target);
     } catch (e) {
       setError(
         e instanceof Error ? e.message : "Your design could not be loaded.",
@@ -940,6 +731,24 @@ export function InventoryEditor({
       setBusy(false);
     }
   }
+  useEffect(() => {
+    if (
+      !quoteAfterRestore.current ||
+      mode !== "diy" ||
+      step !== LAST_STEP ||
+      !cake
+    )
+      return;
+    if (number && decor.isPending) return;
+    quoteAfterRestore.current = false;
+    if (missingDigit) {
+      setError(
+        "Check the number candles in Extras before requesting your quote.",
+      );
+      return;
+    }
+    void review();
+  }, [mode, step, cake, number, decor.isPending, missingDigit]);
   function add() {
     if (!quote || Date.parse(quote.expires_at) <= Date.now()) {
       setError("Refresh your design price before adding it.");
@@ -1181,7 +990,6 @@ export function InventoryEditor({
                 overflow: "hidden",
               }}
             >
-              <GlossSheen surface highlight={false} strength={0.8} />
               <SearchIcon size={32} />
               <TextInput
                 autoFocus
@@ -1420,66 +1228,49 @@ export function InventoryEditor({
               .filter((d) => d.version.startsWith("inventory-"))
               .map((d) => (
                 <View key={d.id} style={{ gap: 10, paddingVertical: 12 }}>
-                  <View
-                    style={{
-                      borderRadius: 22,
-                      overflow: "hidden",
-                      backgroundColor:
-                        d.version === "inventory-v2"
-                          ? colors.surfaceRaised
-                          : "#38243B",
-                      borderWidth: 1,
-                      borderColor: colors.border,
-                    }}
-                  >
-                    {d.version === "inventory-v2" ? (
-                      <TierStackPreview
-                        colours={
-                          d.selections.tier_colours?.length
-                            ? d.selections.tier_colours
-                            : [d.selections.colour?.[0] || "#FFF3D6"]
-                        }
-                        shape={
-                          d.selections.shape?.[0] === "square"
-                            ? "square"
-                            : "round"
-                        }
-                        accent={d.selections.accent?.[0] || "#FFFFFF"}
-                        border={
-                          (d.selections.border?.[0] as Border) || "rosettes"
-                        }
-                      />
-                    ) : (
-                      <CakeCanvas
-                        compact
-                        colour={d.selections.colour?.[0] || "#FFF3D6"}
-                        message={d.message}
-                        decorations={d.selections.candle_ring?.length || 0}
-                      />
-                    )}
-                    <Text
-                      style={{
-                        color:
-                          d.version === "inventory-v2"
-                            ? colors.muted
-                            : "#EED9E5",
-                        fontSize: 11,
-                        paddingHorizontal: 14,
-                        paddingBottom: 12,
-                      }}
-                    >
-                      Your saved design preview
-                    </Text>
-                  </View>
+                  <SavedCakePreview
+                    key={d.updated_at}
+                    draft={d}
+                    active={nextPreview?.id === d.id}
+                    uri={
+                      thumbnails[d.id]?.at === d.updated_at
+                        ? thumbnails[d.id].uri
+                        : undefined
+                    }
+                    onCapture={(uri) =>
+                      setThumbnails((previous) => ({
+                        ...previous,
+                        [d.id]: { at: d.updated_at, uri },
+                      }))
+                    }
+                  />
                   <Text style={{ color: colors.ink, fontWeight: "700" }}>
                     {d.name}
                   </Text>
-                  <Text style={{ color: colors.muted, fontSize: 12 }}>
-                    {d.message || "A little magic in the making"}
-                  </Text>
+                  {d.message ? (
+                    <Text style={{ color: colors.muted, fontSize: 14 }}>
+                      {d.message}
+                    </Text>
+                  ) : null}
+                  {d.selections.finished?.[0] === "yes" ? (
+                    <Button
+                      label="Get quote now"
+                      disabled={busy}
+                      onPress={() => void restoreDraft(d, true)}
+                    />
+                  ) : null}
                   <View style={{ flexDirection: "row", gap: 10 }}>
                     <Button
-                      label="Continue creating"
+                      label={
+                        d.selections.finished?.[0] === "yes"
+                          ? "Edit design"
+                          : "Continue creating"
+                      }
+                      variant={
+                        d.selections.finished?.[0] === "yes"
+                          ? "outline"
+                          : "primary"
+                      }
                       size="sm"
                       disabled={busy}
                       onPress={() => void restoreDraft(d)}
@@ -1510,6 +1301,16 @@ export function InventoryEditor({
           <>
             {step === 0 ? (
               <>
+                {!cake &&
+                !searching &&
+                drafts[0]?.selections.autosaved?.[0] === "yes" ? (
+                  <Button
+                    label={"Resume " + drafts[0].name}
+                    variant="outline"
+                    disabled={busy}
+                    onPress={() => void restoreDraft(drafts[0])}
+                  />
+                ) : null}
                 {!searching ? (
                   <View
                     style={{
@@ -2453,9 +2254,7 @@ export function InventoryEditor({
                   ? compact
                     ? "Add to bag"
                     : "Add my creation to bag"
-                  : compact
-                    ? "Check price"
-                    : "Confirm my design price"
+                  : "Get quote now"
             }
             style={{ flex: 1 }}
             disabled={!cake || busy || (step >= 3 && !!missingDigit)}

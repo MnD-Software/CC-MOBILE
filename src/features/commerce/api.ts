@@ -490,27 +490,6 @@ export const customerApi = {
   }) => api.post("/v1/account/moments", input, { auth: true }),
   deleteMoment: (id: string) =>
     api.delete("/v1/account/moments/" + encodeURIComponent(id), { auth: true }),
-  notifications: () =>
-    validated(
-      api.get("/v1/account/notifications", { auth: true }),
-      z.array(
-        z.object({
-          id: z.string(),
-          kind: z.string(),
-          title: z.string(),
-          body: z.string(),
-          read_at: z.string().nullable(),
-          created_at: z.string(),
-          data: z.record(z.string(), z.unknown()),
-        }),
-      ),
-    ),
-  readNotification: (id: string) =>
-    api.post(
-      "/v1/account/notifications/" + encodeURIComponent(id) + "/read",
-      {},
-      { auth: true },
-    ),
   messages: (ref: string) =>
     validated(
       api.get(

@@ -36,6 +36,8 @@ function mount() {
     "react/jsx-runtime": { jsx, jsxs: jsx },
     "react-native": {
       Pressable: "Pressable",
+      Platform: { OS: "ios" },
+      Easing: { linear: (x) => x },
       Animated: {
         View: "AnimatedView",
         Value: function () {

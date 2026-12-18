@@ -18,6 +18,7 @@ from .models import Customer, EditorialAsset, EditorialContent, EditorialRevisio
 from .permissions import require, audit
 
 staff = require("content.write")
+SIMBA_SLIDE = "home-pink-simba"
 
 router = APIRouter(tags=["editorial"])
 
@@ -73,6 +74,12 @@ class CampaignInput(BaseModel):
         return self
 
 
+class SimbaSlideInput(BaseModel):
+    revision: int = Field(ge=0)
+    published: bool = Field(strict=True)
+    title: Literal["Pink Simba package"] = "Pink Simba package"
+
+
 class ProductEditorialInput(BaseModel):
     revision: int = Field(default=0, ge=0)
     product_id: int = Field(gt=0)
@@ -116,7 +123,10 @@ def content(response: Response, db: Session = Depends(get_db), authorization: st
     from .marketing_crm import matches
     now = datetime.now(UTC)
     rows = db.scalars(select(EditorialContent).where(EditorialContent.kind == "campaign").order_by(EditorialContent.updated_at.desc())).all()
-    return {"campaigns": [output(row) for row in rows if active(row.payload, now) and (row.payload.get('segment','all')=='all' or (customer and matches(db,customer.id,row.payload['segment'])))][:30]}
+    slide = db.get(EditorialContent, SIMBA_SLIDE)
+    published = slide and slide.kind == "home_slide" and slide.payload.get("published") is True
+    return {"home_carousel": ["pink-simba"] if published else [],
+            "campaigns": [output(row) for row in rows if active(row.payload, now) and (row.payload.get('segment','all')=='all' or (customer and matches(db,customer.id,row.payload['segment'])))][:30]}
 
 
 @router.get("/v1/content/products/{product_id}")
@@ -128,7 +138,12 @@ def product_content(product_id: int, response: Response, db: Session = Depends(g
 
 @router.get("/v1/admin/content")
 def queue(_: Customer = Depends(require("content.read")), db: Session = Depends(get_db)):
-    return [dict(output(row), kind=row.kind) for row in db.scalars(select(EditorialContent).order_by(EditorialContent.updated_at.desc()))]
+    items = [dict(output(row), kind=row.kind) for row in db.scalars(select(EditorialContent).order_by(EditorialContent.updated_at.desc()))]
+    # Built-in artwork starts as a draft without writing on GET or seeding a staff identity.
+    if not any(item["id"] == SIMBA_SLIDE for item in items):
+        draft = SimbaSlideInput(revision=0, published=False)
+        items.append(dict(draft.model_dump(), id=SIMBA_SLIDE, kind="home_slide"))
+    return items
 
 
 def save(db, identity, kind, payload, customer):
@@ -161,6 +176,11 @@ def save(db, identity, kind, payload, customer):
         db.rollback()
         raise HTTPException(409, "Content changed. Reload before saving.") from None
     return output(row)
+
+
+@router.put("/v1/admin/content/home-carousel/pink-simba")
+def update_simba_slide(payload: SimbaSlideInput, customer: Customer = Depends(staff), db: Session = Depends(get_db)):
+    return save(db, SIMBA_SLIDE, "home_slide", payload, customer)
 
 
 @router.post("/v1/admin/content/campaigns", status_code=201)
@@ -207,7 +227,7 @@ def restore(identity: str, data: RestoreContent, actor: Customer = Depends(staff
     version = db.get(EditorialRevision, (identity, data.restore_revision))
     if not row or not version:
         raise HTTPException(404, "Content revision not found")
-    schema = CampaignInput if row.kind == "campaign" else ProductEditorialInput
+    schema = {"campaign": CampaignInput, "home_slide": SimbaSlideInput, "product": ProductEditorialInput}[row.kind]
     # Restore as draft: an old version must not republish itself silently.
     payload = schema.model_validate({**version.payload, "revision": data.revision, "published": False})
     return {**save(db, identity, row.kind, payload, actor), "kind": row.kind}

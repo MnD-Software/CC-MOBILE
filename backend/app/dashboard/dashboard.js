@@ -58,6 +58,7 @@ let staffOverview = null,
   state = "all",
   products = [],
   campaigns = [],
+  simbaSlide = null,
   promotions = [],
   deliverySettings = null,
   checkoutSettings = null,
@@ -548,11 +549,18 @@ const views = {
     }<div class="pagination"><span>${result.total} records · Page ${page} of ${result.pages}</span><button data-page="${page - 1}" ${page <= 1 ? "disabled" : ""}>←</button><button data-page="${page + 1}" ${page >= result.pages ? "disabled" : ""}>→</button></div>`;
   },
   async campaigns() {
-    campaigns = (await request("/v1/admin/content")).filter(
-      (c) => c.kind === "campaign",
-    );
-    return campaigns.length
-      ? `<div class="cards">${campaigns
+    const items = await request("/v1/admin/content");
+    campaigns = items.filter((c) => c.kind === "campaign");
+    simbaSlide = items.find((c) => c.kind === "home_slide" && c.id === "home-pink-simba");
+    const preview = simbaSlide ? `<article class="campaign">
+      <img class="simba-preview" src="/admin/assets/pink-simba.svg" alt="School birthdays, Pink Simba package">
+      <div class="body">${pill(simbaSlide.published ? "Live" : "Draft", simbaSlide.published)}
+      <h2>Pink Simba package</h2>
+      <p>Home carousel &middot; Last slide</p>
+      <p>${simbaSlide.published ? "Visible on the customer Home screen." : "Only staff can preview this slide."}</p>
+      <button data-simba="visibility">${canWrite() ? "Manage slide" : "Preview slide"}</button></div></article>` : "";
+    return campaigns.length || preview
+      ? `<div class="cards">${preview}${campaigns
           .map((c) => {
             const status = !c.published
               ? "Draft"
@@ -804,6 +812,23 @@ function productEditor(p) {
   };
   mode.onchange();
 }
+function simbaEditor(slide) {
+  openEditor(
+    "Pink Simba · Home carousel",
+    `<div class="form-grid">
+      <img class="full simba-preview" src="/admin/assets/pink-simba.svg" alt="Pink Simba package slide">
+      ${check("published", "Publish as the last slide on Home", slide.published)}
+      <p class="help full">Leave unchecked to keep this slide in drafts. The Club mascot and occasion shortcut stay available.</p>
+    </div>`,
+    async (form) => {
+      await request("/v1/admin/content/home-carousel/pink-simba", "PUT", {
+        revision: slide.revision,
+        published: form.has("published"),
+      });
+    },
+    !canWrite(),
+  );
+}
 function campaignEditor(c) {
   const now = new Date();
   openEditor(
@@ -976,6 +1001,7 @@ document.addEventListener("click", async (e) => {
   }
   if (d.product)
     productEditor(products.find((p) => p.id === Number(d.product)));
+  if (d.simba && simbaSlide) simbaEditor(simbaSlide);
   if (d.campaign) campaignEditor(campaigns.find((c) => c.id === d.campaign));
   if (d.promotion)
     promotionEditor(promotions.find((c) => c.code === d.promotion));

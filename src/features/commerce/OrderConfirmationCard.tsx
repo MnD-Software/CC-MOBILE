@@ -75,7 +75,7 @@ export function OrderConfirmationCard({ order }: { order: AppOrder }) {
         style={{
           padding: 16,
           borderRadius: 20,
-          backgroundColor: colors.glass,
+          backgroundColor: colors.surfaceRaised,
           gap: 10,
         }}
       >

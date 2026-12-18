@@ -11,6 +11,7 @@ export function usePaymentSuccess(
   order: AppOrder | null | undefined,
   owner: string,
   onError: (message: string) => void,
+  visible = true,
 ) {
   const settle = useBag((s) => s.settle);
   const queryClient = useQueryClient();
@@ -34,19 +35,6 @@ export function usePaymentSuccess(
     void queryClient.invalidateQueries({ queryKey: ["app-orders"] });
     void queryClient.invalidateQueries({ queryKey: ["club"] });
     void queryClient.invalidateQueries({ queryKey: ["club-transactions"] });
-    const key = paymentCelebrationKey(owner, order.reference);
-    if (!celebrated.current.has(key)) {
-      void getStorageItem(key)
-        .then(async (seen) => {
-          if (seen || !active) return;
-          celebrated.current.add(key);
-          await setStorageItem(key, "confirmed");
-          if (active) setCelebrate(true);
-        })
-        .catch(() => {
-          if (active) setCelebrate(true);
-        });
-    }
     return () => {
       active = false;
     };
@@ -59,5 +47,28 @@ export function usePaymentSuccess(
     queryClient,
     onError,
   ]);
+  useEffect(() => {
+    if (!visible || !order || !isVerifiedPayment(order)) return;
+    let active = true;
+    const key = paymentCelebrationKey(owner, order.reference);
+    if (!celebrated.current.has(key)) {
+      void getStorageItem(key)
+        .then(async (seen) => {
+          if (seen || !active) return;
+          celebrated.current.add(key);
+          setCelebrate(true);
+          await setStorageItem(key, "confirmed").catch(() => undefined);
+        })
+        .catch(() => {
+          if (active) {
+            celebrated.current.add(key);
+            setCelebrate(true);
+          }
+        });
+    }
+    return () => {
+      active = false;
+    };
+  }, [owner, order?.reference, order?.payment_state, order?.paid_at, visible]);
   return { celebrate, endCelebration };
 }

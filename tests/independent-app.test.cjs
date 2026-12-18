@@ -160,7 +160,7 @@ test("app receipt exports are escaped, app-referenced and require verified payme
   assert.match(html, /not an eTIMS tax invoice/);
 });
 
-test("commerce stays app-owned and Legal links only to the owner's privacy policy", () => {
+test("commerce stays app-owned and both policies open in the app", () => {
   for (const file of [
     "src/features/commerce/PesapalCheckoutForm.tsx",
     "src/features/commerce/AppOrdersScreen.tsx",
@@ -179,9 +179,13 @@ test("commerce stays app-owned and Legal links only to the owner's privacy polic
     legal,
     /LegacyWebsiteCheckoutForm|fetchWebsiteOrder|prepareWebsiteCheckoutCart|websiteOrderUrl/,
   );
-  const links = [...legal.matchAll(/Linking\.openURL\(([^)]+)\)/g)];
-  assert.equal(links.length, 1);
-  assert.equal(links[0][1], '"https://cakecity.co.ke/privacy-policy/"');
+  assert.doesNotMatch(legal, /Linking\.openURL/);
+  for (const slug of ["privacy-policy", "terms-and-conditions"])
+    assert.ok(legal.includes('slug: "' + slug + '"'));
+  assert.equal(
+    require("../src/features/account/website-privacy.json").source,
+    "https://cakecity.co.ke/privacy-policy/",
+  );
 });
 
 function receiptExporter(os, granted = true) {

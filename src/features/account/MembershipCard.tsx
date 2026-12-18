@@ -1,10 +1,8 @@
-import { useScreenActive } from "@/design/useScreenActive";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { LinearGradient } from "expo-linear-gradient";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Animated,
-  Easing,
   Pressable,
   View,
   PixelRatio,
@@ -47,12 +45,10 @@ export function MembershipCard({
 }) {
   const [faceHeights, setFaceHeights] = useState({ front: 266, back: 266 });
   const faceHeight = Math.max(266, faceHeights.front, faceHeights.back);
-  const shine = useRef(new Animated.Value(0)).current;
   const [back, setBack] = useState(false);
   const [barcodeWidth, setBarcodeWidth] = useState(0);
   const turn = useRef(new Animated.Value(0)).current;
   const reduced = useReducedMotion();
-  const active = useScreenActive();
   useEffect(() => {
     if (!revealToken) return;
     setBack(false);
@@ -71,31 +67,6 @@ export function MembershipCard({
     barcodeWidth > 0
       ? Math.min(modulePixels / scale, barcodeWidth / modules.length)
       : 0;
-  useEffect(() => {
-    shine.setValue(0);
-    if (reduced || back || !active) return;
-    const animation = Animated.loop(
-      Animated.sequence([
-        Animated.delay(2400),
-        Animated.timing(shine, {
-          toValue: 1,
-          duration: 1500,
-          easing: Easing.inOut(Easing.quad),
-          useNativeDriver: true,
-          isInteraction: false,
-        }),
-        Animated.delay(7000),
-        Animated.timing(shine, {
-          toValue: 0,
-          duration: 0,
-          useNativeDriver: true,
-          isInteraction: false,
-        }),
-      ]),
-    );
-    animation.start();
-    return () => animation.stop();
-  }, [back, reduced, shine, active]);
   const measureFace =
     (side: "front" | "back") => (event: LayoutChangeEvent) => {
       // Measure natural content, never the surface whose minHeight this updates.
@@ -126,7 +97,7 @@ export function MembershipCard({
     justifyContent: "center",
     overflow: "hidden",
     borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.65)",
+    borderColor: palette.gradient[1],
   } as const;
   return (
     <View style={{ gap: 8 }}>
@@ -184,19 +155,6 @@ export function MembershipCard({
               accessible={false}
               style={StyleSheet.absoluteFill}
             >
-              <LinearGradient
-                colors={[
-                  palette.ink === "#FFFFFF"
-                    ? "rgba(255,255,255,0.14)"
-                    : "rgba(255,255,255,0.50)",
-                  "rgba(255,255,255,0.05)",
-                  "rgba(0,0,0,0.12)",
-                ]}
-                locations={[0, 0.45, 1]}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 0.8, y: 1 }}
-                style={StyleSheet.absoluteFill}
-              />
               {Array.from({ length: 7 }, (_, i) => (
                 <View
                   key={i}
@@ -345,11 +303,7 @@ export function MembershipCard({
                 >
                   {name}
                 </Text>
-                <Ionicons
-                  name="barcode-outline"
-                  size={22}
-                  color={palette.ink}
-                />
+                <Ionicons name="sync-outline" size={22} color={palette.ink} />
                 <Text
                   style={{
                     color: palette.ink,
@@ -357,57 +311,9 @@ export function MembershipCard({
                     fontSize: 12,
                   }}
                 >
-                  Show code
+                  Flip card
                 </Text>
               </View>
-            </View>
-            <View
-              pointerEvents="none"
-              accessible={false}
-              style={StyleSheet.absoluteFill}
-            >
-              {!reduced && !back ? (
-                <Animated.View
-                  style={{
-                    position: "absolute",
-                    top: -100,
-                    bottom: -100,
-                    width: 120,
-                    transform: [
-                      {
-                        translateX: shine.interpolate({
-                          inputRange: [0, 1],
-                          outputRange: [-240, 700],
-                        }),
-                      },
-                      { rotate: "22deg" },
-                    ],
-                  }}
-                >
-                  <LinearGradient
-                    colors={[
-                      "rgba(255,255,255,0)",
-                      palette.ink === "#FFFFFF"
-                        ? "rgba(255,255,255,0.25)"
-                        : "rgba(255,255,255,0.52)",
-                      "rgba(255,255,255,0)",
-                    ]}
-                    start={{ x: 0, y: 0 }}
-                    end={{ x: 1, y: 0 }}
-                    style={{ flex: 1 }}
-                  />
-                </Animated.View>
-              ) : null}
-              <View
-                style={{
-                  position: "absolute",
-                  top: 1,
-                  left: 20,
-                  right: 20,
-                  height: 1,
-                  backgroundColor: "rgba(255,255,255,0.65)",
-                }}
-              />
             </View>
           </LinearGradient>
         </Animated.View>

@@ -58,7 +58,6 @@ test("an unavailable optional notification module cannot crash startup or retry 
 });
 test("app notification integrations import the runtime guard before evaluating native APIs", () => {
   for (const name of [
-    "NotificationObserver.tsx",
     "celebration-reminders.tsx",
     "notifications.ts",
     "order-tracking-notification.ts",

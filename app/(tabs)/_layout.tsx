@@ -1,5 +1,4 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { BlurView } from "expo-blur";
 import { Tabs } from "expo-router";
 import { Redirect } from "expo-router";
 import { useAuth } from "@/auth/AuthProvider";
@@ -55,20 +54,9 @@ export default function TabLayout() {
             {
               height: 54 + bottomInset,
               paddingBottom: bottomInset,
-              backgroundColor:
-                Platform.OS === "ios" ? "transparent" : "#FFFAFC",
+              backgroundColor: tokens.color.surface,
             },
           ],
-          tabBarBackground:
-            Platform.OS === "ios"
-              ? () => (
-                  <BlurView
-                    intensity={92}
-                    tint="light"
-                    style={StyleSheet.absoluteFill}
-                  />
-                )
-              : undefined,
           tabBarIcon: ({ focused, size }) => (
             <Ionicons
               color={

@@ -187,13 +187,12 @@ test("loading stays centered until the last visible page request finishes", () =
   assert.equal(overlay.style[1].alignItems, "center");
   assert.equal(overlay.style[1].justifyContent, "center");
   assert.equal(overlay.pointerEvents, "none");
-  assert.equal(
-    overlay.children.props.children.props.accessibilityLabel,
-    "Orders",
-  );
+  assert.equal(overlay.children.type, "Loader");
+  assert.equal(overlay.style[1].backgroundColor, undefined);
+  assert.equal(overlay.children.props.accessibilityLabel, "Orders");
   finish();
   assert.equal(
-    layer().children[1].props.children.props.children.props.accessibilityLabel,
+    layer().children[1].props.children.props.accessibilityLabel,
     "Deliveries",
   );
   done();

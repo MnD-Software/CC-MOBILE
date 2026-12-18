@@ -10,7 +10,7 @@ import { useEffect, useState } from "react";
 import { View } from "react-native";
 import { useAuth } from "@/auth/AuthProvider";
 import { Button } from "@/components/ui/Button";
-import { Feedback, Notice, Screen, IconButton } from "@/components/ui/Commerce";
+import { Feedback, Notice, Screen } from "@/components/ui/Commerce";
 import { Text } from "@/components/ui/Typography";
 import { usePaymentSuccess } from "./usePaymentSuccess";
 import { PaymentConfetti } from "./PaymentConfetti";
@@ -63,6 +63,7 @@ export function AppOrderScreen() {
     order.data,
     customer?.id || "",
     setError,
+    active && !payment,
   );
   useEffect(() => {
     if (order.data && isVerifiedPayment(order.data)) setPayment(null);
@@ -86,7 +87,8 @@ export function AppOrderScreen() {
     setError("");
     try {
       const result = await appOrders.start(reference);
-      if (result.payment_url) setPayment(result.payment_url);
+      if (result.payment_url && !isVerifiedPayment(result))
+        setPayment(result.payment_url);
       else await verify();
       await order.refetch();
     } catch (e) {
@@ -128,13 +130,6 @@ export function AppOrderScreen() {
     <Screen
       title={value && isPastOrder(value) ? "Order details" : "Track order"}
       back
-      right={
-        <IconButton
-          name="notifications-outline"
-          label="Order notifications"
-          onPress={() => router.push("/notifications")}
-        />
-      }
     >
       {!customer ? (
         <Button label="Sign in" onPress={() => router.push("/sign-in")} />
@@ -359,7 +354,9 @@ export function AppOrderScreen() {
           />
         </>
       ) : null}
-      {celebrate ? <PaymentConfetti onComplete={endCelebration} /> : null}
+      {celebrate && active && !payment ? (
+        <PaymentConfetti onComplete={endCelebration} />
+      ) : null}
       {payment ? (
         <InAppPayment
           url={payment}

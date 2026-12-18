@@ -25,7 +25,6 @@ import { OccasionDateField } from "@/components/ui/OccasionDateField";
 import { SuccessBurst } from "@/components/ui/Delight";
 import { router, useFocusEffect } from "expo-router";
 import { milestoneProgress } from "./milestones";
-import { MilestoneProgressBar } from "./MilestoneProgressBar";
 import { ClubJourney } from "./ClubJourney";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { LoadingBar } from "@/components/ui/LoadingBar";
@@ -337,18 +336,20 @@ export function ClubMembership({
             </View>
             {data.points < minimumPoints ? (
               <>
-                <MilestoneProgressBar
-                  current={data.points}
-                  total={minimumPoints}
-                  color={colors.brandStrong}
-                  trackColor={colors.brandLight}
-                  label="Points to next reward"
-                  height={6}
-                />
-                <Text style={{ color: colors.muted, fontSize: 13 }}>
-                  {minimumPoints - data.points}{" "}
-                  {minimumPoints - data.points === 1 ? "point" : "points"} to go
-                </Text>
+                <View
+                  style={{ flexDirection: "row", alignItems: "center", gap: 7 }}
+                >
+                  <Ionicons
+                    name="sparkles"
+                    size={16}
+                    color={colors.sunshineStrong}
+                  />
+                  <Text style={{ color: colors.muted, fontSize: 13, flex: 1 }}>
+                    {minimumPoints - data.points}{" "}
+                    {minimumPoints - data.points === 1 ? "point" : "points"} to
+                    go
+                  </Text>
+                </View>
               </>
             ) : null}
           </View>
@@ -639,7 +640,7 @@ export function Celebrations() {
     onSuccess: async (result) => {
       setNotice(
         !result.reminderCancelled
-          ? "Date saved, but the old reminder could not be cancelled. Check your phone's reminders before setting a new one."
+          ? "Date saved, but the old reminder could not be cancelled. Try cancelling it again in Manage."
           : editing
             ? "Celebration updated. Set a fresh reminder for the new date."
             : "A lovely date to look forward to. Celebration saved.",
@@ -780,7 +781,7 @@ export function Celebrations() {
                         textTransform: "capitalize",
                       }}
                     >
-                      {item.occasion} ?{" "}
+                      {item.occasion} ·{" "}
                       {next(item).toLocaleDateString("en-KE", {
                         weekday: "short",
                         month: "short",
@@ -802,7 +803,7 @@ export function Celebrations() {
                         void scheduleCelebrationReminder(customer.id, item)
                           .then((day) =>
                             setNotice(
-                              `Reminder set for ${day.toLocaleDateString("en-KE", { month: "short", day: "numeric" })} on this phone.`,
+                              `Reminder set for ${day.toLocaleDateString("en-KE", { month: "short", day: "numeric" })} in the app.`,
                             ),
                           )
                           .catch((e) =>
@@ -855,7 +856,7 @@ export function Celebrations() {
                           if (customer)
                             void cancelCelebrationReminder(customer.id, item.id)
                               .then(() =>
-                                setNotice("Reminder cancelled on this phone."),
+                                setNotice("Reminder cancelled in the app."),
                               )
                               .catch(() =>
                                 setNotice(
@@ -938,9 +939,8 @@ export function Celebrations() {
         </View>
       )}
       <Text style={{ color: colors.muted, fontSize: 11, lineHeight: 18 }}>
-        Reminders are optional and use this phone's notification permission.
-        Editing a date clears its old device reminder; set a fresh one after
-        saving.
+        Reminders appear when you open Cake City on this device. If you edit a
+        date, set a new reminder after saving.
       </Text>
       {save.isError ? (
         <Notice
@@ -1120,9 +1120,7 @@ function MembershipBenefits() {
               onPress={() => {
                 void Share.share({
                   message: `Join Cake City Club and enter my referral code before your first qualifying purchase: ${data.referral_code}`,
-                }).catch(() =>
-                  setNotice("Sharing is unavailable on this phone."),
-                );
+                }).catch(() => setNotice("Sharing is unavailable in the app."));
               }}
             />
             <Text style={{ color: colors.muted, fontSize: 12 }}>

@@ -25,20 +25,27 @@ export function TrackingMapStatus({
         alignItems: "center",
         justifyContent: "center",
         gap: 12,
-        backgroundColor: colors.surface,
+        backgroundColor: state === "error" ? colors.surface : "transparent",
       }}
     >
-      {state === "loading" ? <CakeCityLoader size={60} /> : null}
-      <Text
-        accessibilityLiveRegion="polite"
-        style={{ color: colors.ink, fontWeight: "700", textAlign: "center" }}
-      >
-        {state === "loading"
-          ? "Opening your delivery map…"
-          : "Your map couldn't connect"}
-      </Text>
+      {state === "loading" ? (
+        <CakeCityLoader
+          size={44}
+          accessibilityLabel="Opening your delivery map"
+        />
+      ) : null}
       {state === "error" ? (
         <>
+          <Text
+            accessibilityLiveRegion="polite"
+            style={{
+              color: colors.ink,
+              fontWeight: "700",
+              textAlign: "center",
+            }}
+          >
+            Your map couldn't connect
+          </Text>
           <Text
             style={{
               color: colors.muted,

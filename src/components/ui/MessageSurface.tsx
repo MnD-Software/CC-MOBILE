@@ -1,11 +1,19 @@
-import { Platform, View, type ViewProps } from "react-native";
-import { GlassSurface } from "@/components/storefront/GlassSurface";
+import { View, type ViewProps } from "react-native";
+import { useTheme } from "@/theme/ThemeProvider";
 
-/** iOS status messages share the app's accessible glass treatment. */
-export function MessageSurface(props: ViewProps) {
-  return Platform.OS === "ios" ? (
-    <GlassSurface {...props} />
-  ) : (
-    <View {...props} />
+export function MessageSurface({ style, ...props }: ViewProps) {
+  const { colors } = useTheme();
+  return (
+    <View
+      {...props}
+      style={[
+        {
+          backgroundColor: colors.surfaceRaised,
+          borderWidth: 1,
+          borderColor: colors.border,
+        },
+        style,
+      ]}
+    />
   );
 }

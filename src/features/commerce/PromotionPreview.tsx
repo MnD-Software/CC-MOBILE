@@ -54,14 +54,24 @@ export function PromotionPreview({
       : null,
   ].filter(Boolean);
   const disabled = Boolean(requirement);
-  const accent = disabled ? colors.muted : colors.brandStrong;
+  const delivery = item.scope === "delivery";
+  const accent = disabled
+    ? colors.muted
+    : delivery
+      ? colors.accentStrong
+      : colors.brandStrong;
+  const tint = disabled
+    ? colors.surfaceRaised
+    : delivery
+      ? colors.accentLight
+      : colors.brandLight;
   return (
     <View
       style={{
         flexDirection: "row",
         alignItems: "stretch",
-        minHeight: 72,
-        borderRadius: 14,
+        minHeight: compact ? 68 : 78,
+        borderRadius: 16,
         backgroundColor: colors.surface,
         borderColor: selected ? colors.brandStrong : colors.border,
         borderWidth: 1,
@@ -73,25 +83,34 @@ export function PromotionPreview({
           flex: 1,
           minWidth: 0,
           justifyContent: "center",
-          paddingHorizontal: 14,
-          paddingVertical: 12,
+          paddingHorizontal: 12,
+          paddingVertical: compact ? 10 : 13,
           gap: 4,
         }}
       >
         <View style={{ flexDirection: "row", alignItems: "center", gap: 7 }}>
-          <Ionicons
-            name={
-              item.scope === "delivery" ? "bicycle-outline" : "pricetag-outline"
-            }
-            color={accent}
-            size={18}
-          />
+          <View
+            style={{
+              height: 28,
+              width: 28,
+              borderRadius: 9,
+              backgroundColor: tint,
+              justifyContent: "center",
+              alignItems: "center",
+            }}
+          >
+            <Ionicons
+              name={delivery ? "bicycle-outline" : "pricetag-outline"}
+              color={accent}
+              size={17}
+            />
+          </View>
           <Text
             style={{
               flexShrink: 1,
               color: disabled ? colors.muted : colors.ink,
               fontWeight: "700",
-              fontSize: 18,
+              fontSize: 17,
               letterSpacing: -0.4,
               lineHeight: 21,
             }}
@@ -153,12 +172,8 @@ export function PromotionPreview({
         style={{
           justifyContent: "center",
           alignItems: "center",
-          width: 80,
-          backgroundColor: disabled
-            ? colors.surfaceRaised
-            : selected
-              ? colors.action
-              : colors.brandLight,
+          width: compact ? 72 : 82,
+          backgroundColor: selected && !disabled ? colors.action : tint,
         }}
       >
         <View
@@ -211,7 +226,7 @@ export function PromotionPreview({
                 ? colors.muted
                 : selected
                   ? colors.onAction
-                  : colors.brandStrong,
+                  : accent,
             }}
           >
             {disabled ? "Locked" : selected ? "Selected" : "Apply"}

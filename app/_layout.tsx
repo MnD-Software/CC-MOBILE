@@ -2,13 +2,13 @@ import "react-native-gesture-handler";
 import "@/native/rider-background";
 import "@/native/odoo-rider-location";
 import { Image } from "expo-image";
+import { BlurTargetView } from "expo-blur";
 import { router, Stack, usePathname } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import { useEffect } from "react";
-import { BackHandler, Platform, View } from "react-native";
+import { useEffect, useRef } from "react";
+import { BackHandler, Platform, View, type ViewInstance } from "react-native";
 import { FloatingTabBar } from "@/components/storefront/FloatingTabBar";
 import { LoadingLayer } from "@/components/ui/LoadingBar";
-import { GlassBackdrop } from "@/components/storefront/GlassBackdrop";
 import { BrandEntrance } from "@/components/ui/BrandEntrance";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { AuthProvider } from "@/auth/AuthProvider";
@@ -19,9 +19,7 @@ import { QueryProvider } from "@/providers/QueryProvider";
 import { BiometricGate } from "@/auth/BiometricGate";
 import { AppErrorBoundary, ToastProvider } from "@/components/ui/Commerce";
 import { OfflineNotice } from "@/components/ui/OfflineNotice";
-import { CelebrationReminderPrivacy } from "@/native/celebration-reminders";
-import { NotificationObserver } from "@/native/NotificationObserver";
-import { PushRegistration } from "@/native/PushRegistration";
+import { InAppCelebrationReminders } from "@/native/celebration-reminders";
 import { ConciergeIntents } from "@/native/ConciergeIntents";
 import {
   recordPerformanceMetric,
@@ -29,7 +27,6 @@ import {
 } from "@/observability/commerce-events";
 import { observeNativeConnectivity } from "@/platform/connectivity-observer";
 import { ThemeProvider, useTheme } from "@/theme/ThemeProvider";
-import { GlassPreferencesProvider } from "@/components/storefront/GlassSurface";
 import { OrderUpdateBanner } from "@/features/account/OrderUpdates";
 import { ConfettiLayerProvider } from "@/components/ui/ConfettiLayer";
 import { MilestoneCelebrationObserver } from "@/features/account/MilestoneCelebration";
@@ -79,7 +76,13 @@ function AndroidBackNavigator() {
   return null;
 }
 
+const ScreenContent =
+  Platform.OS === "android" && Number(Platform.Version) >= 31
+    ? BlurTargetView
+    : View;
+
 function AppShell() {
+  const screenRef = useRef<ViewInstance | null>(null);
   const { colors, isDark } = useTheme();
   useEffect(() => {
     trackCommerceEvent("app_open", { platform: Platform.OS });
@@ -96,62 +99,57 @@ function AppShell() {
 
   return (
     <SafeAreaProvider>
-      <GlassPreferencesProvider>
-        <AppErrorBoundary>
-          <QueryProvider>
-            <AuthProvider>
-              <BiometricGate>
-                <ToastProvider>
-                  <NotificationObserver />
-                  <JourneyMeasurement />
-                  <PushRegistration />
-                  <ConciergeIntents />
-                  <CelebrationReminderPrivacy />
-                  <AndroidBackNavigator />
-                  <OfflineNotice />
-                  <StatusBar style={isDark ? "light" : "dark"} />
-                  <ConfettiLayerProvider>
-                    <CustomerPageTheme>
-                      <LoadingLayer>
-                        <StaffRouteBoundary>
-                          <GlassBackdrop
-                            overlay={
-                              <>
-                                <FloatingTabBar />
-                                <CustomerUpdates />
-                              </>
-                            }
+      <AppErrorBoundary>
+        <QueryProvider>
+          <AuthProvider>
+            <BiometricGate>
+              <ToastProvider>
+                <JourneyMeasurement />
+                <ConciergeIntents />
+                <InAppCelebrationReminders />
+                <AndroidBackNavigator />
+                <OfflineNotice />
+                <StatusBar style={isDark ? "light" : "dark"} />
+                <ConfettiLayerProvider>
+                  <CustomerPageTheme>
+                    <LoadingLayer>
+                      <StaffRouteBoundary>
+                        <ScreenContent
+                          ref={screenRef}
+                          style={{ flex: 1 }}
+                          collapsable={false}
+                        >
+                          <Stack
+                            screenOptions={{
+                              headerShown: false,
+                              contentStyle: {
+                                backgroundColor: colors.background,
+                              },
+                            }}
                           >
-                            <Stack
-                              screenOptions={{
-                                headerShown: false,
-                                contentStyle: {
-                                  backgroundColor: colors.background,
-                                },
-                              }}
-                            >
-                              <Stack.Screen name="(tabs)" />
-                              <Stack.Screen
-                                name="branches"
-                                options={{ presentation: "card" }}
-                              />
-                              <Stack.Screen
-                                name="cart"
-                                options={{ presentation: "card" }}
-                              />
-                            </Stack>
-                          </GlassBackdrop>
-                          <BrandEntrance />
-                        </StaffRouteBoundary>
-                      </LoadingLayer>
-                    </CustomerPageTheme>
-                  </ConfettiLayerProvider>
-                </ToastProvider>
-              </BiometricGate>
-            </AuthProvider>
-          </QueryProvider>
-        </AppErrorBoundary>
-      </GlassPreferencesProvider>
+                            <Stack.Screen name="(tabs)" />
+                            <Stack.Screen
+                              name="branches"
+                              options={{ presentation: "card" }}
+                            />
+                            <Stack.Screen
+                              name="cart"
+                              options={{ presentation: "card" }}
+                            />
+                          </Stack>
+                        </ScreenContent>
+                        <FloatingTabBar blurTarget={screenRef} />
+                        <CustomerUpdates />
+                        <BrandEntrance />
+                      </StaffRouteBoundary>
+                    </LoadingLayer>
+                  </CustomerPageTheme>
+                </ConfettiLayerProvider>
+              </ToastProvider>
+            </BiometricGate>
+          </AuthProvider>
+        </QueryProvider>
+      </AppErrorBoundary>
     </SafeAreaProvider>
   );
 }

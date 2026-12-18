@@ -35,11 +35,10 @@ export function isShoppingRoute(path: string) {
 export function staffRouteAllowed(role: string, path: string) {
   if (role === "corporate_client")
     return (
-      ["/corporate", "/notifications", "/sign-in", "/account-privacy"].includes(
-        path,
-      ) || path.startsWith("/order/")
+      ["/corporate", "/sign-in", "/account-privacy"].includes(path) ||
+      path.startsWith("/order/")
     );
-  if (path === "/workspace" || path === "/notifications") return true;
+  if (path === "/workspace") return true;
   if (path === "/loyalty-tools")
     return [
       "admin",

@@ -1,36 +1,111 @@
-import { useEffect } from "react";
-import { Platform } from "react-native";
-import { getNativeNotifications } from "./notification-runtime";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { useEffect, useRef } from "react";
+import { AppState } from "react-native";
+import { usePathname } from "expo-router";
 import { useAuth } from "@/auth/AuthProvider";
+import { useToast } from "@/components/ui/Commerce";
 import { celebrationReminderDate } from "@/features/account/reminder-date";
+import { getNativeNotifications } from "./notification-runtime";
 
-const prefix = "cakecity-calendar:";
-let activeOwner: string | null = null;
-const identifier = (owner: string, id: string) => `${prefix}${owner}:${id}`;
+const prefix = (owner: string) =>
+  "cakecity.in-app-reminders:" + encodeURIComponent(owner) + ":";
+const keyFor = (owner: string, id: string) =>
+  prefix(owner) + encodeURIComponent(id);
 
-export function CelebrationReminderPrivacy() {
+function legacyTime(trigger: unknown) {
+  if (!trigger || typeof trigger !== "object") return null;
+  if ("dateComponents" in trigger) {
+    const { year, month, day, hour, minute } = trigger.dateComponents as Record<
+      string,
+      number
+    >;
+    if (year && month && day)
+      return new Date(year, month - 1, day, hour ?? 9, minute ?? 0).getTime();
+  }
+  if ("type" in trigger && trigger.type === "date") {
+    const value = Number(
+      "value" in trigger
+        ? trigger.value
+        : "date" in trigger
+          ? trigger.date
+          : NaN,
+    );
+    if (Number.isFinite(value) && value > 0)
+      return value < 1e12 ? value * 1000 : value;
+  }
+  return null;
+}
+
+export function InAppCelebrationReminders() {
   const { customer, restoring } = useAuth();
+  const owner = customer?.id;
+  const path = usePathname();
+  const paused = /checkout|payment|sign-in|custom/.test(path);
+  const toast = useToast();
+  const show = useRef(toast);
+  show.current = toast;
   useEffect(() => {
-    if (restoring) return;
-    activeOwner = customer?.id ?? null;
-    const Notifications = getNativeNotifications();
-    if (!Notifications) return;
-    void Notifications.getAllScheduledNotificationsAsync()
-      .then(async (requests) => {
-        for (const request of requests) {
-          if (
-            request.identifier.startsWith(prefix) &&
-            (!activeOwner ||
-              !request.identifier.startsWith(`${prefix}${activeOwner}:`))
-          ) {
-            await Notifications.cancelScheduledNotificationAsync(
-              request.identifier,
-            );
-          }
-        }
-      })
+    // Move existing Cake City reminders into the owning account's local calendar.
+    const native = getNativeNotifications();
+    if (!native) return;
+    void native
+      .getAllScheduledNotificationsAsync()
+      .then((scheduled) =>
+        Promise.all(
+          scheduled
+            .filter((item) => item.identifier.startsWith("cakecity-calendar:"))
+            .map(async (item) => {
+              const [, account, id] = item.identifier.split(":");
+              const at = legacyTime(item.trigger);
+              if (account && id && at) {
+                const key = keyFor(account, id);
+                if ((await AsyncStorage.getItem(key)) === null)
+                  await AsyncStorage.setItem(key, String(at));
+              }
+              await native.cancelScheduledNotificationAsync(item.identifier);
+            }),
+        ),
+      )
       .catch(() => undefined);
-  }, [customer?.id, restoring]);
+  }, []);
+  useEffect(() => {
+    if (restoring || !owner || paused) return;
+    let disposed = false;
+    let running = false;
+    async function check(account: string) {
+      if (running || disposed || AppState.currentState !== "active") return;
+      running = true;
+      try {
+        const keys = (await AsyncStorage.getAllKeys()).filter((key) =>
+          key.startsWith(prefix(account)),
+        );
+        const due = await Promise.all(
+          keys.map(async (key) => ({
+            key,
+            at: Number(await AsyncStorage.getItem(key)),
+          })),
+        );
+        if (disposed || AppState.currentState !== "active") return;
+        const ready = due.filter(({ at }) => at > 0 && at <= Date.now());
+        if (ready.some(({ at }) => Date.now() - at < 7 * 86400000))
+          show.current("A celebration is coming up. Check your Club calendar.");
+        await Promise.all(ready.map(({ key }) => AsyncStorage.removeItem(key)));
+      } catch {
+        // The next foreground check retries if local storage is temporarily unavailable.
+      } finally {
+        running = false;
+      }
+    }
+    const refresh = () => void check(owner);
+    refresh();
+    const timer = setInterval(refresh, 60000);
+    const listener = AppState.addEventListener("change", refresh);
+    return () => {
+      disposed = true;
+      clearInterval(timer);
+      listener.remove();
+    };
+  }, [owner, restoring, paused]);
   return null;
 }
 
@@ -38,56 +113,11 @@ export async function scheduleCelebrationReminder(
   owner: string,
   event: { id: string; month: number; day: number },
 ) {
-  const Notifications = getNativeNotifications();
-  if (!Notifications)
-    throw new Error("Reminders are available in the installed app.");
-  if (activeOwner !== owner)
-    throw new Error("Sign in again before setting a reminder.");
-  if (Platform.OS === "android")
-    await Notifications.setNotificationChannelAsync("celebrations", {
-      name: "Celebration reminders",
-      importance: Notifications.AndroidImportance.DEFAULT,
-    });
-  const permission = await Notifications.requestPermissionsAsync();
-  if (!permission.granted)
-    throw new Error(
-      "Enable notifications in your device settings to use reminders.",
-    );
-  if (activeOwner !== owner)
-    throw new Error("Account changed. Please try again.");
-  const id = identifier(owner, event.id);
-  const scheduled = await Notifications.getAllScheduledNotificationsAsync();
-  if (
-    !scheduled.some((request) => request.identifier === id) &&
-    scheduled.filter((request) => request.identifier.startsWith(prefix))
-      .length >= 32
-  )
-    throw new Error(
-      "This device supports up to 32 saved celebration reminders.",
-    );
   const date = celebrationReminderDate(event.month, event.day);
-  await Notifications.scheduleNotificationAsync({
-    identifier: id,
-    content: {
-      title: "A celebration is coming up",
-      body: "Open your Cake City calendar and plan something special.",
-      data: { url: "/account/moments" },
-    },
-    trigger: {
-      type: Notifications.SchedulableTriggerInputTypes.DATE,
-      date,
-      channelId: "celebrations",
-    },
-  });
-  if (activeOwner !== owner) {
-    await Notifications.cancelScheduledNotificationAsync(id);
-    throw new Error("Account changed. Reminder was cancelled.");
-  }
+  await AsyncStorage.setItem(keyFor(owner, event.id), String(date.getTime()));
   return date;
 }
 
 export async function cancelCelebrationReminder(owner: string, id: string) {
-  const Notifications = getNativeNotifications();
-  if (Notifications)
-    await Notifications.cancelScheduledNotificationAsync(identifier(owner, id));
+  await AsyncStorage.removeItem(keyFor(owner, id));
 }

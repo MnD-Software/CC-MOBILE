@@ -56,16 +56,30 @@ export function campaignRemaining(end: string, now = Date.now()) {
   if (minutes < 1440) return `${Math.ceil(minutes / 60)} hours left`;
   return `Ends ${new Date(end).toLocaleDateString(undefined, { day: "numeric", month: "short" })}`;
 }
+export const homeSlideSchema = z.object({
+  id: z.literal("home-pink-simba"),
+  kind: z.literal("home_slide"),
+  published: z.boolean(),
+  revision: z.number().int().nonnegative(),
+});
+
 export const contentApi = {
-  async campaigns(signal?: AbortSignal) {
+  async home(signal?: AbortSignal) {
     try {
       return z
-        .object({ campaigns: z.array(campaignSchema) })
-        .parse(await api.get("/v1/content", { signal, auth: true })).campaigns;
+        .object({
+          campaigns: z.array(campaignSchema),
+          home_carousel: z.array(z.string()).default([]),
+        })
+        .parse(await api.get("/v1/content", { signal, auth: true }));
     } catch (error) {
-      if (isApiError(error) && error.status === 404) return [];
+      if (isApiError(error) && error.status === 404)
+        return { campaigns: [], home_carousel: [] as string[] };
       throw error;
     }
+  },
+  async campaigns(signal?: AbortSignal) {
+    return (await contentApi.home(signal)).campaigns;
   },
   async product(id: number, signal?: AbortSignal) {
     try {

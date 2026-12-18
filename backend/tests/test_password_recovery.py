@@ -282,3 +282,21 @@ def test_reset_email_uses_starttls_and_fixed_app_deep_link(monkeypatch):
     assert message["To"] == "buyer@example.test"
     assert "cakecity://reset-password?token=one-time-reset-token" in message.get_content()
     assert "30 minutes" in message.get_content()
+
+
+def test_reset_email_https_transport_for_restricted_smtp_host(monkeypatch):
+    from app import password_recovery
+    sent = []
+    monkeypatch.setattr(password_recovery, "get_settings", lambda: recovery_settings(resend_api_key="test-key"))
+    def post(url, **options):
+        assert url == "https://api.resend.com/emails"
+        sent.append(options)
+        return password_recovery.httpx.Response(200, request=password_recovery.httpx.Request("POST", url))
+    monkeypatch.setattr(password_recovery.httpx, "post", post)
+    code = "example-reset-code-for-local-unit-testing"
+    password_recovery.send_reset_email("customer@example.test", code, token_hash(code))
+    assert len(sent) == 1
+    message = sent[0]["json"]
+    assert message["to"] == ["customer@example.test"]
+    assert "cakecity://reset-password?token=" + code in message["text"]
+    assert "\n" + code + "\n" in message["text"]

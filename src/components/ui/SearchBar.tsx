@@ -1,3 +1,4 @@
+import { useTheme, useThemedStyles } from "@/theme/ThemeProvider";
 import { SearchIcon } from "@/components/ui/SearchIcon";
 import { Ionicons } from "@expo/vector-icons";
 import { useState } from "react";
@@ -22,14 +23,22 @@ export function SearchBar({
   onBlur,
   accessibilityLabel,
   accessibilityHint,
-  placeholderTextColor = tokens.color.muted,
+  placeholderTextColor,
   ...rest
 }: Props) {
+  const { colors, isDark } = useTheme();
+  const styles = useThemedStyles(baseStyles);
   const [focused, setFocused] = useState(false);
   const hasValue = typeof value === "string" && value.length > 0;
 
   return (
-    <View style={[styles.container, focused && styles.containerFocused]}>
+    <View
+      style={[
+        styles.container,
+        { backgroundColor: isDark ? colors.surfaceRaised : colors.surface },
+        focused && { borderColor: colors.brandStrong },
+      ]}
+    >
       <SearchIcon size={32} />
       <TextInput
         {...rest}
@@ -37,7 +46,7 @@ export function SearchBar({
         accessibilityHint={
           accessibilityHint ?? "Filters the current product list"
         }
-        placeholderTextColor={placeholderTextColor}
+        placeholderTextColor={placeholderTextColor ?? colors.muted}
         underlineColorAndroid="transparent"
         style={[styles.input, style]}
         value={value}
@@ -66,7 +75,7 @@ export function SearchBar({
             accessible={false}
             name="close"
             size={17}
-            color={tokens.color.muted}
+            color={colors.muted}
           />
         </Pressable>
       ) : null}
@@ -74,7 +83,7 @@ export function SearchBar({
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   container: {
     width: "100%",
     minWidth: 0,
@@ -87,11 +96,6 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
-  },
-  containerFocused: {
-    borderColor: tokens.color.brand,
-    borderWidth: 2,
-    paddingHorizontal: 13,
   },
   input: {
     flex: 1,

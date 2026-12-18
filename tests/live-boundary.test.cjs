@@ -78,10 +78,13 @@ test("unconnected routes fail honestly and legacy website orders retain their se
     assert.match(source, /UnavailableExperience/);
     assert.doesNotMatch(source, /api\.|customerApi|shopApi|useQuery/);
   }
-  assert.match(read("app", "notifications.tsx"), /NotificationsScreen/);
+  assert.match(read("app", "_layout.tsx"), /OrderUpdateBanner/);
 
   assert.match(read("app", "addresses.tsx"), /AddressesScreen/);
-  assert.match(read("app", "branches.tsx"), /AppInformation/);
+  const branches = read("app", "branches.tsx");
+  assert.match(branches, /pickup_stores/);
+  assert.match(branches, /maps\/dir/);
+  assert.match(branches, /Search branches/);
   const cart = read("app", "cart.tsx");
   const checkout = read("app", "checkout.tsx");
   const checkoutScreen = read(
@@ -135,7 +138,7 @@ test("account hub uses authenticated and device-local data without invented acco
   assert.match(account, /ProfileAvatar/);
   assert.match(account, /selectSavedSlugs/);
   assert.match(account, /state\.designs\[customer\?\.id \?\? "guest"\]/);
-  assert.match(account, /tel:\+254709729000/);
+  assert.match(account, /tel:\+254141248648/);
   assert.match(account, /Cake City Club/);
   assert.match(account, /clubApi.overview/);
   assert.match(account, /membershipPalette\(membership.data.tier\)/);
@@ -307,7 +310,7 @@ test("search, account identity and checkout location stay customer-controlled", 
     tabs,
     /<Tabs\.Screen name="search" options=\{\{ title: "Search" \}\}/,
   );
-  assert.match(help, /tel:\+254709729000/);
+  assert.match(help, /tel:\+254141248648/);
   assert.doesNotMatch(help, /contact-us/);
 });
 

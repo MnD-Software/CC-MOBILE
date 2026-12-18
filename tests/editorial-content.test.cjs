@@ -27,6 +27,19 @@ const campaign = (overrides = {}) => ({
   template: "offer",
   ...overrides,
 });
+test("Home requires an explicit Pink Simba publication and keeps stories separate", async () => {
+  const { api } = require("../src/api/client.ts");
+  const get = api.get;
+  try {
+    api.get = async () => ({ campaigns: [] });
+    assert.deepEqual((await contentApi.home()).home_carousel, []);
+    api.get = async () => ({ campaigns: [], home_carousel: ["pink-simba"] });
+    assert.deepEqual((await contentApi.home()).home_carousel, ["pink-simba"]);
+    assert.deepEqual(await contentApi.campaigns(), []);
+  } finally {
+    api.get = get;
+  }
+});
 test("cached stories expire at the exact boundary and drafts never appear", () => {
   const row = campaign();
   assert.equal(activeCampaigns([row], now).length, 1);

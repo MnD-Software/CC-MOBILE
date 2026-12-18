@@ -11,13 +11,12 @@ import {
   type TextInputInstance,
 } from "react-native";
 import { Text } from "@/components/ui/Typography";
-import { GlassSurface } from "@/components/storefront/GlassSurface";
 import { tokens } from "@/theme/tokens";
 import { useTheme } from "@/theme/ThemeProvider";
 import { SearchPredictions } from "./SearchPredictions";
 
 export function HomeSearchBar() {
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
   const [query, setQuery] = useState("");
   const [focused, setFocused] = useState(false);
   const input = useRef<TextInputInstance>(null);
@@ -35,7 +34,15 @@ export function HomeSearchBar() {
   };
 
   return (
-    <GlassSurface opaque style={styles.surface}>
+    <View
+      style={[
+        styles.surface,
+        {
+          backgroundColor: isDark ? colors.surfaceRaised : colors.surface,
+          borderColor: focused ? colors.brandStrong : colors.border,
+        },
+      ]}
+    >
       <View style={styles.row}>
         <SearchIcon size={32} />
         <TextInput
@@ -52,7 +59,7 @@ export function HomeSearchBar() {
           placeholder="Search cakes"
           placeholderTextColor={colors.muted}
           returnKeyType="search"
-          style={[styles.input, { color: colors.cocoa }]}
+          style={[styles.input, { color: colors.ink }]}
           value={query}
         />
         {focused || query ? (
@@ -99,7 +106,7 @@ export function HomeSearchBar() {
         </Pressable>
       </View>
       <SearchPredictions query={query} active={focused} onSearch={submit} />
-    </GlassSurface>
+    </View>
   );
 }
 

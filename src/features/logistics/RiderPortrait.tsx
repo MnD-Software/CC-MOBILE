@@ -1,3 +1,5 @@
+import { useTheme } from "@/theme/ThemeProvider";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CryptoDigestAlgorithm, digestStringAsync } from "expo-crypto";
@@ -5,17 +7,11 @@ import { Image } from "expo-image";
 import * as ImagePicker from "expo-image-picker";
 import * as ImageManipulator from "expo-image-manipulator";
 import { useState } from "react";
-import { Modal, View } from "react-native";
+import { Modal, Pressable, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { BakeryScene } from "../account/BakeryScene";
 import type { RiderSession } from "./odoo-rider-api";
-import {
-  RiderButton,
-  RiderHeading,
-  RiderNotice,
-  RiderText,
-  useRiderColors,
-} from "./RiderUI";
+import { RiderButton, RiderNotice, RiderText, useRiderColors } from "./RiderUI";
 import { TypingScrollView } from "@/components/ui/TypingScrollView";
 
 export function RiderPortrait({
@@ -28,6 +24,7 @@ export function RiderPortrait({
   close: () => void;
 }) {
   const c = useRiderColors();
+  const { preference, setPreference, persistenceError } = useTheme();
   const cache = useQueryClient();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -119,7 +116,17 @@ export function RiderPortrait({
           justifyContent: "center",
         }}
       >
-        <RiderText style={{ fontSize: size * 0.36, fontWeight: "700" }}>
+        <RiderText
+          maxFontSizeMultiplier={1.25}
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          style={{
+            fontSize: size * 0.36,
+            lineHeight: size * 0.48,
+            fontWeight: "700",
+            textAlign: "center",
+          }}
+        >
           {session.name
             .trim()
             .split(/\s+/)
@@ -133,29 +140,57 @@ export function RiderPortrait({
   }
   return (
     <>
-      {avatar(34)}
+      {avatar(32)}
       <Modal
         visible={visible}
         onRequestClose={close}
         animationType="slide"
-        presentationStyle="pageSheet"
+        presentationStyle="fullScreen"
       >
         <SafeAreaView style={{ flex: 1, backgroundColor: c.panel }}>
           <TypingScrollView
+            style={{ flex: 1 }}
             contentContainerStyle={{
-              padding: 20,
+              paddingHorizontal: 16,
+              paddingTop: 10,
+              paddingBottom: 36,
               gap: 16,
               width: "100%",
               maxWidth: 600,
               alignSelf: "center",
             }}
           >
-            <RiderHeading
-              title="My profile"
-              action={
-                <RiderButton label="Done" variant="ghost" onPress={close} />
-              }
-            />
+            <View
+              style={{ flexDirection: "row", alignItems: "center", gap: 12 }}
+            >
+              <RiderText
+                accessibilityRole="header"
+                style={{
+                  flex: 1,
+                  fontSize: 24,
+                  lineHeight: 32,
+                  fontWeight: "700",
+                }}
+              >
+                My profile
+              </RiderText>
+              <Pressable
+                accessibilityLabel="Close profile"
+                accessibilityRole="button"
+                onPress={close}
+                style={({ pressed }) => ({
+                  minHeight: 44,
+                  minWidth: 44,
+                  alignItems: "center",
+                  justifyContent: "center",
+                  opacity: pressed ? 0.6 : 1,
+                })}
+              >
+                <RiderText style={{ fontWeight: "600", color: c.brandStrong }}>
+                  Done
+                </RiderText>
+              </Pressable>
+            </View>
             <View>
               <BakeryScene />
               <View
@@ -171,7 +206,14 @@ export function RiderPortrait({
                 {avatar(84)}
               </View>
             </View>
-            <RiderText style={{ fontSize: 24, fontWeight: "700" }}>
+            <RiderText
+              style={{
+                fontSize: 24,
+                lineHeight: 32,
+                fontWeight: "700",
+                flexShrink: 1,
+              }}
+            >
               {session.name}
             </RiderText>
             <RiderText style={{ color: c.secondary }}>
@@ -199,6 +241,77 @@ export function RiderPortrait({
               />
             ) : null}
             {error ? <RiderNotice error message={error} /> : null}
+            <RiderText
+              accessibilityRole="header"
+              style={{
+                fontSize: 18,
+                lineHeight: 25,
+                fontWeight: "600",
+                marginTop: 6,
+              }}
+            >
+              Appearance
+            </RiderText>
+            <View
+              accessibilityRole="radiogroup"
+              style={{
+                borderRadius: 16,
+                overflow: "hidden",
+                backgroundColor: c.quiet,
+              }}
+            >
+              {(["system", "light", "dark"] as const).map((choice, index) => (
+                <Pressable
+                  key={choice}
+                  accessibilityRole="radio"
+                  accessibilityState={{ checked: choice === preference }}
+                  onPress={() => setPreference(choice)}
+                  style={({ pressed }) => ({
+                    minHeight: 52,
+                    paddingHorizontal: 16,
+                    paddingVertical: 12,
+                    gap: 12,
+                    alignItems: "center",
+                    flexDirection: "row",
+                    borderTopWidth: index ? 1 : 0,
+                    borderColor: c.line,
+                    backgroundColor: pressed ? c.brandLight : "transparent",
+                  })}
+                >
+                  <Ionicons
+                    name={
+                      choice === "system"
+                        ? "phone-portrait-outline"
+                        : choice === "light"
+                          ? "sunny-outline"
+                          : "moon-outline"
+                    }
+                    size={20}
+                    color={c.secondary}
+                  />
+                  <RiderText style={{ flex: 1, fontSize: 16, lineHeight: 23 }}>
+                    {choice === "system"
+                      ? "System"
+                      : choice === "light"
+                        ? "Light"
+                        : "Dark"}
+                  </RiderText>
+                  {preference === choice ? (
+                    <Ionicons
+                      name="checkmark"
+                      color={c.brandStrong}
+                      size={22}
+                    />
+                  ) : null}
+                </Pressable>
+              ))}
+            </View>
+            {persistenceError ? (
+              <RiderNotice
+                error
+                message="Appearance changed for this session. Your device could not save it."
+              />
+            ) : null}
           </TypingScrollView>
         </SafeAreaView>
       </Modal>

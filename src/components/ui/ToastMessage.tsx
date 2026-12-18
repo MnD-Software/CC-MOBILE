@@ -11,6 +11,10 @@ import { Text } from "./Typography";
 export function ToastMessage({ message }: { message: string }) {
   const { colors } = useTheme();
   const android = Platform.OS === "android";
+  const added =
+    /^(?:cake and selected extras )?added to (?:your )?bag[.!]?$/i.test(
+      message.trim(),
+    );
   const insets = useSafeAreaInsets();
   const reduced = useReducedMotion();
   const progress = useRef(new Animated.Value(0)).current;
@@ -31,11 +35,12 @@ export function ToastMessage({ message }: { message: string }) {
       accessibilityLiveRegion="polite"
       style={{
         position: "absolute",
-        bottom: Math.max(insets.bottom + 88, 104),
-        width: "87%",
-        maxWidth: 380,
+        bottom: Math.max(insets.bottom + (added ? 174 : 88), 104),
+        width: added ? undefined : "87%",
+        maxWidth: added ? "90%" : 380,
+        zIndex: 3000,
         alignSelf: "center",
-        borderRadius: android ? 4 : 24,
+        borderRadius: added ? 20 : android ? 4 : 24,
         opacity: progress,
         elevation: android ? 3 : 0,
         transform: [
@@ -50,16 +55,26 @@ export function ToastMessage({ message }: { message: string }) {
     >
       <MessageSurface
         style={{
-          borderRadius: android ? 4 : 24,
-          backgroundColor: android ? "#323232" : undefined,
+          borderRadius: added ? 20 : android ? 4 : 24,
+          ...(added
+            ? {
+                backgroundColor: colors.surface,
+                borderColor: colors.border,
+                borderWidth: 1,
+              }
+            : android
+              ? { backgroundColor: "#323232", borderWidth: 0 }
+              : {}),
           paddingHorizontal: 13,
-          paddingVertical: 10,
+          paddingVertical: added ? 8 : 10,
           flexDirection: "row",
-          gap: 9,
+          gap: added ? 6 : 9,
           alignItems: "center",
         }}
       >
-        {Platform.OS === "ios" ? (
+        {added ? (
+          <Ionicons name="checkmark-circle" size={19} color={colors.success} />
+        ) : Platform.OS === "ios" ? (
           <View
             style={{
               width: 30,
@@ -79,15 +94,16 @@ export function ToastMessage({ message }: { message: string }) {
         ) : null}
         <Text
           style={{
-            flex: 1,
-            color: android ? "#FFFFFF" : colors.ink,
-            fontSize: 14,
+            flex: added ? undefined : 1,
+            flexShrink: 1,
+            color: !added && android ? "#FFFFFF" : colors.ink,
+            fontSize: added ? 13 : 14,
             lineHeight: 20,
-            fontWeight: android ? "400" : "600",
+            fontWeight: !added && android ? "400" : "600",
             fontFamily: Platform.OS === "ios" ? "System" : undefined,
           }}
         >
-          {message}
+          {added ? "Added to bag" : message}
         </Text>
       </MessageSurface>
     </Animated.View>

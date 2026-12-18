@@ -155,7 +155,7 @@ test("pending payment cannot settle a bag or trigger a success celebration", asy
     },
   };
   ctx.exports.usePaymentSuccess(order, "buyer", () => {});
-  effects.pop()();
+  for (const effect of effects.splice(0)) effect();
   await new Promise((resolve) => setImmediate(resolve));
   assert.equal(settled.length, 0);
   assert.equal(celebrations.length, 0);
@@ -163,7 +163,7 @@ test("pending payment cannot settle a bag or trigger a success celebration", asy
   order.payment_state = "completed";
   order.paid_at = "2026-11-03T10:00:00Z";
   ctx.exports.usePaymentSuccess(order, "buyer", () => {});
-  effects.pop()();
+  for (const effect of effects.splice(0)) effect();
   await new Promise((resolve) => setImmediate(resolve));
   assert.equal(settled.length, 1);
   assert.equal(settled[0][0], "APP-TEST");

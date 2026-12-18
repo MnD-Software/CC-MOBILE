@@ -84,10 +84,37 @@ test("platform sheets preserve dismissal, content and footer actions", () => {
   }
 });
 
-test("iOS uses the shared glass message surface and Android keeps its snackbar", () => {
+test("notifications have a solid background without glass in light and dark mode", () => {
+  for (const platform of ["ios", "android"]) {
+    for (const dark of [false, true]) {
+      const { ToastMessage, colors } = controls(platform, dark);
+      const html = renderToStaticMarkup(el(ToastMessage, { message: "Saved" }));
+      assert.doesNotMatch(html, /glass-message|backdrop-filter/);
+      const fill = platform === "android" ? "#323232" : colors.surfaceRaised;
+      const rgb = fill
+        .slice(1)
+        .match(/../g)
+        .map((value) => parseInt(value, 16));
+      assert.ok(
+        html.includes("background-color:rgba(" + rgb.join(",") + ",1.00)"),
+      );
+    }
+  }
+});
+
+test("bag success is compact on both platforms without treating failures as a success", () => {
   for (const platform of ["ios", "android"]) {
     const { ToastMessage } = controls(platform);
-    const html = renderToStaticMarkup(el(ToastMessage, { message: "Saved" }));
-    assert.equal(html.includes("glass-message"), platform === "ios");
+    const render = (message) =>
+      renderToStaticMarkup(el(ToastMessage, { message }));
+    assert.match(render("Added to your bag."), />Added to bag</);
+    assert.match(
+      render("Cake and selected extras added to your bag."),
+      />Added to bag</,
+    );
+    assert.match(
+      render("Could not be added to your bag."),
+      /Could not be added/,
+    );
   }
 });

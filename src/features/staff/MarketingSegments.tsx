@@ -194,8 +194,8 @@ export function MarketingSegments() {
             />
             <Text style={{ color: colors.muted, fontSize: 12 }}>
               One reminder per customer per day after a checkout quote. Only
-              opted-in customers receive these. A running notification worker is
-              required; phone push needs configured delivery.
+              opted-in customers see these in the app. The reminder worker must
+              be running.
             </Text>
             {error ? <Notice error message={error} /> : null}
             <Button

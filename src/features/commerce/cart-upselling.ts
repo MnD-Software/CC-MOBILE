@@ -58,6 +58,7 @@ export function cartSuggestions(
       rankPairings(
         { id: line.product_id ?? 0, name: line.name, categories: [] },
         candidates,
+        candidates.length,
       ),
     )
     .sort((a, b) => b.score - a.score);
@@ -68,7 +69,6 @@ export function cartSuggestions(
       pairedIds.add(product.id);
       return true;
     })
-    .slice(0, 6)
     .map(({ product }) => product);
   return { offers: offerProducts, popular: popularProducts, pairings };
 }

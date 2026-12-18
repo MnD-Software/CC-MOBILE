@@ -747,27 +747,10 @@ export function RealCakeView({
       style={{ flex: 1, overflow: "hidden" }}
       {...stage.panHandlers}
     >
-      {tier === "full" ? (
-        <LoadingImage
-          source={{ uri: image }}
-          blurRadius={28}
-          contentFit="cover"
-          style={StyleSheet.absoluteFill}
-          accessible={false}
-        />
-      ) : (
-        // A live blur of a large photo is the costliest layer on budget
-        // phones; the studio's own pink wall and aqua table read the same.
-        <LinearGradient
-          pointerEvents="none"
-          colors={["#F2C3D6", "#EBC6DA", "#A9DCE0"]}
-          locations={[0, 0.55, 1]}
-          style={StyleSheet.absoluteFill}
-        />
-      )}
       <LinearGradient
         pointerEvents="none"
-        colors={["rgba(255,255,255,0.28)", "rgba(40,10,25,0.18)"]}
+        colors={["#F2C3D6", "#EBC6DA", "#A9DCE0"]}
+        locations={[0, 0.55, 1]}
         style={StyleSheet.absoluteFill}
       />
       {width ? (

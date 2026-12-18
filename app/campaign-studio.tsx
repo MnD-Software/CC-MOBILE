@@ -1,3 +1,4 @@
+import { SimbaSlide } from "@/features/editorial/SimbaSlide";
 import { DurationField } from "@/components/ui/DurationField";
 import { useRef, useState } from "react";
 import { Pressable, View } from "react-native";
@@ -17,6 +18,7 @@ import { Text } from "@/components/ui/Typography";
 import { useTheme } from "@/theme/ThemeProvider";
 import {
   campaignSchema,
+  homeSlideSchema,
   mediaSource,
   productEditorialSchema,
 } from "@/features/editorial/content";
@@ -82,6 +84,28 @@ export default function CampaignStudio() {
     queryFn: ({ signal }) =>
       api.get<unknown[]>("/v1/admin/content", { auth: true, signal }),
     retry: false,
+  });
+  const slide = query.data
+    ?.map((item) => homeSlideSchema.safeParse(item))
+    .find((entry) => entry.success)?.data;
+  const visibility = useMutation({
+    mutationFn: async () => {
+      if (!isStaff || !slide) throw new Error("Reload the carousel preview.");
+      await api.put(
+        "/v1/admin/content/home-carousel/pink-simba",
+        {
+          revision: slide.revision,
+          published: !slide.published,
+        },
+        { auth: true },
+      );
+    },
+    onSettled: async () => {
+      await Promise.all([
+        client.invalidateQueries({ queryKey: ["staff-content"] }),
+        client.invalidateQueries({ queryKey: ["editorial-campaigns"] }),
+      ]);
+    },
   });
   const selectedCake = useQuery({
     queryKey: ["staff-cake", product.product_id],
@@ -342,6 +366,39 @@ export default function CampaignStudio() {
           />
         ) : (
           <>
+            {slide ? (
+              <View style={{ gap: 10 }}>
+                <Section
+                  title={
+                    "Home carousel · " + (slide.published ? "Live" : "Draft")
+                  }
+                />
+                <SimbaSlide active />
+                <Text style={{ color: colors.muted, fontSize: 14 }}>
+                  {slide.published
+                    ? "Pink Simba is the last slide on Home."
+                    : "Only staff can preview this slide. Publish to add it at the end of Home."}
+                </Text>
+                <Button
+                  label={
+                    slide.published
+                      ? "Move slide to drafts"
+                      : "Publish slide to Home"
+                  }
+                  variant="outline"
+                  disabled={
+                    visibility.isPending || query.isFetching || query.isError
+                  }
+                  onPress={() => visibility.mutate()}
+                />
+                {visibility.isError ? (
+                  <Notice
+                    error
+                    message="Could not update the slide. Check its status and try again."
+                  />
+                ) : null}
+              </View>
+            ) : null}
             <Button
               label={
                 form.id === "" && (form.image_url || form.title)

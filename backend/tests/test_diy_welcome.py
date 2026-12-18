@@ -125,3 +125,23 @@ def test_referrals_from_completed_review_orders_can_be_redeemed_as_app_coupons(r
     offers=s['client'].post('/v1/account/coupons/available',json={'saved_codes':[code],'subtotal_minor':2500000})
     assert any(c['code']==code and c['eligible'] for c in offers.json()['coupons'])
     assert not s['calls']
+
+
+def test_all_available_accessories_reach_studio_and_product_pairings(system):
+    with Session(system["engine"]) as db:
+        for i in range(100, 147):
+            db.add(AppProduct(id=i, slug=f"party-{i}", payload={
+                "id": i, "name": f"Party item {i}", "categories": [{"id": 109, "name": "Party items"}],
+                "type": "simple", "images": []}, price_minor=5000, allocation=1 if i != 146 else 0, enabled=i != 145))
+        db.commit()
+    client = system["client"]
+    decor = client.get("/v1/diy/inventory?group=decor")
+    assert decor.status_code == 200
+    ids = {d["id"] for d in decor.json()}
+    assert set(range(100, 145)) <= ids
+    assert not {145, 146} & ids
+    pairings = client.get("/v1/catalogue/products/12/pairings")
+    assert pairings.status_code == 200
+    ids = {d["id"] for d in pairings.json()["products"]}
+    assert set(range(100, 145)) <= ids
+    assert not {145, 146} & ids

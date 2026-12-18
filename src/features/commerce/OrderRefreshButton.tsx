@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Animated, Pressable } from "react-native";
+import { Animated, Easing, Pressable, Platform } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useReducedMotion } from "@/design/useReducedMotion";
 
@@ -32,7 +32,8 @@ export function OrderRefreshButton({
     const animation = Animated.loop(
       Animated.timing(turn, {
         toValue: 1,
-        duration: 1000,
+        duration: 780,
+        easing: Easing.linear,
         useNativeDriver: true,
         isInteraction: false,
       }),
@@ -46,7 +47,12 @@ export function OrderRefreshButton({
       accessibilityLabel="Refresh order tracking"
       accessibilityState={{ busy: manual, disabled: refreshing || manual }}
       disabled={refreshing || manual}
-      hitSlop={6}
+      android_ripple={
+        Platform.OS === "android"
+          ? { color: "rgba(255,255,255,.18)", radius: 22 }
+          : undefined
+      }
+      hitSlop={4}
       onPress={() => {
         if (flight.current || refreshing) return;
         flight.current = true;
@@ -65,7 +71,8 @@ export function OrderRefreshButton({
         alignItems: "center",
         justifyContent: "center",
         borderRadius: 22,
-        backgroundColor: background,
+        backgroundColor: pressed ? "rgba(255,255,255,.20)" : background,
+        transform: pressed && !reduced ? [{ scale: 0.91 }] : undefined,
         opacity: pressed ? 0.65 : 1,
       })}
     >
@@ -82,7 +89,7 @@ export function OrderRefreshButton({
           ],
         }}
       >
-        <Ionicons name="refresh-outline" size={21} color={tint} />
+        <Ionicons name="refresh-outline" size={23} color={tint} />
       </Animated.View>
     </Pressable>
   );

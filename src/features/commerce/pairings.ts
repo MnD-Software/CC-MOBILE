@@ -10,7 +10,13 @@ function context(product: PairingSource) {
 
 function kind(product: PairingSource) {
   const text = context(product);
-  if (/\bcandles?\b|\btoppers?\b/.test(text)) return "accessory";
+  if (
+    product.categories.some((c) => c.id === 109) ||
+    /\b(candles?|candels?|toppers?|sparklers?|balloons?|ballons?|accessories|tableware|napkins?|confetti|cutlery|decorations?|paper plates?|party (?:items?|hats?|poppers?|banners?|plates?|whistles?|masks?))\b/.test(
+      text,
+    )
+  )
+    return "accessory";
   if (
     /\bcupcakes?\b|\bcookies?\b|\bbrownies?\b|\bdoughnuts?\b|\bdonuts?\b/.test(
       text,
@@ -45,7 +51,10 @@ export function rankPairings(
       const candidateKind = kind(candidate);
       let score = 0;
       let reason = "A little extra for your celebration";
-      if (sourceKind === "cake" && candidateKind === "accessory") {
+      if (
+        (sourceKind === "cake" || sourceKind === "other") &&
+        candidateKind === "accessory"
+      ) {
         score = 100;
         reason = "Finish your cake celebration";
       } else if (sourceKind === "cake" && candidateKind === "treat") {

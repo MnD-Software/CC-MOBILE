@@ -201,6 +201,7 @@ function studioContext(h, prefs, cakes, overrides = {}) {
     useCallback: (fn) => fn,
     useFocusEffect() {},
     SearchIcon: "SearchIcon",
+    SavedCakePreview: "SavedCakePreview",
     EMPTY_DESIGNS: [],
     tokens: require("../src/theme/tokens.ts").tokens,
     setTimeout: () => 1,
@@ -351,6 +352,139 @@ test("new DIY sketches preserve prior saves even when the same cake and size are
   render();
   assert.ok(find(tree, (n) => n.props?.label === "Continue creating"));
   assert.ok(!find(tree, (n) => n.type === "CakeStage"));
+});
+
+test("a finished saved design requests a fresh quote for its actual cake and decorations", async () => {
+  const h = hooks();
+  const cake = {
+    id: 44,
+    name: "Vanilla 3 kg",
+    price_minor: 740000,
+    variants: [],
+  };
+  const extra = { id: 29, name: "Red rose", price_minor: 10000 };
+  const candle = { id: 33, name: "Gold candle", price_minor: 20000 };
+  const draft = {
+    id: "design-1",
+    name: cake.name,
+    version: "inventory-v2",
+    updated_at: "2026-12-17",
+    message: "Happy birthday",
+    selections: {
+      cake: ["44"],
+      variant: [],
+      extras: ["33", "29"],
+      finished: ["yes"],
+      colour: ["#FAAAC4"],
+      tier_colours: ["#FAAAC4", "#D2C2FF"],
+      tiers: ["2"],
+      shape: ["square"],
+      icing: ["hard"],
+      accent: ["#AAAAFF"],
+      decor_names: [candle.name, extra.name],
+      weight_kg: ["3"],
+    },
+  };
+  const quotes = [];
+  const context = studioContext(h, { designs: { alice: [draft] } }, [cake], {
+    api: {
+      get: async (url) =>
+        url.includes("group=decor") ? [extra, candle] : [cake],
+      post: async (...args) => {
+        quotes.push(args);
+        return {};
+      },
+    },
+  });
+  vm.runInNewContext(
+    extract("src/features/studio/InventoryStudio.tsx", "InventoryEditor"),
+    context,
+  );
+  const render = () => {
+    h.begin();
+    const tree = context.exports.component();
+    h.flush();
+    return tree;
+  };
+  find(
+    render(),
+    (n) => n.props?.accessibilityRole === "tab" && n.key === "saved",
+  ).props.onPress();
+  const saved = render();
+  assert.ok(
+    find(
+      saved,
+      (n) => n.type === "SavedCakePreview" && n.props.draft === draft,
+    ),
+  );
+  find(saved, (n) => n.props?.label === "Get quote now").props.onPress();
+  await new Promise((resolve) => setImmediate(resolve));
+  render();
+  assert.equal(quotes.length, 1);
+  const [path, body, options] = quotes[0];
+  assert.equal(path, "/v1/diy/quote");
+  assert.equal(options.auth, true);
+  assert.equal(body.product_id, 44);
+  assert.equal(body.message, draft.message);
+  assert.equal(body.spec.shape, "square");
+  assert.equal(body.spec.icing, "hard");
+  assert.equal(body.colour, "#FAAAC4");
+  assert.deepEqual(Array.from(body.extras), [33, 29]);
+  assert.deepEqual(
+    Array.from(body.spec.tiers, (t) => t.colour),
+    draft.selections.tier_colours,
+  );
+});
+
+test("leaving the studio before the autosave timeout preserves the last edit exactly once", () => {
+  const h = hooks();
+  let leave, pending;
+  const saved = [];
+  const cake = {
+    id: 81,
+    name: "Vanilla 3kg",
+    price_minor: 740000,
+    variants: [],
+  };
+  const context = studioContext(
+    h,
+    {
+      designs: { alice: [] },
+      saveDesign: (owner, draft) => saved.push({ owner, draft }),
+    },
+    [cake],
+    {
+      useFocusEffect(fn) {
+        leave = fn();
+      },
+      setTimeout(fn, delay) {
+        if (delay === 650) pending = fn;
+        return 1;
+      },
+    },
+  );
+  vm.runInNewContext(
+    extract("src/features/studio/InventoryStudio.tsx", "InventoryEditor"),
+    context,
+  );
+  function render() {
+    h.begin();
+    const tree = context.exports.component();
+    h.flush();
+    return tree;
+  }
+  find(
+    render(),
+    (n) => n.props?.accessibilityRole === "radio" && n.key === 81,
+  ).props.onPress();
+  render();
+  leave();
+  pending();
+  assert.equal(saved.length, 1);
+  assert.equal(saved[0].owner, "alice");
+  assert.equal(saved[0].draft.selections.cake[0], "81");
+  assert.equal(saved[0].draft.selections.autosaved[0], "yes");
+  assert.equal(saved[0].draft.selections.saved_step[0], "1");
 });
 
 test("DIY offers colours, then shape, tiers and icing, and keeps every tier coloured", () => {
@@ -565,5 +699,157 @@ test("a biometric prompt finishing late cannot unlock the next account", async (
         n.type === "Button" &&
         n.props.label === "Sign in with account password",
     ),
+  );
+});
+
+test("policy pages keep the policy and exclude the imported blog sidebar", () => {
+  const {
+    informationParagraphs,
+  } = require("../src/features/account/information-copy.ts");
+  assert.deepEqual(
+    informationParagraphs(
+      "Returns\n\nOur policy.\n\nClose\n\nCategories\n\nRecent Posts\n\nBlog",
+    ),
+    ["Returns", "Our policy."],
+  );
+  assert.deepEqual(
+    informationParagraphs("Your rights\n\nClose your account here."),
+    ["Your rights", "Close your account here."],
+  );
+});
+
+test("in-app updates wait during checkout, open the right order and dismiss once", () => {
+  const h = hooks();
+  let path = "/checkout";
+  const read = [],
+    pushed = [];
+  const item = (id) => ({
+    id,
+    title: id,
+    body: "Ready",
+    created_at: new Date().toISOString(),
+    data: { reference: id },
+  });
+  const updates = {
+    data: [item("APP-2"), item("APP-1")],
+    isFetchedAfterMount: true,
+  };
+  const cache = { invalidateQueries: () => Promise.resolve() };
+  const ctx = {
+    ...h,
+    exports: {},
+    require: () => ({ jsx, jsxs: jsx }),
+    useCallback: (fn) => fn,
+    usePathname: () => path,
+    useAuth: () => ({ customer: { id: "alice" } }),
+    useQueryClient: () => cache,
+    useQuery: () => updates,
+    useSafeAreaInsets: () => ({ top: 20 }),
+    useTheme: () => ({ colors: {} }),
+    AppState: {
+      currentState: "active",
+      addEventListener: () => ({ remove() {} }),
+    },
+    Platform: { OS: "ios" },
+    setTimeout: () => 1,
+    clearTimeout() {},
+    api: { post: async (url) => read.push(url) },
+    router: { push: (route) => pushed.push(route) },
+    notificationRoute: (data) => data.reference,
+    View: "View",
+    Text: "Text",
+    Pressable: "Pressable",
+    Ionicons: "Icon",
+    MessageSurface: "MessageSurface",
+  };
+  vm.runInNewContext(
+    extract("src/features/account/OrderUpdates.tsx", "OrderUpdateBanner"),
+    ctx,
+  );
+  const render = () => {
+    h.begin();
+    const tree = ctx.exports.component();
+    h.flush();
+    return tree;
+  };
+  assert.equal(render(), null);
+  path = "/home";
+  render();
+  const open = find(render(), (node) =>
+    node.props?.accessibilityLabel?.includes("View update"),
+  );
+  assert.match(open.props.accessibilityLabel, /APP-2/);
+  open.props.onPress();
+  assert.deepEqual(pushed, ["APP-2"]);
+  assert.equal(render(), null);
+  updates.data = [item("APP-4"), item("APP-3"), ...updates.data];
+  render();
+  find(
+    render(),
+    (node) => node.props?.accessibilityLabel === "Dismiss update",
+  ).props.onPress();
+  assert.match(
+    find(render(), (node) =>
+      node.props?.accessibilityLabel?.endsWith("View update"),
+    ).props.accessibilityLabel,
+    /APP-4/,
+  );
+  assert.deepEqual(read, [
+    "/v1/account/notifications/APP-2/read",
+    "/v1/account/notifications/APP-3/read",
+  ]);
+  assert.deepEqual(pushed, ["APP-2"]);
+});
+
+test("a saved thumbnail opens the 3D scene and closes without editing the design", () => {
+  const h = hooks();
+  const draft = { name: "Vanilla cake", selections: { decor_names: ["Rose"] } };
+  const ctx = {
+    ...h,
+    exports: {},
+    require: () => ({ jsx, jsxs: jsx }),
+    useQuery: () => ({}),
+    useMemo: (fn) => fn(),
+    savedScene: (d) => d,
+    sceneHtml: () => "interactive",
+    STUDIO_BACKDROP: ["white", "pink"],
+    View: "View",
+    Text: "Text",
+    Image: "Image",
+    Pressable: "Pressable",
+    SafeAreaView: "SafeAreaView",
+    Modal: "Modal",
+    ModelScene: "ModelScene",
+    Ionicons: "Icon",
+  };
+  vm.runInNewContext(
+    extract("src/features/studio/SavedCakePreview.tsx", "SavedCakePreview"),
+    ctx,
+  );
+  const render = () => {
+    h.begin();
+    const tree = ctx.exports.component({
+      draft,
+      active: false,
+      uri: "thumbnail",
+      onCapture: () => assert.fail("No edits"),
+    });
+    h.flush();
+    return tree;
+  };
+  const initial = render();
+  assert.equal(
+    find(initial, (n) => n.type === "ModelScene"),
+    null,
+  );
+  find(initial, (n) => n.type === "Pressable").props.onPress();
+  const viewer = render();
+  const scene = find(viewer, (n) => n.type === "ModelScene");
+  assert.equal(scene.props.config, draft);
+  assert.equal(scene.props.onPreviewImage, undefined);
+  find(viewer, (n) => n.type === "Modal").props.onRequestClose();
+  assert.equal(
+    find(render(), (n) => n.type === "Modal"),
+    null,
   );
 });

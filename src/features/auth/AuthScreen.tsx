@@ -37,6 +37,7 @@ export function AuthScreen({
   const submitting = useRef(false);
   const routed = useRef<string | null>(null);
   const params = useLocalSearchParams<{ token?: string }>();
+  const [resetCode, setResetCode] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
@@ -142,9 +143,14 @@ export function AuthScreen({
         );
       }
       if (mode === "reset") {
-        if (!params.token)
-          throw new Error("Open the password reset link from your email.");
-        await authApi.resetPassword(params.token, password);
+        const code = (params.token || resetCode)
+          .trim()
+          .replace(/^cakecity:\/\/reset-password\?token=/, "");
+        if (!/^[A-Za-z0-9_-]{32,200}$/.test(code))
+          throw new Error("Paste the reset code or link from your email.");
+        await authApi.resetPassword(code, password);
+        setPassword("");
+        setResetCode("");
         setSuccess("Your password has been updated. You can sign in now.");
       }
     } catch (e) {
@@ -380,7 +386,19 @@ export function AuthScreen({
                 maxLength={320}
               />
             ) : null}
-            {mode !== "forgot" ? (
+            {mode === "reset" && !params.token && !success ? (
+              <Input
+                label="Reset code or link"
+                value={resetCode}
+                onChangeText={setResetCode}
+                autoCorrect={false}
+                autoCapitalize="none"
+                autoComplete="off"
+                maxLength={240}
+                editable={!busy}
+              />
+            ) : null}
+            {mode !== "forgot" && !(mode === "reset" && success) ? (
               <>
                 <View style={{ position: "relative" }}>
                   <Input
@@ -449,6 +467,20 @@ export function AuthScreen({
                 onPress={() => void submit()}
               />
             )}
+            {mode === "forgot" ? (
+              <Button
+                label="Enter reset code"
+                variant="outline"
+                onPress={() => router.push("/reset-password")}
+              />
+            ) : null}
+            {mode === "reset" && !success ? (
+              <Button
+                label="Request a new link"
+                variant="ghost"
+                onPress={() => router.replace("/forgot-password")}
+              />
+            ) : null}
             {success ? (
               <Button
                 label="Back to sign in"

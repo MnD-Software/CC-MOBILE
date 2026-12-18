@@ -1,5 +1,4 @@
 import { OrderConfirmationCard } from "./OrderConfirmationCard";
-import { GlassSurface } from "@/components/storefront/GlassSurface";
 import { AppState } from "react-native";
 import { Switch } from "react-native";
 import { FulfilmentSlots } from "@/features/experience/FulfilmentSlots";
@@ -159,6 +158,7 @@ function AppCheckout({
   useEffect(() => setDeliverySlot(""), [fulfilment]);
   const [quote, setQuote] = useState<z.infer<typeof quoteSchema> | null>(null);
   const [order, setOrder] = useState<AppOrder | null>(null);
+  const [previousOrder, setPreviousOrder] = useState<AppOrder | null>(null);
   const [payment, setPayment] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -166,6 +166,7 @@ function AppCheckout({
     order,
     owner,
     setError,
+    screenActive && !payment,
   );
   const alive = useRef(true);
   const flight = useRef(false);
@@ -177,6 +178,7 @@ function AppCheckout({
   const [restored, setRestored] = useState(false);
   const [unresolvedCreation, setUnresolvedCreation] = useState(false);
   const recoveryFailed = useRef(false);
+  const settled = useBag((s) => s.settled);
   const key = `cakecity.app-checkout.${owner}${corporateQuoteId ? "." + corporateQuoteId : ""}`;
   useEffect(() => {
     if (!screenActive || order?.payment_state === "completed") return;
@@ -245,8 +247,20 @@ function AppCheckout({
     }
   }, [options.data]);
   useEffect(() => {
-    if (order && isVerifiedPayment(order)) setPayment(null);
-  }, [order?.payment_state, order?.paid_at]);
+    if (!order || !isVerifiedPayment(order)) return;
+    setPayment(null);
+    // A confirmed checkout stays on screen, but must not be resumed by the next purchase.
+    const id = attempt.current?.key;
+    if (id)
+      void getStorageItem(key)
+        .then(async (record) => {
+          if (record && JSON.parse(record).attempt?.key === id)
+            await deleteStorageItem(key);
+        })
+        .catch(() => {
+          /* A stale entry is checked again on the next visit. */
+        });
+  }, [key, order?.reference, order?.payment_state, order?.paid_at]);
   useEffect(() => {
     if (
       !order ||
@@ -293,14 +307,52 @@ function AppCheckout({
           .parse(JSON.parse(saved));
         if (value.owner !== owner)
           throw new Error("Checkout recovery belongs to another account.");
+        if (!alive.current) return;
+        const restore = async (prior: AppOrder) => {
+          if (!alive.current) return;
+          const paid = isVerifiedPayment(prior);
+          const terminal =
+            paid ||
+            ["failed", "cancelled"].includes(prior.payment_state) ||
+            prior.status === "cancelled";
+          let matchesBag = false;
+          try {
+            matchesBag =
+              JSON.stringify(JSON.parse(value.attempt.fingerprint).lines) ===
+              JSON.stringify(lines);
+          } catch {
+            /* Older checkout records may not have a line snapshot. */
+          }
+          if (paid && matchesBag && !settled?.includes(prior.reference)) {
+            // We left for the bank before confirmation. Finish this first purchase once.
+            setOrder(prior);
+          } else if (!corporateQuoteId && terminal && lines.length) {
+            // Verified orders already reconciled by usePaymentSuccess must never consume a repeat purchase.
+            if (paid && !settled?.includes(prior.reference)) {
+              const items = (prior.snapshot?.lines ?? []).map((item) => ({
+                product_slug: item.slug,
+                quantity: item.quantity,
+                ...item.selection,
+              })) as CheckoutInput["items"];
+              await settle(prior.reference, items);
+            }
+            if (!alive.current) return;
+            if ((await getStorageItem(key)) === saved)
+              await deleteStorageItem(key);
+            attempt.current = null;
+          } else if (!corporateQuoteId && lines.length && !terminal) {
+            // Never launch a previous payment from a new bag. Keep it explicitly resumable.
+            setPreviousOrder(prior);
+          } else {
+            setOrder(prior);
+          }
+          setUnresolvedCreation(false);
+        };
         attempt.current = value.attempt;
         if (alive.current) setUnresolvedCreation(true);
         if (value.reference) {
           const recovered = await appOrders.detail(value.reference);
-          if (alive.current) {
-            setOrder(recovered);
-            setUnresolvedCreation(false);
-          }
+          await restore(recovered);
         } else if (value.attempt?.key) {
           if (alive.current) setUnresolvedCreation(true);
           const recovery = z
@@ -312,8 +364,7 @@ function AppCheckout({
               ),
             );
           if (alive.current && recovery.order) {
-            setOrder(recovery.order);
-            setUnresolvedCreation(false);
+            await restore(recovery.order);
           } else if (!recovery.order) {
             recoveryFailed.current = true;
             if (alive.current)
@@ -337,7 +388,7 @@ function AppCheckout({
     return () => {
       alive.current = false;
     };
-  }, [owner]);
+  }, [owner, key]);
   const latestFingerprint = useRef(fingerprint);
   latestFingerprint.current = fingerprint;
   const previousCoupon = useRef(coupon);
@@ -571,7 +622,8 @@ function AppCheckout({
       const result = await appOrders.start(current.reference);
       if (!alive.current) return;
       setOrder(result);
-      if (result.payment_url) setPayment(result.payment_url);
+      if (result.payment_url && !isVerifiedPayment(result))
+        setPayment(result.payment_url);
       else if (["creating", "uncertain"].includes(result.payment_state))
         setError(
           "This payment is being confirmed. Keep this app order and do not start another payment.",
@@ -588,10 +640,41 @@ function AppCheckout({
       if (alive.current) setBusy(false);
     }
   }
+  if (previousOrder) {
+    const unpaid = previousOrder.payment_state === "not_started";
+    return (
+      <View style={{ gap: 14 }}>
+        <Notice
+          message={
+            unpaid
+              ? "An earlier order is unpaid. You can keep it in Orders and check out your current bag."
+              : "A previous payment is still being checked. Check its status before ordering the same items again."
+          }
+        />
+        <Button
+          label="Check previous order"
+          variant="outline"
+          onPress={() => {
+            setOrder(previousOrder);
+            setPreviousOrder(null);
+          }}
+        />
+        <Button
+          label="Continue with current bag"
+          onPress={() => {
+            attempt.current = null;
+            setPreviousOrder(null);
+          }}
+        />
+      </View>
+    );
+  }
   if (order)
     return (
       <View style={{ gap: 16, position: "relative" }}>
-        {celebrate ? <PaymentConfetti onComplete={endCelebration} /> : null}
+        {celebrate && screenActive && !payment ? (
+          <PaymentConfetti onComplete={endCelebration} />
+        ) : null}
         <OrderConfirmationCard order={order} />
         {error ? <Notice error message={error} /> : null}
         {isVerifiedPayment(order) ? (
@@ -762,12 +845,10 @@ function AppCheckout({
       >
         <View style={checkoutStyles.heroTop}>
           <View style={checkoutStyles.heroCopy}>
-            <Text style={checkoutStyles.heroEyebrow}>
-              BAKED FOR YOUR MOMENT
-            </Text>
-            <Text style={checkoutStyles.introTitle}>Almost yours.</Text>
+            <Text style={checkoutStyles.heroEyebrow}>CAKE CITY</Text>
+            <Text style={checkoutStyles.introTitle}>Review your order</Text>
             <Text style={checkoutStyles.heroSubtitle}>
-              Add your details, choose delivery, then review before paying.
+              Check your details and choose pickup or delivery.
             </Text>
           </View>
           {lines[0]?.image ? (
@@ -1186,7 +1267,7 @@ function AppCheckout({
           {error ? <Notice error message={error} /> : null}
           <CheckoutSection
             step="04"
-            title="The sweet total"
+            title="Order total"
             subtitle="Review your total, then pay securely."
           >
             {quote ? (
@@ -1335,8 +1416,7 @@ function CheckoutSection({
 }) {
   const { colors } = useTheme();
   return (
-    <GlassSurface
-      opaque
+    <View
       style={[
         checkoutStyles.section,
         { backgroundColor: colors.surface, borderColor: colors.border },
@@ -1373,7 +1453,7 @@ function CheckoutSection({
         </View>
       </View>
       {children}
-    </GlassSurface>
+    </View>
   );
 }
 
@@ -1468,7 +1548,6 @@ const checkoutStyles = StyleSheet.create({
     borderRadius: 22,
     padding: 5,
     backgroundColor: "#FFFFFF",
-    transform: [{ rotate: "6deg" }],
   },
   heroImage: { width: "100%", height: "100%", borderRadius: 17 },
   heroFooter: {
@@ -1477,7 +1556,7 @@ const checkoutStyles = StyleSheet.create({
     gap: 12,
     justifyContent: "space-between",
     borderTopWidth: 1,
-    borderTopColor: "rgba(255,255,255,0.25)",
+    borderTopColor: "#DE659F",
     paddingTop: 15,
   },
   heroMeta: { color: "#FFFFFF", fontSize: 11, fontWeight: "600" },
@@ -1558,7 +1637,6 @@ const checkoutStyles = StyleSheet.create({
     borderRadius: 24,
     borderWidth: 1,
     gap: 18,
-    boxShadow: "0px 4px 20px rgba(73, 30, 51, 0.04)",
   },
   sectionHeading: {
     flexDirection: "row",

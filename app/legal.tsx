@@ -1,33 +1,23 @@
 import { router } from "expo-router";
-import { Linking } from "react-native";
 import { Text } from "@/components/ui/Typography";
-import {
-  Screen,
-  Notice,
-  ui as baseUi,
-  useToast,
-} from "@/components/ui/Commerce";
+import { Screen, Notice, ui as baseUi } from "@/components/ui/Commerce";
 import { Button } from "@/components/ui/Button";
 import { useThemedStyles } from "@/theme/ThemeProvider";
 export default function Legal() {
   const ui = useThemedStyles(baseUi);
-  const toast = useToast();
   return (
     <Screen title="The important details." back>
       <Text style={ui.body}>
-        Read Cake City's privacy policy on our website and other published
-        policy copies here in the app.
+        Read Cake City's privacy policy and terms in the app.
       </Text>
       <Button
         variant="outline"
         label="Privacy policy"
         onPress={() =>
-          void Linking.openURL("https://cakecity.co.ke/privacy-policy/").catch(
-            () =>
-              toast(
-                "The privacy policy could not be opened. Please try again.",
-              ),
-          )
+          router.push({
+            pathname: "/information/[slug]",
+            params: { slug: "privacy-policy" },
+          })
         }
       />
       <Button

@@ -21,6 +21,8 @@ router = APIRouter(prefix="/v1/diy", tags=["inventory-diy"])
 def kind(product):
     p = product.payload
     if product.parent_id: return "variation"
+    from .app_catalogue import is_accessory
+    if is_accessory(product): return "decor"
     name = p.get("name", "").lower()
     cats = ' '.join(str(c.get('name','')).lower() for c in p.get('categories',[]))
     if any(w in cats for w in ['accessor','candle','party','decor']) or any(w in name for w in ['sparkling candle','number candle','balloon pack','cake topper']): return 'decor'
@@ -59,14 +61,14 @@ def inventory(search: str = '', group: str = 'cake', db: Session = Depends(get_d
     copied=media_index(db)
     result=[]
     for p in db.scalars(query.order_by(AppProduct.price_minor,AppProduct.id)):
-        if kind(p)!=group or p.payload.get('payment_test') or not has_image(p, copied) or not product_visible(db,p,policies): continue
+        if kind(p)!=group or p.payload.get('payment_test') or (group=='cake' and not has_image(p, copied)) or not product_visible(db,p,policies): continue
         children=list(db.scalars(select(AppProduct).where(AppProduct.parent_id==p.id).order_by(AppProduct.price_minor))) if p.payload.get('type')=='variable' else []
         options=[c for c in children if available(c) and (cake_weight(c,p) or 0)>=2] if group=='cake' else [c for c in children if available(c)]
         if group=='cake' and not children and (cake_weight(p) or 0)<2: continue
         if p.payload.get('type')=='variable' and not options: continue
         if children and not options or not children and not available(p): continue
         result.append({**product_view(db,p,copied),'variants':[product_view(db,c,copied) for c in options]})
-        if len(result)==40: break
+        if group=='cake' and len(result)==40: break
     return result
 
 

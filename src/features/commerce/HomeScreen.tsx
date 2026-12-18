@@ -1,3 +1,5 @@
+import { SimbaSlide } from "@/features/editorial/SimbaSlide";
+import { isPinkSimbaPackage } from "./catalogue-kind";
 import { useReducedMotion } from "@/design/useReducedMotion";
 import { useScreenActive } from "@/design/useScreenActive";
 import { HomeWelcome } from "./HomeWelcome";
@@ -8,7 +10,10 @@ import { appMedia } from "./app-media";
 import { HeaderActions } from "@/components/storefront/HeaderActions";
 import { ActiveOrderCard } from "./ActiveOrderCard";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { CampaignStories } from "@/features/editorial/CampaignStories";
+import {
+  CampaignStories,
+  useHomeContent,
+} from "@/features/editorial/CampaignStories";
 import { Image } from "expo-image";
 import { LoadingImage } from "@/components/ui/LoadingImage";
 import { LinearGradient } from "expo-linear-gradient";
@@ -55,13 +60,13 @@ const EMPTY_RECENT_SLUGS: readonly string[] = [];
 
 type CarouselItem =
   | { id: string; kind: "deal"; product: StoreProduct }
-  | { id: "no-live-deals"; kind: "empty" };
+  | { id: "pink-simba"; kind: "simba"; product?: StoreProduct };
 
 type OccasionIdea = {
   id: string;
   title: string;
   query: string;
-  image: string;
+  image: string | number;
   tint: string;
   /**
    * The title shown by Shop after a compact occasion tile is selected. This
@@ -130,14 +135,18 @@ const occasionIdeas: readonly OccasionIdea[] = [
     id: "pink-simba",
     title: "Pink Simba",
     query: "pink simba",
-    image: appMedia(
-      "https://i0.wp.com/cakecity.co.ke/wp-content/uploads/2024/08/simba-Photoroom.webp?fit=520%2C520&ssl=1",
-    ),
+    image: require("../../../assets/cake-city-simba.webp"),
     tint: "#FFF0F8",
   },
 ];
 
-function HomeSkeleton({ cardWidth }: { cardWidth: number }) {
+function HomeSkeleton({
+  cardWidth,
+  openSimba,
+}: {
+  cardWidth: number;
+  openSimba: () => void;
+}) {
   const styles = useThemedStyles(baseStyles);
   return (
     <View
@@ -146,7 +155,7 @@ function HomeSkeleton({ cardWidth }: { cardWidth: number }) {
       style={styles.loading}
     >
       <Skeleton height={238} radius={28} />
-      <OccasionRail />
+      <OccasionRail openSimba={openSimba} />
       <CollectionGrid cardWidth={cardWidth} />
       <View style={styles.skeletonRail}>
         <Skeleton height={205} radius={22} width="47%" />
@@ -212,14 +221,52 @@ export function HomeScreen() {
     () => dealCarouselProducts(products),
     [products],
   );
+  const packageLookup = useQuery({
+    queryKey: ["catalogue", "pink-simba-package"],
+    enabled:
+      screenActive &&
+      !catalogue.isPending &&
+      !products.some(isPinkSimbaPackage),
+    queryFn: ({ signal }) =>
+      shopApi.browseProducts({ search: "pink simba", perPage: 12 }, signal),
+    staleTime: CATALOGUE_STALE_TIME_MS,
+    retry: false,
+  });
+  const simba =
+    products.find(isPinkSimbaPackage) ??
+    packageLookup.data?.data.find(isPinkSimbaPackage);
+  const openSimba = () => {
+    if (simba?.is_purchasable && simba.is_in_stock) {
+      openProduct(simba);
+      return;
+    }
+    router.push({
+      pathname: "/requests",
+      params: {
+        kind: "support",
+        details:
+          "I would like to check availability and pricing for the Pink Simba school birthday party package.",
+      },
+    });
+  };
+  const homeContent = useHomeContent();
+  const showSimba =
+    !homeContent.isError &&
+    homeContent.data?.home_carousel.includes("pink-simba");
   const carouselItems = useMemo<CarouselItem[]>(
-    () =>
-      dealsAndSteals.map((product) => ({
-        id: `deal-${product.id}`,
-        kind: "deal" as const,
-        product,
-      })),
-    [dealsAndSteals],
+    () => [
+      ...dealsAndSteals
+        .filter((product) => !isPinkSimbaPackage(product))
+        .map((product) => ({
+          id: "deal-" + product.id,
+          kind: "deal" as const,
+          product,
+        })),
+      ...(showSimba
+        ? [{ id: "pink-simba", kind: "simba", product: simba } as const]
+        : []),
+    ],
+    [dealsAndSteals, simba, showSimba],
   );
   useEffect(() => {
     if (!screenActive || reduceMotion || carouselItems.length < 2) return;
@@ -363,13 +410,13 @@ export function HomeScreen() {
         ) : null}
         <HomeWelcome />
         {catalogue.isPending ? (
-          <HomeSkeleton cardWidth={collectionCardWidth} />
+          <HomeSkeleton cardWidth={collectionCardWidth} openSimba={openSimba} />
         ) : catalogue.isError ? (
           <>
             <View style={styles.carouselSection}>
               <EmptyDealSlide onPress={openShop} width={contentWidth} />
             </View>
-            <OccasionRail />
+            <OccasionRail openSimba={openSimba} />
             <CollectionGrid cardWidth={collectionCardWidth} />
             <Feedback
               error={catalogue.error}
@@ -416,9 +463,15 @@ export function HomeScreen() {
                           product={item.product}
                         />
                       ) : (
-                        <EmptyDealSlide
-                          onPress={openShop}
-                          width={contentWidth}
+                        <SimbaSlide
+                          active={carouselItems[activeSlide]?.kind === "simba"}
+                          available={
+                            !!(
+                              item.product?.is_in_stock &&
+                              item.product.is_purchasable
+                            )
+                          }
+                          onPress={openSimba}
                         />
                       )}
                     </View>
@@ -444,7 +497,7 @@ export function HomeScreen() {
             </View>
 
             <CollectionGrid cardWidth={collectionCardWidth} />
-            <OccasionRail />
+            <OccasionRail openSimba={openSimba} />
             <CampaignStories />
 
             {continueShopping.length ? (
@@ -637,7 +690,7 @@ function EmptyDealSlide({
   );
 }
 
-function OccasionRail() {
+function OccasionRail({ openSimba }: { openSimba: () => void }) {
   const styles = useThemedStyles(baseStyles);
   const { colors, isDark } = useTheme();
   return (
@@ -663,17 +716,23 @@ function OccasionRail() {
         {occasionIdeas.map((occasion) => (
           <Pressable
             key={occasion.id}
-            accessibilityHint="Opens Cake City cakes for this occasion"
+            accessibilityHint={
+              occasion.id === "pink-simba"
+                ? "View or ask about the Pink Simba package"
+                : "Opens Cake City cakes for this occasion"
+            }
             accessibilityLabel={`Browse ${occasion.title} cakes`}
             accessibilityRole="button"
             onPress={() =>
-              router.push({
-                pathname: "/(tabs)/shop",
-                params: {
-                  search: occasion.query,
-                  department: occasion.department ?? occasion.title,
-                },
-              })
+              occasion.id === "pink-simba"
+                ? openSimba()
+                : router.push({
+                    pathname: "/(tabs)/shop",
+                    params: {
+                      search: occasion.query,
+                      department: occasion.department ?? occasion.title,
+                    },
+                  })
             }
             style={({ pressed }) => [
               styles.occasionChip,
@@ -693,7 +752,11 @@ function OccasionRail() {
                 contentFit="cover"
                 contentPosition="center"
                 recyclingKey={`occasion-${occasion.id}`}
-                source={{ uri: occasion.image }}
+                source={
+                  typeof occasion.image === "string"
+                    ? { uri: occasion.image }
+                    : occasion.image
+                }
                 style={styles.occasionImage}
                 transition={120}
               />

@@ -173,8 +173,7 @@ export function ExperienceScreen() {
               alignItems: "center",
               justifyContent: "center",
               borderRadius: 16,
-              backgroundColor:
-                tab === v ? colors.brandStrong : colors.surfaceRaised,
+              backgroundColor: tab === v ? colors.action : colors.surfaceRaised,
             }}
           >
             <Text

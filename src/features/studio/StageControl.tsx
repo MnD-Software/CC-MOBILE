@@ -49,7 +49,6 @@ export function StageControl({
       }}
     >
       <GlassSurface
-        interactive
         style={{
           width: 36,
           height: 36,
@@ -57,7 +56,7 @@ export function StageControl({
           alignItems: "center",
           justifyContent: "center",
           borderWidth: active ? 1.5 : 1,
-          borderColor: active ? colors.brandStrong : "rgba(255,255,255,0.75)",
+          borderColor: active ? colors.brandStrong : colors.border,
           overflow: "hidden",
         }}
       >

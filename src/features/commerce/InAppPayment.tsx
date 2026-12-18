@@ -69,18 +69,20 @@ export function InAppPayment({
             startInLoadingState
             renderLoading={() => (
               <View
+                pointerEvents="none"
                 style={[
                   StyleSheet.absoluteFill,
                   {
                     alignItems: "center",
                     justifyContent: "center",
-                    backgroundColor: "white",
-                    gap: 16,
                   },
                 ]}
               >
-                <ActivityIndicator size="large" color="#B80068" />
-                <Notice message="Opening secure payment…" />
+                <ActivityIndicator
+                  size="large"
+                  color="#B80068"
+                  accessibilityLabel="Opening secure payment"
+                />
               </View>
             )}
             originWhitelist={["*"]}

@@ -30,7 +30,7 @@ import * as ImageManipulator from "expo-image-manipulator";
 import * as FileSystem from "expo-file-system/legacy";
 import * as Location from "expo-location";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { getNativeNotifications } from "@/native/notification-runtime";
+import { useToast } from "@/components/ui/Commerce";
 import {
   startOdooLocation,
   prepareOdooLocation,
@@ -166,11 +166,7 @@ function RiderTrips({
   useEffect(() => {
     if (active) void trips.refetch();
   }, [active]);
-  useEffect(() => {
-    const notifications = getNativeNotifications();
-    if (!notifications) return;
-    void notifications.requestPermissionsAsync().catch(() => undefined);
-  }, []);
+  const toast = useToast();
   useEffect(() => {
     const e = trips.error ?? profile.error;
     if (e instanceof RiderApiError && [401, 403].includes(e.status))
@@ -180,20 +176,10 @@ function RiderTrips({
     if (scope !== "live" || !trips.data) return;
     const ids = new Set(trips.data.map((t) => t.id));
     if (seen.current && [...ids].some((id) => !seen.current!.has(id))) {
-      const notifications = getNativeNotifications();
-      void notifications
-        ?.scheduleNotificationAsync({
-          content: {
-            title: "New Cake City trip",
-            body: "Dispatch has assigned a trip. Open your rider workspace.",
-            data: { url: "/odoo-rider" },
-          },
-          trigger: null,
-        })
-        .catch(() => undefined);
+      toast("Dispatch assigned you a new trip. Check Your trips.");
     }
     seen.current = ids;
-  }, [trips.data, scope]);
+  }, [trips.data, scope, toast]);
   if (selected !== null && profile.data)
     return (
       <OdooTripPanel

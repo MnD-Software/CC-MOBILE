@@ -6,7 +6,7 @@ const {
   confettiCanvasHtml,
 } = require("../src/components/ui/confetti-canvas.ts");
 
-test("5000-piece canvas starts once, draws a bounded burst and cancels when hidden", () => {
+test("lightweight canvas starts once, draws a bounded burst and cancels when hidden", () => {
   const html = confettiCanvasHtml();
   const script = html.match(/<script>([\s\S]*?)<\/script>/)[1];
   let draws = 0,
@@ -62,13 +62,13 @@ test("5000-piece canvas starts once, draws a bounded burst and cancels when hidd
     "right cannon must launch",
   );
   draws = 0;
-  callback(3600);
-  assert.ok(draws > 1000 && draws <= 5000, `unexpected density: ${draws}`);
+  callback(1280);
+  assert.ok(draws > 40 && draws <= 180, `unexpected density: ${draws}`);
   document.hidden = true;
   events.visibilitychange();
   assert.equal(cancelled, 1);
   const previous = scheduled;
-  callback(9001);
+  callback(3201);
   assert.equal(scheduled, previous, "must not schedule forever");
   assert.ok(!/https?:\/\//.test(html), "celebration must be offline");
 });

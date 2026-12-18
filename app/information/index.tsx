@@ -19,7 +19,12 @@ export default function Information() {
       ) : pages.isError ? (
         <Feedback error={pages.error} onRetry={() => void pages.refetch()} />
       ) : (
-        pages.data?.map((page) => (
+        [
+          ...(pages.data ?? []),
+          ...(pages.data?.some((p) => p.slug === "privacy-policy")
+            ? []
+            : [{ slug: "privacy-policy", title: "Privacy policy" }]),
+        ].map((page) => (
           <Button
             key={page.slug}
             variant="outline"

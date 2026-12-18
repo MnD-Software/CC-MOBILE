@@ -1,10 +1,8 @@
 import { TypingScrollView } from "./TypingScrollView";
 import { ToastMessage } from "./ToastMessage";
 import { MessageSurface } from "./MessageSurface";
-import { GlossSheen } from "./GlossSheen";
 import { LoadingBar } from "./LoadingBar";
 import { BrandLogo } from "@/components/BrandLogo";
-import { WhiteGlossBackdrop } from "@/components/storefront/AuroraBackdrop";
 import { NeonDiyShortcut } from "@/components/storefront/NeonDiyShortcut";
 import {
   isPinkSimbaPackage,
@@ -158,6 +156,7 @@ export function IconButton({
 }) {
   const themed = useThemedStyles(ui);
   const { colors } = useTheme();
+  const back = name === "arrow-back" || name === "chevron-back";
   const reduceMotion = useReducedMotion();
   const badgeScale = useRef(new Animated.Value(1)).current;
   const previousBadge = useRef(badge);
@@ -191,12 +190,21 @@ export function IconButton({
       hitSlop={4}
       style={({ pressed }) => [
         themed.icon,
-        plain && { backgroundColor: "transparent", borderWidth: 0 },
+        (plain || back) && {
+          backgroundColor: pressed ? colors.surfaceRaised : "transparent",
+          borderWidth: 0,
+        },
+        back && { borderRadius: 22 },
         { opacity: pressed ? 0.65 : 1 },
       ]}
     >
-      {!plain ? <GlossSheen surface highlight={false} strength={0.65} /> : null}
-      <Ionicons name={name} size={22} color={colors.ink} />
+      <Ionicons
+        name={
+          back ? (Platform.OS === "ios" ? "chevron-back" : "arrow-back") : name
+        }
+        size={back ? 24 : 22}
+        color={colors.ink}
+      />
       {badge ? (
         <Animated.View
           style={{
@@ -206,13 +214,21 @@ export function IconButton({
             minWidth: 16,
             height: 16,
             borderRadius: 8,
-            backgroundColor: tokens.color.brand,
+            backgroundColor: colors.action,
+            paddingHorizontal: 4,
             alignItems: "center",
             justifyContent: "center",
             transform: [{ scale: badgeScale }],
           }}
         >
-          <Text style={{ color: "white", fontSize: 10, fontWeight: "800" }}>
+          <Text
+            style={{
+              color: "white",
+              fontSize: 10,
+              lineHeight: 14,
+              fontWeight: "800",
+            }}
+          >
             {badge}
           </Text>
         </Animated.View>
@@ -346,7 +362,6 @@ export function Screen({
       edges={["top", "left", "right"]}
       style={[themed.page, backgroundColor ? { backgroundColor } : undefined]}
     >
-      <WhiteGlossBackdrop backgroundColor={backgroundColor} />
       <KeyboardAvoidingView
         style={{ flex: 1 }}
         behavior={Platform.OS === "ios" ? "padding" : undefined}
@@ -596,7 +611,7 @@ export function Feedback({
   if (loading) return <LoadingBar label="Loading Cake City" />;
   if (error)
     return (
-      <GlassSurface opaque style={ui.panel}>
+      <GlassSurface style={ui.panel}>
         <Ionicons name="cloud-offline-outline" size={32} color={colors.cocoa} />
         <Text style={ui.heading}>Unable to load</Text>
         <Text style={ui.body}>
@@ -611,7 +626,7 @@ export function Feedback({
     );
   if (empty)
     return (
-      <GlassSurface opaque style={[ui.panel, { paddingVertical: 32 }]}>
+      <GlassSurface style={[ui.panel, { paddingVertical: 32 }]}>
         <Ionicons
           name="sparkles-outline"
           size={34}
@@ -630,7 +645,7 @@ export function AccountRequired({ children }: PropsWithChildren) {
   if (restoring) return <Feedback loading />;
   if (!customer)
     return (
-      <GlassSurface opaque style={ui.panel}>
+      <GlassSurface style={ui.panel}>
         <Ionicons
           name="person-circle-outline"
           size={42}
@@ -812,9 +827,6 @@ export const ProductTile = memo(function ProductTile({
   };
   return (
     <GlassSurface
-      intensity={28}
-      opaque
-      tintColor={colors.surface}
       style={{
         width,
         flex: horizontal || width ? undefined : 1,
@@ -1085,7 +1097,14 @@ export function ToastProvider({ children }: PropsWithChildren) {
         if (timer.current) clearTimeout(timer.current);
         setMessage(message);
         AccessibilityInfo.announceForAccessibility(message);
-        timer.current = setTimeout(() => setMessage(""), 4000);
+        timer.current = setTimeout(
+          () => setMessage(""),
+          /^(?:cake and selected extras )?added to (?:your )?bag[.!]?$/i.test(
+            message.trim(),
+          )
+            ? 1650
+            : 4000,
+        );
       }}
     >
       {children}

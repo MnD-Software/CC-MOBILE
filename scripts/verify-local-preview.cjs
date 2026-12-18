@@ -809,13 +809,8 @@ async function main() {
           await wait(`!!(${account})`, "Account navigation");
           await evaluate(`(${account}).click()`);
           await wait(`location.pathname.includes('account')`, "Account route");
-          await click(
-            route === "/kitchen"
-              ? "Kitchen"
-              : route === "/notifications"
-                ? "Notifications"
-                : "Dispatch",
-          );
+          if (route !== "/account")
+            await click(route === "/kitchen" ? "Kitchen" : "Dispatch");
         }
       };
       const workSelector = `[data-testid="work-${order.reference}"]`;
@@ -909,7 +904,7 @@ async function main() {
           -1.267,
         );
         await capture("tracking-rider-sharing-390");
-        await signIn("admin", "/notifications");
+        await signIn("admin", "/account");
         // The rider page stops sharing on logout. Use explicit local fixture fixes
         // to exercise a second customer session without operating a real device.
         const locationPath = `/v1/rider/tasks/${trip.id}/location`;
@@ -931,8 +926,8 @@ async function main() {
             item.kind === "fulfilment_out_for_delivery",
         );
         assert.ok(alert, "Out-for-delivery notification");
-        const alertButton = `Array.from(document.querySelectorAll('[role="button"]')).filter(n=>n.getAttribute('aria-label')==='View order').find(n=>n.parentElement.innerText.includes(${JSON.stringify(alert.title)}))`;
-        await wait(`!!(${alertButton})`, "delivery alert");
+        const alertButton = `Array.from(document.querySelectorAll('[role="button"]')).find(n=>n.getAttribute('aria-label')?.endsWith('View update') && n.innerText.includes(${JSON.stringify(alert.title)}))`;
+        await wait(`!!(${alertButton})`, "in-app delivery banner");
         await evaluate(`(${alertButton}).click()`);
         await wait(
           `document.body.innerText.includes('Follow your delivery') && !!document.querySelector('iframe[title="Live delivery map"]')`,
@@ -1172,11 +1167,7 @@ async function main() {
         });
       }
       if (process.argv.includes("--notifications")) {
-        await signIn("admin", "/notifications");
-        await wait(
-          "document.body.innerText.includes('Your order updates, all in one place.')",
-          "notification inbox",
-        );
+        await signIn("admin", "/account");
         const inboxItems = await localCall(
           "/v1/account/notifications",
           adminToken,
@@ -1190,9 +1181,9 @@ async function main() {
           completedAlert,
           "Completed delivery must appear in the customer's inbox",
         );
-        await capture("notification-inbox-390");
-        const cardButton = `document.querySelector(${JSON.stringify(`[data-testid="notification-${completedAlert.id}"] [aria-label="View order"]`)})`;
-        await wait(`!!(${cardButton})`, "completed notification card");
+        const cardButton = `Array.from(document.querySelectorAll('[role="button"]')).find(n=>n.getAttribute('aria-label')?.endsWith('View update') && n.innerText.includes(${JSON.stringify(completedAlert.title)}))`;
+        await wait(`!!(${cardButton})`, "completed delivery banner");
+        await capture("in-app-update-390");
         await evaluate(`(${cardButton}).click()`);
         await wait(
           `location.pathname.includes(${JSON.stringify(order.reference)}) && document.body.innerText.includes('Test journey complete!')`,
@@ -1236,7 +1227,7 @@ async function main() {
         }
         checks.push({
           notifications:
-            "inbox, order deep link, delivery confirmation and persisted review",
+            "in-app update, order deep link, delivery confirmation and persisted review",
           reference: order.reference,
           noRemotePush: true,
         });

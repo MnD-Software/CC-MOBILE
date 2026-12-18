@@ -2,6 +2,7 @@ import logging
 import secrets
 import smtplib
 import ssl
+import httpx
 from datetime import UTC, datetime, timedelta
 from email.message import EmailMessage
 from urllib.parse import quote
@@ -75,8 +76,19 @@ def send_reset_email(email: str, raw_token: str, digest: str) -> None:
         message.set_content(
             "We received a request to reset the password for your Cake City account.\n\n"
             f"Open this link within 30 minutes to choose a new password:\n{link}\n\n"
-            "If you did not request this, you can ignore this email."
+            f"If the link does not open, choose Enter reset code in Cake City and paste this code:\n{raw_token}\n\n"
+            "Do not share the link or code. If you did not request this, you can ignore this email."
         )
+        if settings.resend_api_key.strip():
+            response = httpx.post(
+                "https://api.resend.com/emails",
+                headers={"Authorization": f"Bearer {settings.resend_api_key.strip()}"},
+                json={"from": str(message["From"]), "to": [email],
+                      "subject": str(message["Subject"]), "text": message.get_content()},
+                timeout=settings.smtp_timeout_seconds,
+            )
+            response.raise_for_status()
+            return
         with smtplib.SMTP(
             settings.smtp_host,
             settings.smtp_port,
@@ -87,7 +99,7 @@ def send_reset_email(email: str, raw_token: str, digest: str) -> None:
             server.ehlo()
             server.login(settings.smtp_username, settings.smtp_password)
             server.send_message(message)
-    except (OSError, smtplib.SMTPException, ValueError) as error:
+    except (OSError, smtplib.SMTPException, ValueError, httpx.HTTPError) as error:
         logger.error(
             "password_reset_email_failed recipient_fingerprint=%s error_type=%s",
             digest[:16],

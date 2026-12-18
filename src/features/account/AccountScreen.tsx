@@ -1,5 +1,4 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { GlassSurface } from "@/components/storefront/GlassSurface";
 import * as ImagePicker from "expo-image-picker";
 import { LinearGradient } from "expo-linear-gradient";
 import { router, type Href } from "expo-router";
@@ -29,7 +28,7 @@ import { selectSavedSlugs, usePreferences } from "@/features/commerce/store";
 import { tokens } from "@/theme/tokens";
 import { useTheme, useThemedStyles } from "@/theme/ThemeProvider";
 
-const SUPPORT_PHONE = "tel:+254709729000";
+const SUPPORT_PHONE = "tel:+254141248648";
 
 const avatarChoices = [
   {
@@ -385,7 +384,7 @@ export function AccountScreen() {
         <LinearGradient
           colors={
             isDark
-              ? ["#332030", "#211B24", "#172C38"]
+              ? [colors.surface, colors.surface, colors.surface]
               : ["#FFFFFF", "#FFFFFF", "#FFFFFF"]
           }
           start={{ x: 0, y: 0 }}
@@ -420,22 +419,22 @@ export function AccountScreen() {
           </View>
         </LinearGradient>
 
-        <GlassSurface opaque style={styles.deviceCard}>
-          <GlassSurface opaque style={styles.deviceCardIcon}>
+        <View style={styles.deviceCard}>
+          <View style={styles.deviceCardIcon}>
             <Ionicons
               name="phone-portrait-outline"
               size={22}
               color={colors.accentStrong}
             />
-          </GlassSurface>
-          <GlassSurface opaque style={styles.deviceCardCopy}>
+          </View>
+          <View style={styles.deviceCardCopy}>
             <Text style={styles.deviceCardTitle}>Already choosing cakes?</Text>
             <Text style={styles.deviceCardText}>
               Your saved cakes and studio sketches stay available on this
               device.
             </Text>
-          </GlassSurface>
-        </GlassSurface>
+          </View>
+        </View>
 
         <View style={styles.shortcutRail}>
           <Shortcut
@@ -467,7 +466,12 @@ export function AccountScreen() {
         </View>
         <AppearanceSelector />
         <Section title="Your essentials" />
-        <GlassSurface opaque style={styles.accountList}>
+        <View
+          style={[
+            styles.accountList,
+            { backgroundColor: colors.surface, borderColor: colors.border },
+          ]}
+        >
           {celebrationLinks
             .filter((link) => link.id === "orders")
             .map((link) => (
@@ -485,7 +489,7 @@ export function AccountScreen() {
           <AccountRow
             link={supportLinks.find((link) => link.id === "privacy")!}
           />
-        </GlassSurface>
+        </View>
       </Screen>
     );
   }
@@ -519,7 +523,12 @@ export function AccountScreen() {
             ]}
           >
             <ProfileAvatar size={78} portrait />
-            <View style={styles.editBadge}>
+            <View
+              style={[
+                styles.editBadge,
+                { backgroundColor: colors.action, borderColor: colors.surface },
+              ]}
+            >
               <Ionicons name="camera" size={14} color={colors.onAction} />
             </View>
           </Pressable>
@@ -530,6 +539,12 @@ export function AccountScreen() {
             onPress={() => setEditingProfile(true)}
             style={({ pressed }) => [
               styles.editProfile,
+              {
+                backgroundColor: pressed
+                  ? colors.surfaceRaised
+                  : colors.surface,
+                borderColor: colors.border,
+              },
               pressed && styles.pressed,
             ]}
           >
@@ -764,7 +779,12 @@ export function AccountScreen() {
       <Text accessibilityRole="header" style={styles.groupTitle}>
         My account
       </Text>
-      <GlassSurface opaque style={styles.accountList}>
+      <View
+        style={[
+          styles.accountList,
+          { backgroundColor: colors.surface, borderColor: colors.border },
+        ]}
+      >
         <AccountRow
           link={{
             id: "addresses",
@@ -830,15 +850,6 @@ export function AccountScreen() {
         ) : null}
         <AccountRow
           link={{
-            id: "notifications",
-            title: "Notifications",
-            detail: "Order updates and phone notification settings",
-            icon: "notifications-outline",
-            href: "/notifications",
-          }}
-        />
-        <AccountRow
-          link={{
             id: "billing",
             title: "Billing details",
             detail: "Save your contact and billing address before checkout",
@@ -855,7 +866,7 @@ export function AccountScreen() {
             href: "/requests",
           }}
         />
-      </GlassSurface>
+      </View>
 
       <Disclosure title="Appearance">
         <AppearanceSelector />
@@ -872,7 +883,12 @@ export function AccountScreen() {
       <Text accessibilityRole="header" style={styles.groupTitle}>
         Help &amp; services
       </Text>
-      <GlassSurface opaque style={styles.accountList}>
+      <View
+        style={[
+          styles.accountList,
+          { backgroundColor: colors.surface, borderColor: colors.border },
+        ]}
+      >
         {[
           "admin",
           "staff",
@@ -925,7 +941,7 @@ export function AccountScreen() {
             href: "/forgot-password",
           }}
         />
-      </GlassSurface>
+      </View>
       <Button
         variant="outline"
         label="Sign out"

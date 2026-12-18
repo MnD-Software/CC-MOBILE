@@ -41,20 +41,30 @@ export function CartSuggestions({ lines }: { lines: BagLine[] }) {
   const extras = useQuery({
     queryKey: ["catalogue", "cart", "extras"],
     queryFn: async ({ signal }) => {
-      const results = await Promise.allSettled(
-        ["candle", "cupcake"].map((search) =>
-          shopApi.browseProducts(
-            { search, perPage: 12, sort: "popular" },
+      const load = async (params: {
+        accessoriesOnly?: boolean;
+        search?: string;
+      }) => {
+        const items: StoreProduct[] = [];
+        let page: number | undefined = 1;
+        while (page && !signal.aborted) {
+          const result = await shopApi.browseProducts(
+            { ...params, page, perPage: 100, sort: "popular" },
             signal,
-          ),
-        ),
-      );
+          );
+          items.push(...result.data);
+          page = result.nextPage;
+        }
+        return items;
+      };
+      const results = await Promise.allSettled([
+        load({ accessoriesOnly: true }),
+        load({ search: "cupcake" }),
+      ]);
       if (signal.aborted) throw new Error("Request cancelled");
-      const successful = results.filter(
-        (result) => result.status === "fulfilled",
-      );
+      const successful = results.filter((r) => r.status === "fulfilled");
       if (!successful.length) throw new Error("Extras could not load");
-      return successful.flatMap((result) => result.value.data);
+      return successful.flatMap((r) => r.value);
     },
     enabled: lines.length > 0,
     staleTime: CATALOGUE_STALE_TIME_MS,

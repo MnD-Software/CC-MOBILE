@@ -1,3 +1,5 @@
+import { Image as Artwork } from "expo-image";
+import { useReducedMotion } from "@/design/useReducedMotion";
 import { CustomCakeBudget } from "./CustomCakeBudget";
 import { DEFAULT_BUDGET, validCakeBudget } from "./custom-budget";
 import { router } from "expo-router";
@@ -8,9 +10,11 @@ import { OrderDateField } from "@/features/commerce/OrderDateField";
 import { LoadingImage as Image } from "@/components/ui/LoadingImage";
 import * as ImagePicker from "expo-image-picker";
 import * as Sharing from "expo-sharing";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Pressable,
+  ScrollView,
+  type ScrollViewInstance,
   StyleSheet,
   View,
   useWindowDimensions,
@@ -21,7 +25,7 @@ import { Button } from "@/components/ui/Button";
 import { Chip, useToast } from "@/components/ui/Commerce";
 import { Input } from "@/components/ui/Input";
 import { tokens } from "@/theme/tokens";
-import { useThemedStyles } from "@/theme/ThemeProvider";
+import { useTheme, useThemedStyles } from "@/theme/ThemeProvider";
 
 type Inspiration = Pick<
   ImagePicker.ImagePickerAsset,
@@ -58,7 +62,6 @@ export function CustomCakeBrief({
   onFieldBlur?: TextInputProps["onBlur"];
 }) {
   const styles = useThemedStyles(baseStyles);
-  const { width } = useWindowDimensions();
   const toast = useToast();
   const [occasion, setOccasion] = useState(occasions[0]);
   const [otherOccasion, setOtherOccasion] = useState("");
@@ -167,57 +170,10 @@ export function CustomCakeBrief({
             </Pressable>
           </View>
         ) : (
-          <Pressable
-            accessibilityLabel="Choose a cake inspiration photo"
-            accessibilityRole="button"
-            disabled={choosing}
-            accessibilityState={{ busy: choosing }}
-            onPress={() => void chooseInspiration()}
-            style={({ pressed }) => [
-              styles.pickArea,
-              pressed && styles.pressed,
-            ]}
-          >
-            <LinearGradient
-              colors={["#FFF0EA", "#FFE3E8", "#F5D9EB"]}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-              style={styles.canvas}
-            >
-              <CelebrationCake />
-              <View style={styles.pickCopy}>
-                <Text
-                  style={[styles.pickTitle, width < 360 && styles.compactTitle]}
-                >
-                  Have a design{"\n"}in mind?
-                </Text>
-                <View
-                  style={{
-                    alignSelf: "flex-start",
-                    flexDirection: "row",
-                    alignItems: "center",
-                    gap: 6,
-                    borderRadius: 22,
-                    minHeight: 44,
-                    backgroundColor: "#A31159",
-                    paddingHorizontal: 13,
-                  }}
-                >
-                  <Ionicons name="images-outline" size={17} color="#FFFFFF" />
-                  <Text
-                    style={{
-                      color: "#FFFFFF",
-                      fontWeight: "700",
-                      flexShrink: 1,
-                      fontSize: 13,
-                    }}
-                  >
-                    {choosing ? "Opening..." : "Add photo"}
-                  </Text>
-                </View>
-              </View>
-            </LinearGradient>
-          </Pressable>
+          <InspirationCarousel
+            choosing={choosing}
+            onChoose={() => void chooseInspiration()}
+          />
         )}
         {inspiration ? (
           <Text style={styles.privacyNote}>
@@ -303,6 +259,188 @@ export function CustomCakeBrief({
   );
 }
 
+function InspirationCarousel({
+  choosing,
+  onChoose,
+}: {
+  choosing: boolean;
+  onChoose: () => void;
+}) {
+  const { width } = useWindowDimensions();
+  const [pageWidth, setPageWidth] = useState(0);
+  const [page, setPage] = useState(0);
+  const scroller = useRef<ScrollViewInstance>(null);
+  const reduced = useReducedMotion();
+  const styles = useThemedStyles(baseStyles);
+  const { colors } = useTheme();
+  const slides = ["Lotus Biscoff", "Rainbow celebration"];
+  const go = (i: number) => {
+    setPage(i);
+    scroller.current?.scrollTo({ x: i * pageWidth, animated: !reduced });
+  };
+  return (
+    <View
+      style={styles.pickArea}
+      onLayout={(event) => {
+        const measured = event.nativeEvent.layout.width;
+        if (measured === pageWidth) return;
+        setPageWidth(measured);
+        scroller.current?.scrollTo({ x: page * measured, animated: false });
+      }}
+    >
+      <ScrollView
+        horizontal
+        pagingEnabled
+        ref={scroller}
+        showsHorizontalScrollIndicator={false}
+        accessibilityLabel="Cake inspiration"
+        scrollEventThrottle={32}
+        onScroll={(event) => {
+          if (pageWidth)
+            setPage(
+              Math.max(
+                0,
+                Math.min(
+                  1,
+                  Math.round(event.nativeEvent.contentOffset.x / pageWidth),
+                ),
+              ),
+            );
+        }}
+      >
+        {slides.map((name, i) => {
+          const lotus = i === 0;
+          return (
+            <Pressable
+              key={name}
+              disabled={choosing}
+              accessibilityState={{ busy: choosing }}
+              accessibilityRole="button"
+              accessibilityLabel={"Add inspiration photo, " + name}
+              onPress={onChoose}
+              style={({ pressed }) => [
+                { width: pageWidth || width - 32 },
+                pressed && styles.pressed,
+              ]}
+            >
+              <LinearGradient
+                colors={
+                  lotus
+                    ? ["#302033", "#642449", "#9B2865"]
+                    : ["#FFF0EA", "#FFE3E8", "#F5D9EB"]
+                }
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+                style={[styles.canvas, { width: "100%" }]}
+              >
+                {lotus ? (
+                  <>
+                    <Artwork
+                      accessible={false}
+                      source={require("../../../assets/cake-city-lotus.avif")}
+                      contentFit="cover"
+                      style={{
+                        position: "absolute",
+                        right: "-10%",
+                        width: "76%",
+                        top: 0,
+                        height: "100%",
+                      }}
+                    />
+                    <LinearGradient
+                      pointerEvents="none"
+                      colors={["#311727", "#40162E", "#54183447", "#47132708"]}
+                      locations={[0, 0.385, 0.72, 1]}
+                      start={{ x: 0, y: 0 }}
+                      end={{ x: 1, y: 0 }}
+                      style={StyleSheet.absoluteFill}
+                    />
+                  </>
+                ) : (
+                  <CelebrationCake />
+                )}
+                <View style={[styles.pickCopy, lotus && { width: "61%" }]}>
+                  <Text
+                    style={[
+                      styles.pickTitle,
+                      !lotus &&
+                        (pageWidth || width - 32) < 332 &&
+                        styles.compactTitle,
+                      lotus && { color: "#FFFFFF" },
+                    ]}
+                  >
+                    Have a design{"\n"}in mind?
+                  </Text>
+                  <View
+                    style={{
+                      alignSelf: "flex-start",
+                      flexDirection: "row",
+                      alignItems: "center",
+                      gap: 6,
+                      borderRadius: 22,
+                      minHeight: 44,
+                      backgroundColor: lotus ? "#FFFFFF" : "#A31159",
+                      paddingHorizontal: 13,
+                    }}
+                  >
+                    <Ionicons
+                      name="images-outline"
+                      size={17}
+                      color={lotus ? "#9B145A" : "#FFFFFF"}
+                    />
+                    <Text
+                      style={{
+                        color: lotus ? "#83134B" : "#FFFFFF",
+                        fontWeight: "700",
+                        flexShrink: 1,
+                        fontSize: 13,
+                      }}
+                    >
+                      {choosing ? "Opening..." : "Add photo"}
+                    </Text>
+                  </View>
+                </View>
+              </LinearGradient>
+            </Pressable>
+          );
+        })}
+      </ScrollView>
+      <View
+        style={{
+          alignSelf: "center",
+          flexDirection: "row",
+        }}
+      >
+        {slides.map((name, i) => (
+          <Pressable
+            key={name}
+            accessibilityRole="button"
+            accessibilityLabel={"Show " + name}
+            accessibilityState={{ selected: i === page }}
+            onPress={() => go(i)}
+            style={{
+              width: 32,
+              height: 28,
+              justifyContent: "center",
+              alignItems: "center",
+            }}
+          >
+            <View
+              style={{
+                width: i === page ? 22 : 7,
+                height: 6,
+                borderRadius: 3,
+                backgroundColor: colors.brandStrong,
+                opacity: i === page ? 1 : 0.51,
+              }}
+            />
+          </Pressable>
+        ))}
+      </View>
+    </View>
+  );
+}
+
 const baseStyles = StyleSheet.create({
   wrapper: { gap: 16 },
   occasionSection: { gap: 8 },
@@ -322,9 +460,11 @@ const baseStyles = StyleSheet.create({
   },
   pickArea: { borderRadius: 24, overflow: "hidden" },
   canvas: {
-    paddingVertical: 20,
-    paddingHorizontal: 16,
+    paddingVertical: 16,
+    paddingHorizontal: 20,
     minHeight: 158,
+    borderRadius: 24,
+    flex: 1,
     justifyContent: "center",
     overflow: "hidden",
   },

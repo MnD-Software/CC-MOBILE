@@ -2,7 +2,7 @@ import type { Href } from "expo-router";
 let pending: Href | null = null;
 export function rememberCustomerRoute(path: string) {
   if (
-    /^\/(?:home|custom|shop|loyalty|orders|cart|search|notifications|product\/[^/]+|order\/[^/]+)$/.test(
+    /^\/(?:home|custom|shop|loyalty|orders|cart|search|product\/[^/]+|order\/[^/]+)$/.test(
       path,
     )
   )

@@ -6,7 +6,6 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { Text } from "@/components/ui/Typography";
 import { Disclosure } from "@/components/ui/Disclosure";
 import { useTheme } from "@/theme/ThemeProvider";
-import { MilestoneProgressBar } from "./MilestoneProgressBar";
 import { money } from "@/features/commerce/contracts";
 
 /** One next goal; the full tier map stays available on demand. */
@@ -65,16 +64,6 @@ export function ClubJourney({
             </Text>
           </View>
         </View>
-        <MilestoneProgressBar
-          current={
-            next ? journey.qualifying_spend_kes - (previous?.spend_kes ?? 0) : 1
-          }
-          total={next ? next.spend_kes - (previous?.spend_kes ?? 0) : 1}
-          color={chapterAccent}
-          trackColor={colors.brandLight}
-          label={next ? `Progress to ${next.name}` : "All tiers unlocked"}
-          height={5}
-        />
       </View>
       <View
         style={{
@@ -120,23 +109,13 @@ export function ClubJourney({
                     flex: 1,
                     borderRadius: 18,
                     borderWidth: chapter === step.name ? 2 : 1,
-                    borderColor: "rgba(255,255,255,0.85)",
+                    borderColor:
+                      chapter === step.name ? chapterAccent : colors.surface,
                     alignItems: "center",
                     justifyContent: "center",
                     overflow: "hidden",
                   }}
                 >
-                  <LinearGradient
-                    pointerEvents="none"
-                    colors={["rgba(255,255,255,0.65)", "rgba(255,255,255,0)"]}
-                    style={{
-                      position: "absolute",
-                      top: 0,
-                      left: 0,
-                      right: 0,
-                      height: 24,
-                    }}
-                  />
                   <Ionicons
                     name={
                       index === journey.milestones.length - 1
@@ -191,76 +170,6 @@ export function ClubJourney({
               : `Your ${chapter} card is waiting. Follow your progress and explore the published benefits in My rewards.`}
           </Text>
         </LinearGradient>
-      ) : null}
-      {journey.purchases_per_milestone && next ? (
-        <View
-          style={{
-            padding: 18,
-            borderRadius: 22,
-            backgroundColor: colors.brandLight,
-            gap: 14,
-          }}
-        >
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-            <View
-              style={{
-                width: 44,
-                height: 44,
-                borderRadius: 16,
-                backgroundColor: colors.surface,
-                alignItems: "center",
-                justifyContent: "center",
-              }}
-            >
-              <Ionicons
-                name="gift-outline"
-                size={23}
-                color={colors.brandStrong}
-              />
-            </View>
-            <View style={{ flex: 1, gap: 4 }}>
-              <Text
-                style={{ color: colors.ink, fontSize: 15, fontWeight: "800" }}
-              >
-                Your next sweet chapter
-              </Text>
-              <Text style={{ color: colors.muted, fontSize: 12 }}>
-                {(journey.purchase_count ?? 0) %
-                  journey.purchases_per_milestone}{" "}
-                of {journey.purchases_per_milestone} celebrations towards{" "}
-                {next.name}
-              </Text>
-            </View>
-          </View>
-          <View
-            style={{ flexDirection: "row", gap: 6 }}
-            accessibilityRole="progressbar"
-            accessibilityValue={{
-              min: 0,
-              max: journey.purchases_per_milestone,
-              now:
-                (journey.purchase_count ?? 0) % journey.purchases_per_milestone,
-            }}
-            accessibilityLabel={`Celebrations towards ${next.name}`}
-          >
-            {Array.from({ length: journey.purchases_per_milestone }, (_, i) => (
-              <View
-                key={i}
-                style={{
-                  flex: 1,
-                  height: 7,
-                  borderRadius: 5,
-                  backgroundColor:
-                    i <
-                    (journey.purchase_count ?? 0) %
-                      journey.purchases_per_milestone!
-                      ? colors.success
-                      : colors.border,
-                }}
-              />
-            ))}
-          </View>
-        </View>
       ) : null}
       <Disclosure title="Explore card levels">
         {journey.milestones.map((step) => (

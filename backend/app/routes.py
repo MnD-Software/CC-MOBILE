@@ -8,7 +8,6 @@ from .routes_enquiries import staff
 import httpx
 
 from .config import get_settings
-from .catalogue import catalogue
 from .schemas import MobileConfigResponse
 
 router = APIRouter(tags=["platform"])
@@ -100,35 +99,16 @@ async def catalogue_products(
 
 
 @router.get("/v1/catalogue/products/{product_id}/pairings")
-async def product_pairings(product_id: int, db: Session = Depends(get_db)):
+def product_pairings(product_id: int, db: Session = Depends(get_db)):
     if product_id < 1:
         raise HTTPException(422, "Invalid product")
-    try:
-        # Shared cached candidate searches across all product pages, rather than
-        # a new group of upstream requests for each individual product.
-        import asyncio
-        curated = list(db.scalars(select(PairingRule.target_id).where(PairingRule.product_id == product_id).order_by(PairingRule.priority)))
-        requests = [catalogue.products({"search": term, "per_page": 30}) for term in ("cupcake", "candle", "topper", "cake")]
-        if curated:
-            requests.insert(0, catalogue.products({"include": ",".join(map(str, curated)), "per_page": 20}))
-        results = await asyncio.gather(*requests, return_exceptions=True)
-        successful = [result for result in results if isinstance(result, list)]
-        if not successful:
-            raise HTTPException(502, "Pairings temporarily unavailable")
-        seen = set()
-        products = []
-        for result in successful:
-            for item in result:
-                identity = item.get("id")
-                if identity == product_id or identity in seen:
-                    continue
-                if not item.get("is_in_stock") or not item.get("is_purchasable"):
-                    continue
-                seen.add(identity)
-                products.append(item)
-        return {"products": products, "curated_ids": curated}
-    except httpx.HTTPError as error:
-        raise HTTPException(502, "Pairings temporarily unavailable") from error
+    from .app_catalogue import products
+
+    curated = list(db.scalars(select(PairingRule.target_id).where(
+        PairingRule.product_id == product_id).order_by(PairingRule.priority)))
+    # Use the same published inventory, prices and stock as Shop and checkout.
+    candidates, _ = products(db, {"pairing_for": product_id, "curated_ids": curated})
+    return {"products": candidates, "curated_ids": curated}
 
 
 class PairingInput(BaseModel):

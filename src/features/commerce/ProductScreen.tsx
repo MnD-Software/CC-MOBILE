@@ -33,7 +33,6 @@ import {
 } from "@/components/ui/Commerce";
 import { useAuth } from "@/auth/AuthProvider";
 import { Skeleton } from "@/components/ui/Skeleton";
-import { GlassSurface } from "@/components/storefront/GlassSurface";
 import { performHaptic } from "@/design";
 import {
   money,
@@ -92,14 +91,19 @@ async function livePairings(product: StoreProduct, signal?: AbortSignal) {
         curated_ids: z.array(z.number().int().positive()),
       })
       .parse(result);
-    return rankPairings(product, payload.products, 6, payload.curated_ids);
+    return rankPairings(
+      product,
+      payload.products,
+      payload.products.length,
+      payload.curated_ids,
+    );
   } catch (error) {
     if (signal?.aborted) throw error;
     // Older deployments can still provide live complementary records. A failed
     // search must not discard the other successful searches.
     const results = await Promise.allSettled(
-      ["cupcake", "candle", "cake"].map((search) =>
-        shopApi.products({ page: 1, perPage: 12, search }, signal),
+      ["cupcake", "candle", "topper", "balloon", "cake"].map((search) =>
+        shopApi.products({ page: 1, perPage: 100, search }, signal),
       ),
     );
     if (signal?.aborted) throw error;
@@ -108,6 +112,7 @@ async function livePairings(product: StoreProduct, signal?: AbortSignal) {
     return rankPairings(
       product,
       successful.flatMap((r) => r.value.data),
+      Infinity,
     );
   }
 }
@@ -176,7 +181,7 @@ export function ProductScreen() {
     refetchOnWindowFocus: false,
   });
   const pairings = useQuery({
-    queryKey: ["product-pairings", cake?.id ?? lookup, "context-v2"],
+    queryKey: ["product-pairings", cake?.id ?? lookup, "context-v3"],
     queryFn: ({ signal }) => (cake ? livePairings(cake, signal) : []),
     // Pairings are a secondary merchandising request. Let the first image,
     // price and add-to-bag controls win the network and render budget.
@@ -664,10 +669,12 @@ export function ProductScreen() {
                 </View>
               ) : null}
             </View>
-            <Text accessibilityRole="header" style={styles.title}>
-              {plainText(cake.name)}
-            </Text>
-            <Text style={styles.price}>{priceText}</Text>
+            <View style={{ gap: 5 }}>
+              <Text accessibilityRole="header" style={styles.title}>
+                {plainText(cake.name)}
+              </Text>
+              <Text style={styles.price}>{priceText}</Text>
+            </View>
             {editorial.data?.flavour ||
             editorial.data?.servings ||
             confirmedServings(cake) ||
@@ -854,17 +861,22 @@ export function ProductScreen() {
 
             <BottomSheet
               visible={variationOpen}
-              title={`Choose options · ${plainText(cake.name)}`}
+              title="Choose options"
               onClose={() => setVariationOpen(false)}
               footer={
                 <View style={{ gap: 8 }}>
-                  <Text style={{ color: colors.ink, fontWeight: "700" }}>
-                    {selectedVariationLabel ||
-                      (variationRequired
-                        ? "Select your cake options"
-                        : plainText(cake.name))}
-                    {price !== null ? ` · ${money(price)}` : ""}
-                  </Text>
+                  {selectedVariationLabel ? (
+                    <Text
+                      style={{
+                        color: colors.ink,
+                        fontSize: 14,
+                        lineHeight: 20,
+                        fontWeight: "600",
+                      }}
+                    >
+                      {selectedVariationLabel}
+                    </Text>
+                  ) : null}
                   <Button
                     label={
                       canAddToBag
@@ -880,14 +892,24 @@ export function ProductScreen() {
                 </View>
               }
             >
-              <View style={{ gap: 10 }}>
-                <Text
-                  style={{ color: colors.muted, fontSize: 13, lineHeight: 20 }}
-                >
-                  {variationRequired
-                    ? "Pick a size and finish below. Your exact price appears before you add it to your bag."
-                    : "Review your selection, then add it to your bag."}
-                </Text>
+              <View style={{ gap: 8 }}>
+                <View style={{ gap: 4, paddingBottom: 6 }}>
+                  <Text
+                    style={{
+                      fontSize: 19,
+                      fontWeight: "700",
+                      lineHeight: 24,
+                      color: colors.ink,
+                    }}
+                  >
+                    {plainText(cake.name)}
+                  </Text>
+                  {variationRequired ? (
+                    <Text style={{ fontSize: 13, color: colors.muted }}>
+                      Select a size and finish
+                    </Text>
+                  ) : null}
+                </View>
                 {variationRequired && liveVariations.isError ? (
                   <Feedback
                     error={liveVariations.error}
@@ -942,13 +964,14 @@ export function ProductScreen() {
                       </View>
                       <View style={styles.variationOptionCopy}>
                         <Text
-                          numberOfLines={2}
-                          style={styles.variationOptionText}
+                          style={[
+                            styles.variationOptionText,
+                            unavailable && { color: colors.muted },
+                          ]}
                         >
                           {label}
                         </Text>
                         <Text
-                          numberOfLines={1}
                           style={[
                             styles.variationOptionPrice,
                             unavailable &&
@@ -1139,9 +1162,16 @@ export function ProductScreen() {
           </View>
         </ScrollView>
 
-        <GlassSurface
-          opaque
-          style={[styles.footer, { marginBottom: insets.bottom + 90 }]}
+        <View
+          style={[
+            styles.footer,
+            {
+              marginBottom: insets.bottom + 90,
+              backgroundColor: colors.surface,
+              borderColor: colors.border,
+              borderWidth: 1,
+            },
+          ]}
         >
           <View style={styles.footerPrice}>
             <Text style={styles.footerLabel}>{priceCaption}</Text>
@@ -1191,7 +1221,7 @@ export function ProductScreen() {
               color="#FFFFFF"
             />
           </Pressable>
-        </GlassSurface>
+        </View>
       </View>
     </SafeAreaView>
   );
@@ -1207,7 +1237,7 @@ const baseStyles = StyleSheet.create({
     borderBottomLeftRadius: 32,
     borderBottomRightRadius: 32,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: "rgba(255,255,255,0.96)",
+    borderBottomColor: tokens.color.border,
     backgroundColor: tokens.color.surfaceTint,
   },
   galleryHeader: {
@@ -1240,7 +1270,7 @@ const baseStyles = StyleSheet.create({
     width: 6,
     height: 6,
     borderRadius: 4,
-    backgroundColor: "rgba(255, 255, 255, 0.66)",
+    backgroundColor: tokens.color.surface,
   },
   dotActive: { width: 20, backgroundColor: "#FFFFFF" },
   details: {
@@ -1280,16 +1310,16 @@ const baseStyles = StyleSheet.create({
   stockText: { color: tokens.color.success, fontSize: 11, fontWeight: "700" },
   title: {
     color: tokens.color.ink,
-    fontSize: 27,
-    lineHeight: 33,
-    fontWeight: "800",
+    fontSize: 26,
+    lineHeight: 32,
+    fontWeight: "700",
     letterSpacing: -0.55,
   },
   price: {
     color: tokens.color.brandStrong,
-    fontSize: 21,
+    fontSize: 20,
     lineHeight: 27,
-    fontWeight: "800",
+    fontWeight: "700",
   },
   priceNote: { marginTop: -10, color: tokens.color.muted, fontSize: 11.5 },
   rating: { flexDirection: "row", alignItems: "center", gap: 5, marginTop: -7 },
@@ -1323,7 +1353,7 @@ const baseStyles = StyleSheet.create({
     paddingHorizontal: 9,
     paddingVertical: 7,
     borderRadius: 10,
-    backgroundColor: "rgba(255,255,255,0.82)",
+    backgroundColor: tokens.color.surface,
   },
   retryVariationText: {
     color: tokens.color.brandStrong,
@@ -1351,8 +1381,8 @@ const baseStyles = StyleSheet.create({
     paddingVertical: 10,
     borderRadius: 18,
     borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.94)",
-    backgroundColor: "rgba(255,255,255,0.86)",
+    borderColor: tokens.color.border,
+    backgroundColor: tokens.color.surfaceRaised,
     shadowColor: "#BFC9D4",
     shadowOffset: { width: 0, height: 5 },
     shadowOpacity: 0.12,
@@ -1387,38 +1417,55 @@ const baseStyles = StyleSheet.create({
     fontSize: 11,
     fontWeight: "700",
   },
-  variationMenu: {
-    gap: 7,
-    padding: 8,
-    borderRadius: 19,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: "rgba(255,255,255,0.95)",
-    backgroundColor: "rgba(247,250,252,0.94)",
-  },
   variationOption: {
-    minHeight: 47,
+    minHeight: 60,
     flexDirection: "row",
     alignItems: "center",
-    gap: 10,
-    paddingHorizontal: 10,
-    paddingVertical: 8,
-    borderRadius: 14,
+    gap: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 13,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: tokens.color.border,
+    backgroundColor: tokens.color.surface,
   },
-  variationOptionSelected: { backgroundColor: "#FFF0F8" },
-  variationOptionUnavailable: { opacity: 0.52 },
-  variationOptionCopy: { flex: 1, minWidth: 0, gap: 2 },
+  variationOptionSelected: {
+    backgroundColor: tokens.color.brandLight,
+    borderColor: tokens.color.brandStrong,
+  },
+  variationOptionUnavailable: {
+    backgroundColor: tokens.color.surfaceRaised,
+    borderColor: tokens.color.border,
+  },
+  variationOptionCopy: {
+    flex: 1,
+    minWidth: 0,
+    flexDirection: "row",
+    alignItems: "center",
+    flexWrap: "wrap",
+    columnGap: 12,
+    rowGap: 4,
+  },
   variationOptionText: {
-    color: tokens.color.cocoa,
-    fontSize: 12.5,
-    lineHeight: 17,
-    fontWeight: "700",
+    flexGrow: 1,
+    flexBasis: 126,
+    color: tokens.color.ink,
+    fontSize: 15,
+    lineHeight: 21,
+    fontWeight: "600",
   },
   variationOptionPrice: {
+    fontSize: 14,
+    lineHeight: 20,
+    fontWeight: "700",
     color: tokens.color.brandStrong,
-    fontSize: 11.5,
-    fontWeight: "800",
+    fontVariant: ["tabular-nums"],
   },
-  variationOptionPriceUnavailable: { color: tokens.color.muted },
+  variationOptionPriceUnavailable: {
+    color: tokens.color.muted,
+    fontSize: 12,
+    fontWeight: "500",
+  },
   radio: {
     width: 18,
     height: 18,
@@ -1427,7 +1474,7 @@ const baseStyles = StyleSheet.create({
     borderRadius: 9,
     borderWidth: 1.5,
     borderColor: tokens.color.mutedSoft,
-    backgroundColor: "#FFFFFF",
+    backgroundColor: tokens.color.surface,
   },
   radioSelected: { borderColor: tokens.color.brandStrong },
   radioDot: {
@@ -1447,7 +1494,7 @@ const baseStyles = StyleSheet.create({
     fontSize: 15,
     fontWeight: "800",
   },
-  description: { color: tokens.color.muted, fontSize: 14, lineHeight: 21 },
+  description: { color: tokens.color.cocoa, fontSize: 15, lineHeight: 23 },
   orderNotice: {
     flexDirection: "row",
     alignItems: "flex-start",
@@ -1557,8 +1604,7 @@ const baseStyles = StyleSheet.create({
     justifyContent: "center",
     gap: 9,
     borderRadius: 17,
-    backgroundColor: tokens.color.brandStrong,
-    ...tokens.shadow.card,
+    backgroundColor: tokens.color.action,
   },
   purchaseButtonDisabled: { opacity: 0.52 },
   purchaseButtonText: { color: "#FFFFFF", fontSize: 15, fontWeight: "800" },

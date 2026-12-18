@@ -284,6 +284,7 @@ function editor(width, height) {
     }),
     randomUUID: () => "draft",
     SearchIcon: "SearchIcon",
+    SavedCakePreview: "SavedCakePreview",
     EMPTY_DESIGNS: [],
     DEFAULT_TIERS: ["#FFF8EE", "#FFF8EE", "#FFF8EE"],
     STEPS: ["Flavour", "Colours", "Build", "Extras", "Message"],

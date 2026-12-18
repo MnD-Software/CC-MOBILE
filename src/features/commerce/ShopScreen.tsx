@@ -26,7 +26,6 @@ import {
   ProductTile,
   Screen,
 } from "@/components/ui/Commerce";
-import { GlassSurface } from "@/components/storefront/GlassSurface";
 import { Button } from "@/components/ui/Button";
 import { SearchLoading } from "./SearchLoading";
 import { tokens } from "@/theme/tokens";
@@ -64,7 +63,7 @@ const knownIds: Record<string, number> = {
 export function ShopScreen({ searchOnly = false }: { searchOnly?: boolean }) {
   const styles = useThemedStyles(baseStyles);
   const compactHeader = useWindowDimensions().width < 400;
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
   const params = useLocalSearchParams<{
     category?: string;
     categoryName?: string;
@@ -264,7 +263,15 @@ export function ShopScreen({ searchOnly = false }: { searchOnly?: boolean }) {
             </View>
           }
         >
-          <GlassSurface opaque interactive style={styles.searchGlass}>
+          <View
+            style={[
+              styles.searchGlass,
+              {
+                backgroundColor: isDark ? colors.surfaceRaised : colors.surface,
+                borderColor: predicting ? colors.brandStrong : colors.border,
+              },
+            ]}
+          >
             <View style={styles.search}>
               <Pressable
                 accessibilityRole="button"
@@ -287,7 +294,7 @@ export function ShopScreen({ searchOnly = false }: { searchOnly?: boolean }) {
                   setPredicting(true);
                 }}
                 onFocus={() => setPredicting(true)}
-                placeholder="Search cakes, flavours, occasions"
+                placeholder="Search cakes"
                 placeholderTextColor={colors.muted}
                 accessibilityLabel="Search Cake City"
                 autoFocus={searchOnly || params.focus === "1"}
@@ -306,7 +313,7 @@ export function ShopScreen({ searchOnly = false }: { searchOnly?: boolean }) {
                 />
               ) : null}
             </View>
-          </GlassSurface>
+          </View>
         </CommerceBrowseHeader>
       }
     >
@@ -702,7 +709,7 @@ const baseStyles = StyleSheet.create({
     color: tokens.color.ink,
   },
   searchGlass: {
-    borderRadius: 999,
+    borderRadius: 16,
     overflow: "hidden",
     borderWidth: 1,
     borderColor: tokens.color.border,
@@ -710,9 +717,9 @@ const baseStyles = StyleSheet.create({
   search: {
     flexDirection: "row",
     alignItems: "center",
-    paddingLeft: 13,
-    minHeight: 48,
-    gap: 9,
+    paddingLeft: 2,
+    minHeight: 52,
+    gap: 4,
     backgroundColor: "transparent",
   },
   searchInput: {

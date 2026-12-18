@@ -81,6 +81,8 @@ def is_accessory(row):
     if any(c.get("id") == 109 or re.search(r"accessor|party item|tableware", str(c.get("name", "")), re.I) for c in categories):
         return True
     name = str(row.payload.get("name", ""))
+    if re.search(r"\bcake (?:toppers?|candles?)\b", name, re.I):
+        return True
     if re.search(r"\bcakes?\b|cupcakes?|cheesecakes?|gateau", name, re.I) or any(re.search(r"cakes?|gateau", str(c.get("name", "")), re.I) for c in categories):
         return False
     return bool(re.search(r"candle|candel|sparkler|balloon|ballon|topper|napkin|paper plate|party (?:banner|popper|hat|plate|whistle|mask)|face mask|confetti|cutlery", name, re.I))
@@ -120,8 +122,26 @@ def products(db, params):
         and str(r.payload.get("name", "")).strip().casefold() != "test celebration cake"
         and r.slug != "test-celebration-cake"
         and product_visible(db, r, policies)
-        and has_image(db.get(AppProduct, r.parent_id) if r.parent_id else r, copied)
+        and (is_accessory(r) or has_image(db.get(AppProduct, r.parent_id) if r.parent_id else r, copied))
     ]
+    if params.get("pairing_for"):
+        from .product_rules import whole_cake
+        source = next((row for row in rows if row.id == params["pairing_for"]), None)
+        if source is None:
+            return [], 0
+        curated = set(params.get("curated_ids", []))
+        suggest_cakes = is_accessory(source) or is_cupcake(source) or is_cookie(source)
+        candidates = []
+        for row in rows:
+            if row.id == source.id:
+                continue
+            if not (row.id in curated or is_accessory(row) or is_cupcake(row) or is_cookie(row)
+                    or (suggest_cakes and whole_cake(row))):
+                continue
+            item = product_view(row, copied)
+            if item["is_in_stock"] and item["is_purchasable"]:
+                candidates.append(item)
+        return candidates, 1
     if str(params.get("exclude_accessories", "")).lower() == "true":
         rows = [row for row in rows if not is_accessory(row)]
     if str(params.get("accessories_only", "")).lower() == "true":

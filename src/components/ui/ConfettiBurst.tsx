@@ -5,7 +5,7 @@ import { ConfettiCanvas } from "./ConfettiCanvas";
 import { confettiCanvasHtml } from "./confetti-canvas";
 
 const html = confettiCanvasHtml();
-/** One grand burst, 5,000 fluttering pieces on a single transparent surface. */
+/** A short burst on a single transparent surface. */
 export const ConfettiBurst = memo(function ConfettiBurst({
   motion,
   testID,
@@ -22,7 +22,7 @@ export const ConfettiBurst = memo(function ConfettiBurst({
       current.current = value;
     });
     const subscription = AppState.addEventListener("change", (state) => {
-      if (state !== "active") setActive(false);
+      setActive(state === "active");
     });
     return () => {
       motion.removeListener(token);

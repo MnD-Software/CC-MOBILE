@@ -8,7 +8,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import { useAuth } from "@/auth/AuthProvider";
 import { useTheme } from "@/theme/ThemeProvider";
 import { useScreenActive } from "@/design/useScreenActive";
-import { Screen, Feedback, Notice, IconButton } from "@/components/ui/Commerce";
+import { Screen, Feedback, Notice } from "@/components/ui/Commerce";
 import { Text } from "@/components/ui/Typography";
 import { Input } from "@/components/ui/Input";
 import { Button } from "@/components/ui/Button";
@@ -131,17 +131,7 @@ export function OrdersHistoryScreen() {
     router.setParams({ awaiting_receipt: undefined });
   }, [params.awaiting_receipt]);
   return (
-    <Screen
-      title="Your orders"
-      back
-      right={
-        <IconButton
-          name="notifications-outline"
-          label="Order notifications"
-          onPress={() => router.push("/notifications")}
-        />
-      }
-    >
+    <Screen title="Your orders" back>
       {customer ? (
         <>
           {awaitingCount > 0 ? (
@@ -199,43 +189,64 @@ export function OrdersHistoryScreen() {
               flexDirection: "row",
               backgroundColor: colors.surfaceRaised,
               padding: 4,
-              borderRadius: 14,
-              gap: 6,
+              borderRadius: 18,
+              gap: 4,
             }}
           >
-            {(["active", "past"] as const).map((value) => (
-              <Pressable
-                key={value}
-                accessibilityRole="tab"
-                accessibilityLabel={
-                  value === "active" ? "Active orders" : "Past orders"
-                }
-                accessibilityState={{ selected: tab === value }}
-                onPress={() => {
-                  setTab(value);
-                  setAwaitingReceipt(false);
-                }}
-                style={{
-                  flex: 1,
-                  minHeight: 48,
-                  borderRadius: 14,
-                  alignItems: "center",
-                  justifyContent: "center",
-                  backgroundColor:
-                    tab === value ? colors.surface : "transparent",
-                }}
-              >
-                <Text
-                  style={{
-                    color: tab === value ? colors.brandStrong : colors.muted,
-                    fontWeight: "700",
-                    fontSize: 14,
+            {(["active", "past"] as const).map((value) => {
+              const selected = tab === value;
+              const label =
+                value === "active" ? "Active orders" : "Past orders";
+              const ink = selected ? "#FFFFFF" : colors.cocoa;
+              return (
+                <Pressable
+                  key={value}
+                  accessibilityRole="tab"
+                  accessibilityLabel={label}
+                  accessibilityState={{ selected }}
+                  onPress={() => {
+                    setTab(value);
+                    setAwaitingReceipt(false);
                   }}
+                  style={({ pressed }) => ({
+                    flex: 1,
+                    minHeight: 46,
+                    paddingVertical: 9,
+                    paddingHorizontal: 6,
+                    borderRadius: 14,
+                    alignItems: "center",
+                    justifyContent: "center",
+                    flexDirection: "row",
+                    gap: 6,
+                    backgroundColor: selected
+                      ? colors.action
+                      : pressed
+                        ? colors.surface
+                        : colors.surfaceRaised,
+                  })}
                 >
-                  {value === "active" ? "Active" : "Past orders"}
-                </Text>
-              </Pressable>
-            ))}
+                  <Ionicons
+                    name={
+                      value === "active" ? "time-outline" : "receipt-outline"
+                    }
+                    size={18}
+                    color={ink}
+                  />
+                  <Text
+                    style={{
+                      flexShrink: 1,
+                      textAlign: "center",
+                      color: ink,
+                      fontWeight: "600",
+                      fontSize: 14,
+                      lineHeight: 19,
+                    }}
+                  >
+                    {label}
+                  </Text>
+                </Pressable>
+              );
+            })}
           </View>
           <Disclosure
             closeOnChange={filters}

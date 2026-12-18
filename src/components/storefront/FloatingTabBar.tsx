@@ -1,9 +1,17 @@
+import { LinearGradient } from "expo-linear-gradient";
+import { BlurView, type BlurViewProps } from "expo-blur";
+import {
+  GlassView,
+  isGlassEffectAPIAvailable,
+  isLiquidGlassAvailable,
+} from "expo-glass-effect";
 import { useAuth } from "@/auth/AuthProvider";
 import { isStaffRole } from "@/auth/staff-routing";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { usePathname, useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import {
+  AccessibilityInfo,
   Animated,
   Keyboard,
   Platform,
@@ -20,8 +28,6 @@ import { selectionFeedback } from "@/native/haptics";
 import { tokens } from "@/theme/tokens";
 import { useTheme, useThemedStyles } from "@/theme/ThemeProvider";
 import { GlassSurface } from "./GlassSurface";
-import { useGlassBackdropTarget } from "./GlassBackdrop";
-import { TabSelectionLens } from "./TabSelectionLens";
 
 const destinations = [
   { name: "index", label: "Home", icon: "home-outline", active: "home" },
@@ -41,13 +47,91 @@ const destinations = [
   },
 ] as const;
 
-export function FloatingTabBar() {
+type BarProps = Pick<BlurViewProps, "blurTarget">;
+const liquidGlass =
+  Platform.OS === "ios" &&
+  isGlassEffectAPIAvailable() &&
+  isLiquidGlassAvailable();
+
+// Only the stationary background uses glass. Tab labels and the moving selection
+// remain sharp, with a single layer even above Android's system navigation keys.
+function BarGlass({ blurTarget, docked }: BarProps & { docked: boolean }) {
+  const { colors, isDark, highContrast } = useTheme();
+  const [solid, setSolid] = useState(Platform.OS === "ios");
+  useEffect(() => {
+    if (Platform.OS !== "ios") return;
+    let current = true;
+    const listener = AccessibilityInfo.addEventListener(
+      "reduceTransparencyChanged",
+      (next) => {
+        current = false;
+        setSolid(next);
+      },
+    );
+    void AccessibilityInfo.isReduceTransparencyEnabled()
+      .then((value) => {
+        if (current) setSolid(value);
+      })
+      .catch(() => undefined);
+    return () => {
+      current = false;
+      listener.remove();
+    };
+  }, []);
+  if (solid || highContrast)
+    return (
+      <View
+        pointerEvents="none"
+        style={[StyleSheet.absoluteFill, { backgroundColor: colors.surface }]}
+      />
+    );
+  const tint = isDark ? "rgba(29,29,32,0.70)" : "rgba(255,255,255,0.68)";
+  if (liquidGlass)
+    return (
+      <GlassView
+        pointerEvents="none"
+        glassEffectStyle="clear"
+        colorScheme={isDark ? "dark" : "light"}
+        tintColor={tint}
+        style={[StyleSheet.absoluteFill, { borderRadius: 34 }]}
+      />
+    );
+  const blur =
+    Platform.OS !== "android" ||
+    (Number(Platform.Version) >= 31 && !!blurTarget);
+  return (
+    <View
+      pointerEvents="none"
+      style={[
+        StyleSheet.absoluteFill,
+        { overflow: "hidden", borderRadius: docked ? 0 : 34 },
+      ]}
+    >
+      {blur && (
+        <BlurView
+          blurTarget={Platform.OS === "android" ? blurTarget : undefined}
+          blurMethod="dimezisBlurViewSdk31Plus"
+          intensity={22}
+          tint={isDark ? "dark" : "light"}
+          style={StyleSheet.absoluteFill}
+        />
+      )}
+      <View
+        style={[
+          StyleSheet.absoluteFill,
+          { backgroundColor: blur ? tint : colors.glass },
+        ]}
+      />
+    </View>
+  );
+}
+
+export function FloatingTabBar({ blurTarget }: BarProps) {
   const { customer, restoring } = useAuth();
   const router = useRouter();
   const pathname = usePathname();
   const styles = useThemedStyles(baseStyles);
   const { colors, isDark } = useTheme();
-  const blurTarget = useGlassBackdropTarget();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   // A tall navigation inset needs a continuous surface behind the Android buttons.
@@ -66,6 +150,7 @@ export function FloatingTabBar() {
     (destination) =>
       destination.name ===
       ([
+        "shop",
         "product",
         "cart",
         "search",
@@ -225,8 +310,6 @@ export function FloatingTabBar() {
       highlightX.setValue(nextPosition);
       return;
     }
-    // Move the glass itself; fading a glass ancestor to zero breaks native
-    // Liquid Glass rendering on iOS 26.
     const animation = Animated.spring(highlightX, {
       toValue: nextPosition,
       stiffness: 310,
@@ -291,12 +374,12 @@ export function FloatingTabBar() {
         },
         docked && {
           paddingBottom: insets.bottom,
-          backgroundColor: colors.surface,
           borderTopWidth: StyleSheet.hairlineWidth,
           borderTopColor: colors.border,
         },
       ]}
     >
+      {docked && <BarGlass docked blurTarget={blurTarget} />}
       <View
         style={[
           !docked && styles.shadow,
@@ -309,23 +392,13 @@ export function FloatingTabBar() {
         ]}
       >
         <GlassSurface
-          opaque={docked}
-          blurTarget={docked ? undefined : blurTarget}
-          translucent
-          glassStyle="clear"
-          intensity={28}
-          tintColor={
-            docked
-              ? colors.surface
-              : isDark
-                ? "rgba(29,29,32,0.88)"
-                : "rgba(255,255,255,0.18)"
-          }
           style={[
             styles.dock,
+            { backgroundColor: "transparent" },
             docked && { borderRadius: 0, borderWidth: 0, paddingVertical: 4 },
           ]}
         >
+          {!docked && <BarGlass docked={false} blurTarget={blurTarget} />}
           <View
             {...swipe.panHandlers}
             onLayout={(event) => setRailWidth(event.nativeEvent.layout.width)}
@@ -358,17 +431,15 @@ export function FloatingTabBar() {
                   },
                 ]}
               >
-                {Platform.OS === "android" ? (
-                  <View
-                    style={{
-                      flex: 1,
-                      borderRadius: 20,
-                      backgroundColor: colors.brandLight,
-                    }}
-                  />
-                ) : (
-                  <TabSelectionLens interactive={!reduceMotion} />
-                )}
+                <View
+                  style={{
+                    flex: 1,
+                    borderRadius: 28,
+                    borderWidth: 1,
+                    borderColor: isDark ? "#854363" : "#F6B8D7",
+                    backgroundColor: isDark ? "#381F2C" : "#FFEDF6",
+                  }}
+                />
               </Animated.View>
             ) : null}
             {destinations.map((destination) => {
@@ -390,14 +461,40 @@ export function FloatingTabBar() {
                   ]}
                 >
                   <View style={styles.tabContent}>
-                    <View style={styles.tabIcon}>
-                      <Ionicons
-                        name={focused ? destination.active : destination.icon}
-                        size={23}
-                        color={focused ? colors.brandStrong : colors.muted}
-                      />
-                    </View>
-                    <Text style={[styles.label, focused && styles.activeLabel]}>
+                    {isClub ? (
+                      <View style={styles.tabIcon}>
+                        <View pointerEvents="none" style={styles.clubHalo} />
+                        <LinearGradient
+                          colors={["#CD4389", "#B00065", "#85074F"]}
+                          start={{ x: 0, y: 0 }}
+                          end={{ x: 1, y: 1 }}
+                          style={styles.clubJewel}
+                        >
+                          <Ionicons name="ribbon" size={22} color="#FFFFFF" />
+                        </LinearGradient>
+                        <Ionicons
+                          name="sparkles"
+                          size={9}
+                          color={colors.brandStrong}
+                          style={styles.clubSparkle}
+                        />
+                      </View>
+                    ) : (
+                      <View style={styles.tabIcon}>
+                        <Ionicons
+                          name={focused ? destination.active : destination.icon}
+                          size={22}
+                          color={focused ? colors.brandStrong : colors.cocoa}
+                        />
+                      </View>
+                    )}
+                    <Text
+                      style={[
+                        styles.label,
+                        focused && styles.activeLabel,
+                        isClub && styles.clubIdleLabel,
+                      ]}
+                    >
                       {destination.label}
                     </Text>
                   </View>
@@ -429,10 +526,6 @@ const baseStyles = StyleSheet.create({
     top: 0,
     bottom: 0,
     borderRadius: 28,
-    shadowColor: tokens.color.brandStrong,
-    shadowOpacity: 0.05,
-    shadowOffset: { width: 0, height: 3 },
-    shadowRadius: 8,
   },
   tab: {
     flex: 1,
@@ -455,6 +548,27 @@ const baseStyles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+  clubHalo: {
+    position: "absolute",
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: "rgba(236,0,140,0.10)",
+    shadowColor: tokens.color.brand,
+    shadowOpacity: 0.25,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 0 },
+  },
+  clubJewel: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.75)",
+  },
+  clubSparkle: { position: "absolute", right: -4, top: -2 },
   pressed: { transform: [{ scale: 0.96 }] },
   label: {
     fontSize: 12,
@@ -462,5 +576,6 @@ const baseStyles = StyleSheet.create({
     fontWeight: "600",
     color: tokens.color.cocoa,
   },
+  clubIdleLabel: { color: tokens.color.brandStrong, fontWeight: "800" },
   activeLabel: { fontWeight: "800", color: tokens.color.brandStrong },
 });

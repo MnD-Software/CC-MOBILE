@@ -54,9 +54,9 @@ export default function Help() {
       />
       <Button
         variant="outline"
-        label="Call Cake City · 0709 729 000"
+        label="Call Cake City · +254 141 248648"
         onPress={() =>
-          void Linking.openURL("tel:+254709729000").catch(() =>
+          void Linking.openURL("tel:+254141248648").catch(() =>
             toast("Calling is unavailable on this device."),
           )
         }
