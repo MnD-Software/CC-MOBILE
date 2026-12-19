@@ -1,5 +1,6 @@
 import pytest
 from sqlalchemy import select
+from app.config import Settings
 from app.db import SessionLocal
 from app.models import Customer
 from app import start
@@ -34,10 +35,11 @@ def test_startup_preserves_existing_customer_before_launching_worker(client, mon
 
 
 def test_production_refuses_ephemeral_customer_storage(monkeypatch):
-    from types import SimpleNamespace
-    monkeypatch.setattr(start, "get_settings", lambda: SimpleNamespace(
-        environment="production", sqlalchemy_url="sqlite:///temporary.db",
-        hosted_test_checkout_enabled=False, odoo_enabled=False,
-        odoo_loyalty_authority=False))
+    settings = Settings(
+        _env_file=None, environment="production", beta_sandbox_only=False,
+        database_url="sqlite:///temporary.db",
+    )
+    monkeypatch.setattr(start, "get_settings", lambda: settings)
+    monkeypatch.setattr(start, "migrate", lambda: pytest.fail("Storage must be checked before migration"))
     with pytest.raises(RuntimeError, match="persistent PostgreSQL"):
         start.main()
