@@ -3,6 +3,8 @@ import io
 import json
 import zipfile
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from uuid import uuid4
 
 import jwt
@@ -18,7 +20,14 @@ from app import loyalty_wallet
 
 
 @pytest.fixture
-def issuer(tmp_path, monkeypatch):
+def issuer_directory():
+    # Do not rely on a shared pytest root being writable on Windows.
+    with TemporaryDirectory(prefix="cakecity-test-issuer-") as directory:
+        yield Path(directory)
+
+
+@pytest.fixture
+def issuer(issuer_directory, monkeypatch):
     key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
     subject = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "Synthetic test issuer")])
     now = datetime.now(UTC)
@@ -27,7 +36,7 @@ def issuer(tmp_path, monkeypatch):
     paths = {}
     for name, value in {"key": key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()),
                         "cert": certificate.public_bytes(serialization.Encoding.PEM), "icon": b"synthetic-icon"}.items():
-        path = tmp_path/name
+        path = issuer_directory/name
         path.write_bytes(value)
         paths[name] = str(path)
     settings = get_settings()
