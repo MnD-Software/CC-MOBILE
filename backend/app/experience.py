@@ -247,8 +247,8 @@ def reorder(reference: str, product_id: int | None = Query(default=None, gt=0), 
     return {'lines': proposal, 'notice': 'Current prices and availability. Review your message, design and delivery details before ordering.'}
 
 def slot_view(slot):
-    return {'id': slot.id, 'label': slot.label, 'fulfilment': slot.fulfilment, 'starts_at': slot.starts_at,
-        'ends_at': slot.ends_at, 'cutoff_at': slot.cutoff_at, 'remaining': max(0, slot.capacity-slot.occupied),
+    return {'id': slot.id, 'label': slot.label, 'fulfilment': slot.fulfilment, 'starts_at': utc(slot.starts_at),
+        'ends_at': utc(slot.ends_at), 'cutoff_at': utc(slot.cutoff_at), 'remaining': max(0, slot.capacity-slot.occupied),
         'capacity': slot.capacity, 'enabled': slot.enabled, 'revision': slot.revision,
         'full': slot.occupied >= slot.capacity, 'booking_closed':utc(slot.cutoff_at)<=datetime.now(UTC)}
 

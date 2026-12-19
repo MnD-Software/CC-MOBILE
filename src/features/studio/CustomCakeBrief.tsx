@@ -6,7 +6,8 @@ import { router } from "expo-router";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { CelebrationCake } from "./CelebrationCake";
 import { LinearGradient } from "expo-linear-gradient";
-import { OrderDateField } from "@/features/commerce/OrderDateField";
+import { RequestedTime } from "@/features/commerce/RequestedTime";
+import { validRequestTime } from "@/features/commerce/preparation";
 import { LoadingImage as Image } from "@/components/ui/LoadingImage";
 import * as ImagePicker from "expo-image-picker";
 import * as Sharing from "expo-sharing";
@@ -227,12 +228,7 @@ export function CustomCakeBrief({
           onBlur={onFieldBlur}
         />
       ) : null}
-      <OrderDateField
-        label="Preferred date"
-        value={date}
-        onChange={setDate}
-        clearable
-      />
+      <RequestedTime label="Cake date & time" value={date} onChange={setDate} />
       <CustomCakeBudget onChange={setBudget} value={budget} />
       <Input
         disableFullscreenUI
@@ -248,7 +244,7 @@ export function CustomCakeBrief({
 
       <Button
         label="Review quote request"
-        disabled={!validCakeBudget(budget)}
+        disabled={!validCakeBudget(budget) || !validRequestTime(date)}
         onPress={reviewQuote}
       />
       <Text style={styles.handoffNote}>

@@ -1,5 +1,6 @@
 """Kitchen-to-rider lifecycle on the real local APIs; provider calls are mocked."""
 from copy import deepcopy
+from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 
 import pytest
@@ -23,6 +24,7 @@ def delivery(system):
     s = system
     s["payload"]["fulfilment"] = "delivery"
     s["payload"]["delivery_zone_id"] = "zone"
+    s["payload"]["requested_at"] = (datetime.now(UTC) + timedelta(days=2)).isoformat()
     s["amount"] = 2800
     assert start(s).status_code == 200
     assert verify(s).status_code == 200
@@ -66,6 +68,8 @@ def test_kitchen_rider_delivery_and_customer_tracking_work_without_odoo(delivery
     s = delivery
     assign(s)
     task = trip(s)
+    assert "Requested" in task["slot"] and "EAT" in task["slot"]
+    assert task["scheduled_at"] is None  # Arrival preference must not block earlier collection.
     actor("rider", "rider")
     assert len(s["client"].get("/v1/rider/tasks").json()) == 1
     task = progress(s, task, "accepted")

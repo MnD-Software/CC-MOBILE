@@ -2,6 +2,7 @@ import { OrderConfirmationCard } from "./OrderConfirmationCard";
 import { AppState } from "react-native";
 import { Switch } from "react-native";
 import { FulfilmentSlots } from "@/features/experience/FulfilmentSlots";
+import { validRequestTime } from "./preparation";
 import { useScreenActive } from "@/design/useScreenActive";
 import type { BagLine } from "./contracts";
 import { env } from "@/config/env";
@@ -68,6 +69,7 @@ const quoteSchema = z.object({
 });
 const optionsSchema = z.object({
   test_checkout: z.boolean().default(false),
+  custom_preparation: z.boolean().default(false),
   distance_delivery: distanceOptionsSchema.optional(),
   pickup_enabled: z.boolean(),
   pickup_instructions: z.string().default(""),
@@ -153,9 +155,13 @@ function AppCheckout({
   const [recipient, setRecipient] = useState("");
   const [recipientPhone, setRecipientPhone] = useState("");
   const [deliverySlot, setDeliverySlot] = useState("");
+  const [requestedAt, setRequestedAt] = useState("");
   const [giftMessage, setGiftMessage] = useState("");
   const [hideGiftPrices, setHideGiftPrices] = useState(false);
-  useEffect(() => setDeliverySlot(""), [fulfilment]);
+  useEffect(() => {
+    setDeliverySlot("");
+    setRequestedAt("");
+  }, [fulfilment]);
   const [quote, setQuote] = useState<z.infer<typeof quoteSchema> | null>(null);
   const [order, setOrder] = useState<AppOrder | null>(null);
   const [previousOrder, setPreviousOrder] = useState<AppOrder | null>(null);
@@ -210,14 +216,23 @@ function AppCheckout({
     recipient,
     recipientPhone,
     deliverySlot,
+    requestedAt,
     giftMessage,
     hideGiftPrices,
   });
+  const productIds = [
+    ...new Set(
+      lines
+        .filter((line) => !line.diy_extra)
+        .map((line) => line.product_id)
+        .filter(Boolean),
+    ),
+  ].join(",");
   const options = useQuery({
-    queryKey: ["app-checkout-options", owner],
+    queryKey: ["app-checkout-options", owner, productIds],
     queryFn: async ({ signal }) =>
       optionsSchema.parse(
-        await api.get("/v1/app-checkout/options", {
+        await api.get("/v1/app-checkout/options?product_ids=" + productIds, {
           signal,
           timeoutMs: 45_000,
         }),
@@ -225,6 +240,11 @@ function AppCheckout({
     retry: 1,
     staleTime: 30_000,
   });
+  const custom =
+    !!options.data?.custom_preparation ||
+    lines.some(
+      (line) => !!(line.selection.design_colour || line.selection.design_spec),
+    );
   useEffect(() => {
     if (options.data?.delivery_zones.length === 1)
       setZone(options.data.delivery_zones[0].id);
@@ -452,6 +472,16 @@ function AppCheckout({
         !pickupLocation
       )
         throw new Error("Choose a pickup branch before reviewing your total.");
+      if (
+        !deliverySlot &&
+        (custom || requestedAt) &&
+        !validRequestTime(requestedAt, custom)
+      )
+        throw new Error(
+          custom
+            ? "Choose a date and time at least 24 hours ahead."
+            : "Please choose a future time.",
+        );
       const valid = validateBillingProfile(billing, requirements);
       if (lines.some((l) => !l.product_id || l.selection.studio_quote_id))
         throw new Error(
@@ -488,6 +518,9 @@ function AppCheckout({
             recipient_name: recipient,
             recipient_phone: recipientPhone,
             delivery_slot_id: deliverySlot || null,
+            ...(requestedAt && !deliverySlot
+              ? { requested_at: requestedAt }
+              : {}),
             gift_message: giftMessage,
             hide_gift_prices: hideGiftPrices,
           },
@@ -833,7 +866,13 @@ function AppCheckout({
                 !options.data?.distance_delivery?.enabled &&
                 !pickupLocation
               ? "Choose your pickup branch above to continue."
-              : "";
+              : !deliverySlot &&
+                  (custom || requestedAt) &&
+                  !validRequestTime(requestedAt, custom)
+                ? custom
+                  ? "Choose a date and time at least 24 hours ahead."
+                  : "Please choose a future time."
+                : "";
   return (
     <View style={{ gap: 18 }}>
       <CheckoutProgress current={quote ? 2 : 1} />
@@ -1166,6 +1205,9 @@ function AppCheckout({
             fulfilment={fulfilment}
             value={deliverySlot}
             onChange={setDeliverySlot}
+            custom={custom}
+            requestedAt={requestedAt}
+            onRequest={setRequestedAt}
           />
           <Disclosure title="Sending a gift? Make it personal">
             <Input

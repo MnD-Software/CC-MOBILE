@@ -1,3 +1,4 @@
+require("./register.cjs");
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -118,6 +119,7 @@ function checkout(optionOverrides = {}, queryState = {}, recovered = null) {
   const jsx = (type, props) => ({ type, props });
   const modules = {
     "@/components/storefront/GlassSurface": { GlassSurface: "View" },
+    "./preparation": require("../src/features/commerce/preparation.ts"),
     "@/features/experience/FulfilmentSlots": {
       FulfilmentSlots: "FulfilmentSlots",
     },
@@ -293,6 +295,35 @@ test("unconfigured fulfilment explains the disabled checkout beside its total", 
       ),
   );
   assert.equal(c.calls.length, 0);
+});
+
+test("custom checkout waits for a full day and sends the selected instant", async () => {
+  const c = checkout({
+    custom_preparation: true,
+    delivery_zones: [
+      { id: "hosted-preview", name: "Test delivery", fee_minor: 0 },
+    ],
+  });
+  const review = () =>
+    c.buttons().find((b) => b.props.label === "Review confirmed total").props;
+  await c.flush();
+  assert.equal(review().disabled, true);
+  const picker = () => c.findType("FulfilmentSlots").props;
+  assert.equal(picker().custom, true);
+  picker().onRequest(new Date(Date.now() + 23 * 3600000).toISOString());
+  await c.flush();
+  assert.equal(review().disabled, true);
+  const valid = new Date(Date.now() + 25 * 3600000).toISOString();
+  picker().onRequest(valid);
+  await c.flush();
+  assert.equal(review().disabled, false);
+  review().onPress();
+  await c.flush();
+  assert.equal(
+    c.calls.find((call) => call.path === "/v1/app-checkout/quote").body
+      .requested_at,
+    valid,
+  );
 });
 
 test("a single delivery area is selected automatically for the quote", async () => {

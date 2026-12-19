@@ -624,6 +624,7 @@ function WorkCard({
           : (order.plant?.replace("branch:", "") ??
             "Production location unassigned")}
       </Text>
+      {order.timing ? <Text style={ui.label}>{order.timing}</Text> : null}
       {kitchen ? (
         <>
           {!order.assigned_to ? (

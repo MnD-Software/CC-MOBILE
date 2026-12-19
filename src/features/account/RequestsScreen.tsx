@@ -10,12 +10,12 @@ import { useAuth } from "@/auth/AuthProvider";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Notice, Screen, ui as baseUi } from "@/components/ui/Commerce";
-import { OrderDateField } from "@/features/commerce/OrderDateField";
+import { RequestedTime } from "@/features/commerce/RequestedTime";
+import { validRequestTime } from "@/features/commerce/preparation";
 import { CustomCakeBudget } from "@/features/studio/CustomCakeBudget";
 import {
   DEFAULT_BUDGET,
   customRequestDetails,
-  preferredCakeDate,
   validCakeBudget,
 } from "@/features/studio/custom-budget";
 import { money } from "@/features/commerce/contracts";
@@ -89,7 +89,10 @@ function RequestForm({ owner }: { owner: string }) {
     validCakeBudget(initial.budget) ? initial.budget : DEFAULT_BUDGET,
   );
   const [preferredDate, setPreferredDate] = useState(() =>
-    preferredCakeDate(initial.preferredDate),
+    typeof initial.preferredDate === "string" &&
+    validRequestTime(initial.preferredDate)
+      ? initial.preferredDate
+      : "",
   );
   const [drafts, setDrafts] = useState(() => {
     const fields = { subject: "", details: "" };
@@ -105,7 +108,7 @@ function RequestForm({ owner }: { owner: string }) {
   });
   const { subject, details } = drafts[kind];
   const requestDetails = isCustom
-    ? customRequestDetails(details, budget, preferredDate)
+    ? customRequestDetails(details, budget, "")
     : details.trim();
   function updateDraft(fields: Partial<typeof drafts.custom_cake>) {
     setDrafts((current) => ({
@@ -142,6 +145,7 @@ function RequestForm({ owner }: { owner: string }) {
                 kind,
                 subject: subject.trim(),
                 details: requestDetails,
+                ...(isCustom ? { requested_at: preferredDate } : {}),
                 request_key: requestKey.current,
               },
           { auth: true },
@@ -244,10 +248,9 @@ function RequestForm({ owner }: { owner: string }) {
           pointerEvents={submit.isPending ? "none" : "auto"}
           style={{ gap: 16 }}
         >
-          <OrderDateField
-            label="Preferred date"
+          <RequestedTime
+            label="Cake date & time"
             value={preferredDate}
-            clearable
             onChange={(value) => {
               setPreferredDate(value);
               requestKey.current = randomUUID();
@@ -283,8 +286,9 @@ function RequestForm({ owner }: { owner: string }) {
         disabled={
           (!reference && subject.trim().length < 3) ||
           details.trim().length < 10 ||
-          requestDetails.length > 4000 ||
-          (isCustom && !validCakeBudget(budget)) ||
+          requestDetails.length > (isCustom ? 3960 : 4000) ||
+          (isCustom &&
+            (!validCakeBudget(budget) || !validRequestTime(preferredDate))) ||
           submit.isPending
         }
         onPress={() => submit.mutate()}

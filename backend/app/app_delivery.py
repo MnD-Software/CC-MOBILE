@@ -10,7 +10,8 @@ import httpx
 from fastapi import HTTPException
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from .commerce_models import AppDeliveryQuote, AppPolicy
+from sqlalchemy import select
+from .commerce_models import AppDeliveryQuote, AppDeliveryZone, AppPolicy
 from .config import get_settings
 
 SOURCE = "Cakecity Order and Requisition Fullfilment.pptx, slide 1"
@@ -64,6 +65,15 @@ def policy(db):
         return result.model_copy(update={"pickup_stores": [b for b in result.pickup_stores if "athi-river" not in b.id and "athi river" not in b.name.lower()]})
     directory = json.loads((Path(__file__).parent / "data" / "pickup_stores.json").read_text(encoding="utf-8"))
     return DeliveryPolicy(pickup_stores=directory["stores"])
+
+
+def checkout_zones(db, config):
+    zones = list(db.scalars(select(AppDeliveryZone).where(AppDeliveryZone.enabled.is_(True))))
+    if not zones and not config.enabled and get_settings().hosted_test_checkout_enabled:
+        # Never persist the test option. Switching back to paid checkout removes
+        # it from both the options response and quote/order validation.
+        return [AppDeliveryZone(id="hosted-preview", name="Test delivery", fee_minor=0, revision=1)]
+    return zones
 
 
 def fingerprint(value):

@@ -173,10 +173,16 @@ function TripCard({ task }: { task: Trip }) {
       <Text style={ui.body}>
         {task.items.reduce((total, item) => total + item.quantity, 0)} item(s)
       </Text>
-      {task.scheduled_at ? (
+      {task.scheduled_at || task.slot ? (
         <Text>
-          Scheduled: {new Date(task.scheduled_at).toLocaleString()}
-          {task.slot ? ` · ${task.slot}` : ""}
+          {task.scheduled_at
+            ? "Scheduled " +
+              new Date(task.scheduled_at).toLocaleString("en-KE", {
+                timeZone: "Africa/Nairobi",
+              })
+            : ""}
+          {task.slot && task.scheduled_at ? " · " : ""}
+          {task.slot}
         </Text>
       ) : null}
       <View style={{ flexDirection: "row", gap: 8 }}>

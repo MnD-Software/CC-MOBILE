@@ -70,6 +70,7 @@ class NewEnquiry(BaseModel):
     kind: Literal["custom_cake", "corporate", "support"]
     subject: str = Field(min_length=3, max_length=160)
     details: str = Field(min_length=10, max_length=4000)
+    requested_at: datetime | None = None
 
     @model_validator(mode="after")
     def clean(self):
@@ -88,14 +89,25 @@ def mine(customer: Customer = Depends(member), db: Session = Depends(get_db)):
 @router.post("/v1/account/enquiries", status_code=201)
 def submit(payload: NewEnquiry, customer: Customer = Depends(member), db: Session = Depends(get_db)):
     account(db, customer.id)
+    from .preparation import NAIROBI, check_time
+    details = payload.details
+    if payload.kind == "custom_cake" and payload.requested_at is not None:
+        if payload.requested_at.utcoffset() is None:
+            raise HTTPException(422, "Choose a date and time with a time zone.")
+        stamp = payload.requested_at.astimezone(NAIROBI).strftime("%d %b %Y, %H:%M EAT")
+        details = f"Requested for: {stamp}\n{details}"
+        if len(details) > 4000:
+            raise HTTPException(422, "Shorten the request details to include your preferred time.")
     old = db.scalar(select(Enquiry).where(Enquiry.customer_id == customer.id, Enquiry.request_key == payload.request_key))
     if old:
-        if (old.subject, old.details, old.kind) != (payload.subject, payload.details, payload.kind):
+        if (old.subject, old.details, old.kind) != (payload.subject, details, payload.kind):
             raise HTTPException(409, "Request key already used")
         db.commit()
         return output(old)
+    if payload.kind == "custom_cake":
+        check_time(payload.requested_at, custom=True)
     record = Enquiry(id=str(uuid4()), customer_id=customer.id, kind=payload.kind,
-        request_key=payload.request_key, subject=payload.subject, details=payload.details)
+        request_key=payload.request_key, subject=payload.subject, details=details)
     db.add(record)
     db.commit()
     return output(record)

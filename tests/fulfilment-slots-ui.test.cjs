@@ -1,13 +1,16 @@
+require("./register.cjs");
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const vm = require("node:vm");
 const ts = require("typescript");
-function render(data, value = "") {
+function render(data, value = "", custom = false) {
   const selected = [];
   const jsx = (type, props) => ({ type, props });
   const modules = {
-    react: { useState: (value) => [value, () => {}] },
+    react: { useState: (value) => [value, () => {}], useEffect: () => {} },
+    "@/features/commerce/preparation": require("../src/features/commerce/preparation.ts"),
+    "@/features/commerce/RequestedTime": { RequestedTime: "RequestedTime" },
     "@/components/ui/Button": { Button: "Button" },
     "react/jsx-runtime": { jsx, jsxs: jsx },
     "react-native": { View: "View", Pressable: "Pressable" },
@@ -43,6 +46,7 @@ function render(data, value = "") {
   const tree = ctx.exports.FulfilmentSlots({
     fulfilment: "pickup",
     value,
+    custom,
     onChange: (id) => selected.push(id),
   });
   const walk = (n) =>
@@ -53,6 +57,21 @@ function render(data, value = "") {
         : [n, ...walk(n.props?.children)];
   return { nodes: walk(tree), selected };
 }
+test("no windows exposes the picker and early custom windows cannot be chosen", () => {
+  const picker = render([], "", true).nodes.find(
+    (n) => n.type === "RequestedTime",
+  );
+  assert.equal(picker.props.custom, true);
+  const soon = render(
+    [{ ...slot, starts_at: new Date(Date.now() + 3600000).toISOString() }],
+    "",
+    true,
+  );
+  assert.equal(
+    soon.nodes.find((n) => n.type === "Pressable").props.disabled,
+    true,
+  );
+});
 const slot = {
   id: "one",
   label: "Afternoon",

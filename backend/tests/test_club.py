@@ -187,8 +187,13 @@ def test_enquiries_are_account_scoped_and_quote_acceptance_checks_revision(clien
     member, headers = register(client)
     other, other_headers = register(client)
     data = {"request_key": uuid4().hex, "kind": "custom_cake", "subject": "Birthday cake", "details": "Chocolate cake for 20 people next month"}
+    assert client.post("/v1/account/enquiries", headers=headers, json=data).status_code == 422
+    data["requested_at"] = (datetime.now(UTC) + timedelta(hours=23)).isoformat()
+    assert client.post("/v1/account/enquiries", headers=headers, json=data).status_code == 422
+    data["requested_at"] = (datetime.now(UTC) + timedelta(days=2)).isoformat()
     first = client.post("/v1/account/enquiries", headers=headers, json=data)
     assert first.status_code == 201
+    assert "EAT" in first.json()["details"]
     assert client.post("/v1/account/enquiries", headers=headers, json=data).json()["id"] == first.json()["id"]
     identity = first.json()["id"]
     assert client.get("/v1/account/enquiries", headers=other_headers).json() == []

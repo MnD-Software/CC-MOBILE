@@ -80,6 +80,7 @@ def rider(customer: Customer = Depends(member)):
 
 def queue(db, actor):
     from .journey import design_status
+    from .preparation import requested_time_label
     result = []
     for order in db.scalars(select(AppOrder).where(AppOrder.payment_state == "completed",
             AppOrder.state.in_(["paid", "preparing", "ready", "out_for_delivery"]))
@@ -93,6 +94,7 @@ def queue(db, actor):
             "assigned_to": production.assigned_to if production else None,
             "attention": "unassigned" if not production else "active",
             "fulfilment": order.snapshot.get("checkout", {}).get("fulfilment"),
+            "timing": requested_time_label(order.snapshot) or order.snapshot.get("fulfilment_window", {}).get("label", ""),
             "items": [{key: line[key] for key in ("name", "quantity", "sku_id", "image", "selection") if key in line}
                       for line in order.snapshot.get("lines", [])],
             "created_at": service.commerce.utc(order.created_at).isoformat(), "payment_test": order.channel == "app_test",

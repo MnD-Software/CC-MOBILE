@@ -1,5 +1,6 @@
 """One order can have many assigned stops; payments are never copied per trip."""
 from datetime import UTC, datetime
+from .preparation import requested_time_label
 from uuid import uuid4
 
 from fastapi import HTTPException
@@ -172,7 +173,8 @@ def new_trip(db, actor, reference, data, commit=True):
         external_reason=data.external_reason, destination=destination,
         recipient=data.recipient or checkout.get("recipient_name") or " ".join(filter(None, [billing.get("first_name"), billing.get("last_name")])),
         phone=data.phone or checkout.get("recipient_phone") or billing.get("phone", ""), items=items,
-        scheduled_at=data.scheduled_at, slot=data.slot or order.snapshot.get('fulfilment_window',{}).get('label',''), pv_reference=data.pv_reference, status="assigned")
+        scheduled_at=data.scheduled_at, slot=data.slot or order.snapshot.get('fulfilment_window',{}).get('label','') or requested_time_label(order.snapshot),
+        pv_reference=data.pv_reference, status="assigned")
     db.add(task)
     db.flush()
     route = order.snapshot.get("route") or {}

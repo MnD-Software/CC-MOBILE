@@ -9,8 +9,9 @@ from pydantic import BaseModel, ConfigDict, EmailStr, Field, model_validator
 from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
 
-from .commerce_models import AppCoupon, AppDeliveryZone, AppOrder, AppOrderEvent, AppPolicy, AppProduct, AppQuote, CommerceIssue, SalesRecord
+from .commerce_models import AppCoupon, AppOrder, AppOrderEvent, AppPolicy, AppProduct, AppQuote, CommerceIssue, SalesRecord
 from .diy_spec import DiySpec, check_spec
+from .preparation import check_time, custom_cake
 
 
 def digest(value):
@@ -83,6 +84,7 @@ class CheckoutData(BaseModel):
     pickup_location_id: str | None = Field(default=None, max_length=80)
     delivery_location: dict[str, float] | None = None
     delivery_slot_id: str | None = Field(default=None, max_length=36)
+    requested_at: datetime | None = None
     gift_message: str = Field(default='', max_length=500)
     hide_gift_prices: bool = False
 
@@ -94,6 +96,8 @@ class PlaceOrder(BaseModel):
 
 def calculate(db, customer_id, data):
     from .experience import validate_slot
+    if data.delivery_slot_id and data.requested_at is not None:
+        raise HTTPException(422, "Choose a published window or a requested time, not both.")
     fulfilment_window = validate_slot(db, data)
     if data.gift_message or data.hide_gift_prices:
         import re
@@ -132,6 +136,7 @@ def calculate(db, customer_id, data):
     if not payment_test and data.fulfilment == "delivery" and (not data.billing.address or (not delivery_config.enabled and (not data.billing.area or not data.billing.city))):
         raise HTTPException(422, "Complete your delivery address.")
     lines, quantities = [], {}
+    needs_prep = False
     for item in data.items:
         parent = db.get(AppProduct, item.product_id)
         product = db.get(AppProduct, item.variation_id or item.product_id)
@@ -143,6 +148,7 @@ def calculate(db, customer_id, data):
             raise HTTPException(409, 'This product category is currently unavailable. Remove it from your bag to continue.')
         if not payment_test and not has_image(parent):
             raise HTTPException(409, 'This product is awaiting its photo and is not currently published. Remove it from your bag to continue.')
+        needs_prep = needs_prep or bool(item.design_colour) or custom_cake(parent)
         design_plan = None
         if item.design_colour:
             from .product_rules import whole_cake, cake_weight
@@ -196,6 +202,8 @@ def calculate(db, customer_id, data):
                       "selection": {**item.model_dump(exclude={"product_id", "quantity"}),
                                     # Server-calculated tier weights and sizes for the kitchen.
                                     **({"design_plan": design_plan} if design_plan else {})}})
+    when = datetime.fromisoformat(fulfilment_window["starts_at"]) if fulfilment_window else data.requested_at
+    check_time(when, custom=needs_prep)
     subtotal = sum(line["line_minor"] for line in lines)
     fee, zone_revision, zone_name = 0, None, None
     route_snapshot = None
@@ -204,8 +212,8 @@ def calculate(db, customer_id, data):
         fee = route_snapshot["fee_minor"]
         zone_name = route_snapshot["destination_name"]
     elif data.fulfilment == "delivery" and not payment_test:
-        zone = db.get(AppDeliveryZone, data.delivery_zone_id)
-        if not zone or not zone.enabled:
+        zone = next((z for z in app_delivery.checkout_zones(db, delivery_config) if z.id == data.delivery_zone_id), None)
+        if not zone:
             raise HTTPException(409, "Select a delivery area configured in the app.")
         fee, zone_revision, zone_name = zone.fee_minor, zone.revision, zone.name
     discount, coupon_code = 0, None
@@ -268,7 +276,7 @@ def calculate(db, customer_id, data):
     return {**({"reward_order": True} if reward_order else {}), **({'hosted_test_checkout': True} if get_settings().hosted_test_checkout_enabled else {}), **({'fulfilment_window':fulfilment_window} if fulfilment_window else {}), **({"payment_test": True} if payment_test else {}), "lines": lines, "quantities": {str(k): v for k, v in quantities.items()}, "subtotal_minor": subtotal,
             "delivery_minor": fee, "discount_minor": discount, "staff_benefit": staff_benefit, "tax_minor": tax, "prices_include_tax": included,
             "total_minor": total, "currency": "KES", "coupon_code": coupon_code, "zone_revision": zone_revision,
-            "zone_name": zone_name, "route": route_snapshot, "policy_digest": digest(policy), "checkout": data.model_dump(mode="json"), "pickup_instructions": pickup_instructions}
+            "zone_name": zone_name, "route": route_snapshot, "policy_digest": digest(policy), "checkout": data.model_dump(mode="json", exclude={"requested_at"} if data.requested_at is None else set()), "pickup_instructions": pickup_instructions}
 
 
 def quote(db, customer_id, data):

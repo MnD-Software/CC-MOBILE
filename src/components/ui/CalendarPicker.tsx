@@ -11,6 +11,7 @@ export type CalendarProps = {
   value: string;
   onChange: (value: string) => void;
   clearable?: boolean;
+  minimumDate?: Date;
 };
 
 // Web uses a calendar and discrete time options. Phones resolve the native wrappers.
@@ -19,6 +20,7 @@ export function CalendarPicker({
   value,
   onChange,
   clearable,
+  minimumDate,
   withTime = false,
 }: CalendarProps & { withTime?: boolean }) {
   const { colors } = useTheme();
@@ -80,7 +82,11 @@ export function CalendarPicker({
             : "Choose date")
         }
         onPress={() => {
-          setDraft(calendarParts(value, withTime));
+          const initial =
+            minimumDate && (!display || display < minimumDate)
+              ? minimumDate.toISOString()
+              : value;
+          setDraft(calendarParts(initial, withTime));
           setOpen(true);
         }}
       />
@@ -92,6 +98,11 @@ export function CalendarPicker({
           footer={
             <Button
               label="Done"
+              disabled={
+                !!minimumDate &&
+                Date.parse(calendarValue(draft, withTime)) <
+                  minimumDate.getTime()
+              }
               onPress={() => {
                 onChange(calendarValue(draft, withTime));
                 setOpen(false);
@@ -138,30 +149,44 @@ export function CalendarPicker({
             {Array.from({ length: date.getUTCDay() }, (_, i) => (
               <View key={"gap" + i} style={{ width: "14.28%" }} />
             ))}
-            {Array.from({ length: count }, (_, i) => i + 1).map((day) => (
-              <Pressable
-                key={day}
-                accessibilityRole="radio"
-                accessibilityLabel={day + " " + format(date)}
-                accessibilityState={{ selected: day === draft.day }}
-                onPress={() => setDraft({ ...draft, day })}
-                style={{
-                  width: "14.28%",
-                  minHeight: 44,
-                  alignItems: "center",
-                  justifyContent: "center",
-                  borderRadius: 14,
-                  backgroundColor:
-                    day === draft.day ? colors.action : "transparent",
-                }}
-              >
-                <Text
-                  style={{ color: day === draft.day ? "#FFFFFF" : colors.ink }}
+            {Array.from({ length: count }, (_, i) => i + 1).map((day) => {
+              const disabled =
+                !!minimumDate &&
+                Date.parse(
+                  calendarValue(
+                    { ...draft, day, hour: 23, minute: 59 },
+                    withTime,
+                  ),
+                ) < minimumDate.getTime();
+              return (
+                <Pressable
+                  key={day}
+                  accessibilityRole="radio"
+                  disabled={disabled}
+                  accessibilityLabel={day + " " + format(date)}
+                  accessibilityState={{ selected: day === draft.day }}
+                  onPress={() => setDraft({ ...draft, day })}
+                  style={{
+                    width: "14.28%",
+                    minHeight: 44,
+                    opacity: disabled ? 0.32 : 1,
+                    alignItems: "center",
+                    justifyContent: "center",
+                    borderRadius: 14,
+                    backgroundColor:
+                      day === draft.day ? colors.action : "transparent",
+                  }}
                 >
-                  {day}
-                </Text>
-              </Pressable>
-            ))}
+                  <Text
+                    style={{
+                      color: day === draft.day ? "#FFFFFF" : colors.ink,
+                    }}
+                  >
+                    {day}
+                  </Text>
+                </Pressable>
+              );
+            })}
           </View>
           {withTime ? (
             <View

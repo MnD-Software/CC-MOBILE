@@ -11,7 +11,7 @@ from sqlalchemy import select, update, or_, cast, String, func
 from sqlalchemy.orm import Session
 
 from . import app_commerce as commerce
-from .commerce_models import AppDeliveryZone, AppOrder, AppPolicy, AppQuote, CommerceIssue
+from .commerce_models import AppProduct, AppOrder, AppPolicy, AppQuote, CommerceIssue
 from .config import get_settings
 from .db import get_db
 from .models import Customer
@@ -41,11 +41,18 @@ def configuration(db: Session = Depends(get_db)):
 
 
 @router.get("/v1/app-checkout/options")
-def options(db: Session = Depends(get_db)):
-    policy = db.get(AppPolicy, "checkout")
+def options(db: Session = Depends(get_db), product_ids: str = ""):
     from . import app_delivery
+    from .preparation import custom_cake
+    policy = db.get(AppPolicy, "checkout")
     delivery = app_delivery.policy(db)
+    ids = {int(s) for s in product_ids.split(",") if s.isascii() and s.isdigit() and len(s) <= 10}
+    if len(ids) > 100:
+        raise HTTPException(422, "Too many products in the preparation check.")
+    needs_prep = any(custom_cake(p) for p in db.scalars(select(AppProduct).where(
+        AppProduct.id.in_(ids), AppProduct.enabled.is_(True)))) if ids else False
     return {"test_checkout": get_settings().hosted_test_checkout_enabled,
+            "custom_preparation": needs_prep,
             "pickup_enabled": bool(policy and policy.payload.get("pickup_enabled")),
             "distance_delivery": {"enabled": delivery.enabled, "maps_ready": bool(get_settings().google_maps_api_key),
                 "map_picker_ready": bool(get_settings().google_maps_browser_key),
@@ -55,7 +62,7 @@ def options(db: Session = Depends(get_db)):
                 "pickup_stores": [s.model_dump() for s in delivery.pickup_stores]},
             "pickup_instructions": policy.payload.get("pickup_instructions", "") if policy else "",
             "delivery_zones": [{"id": z.id, "name": z.name, "fee_minor": z.fee_minor}
-                               for z in db.scalars(select(AppDeliveryZone).where(AppDeliveryZone.enabled.is_(True)))]}
+                               for z in app_delivery.checkout_zones(db, delivery)]}
 
 
 @router.post("/v1/app-checkout/quote")

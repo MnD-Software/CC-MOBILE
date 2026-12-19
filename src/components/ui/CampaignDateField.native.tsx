@@ -13,6 +13,7 @@ export function CampaignDateField({
   label,
   value,
   onChange,
+  minimumDate,
 }: CampaignDateProps) {
   const { colors, isDark } = useTheme();
   const [open, setOpen] = useState(false);
@@ -28,11 +29,16 @@ export function CampaignDateField({
   );
   function choose() {
     const initial = new Date(value);
-    const safe = Number.isFinite(initial.getTime()) ? initial : new Date();
+    const safe =
+      Number.isFinite(initial.getTime()) &&
+      (!minimumDate || initial >= minimumDate)
+        ? initial
+        : (minimumDate ?? new Date());
     if (Platform.OS === "android") {
       DateTimePickerAndroid.open({
         value: safe,
         mode: "date",
+        minimumDate,
         timeZoneName: "Africa/Nairobi",
         onValueChange: (_event, date) =>
           DateTimePickerAndroid.open({
@@ -72,6 +78,7 @@ export function CampaignDateField({
           <DateTimePicker
             value={draft}
             mode="datetime"
+            minimumDate={minimumDate}
             display="spinner"
             timeZoneName="Africa/Nairobi"
             themeVariant={isDark ? "dark" : "light"}

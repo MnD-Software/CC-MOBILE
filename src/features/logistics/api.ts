@@ -42,6 +42,7 @@ export const workSchema = z.object({
   assigned_to: z.string().nullable(),
   attention: z.string(),
   fulfilment: z.string(),
+  timing: z.string().optional(),
   payment_test: z.boolean(),
   review_checkout: z.boolean().optional(),
   /** Present only when a team member sent a design proof; production waits for "approved". */

@@ -1,4 +1,6 @@
 """DIY build sheets: tiers, shape and icing travel with the order to the kitchen."""
+from datetime import UTC, datetime, timedelta
+
 import pytest
 from pydantic import ValidationError
 from sqlalchemy.orm import Session
@@ -87,7 +89,9 @@ def test_checkout_keeps_the_build_sheet_and_server_plan_for_the_kitchen(system):
             "design_colour": "#F7B6D2",
             "design_spec": {**SPEC, "shape": "square", "icing": "hard", "border": "ribbon",
                             "tiers": [{"colour": "#F7B6D2"}, {"colour": "#FFFFFF"}, {"colour": "#CBB8E9"}]}}
-    response = s["client"].post("/v1/app-checkout/quote", json={**s["payload"], "items": [item]})
+    missing = s["client"].post("/v1/app-checkout/quote", json={**s["payload"], "items": [item]})
+    assert missing.status_code == 422 and "24 hours" in missing.text
+    response = s["client"].post("/v1/app-checkout/quote", json={**s["payload"], "requested_at": (datetime.now(UTC) + timedelta(days=2)).isoformat(), "items": [item]})
     assert response.status_code == 200, response.text
     with Session(s["engine"]) as db:
         selection = db.get(AppQuote, response.json()["id"]).snapshot["lines"][0]["selection"]
