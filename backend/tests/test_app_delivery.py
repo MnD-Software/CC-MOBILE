@@ -4,7 +4,7 @@ from types import SimpleNamespace
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 from app import app_delivery
-from app.commerce_models import AppDeliveryQuote, AppPolicy
+from app.commerce_models import AppDeliveryQuote, AppDeliveryZone, AppPolicy
 from app.config import get_settings
 from app.main import app
 from app.routes_club import member
@@ -33,18 +33,59 @@ def route(s, fulfilment="delivery", **extra):
     return s["client"].post("/v1/app-delivery/quote", json={**payload, **extra})
 
 
+
+def test_saved_address_preview_prices_delivery_without_charging(system, monkeypatch):
+    s = system
+    settings = get_settings()
+    monkeypatch.setattr(settings, "hosted_test_checkout_enabled", True)
+    monkeypatch.setattr(settings, "google_maps_api_key", "mock-maps")
+    options = lambda: s["client"].get("/v1/app-checkout/options").json()["distance_delivery"]
+    assert not options()["preview"]
+    with Session(s["engine"]) as db:
+        db.delete(db.get(AppDeliveryZone, "zone"))
+        db.commit()
+    config = options()
+    assert config["preview"] and not config["enabled"]
+    monkeypatch.setattr(settings, "google_maps_browser_key", "mock-browser")
+    assert options()["map_picker_ready"]
+    page = s["client"].get("/v1/app-delivery/map")
+    assert page.status_code == 200 and '"origin": null' in page.text
+
+    async def google(method, url, **kwargs):
+        assert "computeRoutes" in url
+        assert kwargs["json"]["origin"] == {"address": config["origin_address"]}
+        return {"routes": [{"distanceMeters": meters}]} if meters else {"routes": []}
+
+    monkeypatch.setattr(app_delivery, "google_request", google)
+    meters = None
+    assert route(s).status_code == 409
+    for meters, fee in [(2000, 16000), (10000, 40000), (5500, 26500)]:
+        pin = route(s).json()
+        assert pin["fee_minor"] == fee and pin["test_route"]
+    s["payload"].update(fulfilment="delivery", delivery_quote_id=pin["id"])
+    q = quote(s)
+    assert q["total_minor"] == 276500 and q["delivery_minor"] == 26500
+    order = place(s, q).json()
+    assert order["total_minor"] == 276500 and order["due_now_minor"] == 0
+    assert order["review_checkout"] and not s["calls"]
+    monkeypatch.setattr(settings, "hosted_test_checkout_enabled", False)
+    assert not options()["preview"]
+    assert route(s).status_code == 503
+    assert s["client"].post("/v1/app-checkout/quote", json=s["payload"]).status_code == 409
+
+
 def test_delivery_charge_is_verified_through_payment_and_receipt(system, monkeypatch):
     s = system; configure(s, monkeypatch)
     r = route(s); assert r.status_code == 200, r.text
-    assert r.json()["fee_minor"] == 16500  # Owner-approved KES 30/km, minimum KES 100
+    assert r.json()["fee_minor"] == 26500
     s["payload"].update(fulfilment="delivery", delivery_quote_id=r.json()["id"])
-    assert quote(s)["total_minor"] == 266500
-    s["amount"] = 2665
+    assert quote(s)["total_minor"] == 276500
+    s["amount"] = 2765
     start(s); assert ipn(s).status_code == 200
     assert verify(s).json()["payment_state"] == "completed"
     receipt = s["client"].get(f"/v1/app-orders/{s['reference']}/receipt").json()
     assert receipt["snapshot"]["route"]["distance_meters"] == 5500
-    assert receipt["snapshot"]["delivery_minor"] == 16500
+    assert receipt["snapshot"]["delivery_minor"] == 26500
 
 
 def test_hq_pickup_is_not_a_customer_collection_point(system, monkeypatch):
@@ -152,7 +193,7 @@ def test_verified_delivery_pin_does_not_require_retyping_area_or_postcode(system
     r = route(s).json()
     s["payload"].update(fulfilment="delivery", delivery_quote_id=r["id"])
     s["payload"]["billing"].update(area="", city="", postcode="")
-    assert quote(s)["delivery_minor"] == 16500
+    assert quote(s)["delivery_minor"] == 26500
     s["payload"]["billing"]["address"] = ""
     assert s["client"].post("/v1/app-checkout/quote", json=s["payload"]).status_code == 422
     s["payload"]["billing"]["address"] = "Building"

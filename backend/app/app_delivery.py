@@ -67,6 +67,14 @@ def policy(db):
     return DeliveryPolicy(pickup_stores=directory["stores"])
 
 
+def preview_routes(db, config):
+    """Allow saved-address estimates only in hosted review without a live delivery policy."""
+    settings = get_settings()
+    return bool(settings.hosted_test_checkout_enabled and settings.google_maps_api_key
+                and not config.enabled and not db.scalar(
+                    select(AppDeliveryZone.id).where(AppDeliveryZone.enabled.is_(True)).limit(1)))
+
+
 def checkout_zones(db, config):
     zones = list(db.scalars(select(AppDeliveryZone).where(AppDeliveryZone.enabled.is_(True))))
     if not zones and not config.enabled and get_settings().hosted_test_checkout_enabled:
@@ -87,11 +95,9 @@ def distance_km(a, b):
 
 
 def delivery_fee(distance_meters, *, transfer=False):
-    # Owner confirmation 13 Nov 2026: customer fee is KES 30/km,
-    # with a KES 100 floor. Keep the separate branch-transfer schedule.
-    if transfer:
-        return (10000 + distance_meters * 3 + 1)//2
-    return max(10000, distance_meters * 3)
+    # KES 100 dispatch fee plus KES 30 per road km, in cents.
+    fee = 10000 + distance_meters * 3
+    return (fee + 1) // 2 if transfer else fee
 
 
 async def google_request(method, url, **kwargs):
@@ -139,7 +145,7 @@ async def geocode(address=None, point=None):
 async def road_distance(origin, destination):
     result = await google_request("POST", "https://routes.googleapis.com/directions/v2:computeRoutes",
         headers={"X-Goog-Api-Key": server_key(), "X-Goog-FieldMask": "routes.distanceMeters"},
-        json={"origin": {"location": {"latLng": origin.model_dump()}},
+        json={"origin": {"address": origin} if isinstance(origin, str) else {"location": {"latLng": origin.model_dump()}},
               "destination": {"location": {"latLng": destination.model_dump()}},
               "travelMode": "DRIVE", "routingPreference": "TRAFFIC_UNAWARE", "units": "METRIC"})
     try:
@@ -177,16 +183,23 @@ async def destination_for(config, fulfilment, point, pickup_id):
 
 async def create_quote(db, customer_id, fulfilment, point=None, pickup_id=None):
     config = policy(db)
-    destination, name, address = await destination_for(config, fulfilment, point, pickup_id)
-    hq_pickup = fulfilment == "pickup" and pickup_id == "hq"
-    meters = 0 if hq_pickup else await road_distance(config.origin, destination)
+    preview = fulfilment == "delivery" and preview_routes(db, config)
+    if preview:
+        if point is None:
+            raise HTTPException(422, "Choose and confirm your delivery pin.")
+        destination, name, address = point, "Doorstep delivery", ""
+    else:
+        destination, name, address = await destination_for(config, fulfilment, point, pickup_id)
+    meters = await road_distance(config.origin or config.origin_address, destination)
     now = datetime.now(UTC)
     snapshot = {"policy_digest": fingerprint(config), "source": SOURCE, "fulfilment": fulfilment,
-        "origin": config.origin.model_dump(), "origin_name": config.origin_name, "origin_address": config.origin_address,
+        **({"test_route": True} if preview else {}),
+        "origin": config.origin.model_dump() if config.origin else None,
+        "origin_name": config.origin_name, "origin_address": config.origin_address,
         "destination": destination.model_dump(), "destination_name": name, "destination_address": address,
         "pickup_location_id": pickup_id if fulfilment == "pickup" else None, "distance_meters": meters,
-        "fee_minor": 0 if hq_pickup else delivery_fee(meters, transfer=fulfilment == "pickup"),
-        "rate": "Free HQ pickup" if hq_pickup else "50% of KES 100 + KES 30/km" if fulfilment == "pickup" else "KES 30/km, minimum KES 100",
+        "fee_minor": delivery_fee(meters, transfer=fulfilment == "pickup"),
+        "rate": "50% of (KES 100 + KES 30/km)" if fulfilment == "pickup" else "KES 100 + KES 30/km",
         "quoted_at": now.isoformat()}
     expires = now+timedelta(minutes=15)
     row = AppDeliveryQuote(id=str(uuid4()), customer_id=customer_id, snapshot=snapshot, expires_at=expires)
@@ -200,6 +213,9 @@ def checked_quote(db, customer_id, identity, fulfilment):
     expires = row.expires_at.replace(tzinfo=UTC) if row and row.expires_at.tzinfo is None else row.expires_at if row else None
     if not row or row.customer_id != customer_id or expires <= datetime.now(UTC):
         raise HTTPException(409, "Confirm a current delivery or pickup quote before payment.")
-    if row.snapshot["fulfilment"] != fulfilment or row.snapshot["policy_digest"] != fingerprint(policy(db)):
+    config = policy(db)
+    if (row.snapshot["fulfilment"] != fulfilment or row.snapshot["policy_digest"] != fingerprint(config)
+            or row.snapshot["fee_minor"] != delivery_fee(row.snapshot["distance_meters"], transfer=fulfilment == "pickup")
+            or (row.snapshot.get("test_route") and not preview_routes(db, config))):
         raise HTTPException(409, "Delivery rules changed. Confirm your destination and quote again.")
     return row.snapshot

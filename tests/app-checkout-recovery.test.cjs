@@ -342,6 +342,32 @@ test("a single delivery area is selected automatically for the quote", async () 
   assert.equal(quote.body.fulfilment, "delivery");
 });
 
+test("hosted GPS pricing sends the pin quote instead of the free test zone", async () => {
+  const c = checkout({
+    test_checkout: true,
+    delivery_zones: [
+      { id: "hosted-preview", name: "Test delivery", fee_minor: 0 },
+    ],
+    distance_delivery: { enabled: false, preview: true, pickup_stores: [] },
+  });
+  await c.flush();
+  const review = () =>
+    c.buttons().find((b) => b.props.label === "Review confirmed total");
+  assert.equal(review().props.disabled, true);
+  c.findType("HqPicker").props.onChange({
+    id: "route-confirmed",
+    fee_minor: 26500,
+  });
+  await c.flush();
+  review().props.onPress();
+  await c.flush();
+  const { body } = c.calls.find(
+    (call) => call.path === "/v1/app-checkout/quote",
+  );
+  assert.equal(body.delivery_quote_id, "route-confirmed");
+  assert.equal(body.delivery_zone_id, null);
+});
+
 test("a missing distance quote explains how to unlock checkout", async () => {
   const c = checkout({ distance_delivery: { enabled: true } });
   await c.flush();

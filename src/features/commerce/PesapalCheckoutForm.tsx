@@ -240,6 +240,12 @@ function AppCheckout({
     retry: 1,
     staleTime: 30_000,
   });
+  const distance = options.data?.distance_delivery;
+  const routeAvailable =
+    distance?.enabled || (options.data?.test_checkout && distance?.preview);
+  const useRoute =
+    distance?.enabled || (fulfilment === "delivery" && routeAvailable);
+  const autoAddress = useRef("");
   const custom =
     !!options.data?.custom_preparation ||
     lines.some(
@@ -251,7 +257,7 @@ function AppCheckout({
     if (options.data) {
       const deliveryAvailable = Boolean(
         options.data.delivery_zones.length ||
-          options.data.distance_delivery?.enabled,
+          routeAvailable,
       );
       setFulfilment((previous) =>
         previous === "delivery" &&
@@ -461,7 +467,7 @@ function AppCheckout({
         address:
           fulfilment === "pickup"
             ? ("none" as const)
-            : options.data?.distance_delivery?.enabled
+            : useRoute
               ? ("street" as const)
               : ("full" as const),
         postcode: false,
@@ -497,11 +503,12 @@ function AppCheckout({
               ...l.selection,
             })),
             fulfilment,
-            delivery_zone_id: fulfilment === "delivery" ? zone : null,
+            delivery_zone_id:
+              fulfilment === "delivery" && !useRoute ? zone : null,
             pickup_location_id: fulfilment === "pickup" ? pickupLocation : null,
             delivery_location:
-              fulfilment === "delivery" ? deliveryLocation : null,
-            delivery_quote_id: deliveryQuote?.id || null,
+              fulfilment === "delivery" && !useRoute ? deliveryLocation : null,
+            delivery_quote_id: useRoute ? deliveryQuote?.id || null : null,
             corporate_quote_id: corporateQuoteId || null,
             coupon_code: corporateQuoteId ? null : coupon.trim() || null,
             billing: {
@@ -854,11 +861,11 @@ function AppCheckout({
         ? "Pickup and delivery options could not be loaded. Retry below."
         : !(
               options.data?.pickup_enabled ||
-              options.data?.distance_delivery?.enabled ||
+              routeAvailable ||
               options.data?.delivery_zones.length
             )
           ? "Ordering is waiting for pickup or delivery to be configured. Your bag is saved."
-          : options.data?.distance_delivery?.enabled && !deliveryQuote
+          : useRoute && !deliveryQuote
             ? fulfilment === "pickup"
               ? "Choose your pickup branch above and wait for its transport fee to be confirmed."
               : "Choose your delivery destination above and confirm its delivery fee to continue."
@@ -1017,7 +1024,7 @@ function AppCheckout({
                     : options.isError
                       ? "Retry options below"
                       : options.data?.delivery_zones.length ||
-                          options.data?.distance_delivery?.enabled
+                          routeAvailable
                         ? "To your doorstep"
                         : "Currently unavailable"
                 }
@@ -1026,7 +1033,7 @@ function AppCheckout({
                   fulfilment === "delivery" &&
                   Boolean(
                     options.data?.delivery_zones.length ||
-                      options.data?.distance_delivery?.enabled,
+                      routeAvailable,
                   )
                 }
                 disabled={
@@ -1034,7 +1041,7 @@ function AppCheckout({
                   options.isError ||
                   !(
                     options.data?.delivery_zones.length ||
-                    options.data?.distance_delivery?.enabled
+                    routeAvailable
                   )
                 }
                 onPress={() => {
@@ -1099,14 +1106,20 @@ function AppCheckout({
                 }
               />
             ) : null}
-            {options.data?.distance_delivery?.enabled ? (
+            {useRoute && distance ? (
               <HqDeliveryPicker
-                options={options.data.distance_delivery}
+                options={distance}
                 fulfilment={fulfilment}
                 onChange={setDeliveryQuote}
-                onAddressSelect={(address) =>
-                  setBilling((previous) => ({ ...previous, address }))
-                }
+                onAddressSelect={(address) => {
+                  const last = autoAddress.current;
+                  autoAddress.current = address;
+                  setBilling((previous) =>
+                    !previous.address || previous.address === last
+                      ? { ...previous, address }
+                      : previous,
+                  );
+                }}
               />
             ) : null}
             {fulfilment === "pickup" &&
@@ -1120,7 +1133,7 @@ function AppCheckout({
             ) : null}
             {fulfilment === "delivery" ? (
               <>
-                {!options.data?.distance_delivery?.enabled ? (
+                {!useRoute ? (
                   <DeliveryAddressLocation
                     onChange={setDeliveryLocation}
                     onAddress={(address) =>
@@ -1138,7 +1151,7 @@ function AppCheckout({
                     setBilling((b) => ({ ...b, address }))
                   }
                 />
-                {options.data?.distance_delivery?.enabled ? (
+                {useRoute ? (
                   <Disclosure title="Additional address details (optional)">
                     {(["area", "city", "postcode"] as const).map((field) => (
                       <Input
@@ -1178,7 +1191,7 @@ function AppCheckout({
               </>
             ) : null}
             {fulfilment === "delivery" &&
-            !options.data?.distance_delivery?.enabled
+            !useRoute
               ? options.data?.delivery_zones.map((z) => (
                   <Button
                     key={z.id}
@@ -1368,6 +1381,9 @@ function AppCheckout({
                     {money(quote.total_minor / 100)}
                   </Text>
                 </View>
+                {options.data?.test_checkout && (
+                  <PriceRow label="Due now · Test order" value={0} />
+                )}
               </>
             ) : (
               <View

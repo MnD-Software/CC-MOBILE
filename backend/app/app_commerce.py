@@ -133,8 +133,13 @@ def calculate(db, customer_id, data):
         if data.pickup_location_id != "hq":
             pickup_branch = next((b for b in delivery_config.pickup_stores if b.id == data.pickup_location_id and "athi-river" not in b.id), None)
             if pickup_branch is None: raise HTTPException(409, "Choose a current pickup branch.")
-    if not payment_test and data.fulfilment == "delivery" and (not data.billing.address or (not delivery_config.enabled and (not data.billing.area or not data.billing.city))):
+    use_route = delivery_config.enabled or (
+        data.fulfilment == "delivery" and bool(data.delivery_quote_id)
+        and app_delivery.preview_routes(db, delivery_config))
+    if not payment_test and data.fulfilment == "delivery" and (not data.billing.address or (not use_route and (not data.billing.area or not data.billing.city))):
         raise HTTPException(422, "Complete your delivery address.")
+    if data.delivery_quote_id and not use_route and not payment_test:
+        raise HTTPException(409, "Delivery settings changed. Confirm your destination again.")
     lines, quantities = [], {}
     needs_prep = False
     for item in data.items:
@@ -207,7 +212,7 @@ def calculate(db, customer_id, data):
     subtotal = sum(line["line_minor"] for line in lines)
     fee, zone_revision, zone_name = 0, None, None
     route_snapshot = None
-    if delivery_config.enabled and not payment_test:
+    if use_route and not payment_test:
         route_snapshot = app_delivery.checked_quote(db, customer_id, data.delivery_quote_id, data.fulfilment)
         fee = route_snapshot["fee_minor"]
         zone_name = route_snapshot["destination_name"]

@@ -86,11 +86,12 @@ def test_pickup_branch_and_customer_pin_reach_the_order_snapshot(review_routes):
     assert s['client'].post('/v1/app-checkout/quote',json=s['payload']).status_code==422
 
 
-def test_customer_delivery_rate_uses_minimum_not_an_added_base():
+def test_customer_delivery_rate_adds_base_to_road_distance():
     from app.app_delivery import delivery_fee
-    assert delivery_fee(1000)==10000
-    assert delivery_fee(5000)==15000
-    assert delivery_fee(10000)==30000
+    assert delivery_fee(0) == 10000
+    assert delivery_fee(1000) == 13000
+    assert delivery_fee(5500) == 26500
+    assert delivery_fee(10000) == 40000
 
 
 def test_referrals_from_completed_review_orders_can_be_redeemed_as_app_coupons(review_routes):

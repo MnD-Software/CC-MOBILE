@@ -46,6 +46,7 @@ def options(db: Session = Depends(get_db), product_ids: str = ""):
     from .preparation import custom_cake
     policy = db.get(AppPolicy, "checkout")
     delivery = app_delivery.policy(db)
+    preview = app_delivery.preview_routes(db, delivery)
     ids = {int(s) for s in product_ids.split(",") if s.isascii() and s.isdigit() and len(s) <= 10}
     if len(ids) > 100:
         raise HTTPException(422, "Too many products in the preparation check.")
@@ -55,7 +56,8 @@ def options(db: Session = Depends(get_db), product_ids: str = ""):
             "custom_preparation": needs_prep,
             "pickup_enabled": bool(policy and policy.payload.get("pickup_enabled")),
             "distance_delivery": {"enabled": delivery.enabled, "maps_ready": bool(get_settings().google_maps_api_key),
-                "map_picker_ready": bool(get_settings().google_maps_browser_key),
+                "preview": preview,
+                "map_picker_ready": bool(get_settings().google_maps_browser_key and (delivery.origin or preview)),
                 "origin_name": delivery.origin_name, "origin_address": delivery.origin_address,
                 "origin": delivery.origin.model_dump() if delivery.origin else None, "radius_km": delivery.radius_km,
                 "base_minor": 10000, "per_km_minor": 3000, "transfer_percent": 50,

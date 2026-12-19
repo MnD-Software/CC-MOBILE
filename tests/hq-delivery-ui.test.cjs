@@ -4,7 +4,7 @@ const fs = require("node:fs");
 const vm = require("node:vm");
 const ts = require("typescript");
 const tick = () => new Promise((resolve) => setImmediate(resolve));
-function pickup() {
+function pickup(fulfilment = "pickup") {
   const states = [],
     refs = [],
     deps = [],
@@ -52,7 +52,13 @@ function pickup() {
     react,
     "react/jsx-runtime": { jsx, jsxs: jsx },
     "react-native": { View: "View" },
-    "expo-location": {},
+    "expo-location": {
+      requestForegroundPermissionsAsync: async () => ({ status: "granted" }),
+      Accuracy: { High: 6 },
+      getCurrentPositionAsync: async () => ({
+        coords: { latitude: -1.27, longitude: 36.82 },
+      }),
+    },
     "@/components/ui/Input": { Input: "Input" },
     "@/components/ui/Button": { Button: "Button" },
     "@/components/ui/Commerce": { Notice: "Notice" },
@@ -63,6 +69,9 @@ function pickup() {
     "./contracts": { money: (v) => `KES ${v}` },
     "./app-delivery": {
       appDelivery: {
+        resolve: async () => {
+          throw Error("No address");
+        },
         quote: async (mode, point, branch) => {
           calls.push({ mode, point, branch });
           return {
@@ -70,7 +79,7 @@ function pickup() {
             rate: branch === "hq" ? "Free HQ pickup" : "50% transfer",
             fee_minor: branch === "hq" ? 0 : 13250,
             distance_meters: 5500,
-            expires_at: "2026-11-07T12:00:00Z",
+            expires_at: new Date(Date.now() + 900000).toISOString(),
           };
         },
       },
@@ -78,6 +87,8 @@ function pickup() {
   };
   const ctx = {
     exports: {},
+    setTimeout: (...args) => setTimeout(...args).unref(),
+    clearTimeout,
     require: (name) => {
       if (name in modules) return modules[name];
       throw Error(name);
@@ -100,7 +111,7 @@ function pickup() {
     cursor = 0;
     tree = ctx.exports.HqDeliveryPicker({
       options,
-      fulfilment: "pickup",
+      fulfilment,
       onChange: (q) => confirmed.push(q),
       onAddressSelect() {},
     });
@@ -135,6 +146,18 @@ function pickup() {
     },
   };
 }
+test("a GPS pin still gets a road quote when the address lookup fails", async () => {
+  const ui = pickup("delivery");
+  await ui.flush();
+  ui.buttons()
+    .find((b) => b.props.label === "Use my location")
+    .props.onPress();
+  await ui.flush();
+  assert.equal(ui.calls.length, 1);
+  assert.equal(ui.calls[0].point.latitude, -1.27);
+  assert.equal(ui.confirmed.at(-1).distance_meters, 5500);
+});
+
 test("only a selected branch is quoted automatically; HQ is not a pickup choice", async () => {
   const ui = pickup();
   await ui.flush();

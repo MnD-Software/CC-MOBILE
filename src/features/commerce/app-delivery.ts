@@ -8,6 +8,7 @@ export const deliveryPointSchema = z.object({
 export type DeliveryPoint = z.infer<typeof deliveryPointSchema>;
 export const distanceOptionsSchema = z.object({
   enabled: z.boolean(),
+  preview: z.boolean().optional(),
   maps_ready: z.boolean(),
   map_picker_ready: z.boolean(),
   origin_name: z.string(),

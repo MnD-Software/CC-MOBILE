@@ -63,6 +63,18 @@ export function HqDeliveryPicker({
       generation.current++;
     };
   }, [fulfilment, options, pickup]);
+  useEffect(() => {
+    if (!route) return;
+    const timer = setTimeout(
+      () => {
+        setRoute(null);
+        latestChange.current(null);
+        setError("This quote expired. Calculate the fee again to continue.");
+      },
+      Math.max(0, Date.parse(route.expires_at) - Date.now()),
+    );
+    return () => clearTimeout(timer);
+  }, [route]);
   function changeDestination(
     value: DeliveryPoint | null,
     label = "",
@@ -93,6 +105,8 @@ export function HqDeliveryPicker({
     }
   }
   async function locate() {
+    setSearch("");
+    setResults([]);
     setPoint(null);
     setAddress("");
     onChange(null);
@@ -153,17 +167,20 @@ export function HqDeliveryPicker({
   }
   function resolvePin(value: DeliveryPoint, label: string) {
     changeDestination(value, label);
-    if (options.maps_ready)
-      void work(
-        () => appDelivery.resolve(value),
-        (results) => {
-          if (results[0]) {
-            setAddress(results[0].address);
-            onAddressSelect(results[0].address);
-          }
-          confirm(value);
-        },
-      );
+    if (!options.maps_ready) return;
+    // A valid pin can be routed even when there is no street address.
+    confirm(value);
+    const version = generation.current;
+    void appDelivery
+      .resolve(value)
+      .then(([match]) => {
+        if (!match || generation.current !== version) return;
+        setAddress(match.address);
+        onAddressSelect(match.address);
+      })
+      .catch(() => {
+        // Keep the pin and let the customer enter their building manually.
+      });
   }
   function findLocations() {
     if (busy || search.trim().length < 3 || !options.maps_ready) return;
@@ -177,21 +194,26 @@ export function HqDeliveryPicker({
     );
   }
   return (
-    <View style={{ gap: 12 }}>
-      <Text style={{ color: colors.ink, fontWeight: "700" }}>
-        Prepared at {options.origin_name}
+    <View style={{ gap: 8 }}>
+      <Text style={{ color: colors.ink, fontWeight: "700", fontSize: 14 }}>
+        {options.preview ? "Test delivery from " : "Prepared at "}
+        {options.origin_name}
       </Text>
       <Text style={detailStyle}>{options.origin_address}</Text>
       {fulfilment === "delivery" ? (
         <>
           <Text style={detailStyle}>
-            KES 30/km by road, minimum KES 100. Available within the configured{" "}
-            {options.radius_km} km delivery area.
+            KSh 100 + KSh 30 per road km
+            {options.radius_km && !options.preview
+              ? " · Within " + options.radius_km + " km"
+              : ""}
           </Text>
           <Input
-            label="Search for your building, road or landmark"
+            label="Building, road or landmark"
             value={search}
             onChangeText={(value) => {
+              changeDestination(null);
+              setError("");
               setSearch(value);
               setResults([]);
             }}
@@ -227,10 +249,10 @@ export function HqDeliveryPicker({
               }}
             />
           ))}
-          {options.map_picker_ready ? (
+          {options.map_picker_ready && (options.origin || point) ? (
             <Button
               variant="outline"
-              label="Choose pin on Google Maps"
+              label={point ? "Adjust delivery pin" : "Choose pin on Google Maps"}
               onPress={() => setMap(true)}
             />
           ) : null}
@@ -248,9 +270,10 @@ export function HqDeliveryPicker({
             />
           ) : null}
           {point ? (
-            <Notice
-              message={`${address} Pin: ${point.latitude.toFixed(5)}, ${point.longitude.toFixed(5)}. This pin determines the delivery fee; enter the building and apartment in your address details.`}
-            />
+            <Text selectable style={detailStyle}>
+              {address} · {point.latitude.toFixed(5)},{" "}
+              {point.longitude.toFixed(5)}
+            </Text>
           ) : null}
         </>
       ) : (
@@ -277,14 +300,13 @@ export function HqDeliveryPicker({
         <Notice message="Maps setup is pending. Delivery and branch transport quotes need staff configuration." />
       ) : null}
       {error ? <Notice error message={error} /> : null}
-      {fulfilment === "delivery" || (pickup && !route && !busy) ? (
+      {(fulfilment === "delivery" && point && !route) ||
+      (pickup && fulfilment === "pickup" && !route && !busy) ? (
         <Button
           variant="outline"
           label={
             fulfilment === "delivery"
-              ? route
-                ? "Recalculate delivery fee"
-                : "Calculate delivery fee"
+              ? "Calculate delivery fee"
               : "Retry pickup transport quote"
           }
           loading={busy}
@@ -300,9 +322,41 @@ export function HqDeliveryPicker({
         <Notice message="Calculating transport to your pickup branch…" />
       ) : null}
       {route ? (
-        <Notice
-          message={`${route.rate}. ${route.distance_meters / 1000} km by road. ${fulfilment === "pickup" ? "Transport" : "Delivery"}: ${money(route.fee_minor / 100)}. Quote valid until ${new Date(route.expires_at).toLocaleTimeString()}.`}
-        />
+        <View
+          style={{
+            gap: 3,
+            borderRadius: 18,
+            paddingHorizontal: 14,
+            paddingVertical: 10,
+            backgroundColor: colors.brandLight,
+          }}
+        >
+          <View
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: 8,
+            }}
+          >
+            <Text
+              style={{ flexShrink: 1, fontWeight: "700", color: colors.ink }}
+            >
+              {fulfilment === "pickup" ? "Transfer" : "Delivery"} ·{" "}
+              {route.distance_meters / 1000} km
+            </Text>
+            <Text style={{ fontWeight: "800", color: colors.brandStrong }}>
+              {money(route.fee_minor / 100)}
+            </Text>
+          </View>
+          <Text style={detailStyle}>
+            {route.rate} · Valid until{" "}
+            {new Date(route.expires_at).toLocaleTimeString([], {
+              hour: "2-digit",
+              minute: "2-digit",
+            })}
+          </Text>
+        </View>
       ) : null}
     </View>
   );

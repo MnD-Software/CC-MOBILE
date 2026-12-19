@@ -75,15 +75,17 @@
       </svg>
     </div>
     <div class="bar">
-      <p>
-        Move the map to put the pin at your delivery entrance. The shaded circle
-        is the HQ delivery area.
+      <p id="instructions">
+        Move the map to put the pin at your delivery entrance.
       </p>
       <button id="choose" disabled>Confirm this delivery pin</button>
     </div>
     <p id="error" role="alert"></p>
     <script>
       const config = __CONFIG__;
+      if (config.radius_km)
+        document.getElementById("instructions").textContent +=
+          " The shaded circle is the HQ delivery area.";
       let map;
       function fail() {
         document.getElementById("error").textContent =
@@ -95,12 +97,13 @@
           map = new google.maps.Map(document.getElementById("map"), {
             center: (() => {
               const p = location.hash.slice(1).split(",").map(Number);
-              return p.length === 2 &&
+              if (p.length === 2 &&
                 p.every(Number.isFinite) &&
                 Math.abs(p[0]) <= 90 &&
-                Math.abs(p[1]) <= 180
-                ? { lat: p[0], lng: p[1] }
-                : { lat: config.origin.latitude, lng: config.origin.longitude };
+                Math.abs(p[1]) <= 180)
+                return { lat: p[0], lng: p[1] };
+              if (!config.origin) throw Error("Select a destination first.");
+              return { lat: config.origin.latitude, lng: config.origin.longitude };
             })(),
             zoom: 14,
             streetViewControl: false,

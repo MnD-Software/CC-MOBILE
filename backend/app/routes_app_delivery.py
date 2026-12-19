@@ -78,9 +78,11 @@ async def route_quote(data: RouteQuote, customer: Customer = Depends(member), db
 def map_picker(db: Session = Depends(get_db)):
     key = get_settings().google_maps_browser_key
     config = delivery.policy(db)
-    if not key or not config.origin:
+    preview = delivery.preview_routes(db, config)
+    if not key or (not config.origin and not preview):
         raise HTTPException(503, "Map picker is awaiting configuration. Search for your destination or use current location.")
-    payload = {"origin": config.origin.model_dump(), "radius_km": config.radius_km}
+    payload = {"origin": config.origin.model_dump() if config.origin else None,
+               "radius_km": None if preview else config.radius_km}
     page = (Path(__file__).parent / "dashboard" / "delivery-map.html").read_text(encoding="utf-8")
     page = page.replace("__CONFIG__", json.dumps(payload).replace("<", "\\u003c"))
     page = page.replace("__MAP_KEY__", quote(key, safe=""))
