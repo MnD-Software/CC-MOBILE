@@ -256,8 +256,7 @@ function AppCheckout({
       setZone(options.data.delivery_zones[0].id);
     if (options.data) {
       const deliveryAvailable = Boolean(
-        options.data.delivery_zones.length ||
-          routeAvailable,
+        options.data.delivery_zones.length || routeAvailable,
       );
       setFulfilment((previous) =>
         previous === "delivery" &&
@@ -1023,26 +1022,19 @@ function AppCheckout({
                     ? "Checking availability..."
                     : options.isError
                       ? "Retry options below"
-                      : options.data?.delivery_zones.length ||
-                          routeAvailable
+                      : options.data?.delivery_zones.length || routeAvailable
                         ? "To your doorstep"
                         : "Currently unavailable"
                 }
                 icon="bicycle-outline"
                 selected={
                   fulfilment === "delivery" &&
-                  Boolean(
-                    options.data?.delivery_zones.length ||
-                      routeAvailable,
-                  )
+                  Boolean(options.data?.delivery_zones.length || routeAvailable)
                 }
                 disabled={
                   options.isPending ||
                   options.isError ||
-                  !(
-                    options.data?.delivery_zones.length ||
-                    routeAvailable
-                  )
+                  !(options.data?.delivery_zones.length || routeAvailable)
                 }
                 onPress={() => {
                   if (fulfilment !== "delivery") {
@@ -1190,8 +1182,7 @@ function AppCheckout({
                 )}
               </>
             ) : null}
-            {fulfilment === "delivery" &&
-            !useRoute
+            {fulfilment === "delivery" && !useRoute
               ? options.data?.delivery_zones.map((z) => (
                   <Button
                     key={z.id}

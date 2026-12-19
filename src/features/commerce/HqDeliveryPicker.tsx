@@ -252,7 +252,9 @@ export function HqDeliveryPicker({
           {options.map_picker_ready && (options.origin || point) ? (
             <Button
               variant="outline"
-              label={point ? "Adjust delivery pin" : "Choose pin on Google Maps"}
+              label={
+                point ? "Adjust delivery pin" : "Choose pin on Google Maps"
+              }
               onPress={() => setMap(true)}
             />
           ) : null}

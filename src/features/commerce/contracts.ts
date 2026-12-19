@@ -187,6 +187,7 @@ export const selectionSchema = z.object({
 });
 export const bagLineSchema = z.object({
   key: z.string(),
+  diy_extra: z.boolean().optional(),
   product_id: z.number().int().positive().optional(),
   slug: z.string().min(1),
   name: z.string(),

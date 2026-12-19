@@ -167,7 +167,9 @@ def request_quote(identity: str, data: NewEnquiry, customer: Customer = Depends(
         if not link or link.organization_id != identity or (old.subject, old.details) != (data.subject, data.details):
             raise HTTPException(409, "Request key already used")
         return output(old)
-    row = Enquiry(id=str(uuid4()), customer_id=customer.id, **data.model_dump())
+    # requested_at belongs to custom cake scheduling, not the corporate enquiry record.
+    row = Enquiry(id=str(uuid4()), customer_id=customer.id, request_key=data.request_key,
+                  kind=data.kind, subject=data.subject, details=data.details)
     db.add(row)
     db.flush()
     db.add(OrganizationEnquiry(enquiry_id=row.id, organization_id=identity))
