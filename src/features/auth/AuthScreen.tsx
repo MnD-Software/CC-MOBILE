@@ -1,3 +1,5 @@
+import { CompactTabs } from "@/components/ui/CompactTabs";
+import { searchHeight } from "@/components/ui/search-styles";
 import { unifiedLogin } from "@/auth/unified-login";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { Image } from "expo-image";
@@ -13,7 +15,13 @@ import {
   useLocalSearchParams,
   useRootNavigationState,
 } from "expo-router";
-import { Pressable, View } from "react-native";
+import {
+  Platform,
+  Pressable,
+  View,
+  type TextInputInstance,
+} from "react-native";
+import { finishPasswordEntry } from "./password-manager";
 import { Text } from "@/components/ui/Typography";
 import { z } from "zod";
 import { ApiError } from "@/api/client";
@@ -23,6 +31,35 @@ import { Screen, Notice, ui as baseUi } from "@/components/ui/Commerce";
 import { useAuth } from "@/auth/AuthProvider";
 import { authApi } from "@/auth/api";
 import { useTheme, useThemedStyles } from "@/theme/ThemeProvider";
+
+function CredentialForm({
+  children,
+  formRef,
+  onSubmit,
+}: {
+  children: React.ReactNode;
+  formRef: React.Ref<HTMLFormElement>;
+  onSubmit: () => void;
+}) {
+  const fields = <View style={{ gap: 16 }}>{children}</View>;
+  if (Platform.OS !== "web") return fields;
+  return (
+    <form
+      ref={formRef}
+      method="post"
+      autoComplete="on"
+      noValidate
+      onSubmit={(event) => {
+        event.preventDefault();
+        onSubmit();
+      }}
+    >
+      {fields}
+      <button type="submit" hidden />
+    </form>
+  );
+}
+
 export function AuthScreen({
   mode,
   destination,
@@ -35,6 +72,8 @@ export function AuthScreen({
   const auth = useAuth();
   const navigation = useRootNavigationState();
   const submitting = useRef(false);
+  const passwordField = useRef<TextInputInstance>(null);
+  const form = useRef<HTMLFormElement>(null);
   const routed = useRef<string | null>(null);
   const params = useLocalSearchParams<{ token?: string }>();
   const [resetCode, setResetCode] = useState("");
@@ -47,6 +86,29 @@ export function AuthScreen({
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [visible, setVisible] = useState(false);
+  const [cooldowns, setCooldowns] = useState(new Map<string, number>());
+  const loginKey = email.trim().toLowerCase();
+  const remaining =
+    mode === "login"
+      ? Math.max(
+          0,
+          Math.ceil(((cooldowns.get(loginKey) ?? 0) - Date.now()) / 1000),
+        )
+      : 0;
+  useEffect(() => {
+    if (!cooldowns.size) return;
+    const timer = setInterval(() => {
+      const now = Date.now();
+      setCooldowns(
+        (current) => new Map([...current].filter(([, until]) => until > now)),
+      );
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [cooldowns.size]);
+  function requestSubmit() {
+    if (form.current?.requestSubmit) form.current.requestSubmit();
+    else void submit();
+  }
   const title = {
     login: "Welcome back.",
     register: "Join the sweet life.",
@@ -69,6 +131,7 @@ export function AuthScreen({
   useEffect(() => {
     if (
       !navigation?.key ||
+      busy ||
       auth.restoring ||
       !auth.customer ||
       !["login", "register"].includes(mode)
@@ -83,13 +146,14 @@ export function AuthScreen({
     );
   }, [
     navigation?.key,
+    busy,
     mode,
     auth.restoring,
     auth.customer?.id,
     auth.customer?.role,
   ]);
   async function submit() {
-    if (submitting.current || auth.restoring) return;
+    if (submitting.current || auth.restoring || remaining > 0) return;
     submitting.current = true;
     setError("");
     setBusy(true);
@@ -113,8 +177,8 @@ export function AuthScreen({
           rider: rider.signInRider,
           ridersEnabled: rider.odooRiderEnabled,
         });
+        await finishPasswordEntry(email, password);
         if (result === "rider") {
-          setPassword("");
           router.replace("/odoo-rider");
         }
         // The account effect routes once the authenticated role is available.
@@ -134,6 +198,7 @@ export function AuthScreen({
           last_name: last.trim(),
           phone: phone.trim() || undefined,
         });
+        await finishPasswordEntry(email.trim().toLowerCase(), password);
         // One account effect owns navigation for both sign-in and sign-up.
       }
       if (mode === "forgot") {
@@ -149,12 +214,25 @@ export function AuthScreen({
         if (!/^[A-Za-z0-9_-]{32,200}$/.test(code))
           throw new Error("Paste the reset code or link from your email.");
         await authApi.resetPassword(code, password);
+        await finishPasswordEntry("", password);
         setPassword("");
         setResetCode("");
         setSuccess("Your password has been updated. You can sign in now.");
       }
     } catch (e) {
-      if (e instanceof ApiError && e.status === 409 && mode === "register") {
+      if (
+        mode === "login" &&
+        e instanceof ApiError &&
+        e.status === 429 &&
+        e.retryAfterSeconds
+      ) {
+        const until = Date.now() + e.retryAfterSeconds * 1000;
+        setCooldowns((current) => new Map(current).set(loginKey, until));
+      } else if (
+        e instanceof ApiError &&
+        e.status === 409 &&
+        mode === "register"
+      ) {
         setError("An account already exists for this email. Sign in instead.");
       } else {
         setError(e instanceof Error ? e.message : "Please try again.");
@@ -276,49 +354,18 @@ export function AuthScreen({
           }}
         >
           {mode === "login" || mode === "register" ? (
-            <View
-              accessibilityRole="tablist"
-              style={{
-                flexDirection: "row",
-                padding: 4,
-                gap: 5,
-                borderRadius: 20,
-                backgroundColor: colors.surfaceRaised,
-              }}
-            >
-              {(["login", "register"] as const).map((value) => (
-                <Pressable
-                  key={value}
-                  accessibilityRole="tab"
-                  accessibilityState={{
-                    selected: mode === value,
-                    disabled: busy,
-                  }}
-                  disabled={busy}
-                  onPress={() =>
-                    router.replace(value === "login" ? "/sign-in" : "/register")
-                  }
-                  style={{
-                    flex: 1,
-                    minHeight: 46,
-                    borderRadius: 16,
-                    alignItems: "center",
-                    justifyContent: "center",
-                    backgroundColor:
-                      mode === value ? colors.brandStrong : "transparent",
-                  }}
-                >
-                  <Text
-                    style={{
-                      color: mode === value ? "#FFFFFF" : colors.ink,
-                      fontWeight: "700",
-                    }}
-                  >
-                    {value === "login" ? "Sign in" : "Sign up"}
-                  </Text>
-                </Pressable>
-              ))}
-            </View>
+            <CompactTabs
+              label="Account access"
+              value={mode}
+              disabled={busy}
+              items={[
+                { id: "login", label: "Sign in" },
+                { id: "register", label: "Sign up" },
+              ]}
+              onChange={(value) =>
+                router.replace(value === "login" ? "/sign-in" : "/register")
+              }
+            />
           ) : null}
           <View>
             <Text style={[ui.title, { fontSize: 28, lineHeight: 34 }]}>
@@ -334,7 +381,7 @@ export function AuthScreen({
                     : "Your next happy moment starts here."}
             </Text>
           </View>
-          <View style={{ gap: 16 }}>
+          <CredentialForm formRef={form} onSubmit={() => void submit()}>
             {mode === "register" ? (
               <>
                 <View style={ui.row}>
@@ -375,13 +422,34 @@ export function AuthScreen({
                   mode === "login" ? "Email or phone number" : "Email address"
                 }
                 value={email}
-                onChangeText={setEmail}
+                nativeID={mode === "forgot" ? "email" : "username"}
+                onChangeText={(value) => {
+                  if (!submitting.current) setEmail(value);
+                }}
                 autoCapitalize="none"
-                keyboardType="email-address"
-                autoComplete={mode === "login" ? "username" : "email"}
-                textContentType={mode === "login" ? "username" : "emailAddress"}
+                keyboardType={
+                  Platform.OS === "web" && mode === "login"
+                    ? "default"
+                    : "email-address"
+                }
+                autoComplete={
+                  mode === "forgot"
+                    ? "email"
+                    : mode === "register" && Platform.OS === "android"
+                      ? "username-new"
+                      : "username"
+                }
+                textContentType={
+                  mode === "forgot" ? "emailAddress" : "username"
+                }
+                returnKeyType={mode === "forgot" ? "send" : "next"}
+                onSubmitEditing={() =>
+                  mode === "forgot"
+                    ? requestSubmit()
+                    : passwordField.current?.focus()
+                }
                 autoCorrect={false}
-                editable={!busy}
+                editable={!busy || Platform.OS === "android"}
                 importantForAutofill="yes"
                 maxLength={320}
               />
@@ -394,6 +462,7 @@ export function AuthScreen({
                 autoCorrect={false}
                 autoCapitalize="none"
                 autoComplete="off"
+                importantForAutofill="no"
                 maxLength={240}
                 editable={!busy}
               />
@@ -402,14 +471,23 @@ export function AuthScreen({
               <>
                 <View style={{ position: "relative" }}>
                   <Input
+                    ref={passwordField}
+                    nativeID={mode === "login" ? "password" : "new-password"}
                     label="Password"
                     value={password}
-                    onChangeText={setPassword}
+                    onChangeText={(value) => {
+                      if (!submitting.current) setPassword(value);
+                    }}
                     secureTextEntry={!visible}
                     textContentType={
                       mode === "login" ? "password" : "newPassword"
                     }
                     importantForAutofill="yes"
+                    passwordRules={
+                      Platform.OS === "ios" && mode !== "login"
+                        ? "minlength: 8; maxlength: 128;"
+                        : undefined
+                    }
                     autoCapitalize="none"
                     autoCorrect={false}
                     autoComplete={
@@ -417,9 +495,9 @@ export function AuthScreen({
                     }
                     style={{ paddingRight: 54 }}
                     returnKeyType="go"
-                    editable={!busy}
+                    editable={!busy || Platform.OS === "android"}
                     maxLength={128}
-                    onSubmitEditing={() => void submit()}
+                    onSubmitEditing={requestSubmit}
                     hint={
                       mode === "register" ? "At least 8 characters." : undefined
                     }
@@ -433,9 +511,9 @@ export function AuthScreen({
                     style={{
                       position: "absolute",
                       right: 4,
-                      top: 23,
-                      width: 44,
-                      height: 48,
+                      top: 22,
+                      width: searchHeight,
+                      height: searchHeight,
                       alignItems: "center",
                       justifyContent: "center",
                     }}
@@ -449,13 +527,20 @@ export function AuthScreen({
                 </View>
               </>
             ) : null}
-            {error ? <Notice error message={error} /> : null}
+            {remaining > 0 ? (
+              <Notice
+                error
+                message={`Too many sign-in attempts. Try again in ${remaining}s.`}
+              />
+            ) : error ? (
+              <Notice error message={error} />
+            ) : null}
             {success ? (
               <Notice message={success} />
             ) : (
               <Button
                 loading={busy}
-                disabled={busy || auth.restoring}
+                disabled={busy || auth.restoring || remaining > 0}
                 label={
                   {
                     login: "Sign in",
@@ -464,7 +549,7 @@ export function AuthScreen({
                     reset: "Update password",
                   }[mode]
                 }
-                onPress={() => void submit()}
+                onPress={requestSubmit}
               />
             )}
             {mode === "forgot" ? (
@@ -523,7 +608,7 @@ export function AuthScreen({
                 .
               </Text>
             ) : null}
-          </View>
+          </CredentialForm>
         </View>
         <View
           style={{

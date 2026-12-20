@@ -11,7 +11,11 @@ const { darkColors } = require("../../src/theme/appearance.ts");
 const root = path.resolve(__dirname, "../..");
 const el = React.createElement;
 
-function controls(platform = "ios", dark = false) {
+function controls(
+  platform = "ios",
+  dark = false,
+  { solid = false, highContrast = false, version = 34 } = {},
+) {
   const colors = dark ? darkColors : tokens.color;
   const presses = [];
   class Value {
@@ -34,7 +38,7 @@ function controls(platform = "ios", dark = false) {
     "react/jsx-runtime": require("react/jsx-runtime"),
     "react-native": {
       ...native,
-      Platform: { ...native.Platform, OS: platform },
+      Platform: { ...native.Platform, OS: platform, Version: version },
       Pressable: (props) => {
         presses.push(props);
         return el(native.Pressable, props);
@@ -53,11 +57,30 @@ function controls(platform = "ios", dark = false) {
         timing: () => ({ start() {}, stop() {} }),
       },
     },
-    "@/theme/ThemeProvider": { useTheme: () => ({ colors, isDark: dark }) },
+    "@/theme/ThemeProvider": {
+      useTheme: () => ({ colors, isDark: dark, highContrast }),
+    },
+    "@/design/GlassProvider": {
+      useGlassSettings: () => ({ solid, blurTarget: { current: {} } }),
+    },
+    "expo-blur": {
+      BlurView: ({ style }) =>
+        el(native.View, { style, testID: "message-blur" }),
+    },
     "@/theme/tokens": { tokens },
     "expo-image": { Image: "Image" },
-    "expo-linear-gradient": { LinearGradient: native.View },
-    "@/design/useReducedMotion": { useReducedMotion: () => true },
+    "expo-linear-gradient": {
+      LinearGradient: ({ style, children }) =>
+        el(native.View, { style, testID: "message-shine" }, children),
+    },
+    "@/design/useReducedMotion": {
+      useReducedMotion: () => true,
+      useMotionAccessibilityPreference: () => ({
+        reduceMotion: true,
+        isResolved: true,
+      }),
+    },
+    "./menu-placement": require("../../src/components/ui/menu-placement.ts"),
     "react-native-safe-area-context": {
       useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }),
     },
@@ -70,7 +93,7 @@ function controls(platform = "ios", dark = false) {
     },
     "@expo/vector-icons/Ionicons": { __esModule: true, default: () => null },
   };
-  function load(name) {
+  function load(name, exported = name) {
     const context = {
       exports: {},
       require: (id) => {
@@ -94,15 +117,20 @@ function controls(platform = "ios", dark = false) {
       }).outputText,
       context,
     );
-    return context.exports[name];
+    return context.exports[exported];
   }
   mocks["./MessageSurface"] = { MessageSurface: load("MessageSurface") };
   mocks["@/components/ui/CakeCityLoader"] = {
     CakeCityLoader: load("CakeCityLoader"),
   };
+  mocks["./CakeCityLoader"] = mocks["@/components/ui/CakeCityLoader"];
+  mocks["./InteractionMotion"] = {
+    ButtonContent: load("InteractionMotion", "ButtonContent"),
+  };
   return {
     Button: load("Button"),
     ToastMessage: load("ToastMessage"),
+    MessageSurface: mocks["./MessageSurface"].MessageSurface,
     BottomSheet: load("BottomSheet"),
     colors,
     presses,

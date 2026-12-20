@@ -22,6 +22,7 @@ export type ApiRequestOptions = {
 type ApiErrorInit = {
   code: string;
   status?: number;
+  retryAfterSeconds?: number | null;
   requestId?: string | null;
   details?: unknown;
 };
@@ -30,17 +31,19 @@ type ApiErrorInit = {
 export class ApiError extends Error {
   readonly code: string;
   readonly status: number | null;
+  readonly retryAfterSeconds: number | null;
   readonly requestId: string | null;
   readonly details: unknown;
 
   constructor(
     message: string,
-    { code, status, requestId, details }: ApiErrorInit,
+    { code, status, retryAfterSeconds, requestId, details }: ApiErrorInit,
   ) {
     super(message);
     this.name = "ApiError";
     this.code = code;
     this.status = status ?? null;
+    this.retryAfterSeconds = retryAfterSeconds ?? null;
     this.requestId = requestId ?? null;
     this.details = details;
     Object.setPrototypeOf(this, new.target.prototype);
@@ -290,9 +293,17 @@ async function request<T>(
 
     if (!response.ok) {
       const payload = parsed.kind === "json" ? parsed.value : undefined;
+      const retryAfter = Number(response.headers.get("retry-after"));
       throw new ApiError(responseMessage(payload, response.status), {
         code: responseCode(payload, response.status),
         status: response.status,
+        retryAfterSeconds:
+          response.status === 429 &&
+          Number.isSafeInteger(retryAfter) &&
+          retryAfter > 0 &&
+          retryAfter <= 3600
+            ? retryAfter
+            : null,
         requestId,
         details: payload,
       });

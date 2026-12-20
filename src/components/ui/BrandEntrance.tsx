@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Animated, Platform, StyleSheet } from "react-native";
 import * as SplashScreen from "expo-splash-screen";
 import { useMotionAccessibilityPreference } from "@/design";
+import { useAuth } from "@/auth/AuthProvider";
 
 if (Platform.OS !== "web")
   SplashScreen.setOptions({ duration: 240, fade: true });
@@ -9,42 +10,40 @@ if (Platform.OS !== "web")
 export { BrandSplash } from "./BrandSplashArtwork";
 import { BrandSplash } from "./BrandSplashArtwork";
 
-/** A readable 5.5-second cold-launch welcome, independent of network requests. */
+/** Fade as soon as the session is ready. Slow connections use the recovery UI. */
 export function BrandEntrance() {
+  const { restoring } = useAuth();
   const preference = useMotionAccessibilityPreference();
   const [visible, setVisible] = useState(Platform.OS !== "web");
   const progress = useRef(new Animated.Value(0)).current;
-  const startedAt = useRef(Date.now()).current;
   useEffect(() => {
-    if (!preference.isResolved) return;
-    if (Platform.OS === "web") {
+    if (!visible || restoring) return;
+    if (!preference.isResolved || preference.reduceMotion) {
       setVisible(false);
       return;
     }
-    if (preference.reduceMotion) {
-      const timer = setTimeout(
-        () => setVisible(false),
-        Math.max(0, 5500 - (Date.now() - startedAt)),
-      );
-      return () => clearTimeout(timer);
-    }
-    const animation = Animated.sequence([
-      Animated.delay(Math.max(0, 5150 - (Date.now() - startedAt))),
-      Animated.timing(progress, {
-        toValue: 1,
-        duration: 350,
-        useNativeDriver: true,
-      }),
-    ]);
+    const animation = Animated.timing(progress, {
+      toValue: 1,
+      duration: 200,
+      isInteraction: false,
+      useNativeDriver: true,
+    });
     animation.start(({ finished }) => {
       if (finished) setVisible(false);
     });
     return () => animation.stop();
-  }, [preference.isResolved, preference.reduceMotion, progress, startedAt]);
+  }, [
+    visible,
+    restoring,
+    preference.isResolved,
+    preference.reduceMotion,
+    progress,
+  ]);
   useEffect(() => {
-    const timer = setTimeout(() => setVisible(false), 6000);
+    if (!visible) return;
+    const timer = setTimeout(() => setVisible(false), 1200);
     return () => clearTimeout(timer);
-  }, []);
+  }, [visible]);
   if (!visible) return null;
   return (
     <Animated.View

@@ -69,7 +69,7 @@ function RequestForm({ owner }: { owner: string }) {
   }>();
   const reference =
     typeof initial.reference === "string" &&
-    /^APP-[A-Za-z0-9-]+$/.test(initial.reference)
+    /^(?:APP-[A-Za-z0-9-]+|CC\d{6,10})$/.test(initial.reference)
       ? initial.reference
       : null;
   const [category, setCategory] = useState<"question" | "delivery" | "refund">(
@@ -188,9 +188,7 @@ function RequestForm({ owner }: { owner: string }) {
       </Text>
       {reference ? (
         <>
-          <Notice
-            message={`Help with ${reference}. Refund requests are reviewed by our team; submitting one does not reverse a payment.`}
-          />
+          <Notice message="Your order is linked to this request. Our team reviews refund requests before any payment is reversed." />
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
             {(
               [

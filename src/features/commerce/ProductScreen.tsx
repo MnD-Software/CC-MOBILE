@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/Button";
 import {
   FlatList,
   Modal,
+  Platform,
   Pressable,
   ScrollView,
   Share,
@@ -129,7 +130,7 @@ export function ProductScreen() {
   }>();
   const { customer } = useAuth();
   const lookup = slug || id;
-  const { width } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const toast = useToast();
   const addBundle = useBag((state) => state.addBundle);
@@ -147,6 +148,9 @@ export function ProductScreen() {
   const viewportWidth = Math.min(
     Math.max(1, width - insets.left - insets.right),
     600,
+  );
+  const galleryHeight = Math.round(
+    Math.min(viewportWidth * 0.86, Math.max(214, height * 0.39)),
   );
   const product = useQuery({
     queryKey: ["product", lookup],
@@ -275,9 +279,39 @@ export function ProductScreen() {
         alt: editorial.data?.photography_notes ?? "Cake City detail photograph",
       })),
   ];
-  const description =
-    plainText(cake.short_description || cake.description) ||
-    "Cake City will share the latest details for this celebration.";
+  const description = plainText(
+    cake.short_description || cake.description,
+  ).trim();
+  const customCake = cake.categories.some(
+    (c) =>
+      c.id === 123 ||
+      /custom(?:ised|ized)?[\s_-]*cakes?/i.test(c.name + " " + c.slug),
+  );
+  const prepHours = customCake
+    ? Math.max(24, editorial.data?.preparation_hours ?? 0)
+    : editorial.data?.preparation_hours;
+  const facts = [
+    {
+      icon: "ice-cream-outline",
+      label: "Flavour",
+      value: editorial.data?.flavour,
+    },
+    {
+      icon: "people-outline",
+      label: "Servings",
+      value: editorial.data?.servings || confirmedServings(cake),
+    },
+    {
+      icon: "time-outline",
+      label: "Preparation",
+      value:
+        prepHours == null
+          ? null
+          : prepHours === 0
+            ? "Check branch availability"
+            : prepHours + " " + (prepHours === 1 ? "hour" : "hours"),
+    },
+  ] as const;
   const optionGroups = cake.attributes.filter(
     (attribute) => attribute.terms.length > 0,
   );
@@ -439,12 +473,16 @@ export function ProductScreen() {
   }
 
   async function shareCake() {
-    const url = `cakecity://product/${encodeURIComponent(String(orderCake.id))}`;
+    const path = `p/${encodeURIComponent(String(orderCake.id))}`;
+    const url =
+      Platform.OS === "web" && typeof window !== "undefined"
+        ? new URL(path, window.location.origin).href
+        : "cakecity://" + path;
     try {
       await Share.share({
         title: plainText(orderCake.name),
-        message: `Take a look at ${plainText(orderCake.name)} from Cake City: ${url}`,
-        url,
+        message: `${plainText(orderCake.name)} · Cake City${Platform.OS === "ios" ? "" : "\n" + url}`,
+        ...(Platform.OS === "ios" ? { url } : {}),
       });
     } catch {
       toast("This cake could not be shared right now.");
@@ -556,7 +594,7 @@ export function ProductScreen() {
                     transition={180}
                     style={{
                       width: viewportWidth,
-                      height: viewportWidth * 0.94,
+                      height: galleryHeight,
                     }}
                   />
                 </Pressable>
@@ -565,7 +603,7 @@ export function ProductScreen() {
                 <View
                   style={[
                     styles.imageFallback,
-                    { width: viewportWidth, height: viewportWidth * 0.94 },
+                    { width: viewportWidth, height: galleryHeight },
                   ]}
                 >
                   <Ionicons
@@ -580,26 +618,33 @@ export function ProductScreen() {
               }
             />
             <View style={styles.galleryHeader}>
-              <IconButton
-                name="arrow-back"
-                label="Go back"
-                plain
-                onPress={() =>
-                  router.canGoBack()
-                    ? router.back()
-                    : router.replace("/(tabs)/shop")
-                }
-              />
-              <View style={styles.galleryActions}>
-                <NeonDiyShortcut />
-                <BagButton />
+              <View
+                style={[
+                  styles.galleryActions,
+                  { justifyContent: "flex-start" },
+                ]}
+              >
+                <IconButton
+                  name="arrow-back"
+                  label="Go back"
+                  plain
+                  onPress={() =>
+                    router.canGoBack()
+                      ? router.back()
+                      : router.replace("/(tabs)/shop")
+                  }
+                />
                 <IconButton
                   name="share-outline"
                   label={`Share ${plainText(orderCake.name)}`}
                   plain
                   onPress={() => void shareCake()}
                 />
+              </View>
+              <NeonDiyShortcut />
+              <View style={styles.galleryActions}>
                 <FavouriteButton product={cake} />
+                <BagButton />
               </View>
             </View>
             {images.length > 1 ? (
@@ -639,11 +684,17 @@ export function ProductScreen() {
                       cachePolicy="memory-disk"
                       contentFit="contain"
                       style={{
-                        width: 58,
-                        height: 58,
+                        width: 46,
+                        height: 46,
                         borderRadius: 12,
-                        borderWidth: 1,
-                        borderColor: colors.border,
+                        borderWidth:
+                          index === activeImage
+                            ? 1.5
+                            : StyleSheet.hairlineWidth,
+                        borderColor:
+                          index === activeImage
+                            ? colors.brandStrong
+                            : colors.border,
                       }}
                     />
                   </Pressable>
@@ -652,7 +703,11 @@ export function ProductScreen() {
             ) : null}
             <View style={styles.topline}>
               <Text style={styles.kicker}>
-                {cake.on_sale ? "SPECIAL PRICE" : "MADE FOR YOUR MOMENT"}
+                {cake.on_sale
+                  ? "SPECIAL PRICE"
+                  : plainText(
+                      cake.categories[0]?.name || "Cake City",
+                    ).toUpperCase()}
               </Text>
               {cake.is_in_stock ? (
                 <View style={styles.stock}>
@@ -669,48 +724,51 @@ export function ProductScreen() {
                 </View>
               ) : null}
             </View>
-            <View style={{ gap: 5 }}>
+            <View style={styles.nameRow}>
               <Text accessibilityRole="header" style={styles.title}>
                 {plainText(cake.name)}
               </Text>
               <Text style={styles.price}>{priceText}</Text>
             </View>
-            {editorial.data?.flavour ||
-            editorial.data?.servings ||
-            confirmedServings(cake) ||
-            (editorial.data?.preparation_hours !== null &&
-              editorial.data?.preparation_hours !== undefined) ? (
-              <View
-                style={{
-                  backgroundColor: colors.surface,
-                  borderColor: colors.border,
-                  borderWidth: 1,
-                  padding: 14,
-                  borderRadius: 18,
-                  gap: 8,
-                }}
-              >
-                {editorial.data?.flavour ? (
-                  <Text style={{ color: colors.ink }}>
-                    Flavour · {editorial.data.flavour}
-                  </Text>
-                ) : null}
-                {editorial.data?.servings || confirmedServings(cake) ? (
-                  <Text style={{ color: colors.ink }}>
-                    Servings ·{" "}
-                    {editorial.data?.servings || confirmedServings(cake)}
-                  </Text>
-                ) : null}
-                {editorial.data?.preparation_hours !== null &&
-                editorial.data?.preparation_hours !== undefined ? (
-                  <Text style={{ color: colors.ink }}>
-                    {editorial.data.preparation_hours === 0
-                      ? "Ready to order · subject to branch availability"
-                      : `Allow ${editorial.data.preparation_hours} hours for preparation`}
-                  </Text>
-                ) : null}
+            {facts.some((fact) => !!fact.value) && (
+              <View style={styles.facts}>
+                {facts
+                  .filter((fact) => !!fact.value)
+                  .map((fact, index) => (
+                    <View
+                      key={fact.label}
+                      style={[
+                        styles.factRow,
+                        index > 0 && {
+                          borderTopWidth: StyleSheet.hairlineWidth,
+                          borderTopColor: colors.border,
+                        },
+                      ]}
+                    >
+                      <Ionicons
+                        name={fact.icon}
+                        size={17}
+                        color={colors.brandStrong}
+                      />
+                      <Text style={{ fontSize: 13, color: colors.muted }}>
+                        {fact.label}
+                      </Text>
+                      <Text
+                        style={{
+                          fontSize: 13,
+                          lineHeight: 18,
+                          fontWeight: "600",
+                          flex: 1,
+                          textAlign: "right",
+                          color: colors.ink,
+                        }}
+                      >
+                        {fact.value}
+                      </Text>
+                    </View>
+                  ))}
               </View>
-            ) : null}
+            )}
             {editorial.data?.video_url ? (
               videoOpen ? (
                 <VideoClip url={editorial.data.video_url} />
@@ -737,13 +795,6 @@ export function ProductScreen() {
                   </Text>
                 </Pressable>
               )
-            ) : null}
-            {variationRequired ? (
-              <Text style={styles.priceNote}>
-                {selectedVariation
-                  ? "Price for your selected size and flavour."
-                  : "Choose a variation to see its exact Cake City price."}
-              </Text>
             ) : null}
 
             {cake.review_count > 0 ? (
@@ -786,14 +837,7 @@ export function ProductScreen() {
             {variations.length ? (
               <View style={styles.variationGroup}>
                 <View style={styles.variationHeading}>
-                  <View>
-                    <Text style={styles.optionLabel}>
-                      Choose your variation
-                    </Text>
-                    <Text style={styles.variationHint}>
-                      Required before adding this cake
-                    </Text>
-                  </View>
+                  <Text style={styles.optionLabel}>Size & options</Text>
                   {selectedVariation ? (
                     <Ionicons
                       color={colors.success}
@@ -821,13 +865,13 @@ export function ProductScreen() {
                     <Text style={styles.variationSubtext}>
                       {selectedVariation
                         ? price !== null
-                          ? `${money(price)} · available today`
+                          ? money(price)
                           : liveVariations.isFetching
                             ? "Checking price…"
                             : "Price not confirmed. Choose another option or retry."
                         : liveVariations.isFetching
                           ? "Loading prices…"
-                          : `${variations.length} selectable combinations`}
+                          : `${variations.length} options`}
                     </Text>
                   </View>
                   <Ionicons
@@ -860,6 +904,7 @@ export function ProductScreen() {
             ) : null}
 
             <BottomSheet
+              slideFromBottom
               visible={variationOpen}
               title="Choose options"
               onClose={() => setVariationOpen(false)}
@@ -1006,23 +1051,13 @@ export function ProductScreen() {
                 </View>
               ))}
 
-            <View style={styles.descriptionBlock}>
-              <Text style={styles.descriptionTitle}>About this cake</Text>
-              <Text style={styles.description}>{description}</Text>
-            </View>
-            <ProductFacts productId={cake.id} />
-
-            <View style={styles.orderNotice}>
-              <Ionicons name="bag-check-outline" size={22} color="#FFFFFF" />
-              <View style={{ flex: 1 }}>
-                <Text style={styles.orderNoticeTitle}>Ready when you are</Text>
-                <Text style={styles.orderNoticeCopy}>
-                  {canAddToBag
-                    ? "Add this cake to your bag, choose your quantity, then continue to Cake City’s secure checkout."
-                    : "Choose the available size and finish your order on Cake City’s secure checkout."}
-                </Text>
+            {description ? (
+              <View style={styles.descriptionBlock}>
+                <Text style={styles.descriptionTitle}>About this cake</Text>
+                <Text style={styles.description}>{description}</Text>
               </View>
-            </View>
+            ) : null}
+            <ProductFacts productId={cake.id} />
 
             {pairings.isError ? (
               <View style={styles.pairingGroup}>
@@ -1249,7 +1284,14 @@ const baseStyles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
   },
-  galleryActions: { flexDirection: "row", alignItems: "center", gap: 8 },
+  galleryActions: {
+    flex: 1,
+    minWidth: 0,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "flex-end",
+    gap: 8,
+  },
   imageFallback: {
     alignItems: "center",
     justifyContent: "center",
@@ -1259,7 +1301,7 @@ const baseStyles = StyleSheet.create({
   imageFallbackText: { color: tokens.color.cocoa, fontSize: 13 },
   dots: {
     position: "absolute",
-    bottom: 16,
+    bottom: 28,
     left: 0,
     right: 0,
     flexDirection: "row",
@@ -1277,14 +1319,41 @@ const baseStyles = StyleSheet.create({
     width: "100%",
     maxWidth: 600,
     alignSelf: "center",
-    marginTop: -20,
-    gap: 16,
-    paddingHorizontal: 20,
-    paddingTop: 24,
-    paddingBottom: 26,
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
+    marginTop: -14,
+    gap: 12,
+    paddingHorizontal: 16,
+    paddingTop: 17,
+    paddingBottom: 22,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
     backgroundColor: tokens.color.background,
+    shadowColor: "#260F1B",
+    shadowOffset: { width: 0, height: -3 },
+    shadowOpacity: 0.06,
+    shadowRadius: 10,
+    elevation: 3,
+  },
+  facts: {
+    paddingHorizontal: 13,
+    borderRadius: 18,
+    backgroundColor: tokens.color.surface,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: tokens.color.border,
+    ...tokens.shadow.subtle,
+  },
+  factRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    paddingVertical: 9,
+  },
+  nameRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "baseline",
+    justifyContent: "space-between",
+    columnGap: 12,
+    rowGap: 4,
   },
   topline: {
     flexDirection: "row",
@@ -1293,6 +1362,7 @@ const baseStyles = StyleSheet.create({
     gap: 12,
   },
   kicker: {
+    flexShrink: 1,
     color: tokens.color.brandStrong,
     fontSize: 10,
     fontWeight: "900",
@@ -1310,18 +1380,20 @@ const baseStyles = StyleSheet.create({
   stockText: { color: tokens.color.success, fontSize: 11, fontWeight: "700" },
   title: {
     color: tokens.color.ink,
-    fontSize: 26,
-    lineHeight: 32,
+    flexGrow: 1,
+    flexBasis: 175,
+    fontSize: 24,
+    lineHeight: 29,
     fontWeight: "700",
     letterSpacing: -0.55,
   },
   price: {
     color: tokens.color.brandStrong,
-    fontSize: 20,
-    lineHeight: 27,
+    fontSize: 18,
+    lineHeight: 24,
+    fontVariant: ["tabular-nums"],
     fontWeight: "700",
   },
-  priceNote: { marginTop: -10, color: tokens.color.muted, fontSize: 11.5 },
   rating: { flexDirection: "row", alignItems: "center", gap: 5, marginTop: -7 },
   ratingText: { color: tokens.color.muted, fontSize: 12, fontWeight: "600" },
   optionGroup: { gap: 8 },
@@ -1373,25 +1445,21 @@ const baseStyles = StyleSheet.create({
     lineHeight: 15,
   },
   variationTrigger: {
-    minHeight: 62,
+    minHeight: 54,
     flexDirection: "row",
     alignItems: "center",
     gap: 10,
     paddingHorizontal: 14,
-    paddingVertical: 10,
+    paddingVertical: 8,
     borderRadius: 18,
     borderWidth: 1,
     borderColor: tokens.color.border,
     backgroundColor: tokens.color.surfaceRaised,
-    shadowColor: "#BFC9D4",
-    shadowOffset: { width: 0, height: 5 },
-    shadowOpacity: 0.12,
-    shadowRadius: 12,
-    elevation: 2,
+    ...tokens.shadow.subtle,
   },
   variationTriggerOpen: {
-    borderColor: "rgba(236,0,140,0.32)",
-    backgroundColor: "#FFF9FC",
+    borderColor: tokens.color.brandStrong,
+    backgroundColor: tokens.color.brandLight,
   },
   variationValue: {
     color: tokens.color.ink,
@@ -1418,12 +1486,12 @@ const baseStyles = StyleSheet.create({
     fontWeight: "700",
   },
   variationOption: {
-    minHeight: 60,
+    minHeight: 52,
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
     paddingHorizontal: 14,
-    paddingVertical: 13,
+    paddingVertical: 9,
     borderRadius: 16,
     borderWidth: 1,
     borderColor: tokens.color.border,
@@ -1484,9 +1552,9 @@ const baseStyles = StyleSheet.create({
     backgroundColor: tokens.color.brandStrong,
   },
   descriptionBlock: {
-    gap: 8,
-    paddingTop: 18,
-    borderTopWidth: 1,
+    gap: 5,
+    paddingTop: 12,
+    borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: tokens.color.border,
   },
   descriptionTitle: {
@@ -1494,27 +1562,7 @@ const baseStyles = StyleSheet.create({
     fontSize: 15,
     fontWeight: "800",
   },
-  description: { color: tokens.color.cocoa, fontSize: 15, lineHeight: 23 },
-  orderNotice: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    gap: 10,
-    padding: 14,
-    borderRadius: 18,
-    backgroundColor: tokens.color.cocoa,
-    ...tokens.shadow.card,
-  },
-  orderNoticeTitle: {
-    color: "#FFFFFF",
-    fontSize: 13,
-    fontWeight: "800",
-  },
-  orderNoticeCopy: {
-    marginTop: 3,
-    color: "rgba(255,255,255,0.82)",
-    fontSize: 12,
-    lineHeight: 18,
-  },
+  description: { color: tokens.color.muted, fontSize: 14, lineHeight: 21 },
   pairingGroup: { gap: 10, paddingTop: 3 },
   pairingHeading: {
     flexDirection: "row",

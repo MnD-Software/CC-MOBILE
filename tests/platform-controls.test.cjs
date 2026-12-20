@@ -45,10 +45,8 @@ test("toast keeps status readable in both themes without taking touches or using
       assert.match(html, /Address saved\./);
       assert.match(html, /aria-live="polite"/);
       assert.doesNotMatch(html, /role="button"|role="dialog"/);
-      if (platform === "android") {
-        assert.match(html, /background-color:rgba\(50,50,50,1\.00\)/);
-        assert.match(html, /border-top-left-radius:4px/);
-      }
+      if (platform === "android")
+        assert.match(html, /border-top-left-radius:14px/);
     }
 });
 
@@ -84,21 +82,40 @@ test("platform sheets preserve dismissal, content and footer actions", () => {
   }
 });
 
-test("notifications have a solid background without glass in light and dark mode", () => {
-  for (const platform of ["ios", "android"]) {
+test("floating notifications layer the text above glass in both themes", () => {
+  for (const platform of ["ios", "android", "web"]) {
     for (const dark of [false, true]) {
-      const { ToastMessage, colors } = controls(platform, dark);
+      const { ToastMessage } = controls(platform, dark);
       const html = renderToStaticMarkup(el(ToastMessage, { message: "Saved" }));
-      assert.doesNotMatch(html, /glass-message|backdrop-filter/);
-      const fill = platform === "android" ? "#323232" : colors.surfaceRaised;
-      const rgb = fill
-        .slice(1)
-        .match(/../g)
-        .map((value) => parseInt(value, 16));
-      assert.ok(
-        html.includes("background-color:rgba(" + rgb.join(",") + ",1.00)"),
-      );
+      assert.match(html, /message-blur.*message-shine.*>Saved</);
     }
+  }
+});
+
+test("reduced transparency and high contrast keep the message surface opaque", () => {
+  for (const options of [{ solid: true }, { highContrast: true }]) {
+    const { MessageSurface, colors } = controls("ios", true, options);
+    const html = renderToStaticMarkup(el(MessageSurface, { floating: true }));
+    assert.doesNotMatch(html, /message-blur|message-shine/);
+    const rgb = colors.surfaceRaised
+      .slice(1)
+      .match(/../g)
+      .map((value) => parseInt(value, 16));
+    assert.ok(
+      html.includes("background-color:rgba(" + rgb.join(",") + ",1.00)"),
+    );
+  }
+});
+
+test("Android avoids sampling inline notices or using blur on older versions", () => {
+  for (const [version, floating] of [
+    [30, true],
+    [34, false],
+  ]) {
+    const { MessageSurface } = controls("android", false, { version });
+    const html = renderToStaticMarkup(el(MessageSurface, { floating }));
+    assert.doesNotMatch(html, /message-blur/);
+    assert.match(html, /message-shine/);
   }
 });
 

@@ -2,13 +2,14 @@ import {
   createContext,
   useContext,
   useMemo,
+  useRef,
   useState,
   type PropsWithChildren,
 } from "react";
 import { Animated, View } from "react-native";
 import { ConfettiBurst } from "./ConfettiBurst";
 
-type Registration = { id: symbol; motion: Animated.Value };
+type Registration = { id: number; motion: Animated.Value };
 const ConfettiLayer = createContext<
   ((motion: Animated.Value) => () => void) | null
 >(null);
@@ -16,9 +17,10 @@ const ConfettiLayer = createContext<
 /** Keeps celebration particles out of scrolling/clipped order content. */
 export function ConfettiLayerProvider({ children }: PropsWithChildren) {
   const [active, setActive] = useState<Registration | null>(null);
+  const sequence = useRef(0);
   const register = useMemo(
     () => (motion: Animated.Value) => {
-      const id = Symbol("payment-confetti");
+      const id = ++sequence.current;
       setActive({ id, motion });
       return () =>
         setActive((current) => (current?.id === id ? null : current));
@@ -31,6 +33,7 @@ export function ConfettiLayerProvider({ children }: PropsWithChildren) {
         {children}
         {active ? (
           <ConfettiBurst
+            key={active.id}
             motion={active.motion}
             testID="payment-success-confetti"
           />

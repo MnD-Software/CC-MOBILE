@@ -9,10 +9,10 @@ import { useAuth } from "@/auth/AuthProvider";
 import { isStaffRole } from "@/auth/staff-routing";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { usePathname, useRouter } from "expo-router";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  AccessibilityInfo,
   Animated,
+  Easing,
   Keyboard,
   Platform,
   PanResponder,
@@ -24,10 +24,10 @@ import {
 import { Text } from "@/components/ui/Typography";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useReducedMotion } from "@/design/useReducedMotion";
+import { useGlassSettings } from "@/design/GlassProvider";
 import { selectionFeedback } from "@/native/haptics";
 import { tokens } from "@/theme/tokens";
 import { useTheme, useThemedStyles } from "@/theme/ThemeProvider";
-import { GlassSurface } from "./GlassSurface";
 
 const destinations = [
   { name: "index", label: "Home", icon: "home-outline", active: "home" },
@@ -48,36 +48,14 @@ const destinations = [
 ] as const;
 
 type BarProps = Pick<BlurViewProps, "blurTarget">;
-const liquidGlass =
-  Platform.OS === "ios" &&
-  isGlassEffectAPIAvailable() &&
-  isLiquidGlassAvailable();
 
-// Only the stationary background uses glass. Tab labels and the moving selection
-// remain sharp, with a single layer even above Android's system navigation keys.
-function BarGlass({ blurTarget, docked }: BarProps & { docked: boolean }) {
+// One glass layer behind the controls keeps the icons and moving pill sharp.
+function BarGlass({
+  blurTarget,
+  docked,
+  solid,
+}: BarProps & { docked: boolean; solid: boolean }) {
   const { colors, isDark, highContrast } = useTheme();
-  const [solid, setSolid] = useState(Platform.OS === "ios");
-  useEffect(() => {
-    if (Platform.OS !== "ios") return;
-    let current = true;
-    const listener = AccessibilityInfo.addEventListener(
-      "reduceTransparencyChanged",
-      (next) => {
-        current = false;
-        setSolid(next);
-      },
-    );
-    void AccessibilityInfo.isReduceTransparencyEnabled()
-      .then((value) => {
-        if (current) setSolid(value);
-      })
-      .catch(() => undefined);
-    return () => {
-      current = false;
-      listener.remove();
-    };
-  }, []);
   if (solid || highContrast)
     return (
       <View
@@ -85,20 +63,39 @@ function BarGlass({ blurTarget, docked }: BarProps & { docked: boolean }) {
         style={[StyleSheet.absoluteFill, { backgroundColor: colors.surface }]}
       />
     );
-  const tint = isDark ? "rgba(29,29,32,0.70)" : "rgba(255,255,255,0.68)";
-  if (liquidGlass)
+  // Keep the native material separate from the animated selection and labels.
+  if (
+    Platform.OS === "ios" &&
+    isLiquidGlassAvailable() &&
+    isGlassEffectAPIAvailable()
+  )
     return (
       <GlassView
         pointerEvents="none"
-        glassEffectStyle="clear"
+        glassEffectStyle="regular"
         colorScheme={isDark ? "dark" : "light"}
-        tintColor={tint}
-        style={[StyleSheet.absoluteFill, { borderRadius: 34 }]}
+        style={[StyleSheet.absoluteFill, { borderRadius: 32 }]}
+      />
+    );
+  if (Platform.OS === "ios")
+    return (
+      <BlurView
+        pointerEvents="none"
+        intensity={78}
+        tint={isDark ? "systemMaterialDark" : "systemMaterialLight"}
+        style={StyleSheet.absoluteFill}
       />
     );
   const blur =
     Platform.OS !== "android" ||
     (Number(Platform.Version) >= 31 && !!blurTarget);
+  const tint = !blur
+    ? isDark
+      ? "rgba(20,20,22,0.76)"
+      : "rgba(255,255,255,0.72)"
+    : isDark
+      ? "rgba(18,18,20,0.29)"
+      : "rgba(255,255,255,0.25)";
   return (
     <View
       pointerEvents="none"
@@ -111,29 +108,42 @@ function BarGlass({ blurTarget, docked }: BarProps & { docked: boolean }) {
         <BlurView
           blurTarget={Platform.OS === "android" ? blurTarget : undefined}
           blurMethod="dimezisBlurViewSdk31Plus"
-          intensity={22}
+          intensity={36}
           tint={isDark ? "dark" : "light"}
           style={StyleSheet.absoluteFill}
         />
       )}
-      <View
-        style={[
-          StyleSheet.absoluteFill,
-          { backgroundColor: blur ? tint : colors.glass },
-        ]}
-      />
+      <View style={[StyleSheet.absoluteFill, { backgroundColor: tint }]} />
     </View>
   );
 }
 
-export function FloatingTabBar({ blurTarget }: BarProps) {
+export function FloatingTabBar() {
   const { customer, restoring } = useAuth();
   const router = useRouter();
   const pathname = usePathname();
   const styles = useThemedStyles(baseStyles);
-  const { colors, isDark } = useTheme();
+  const { colors, isDark, highContrast } = useTheme();
+  const { solid, blurTarget } = useGlassSettings();
+  const translucent = !solid && !highContrast;
+  const ios = Platform.OS === "ios";
+  const contrast =
+    translucent && !ios
+      ? {
+          textShadowColor: isDark
+            ? "rgba(0,0,0,0.88)"
+            : "rgba(255,255,255,0.96)",
+          textShadowOffset: { width: 0, height: 0 },
+          textShadowRadius: 2,
+        }
+      : undefined;
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
+  const availableWidth = width - insets.left - insets.right;
+  const margin = ios && availableWidth >= 375 ? 20 : 12;
+  const bottom = ios
+    ? Math.max(10, Math.round(insets.bottom * 0.65))
+    : insets.bottom + 8;
   // A tall navigation inset needs a continuous surface behind the Android buttons.
   const docked = Platform.OS === "android" && insets.bottom >= 40;
   const reduceMotion = useReducedMotion();
@@ -143,6 +153,7 @@ export function FloatingTabBar({ blurTarget }: BarProps) {
   const previousRailWidth = useRef(0);
   const dragStart = useRef(0);
   const currentX = useRef(0);
+  const glideTarget = useRef<number | null>(null);
   const lens = useRef(new Animated.Value(0)).current;
   const dragging = useRef(false);
   const page = pathname.split("/")[1] || "index";
@@ -175,39 +186,53 @@ export function FloatingTabBar({ blurTarget }: BarProps) {
     0,
     (railWidth - 2 * (destinations.length - 1)) / destinations.length,
   );
-  const settle = (position: number, velocity = 0) => {
-    highlightX.stopAnimation();
-    if (reduceMotion) {
-      highlightX.setValue(position);
-      return;
-    }
-    Animated.spring(highlightX, {
-      toValue: position,
-      velocity,
-      stiffness: 310,
-      damping: 24,
-      mass: 0.82,
-      overshootClamping: false,
-      useNativeDriver: Platform.OS !== "web",
-    }).start();
-  };
-  const releaseLens = () => {
-    dragging.current = false;
-    lens.stopAnimation();
-    if (reduceMotion) {
-      lens.setValue(0);
-      return;
-    }
-    Animated.spring(lens, {
-      toValue: 0,
-      stiffness: 260,
-      damping: 11,
-      mass: 0.65,
-      useNativeDriver: Platform.OS !== "web",
-    }).start();
-  };
-  const navigateTo = (index: number, bounce = true) => {
+  const settle = useCallback(
+    (position: number) => {
+      // Navigation confirms the tap a render later. Don't restart a moving pill.
+      if (glideTarget.current === position && !reduceMotion) return;
+      glideTarget.current = position;
+      highlightX.stopAnimation();
+      lens.stopAnimation();
+      if (reduceMotion) {
+        highlightX.setValue(position);
+        lens.setValue(0);
+        return;
+      }
+      const distance =
+        Math.abs(position - currentX.current) / Math.max(1, tabWidth + 2);
+      const duration = Math.round(255 + Math.min(3, distance) * 29);
+      const driver = {
+        useNativeDriver: Platform.OS !== "web",
+        isInteraction: false,
+      };
+      Animated.parallel([
+        Animated.timing(highlightX, {
+          ...driver,
+          toValue: position,
+          duration,
+          easing: Easing.bezier(0.22, 0.72, 0.21, 1),
+        }),
+        Animated.sequence([
+          Animated.timing(lens, {
+            ...driver,
+            toValue: Math.min(1, distance * 0.72),
+            duration: Math.round(duration * 0.3),
+            easing: Easing.out(Easing.quad),
+          }),
+          Animated.timing(lens, {
+            ...driver,
+            toValue: 0,
+            duration: Math.round(duration * 0.7),
+            easing: Easing.out(Easing.cubic),
+          }),
+        ]),
+      ]).start();
+    },
+    [highlightX, lens, reduceMotion, tabWidth],
+  );
+  const navigateTo = (index: number) => {
     const destination = destinations[index];
+    settle(index * (tabWidth + 2));
     if (activeIndex !== index || page !== destination.name) {
       router.navigate(
         destination.name === "index"
@@ -216,24 +241,6 @@ export function FloatingTabBar({ blurTarget }: BarProps) {
       );
     }
     if (activeIndex !== index) void selectionFeedback();
-    if (bounce && !reduceMotion) {
-      lens.stopAnimation();
-      Animated.sequence([
-        Animated.timing(lens, {
-          toValue: 0.7,
-          duration: 110,
-          useNativeDriver: Platform.OS !== "web",
-        }),
-        Animated.spring(lens, {
-          toValue: 0,
-          stiffness: 260,
-          damping: 11,
-          mass: 0.65,
-          useNativeDriver: Platform.OS !== "web",
-        }),
-      ]).start();
-    }
-    settle(index * (tabWidth + 2));
   };
   const swipe = PanResponder.create({
     onMoveShouldSetPanResponder: (_, gesture) =>
@@ -242,6 +249,7 @@ export function FloatingTabBar({ blurTarget }: BarProps) {
       Math.abs(gesture.dx) > Math.abs(gesture.dy) * 1.5,
     onPanResponderGrant: () => {
       dragging.current = true;
+      glideTarget.current = null;
       lens.stopAnimation();
       highlightX.stopAnimation();
       dragStart.current = currentX.current;
@@ -263,7 +271,7 @@ export function FloatingTabBar({ blurTarget }: BarProps) {
       highlightX.setValue(position);
     },
     onPanResponderRelease: (_, gesture) => {
-      releaseLens();
+      dragging.current = false;
       const step = Math.max(1, tabWidth + 2);
       // A short, bounded projection makes flicks responsive without skipping
       // several destinations when the finger lifts at high speed.
@@ -277,10 +285,10 @@ export function FloatingTabBar({ blurTarget }: BarProps) {
           Math.round((dragStart.current + gesture.dx + momentum) / step),
         ),
       );
-      navigateTo(index, false);
+      navigateTo(index);
     },
     onPanResponderTerminate: () => {
-      releaseLens();
+      dragging.current = false;
       settle(Math.max(0, activeIndex) * (tabWidth + 2));
     },
   });
@@ -305,22 +313,24 @@ export function FloatingTabBar({ blurTarget }: BarProps) {
     const nextPosition = activeIndex * (tabWidth + 2);
     const geometryChanged = previousRailWidth.current !== railWidth;
     previousRailWidth.current = railWidth;
-    highlightX.stopAnimation();
     if (reduceMotion || geometryChanged) {
+      glideTarget.current = nextPosition;
+      highlightX.stopAnimation();
+      lens.stopAnimation();
+      lens.setValue(0);
       highlightX.setValue(nextPosition);
       return;
     }
-    const animation = Animated.spring(highlightX, {
-      toValue: nextPosition,
-      stiffness: 310,
-      damping: 24,
-      mass: 0.82,
-      overshootClamping: false,
-      useNativeDriver: Platform.OS !== "web",
-    });
-    animation.start();
-    return () => animation.stop();
-  }, [activeIndex, highlightX, railWidth, reduceMotion, tabWidth]);
+    settle(nextPosition);
+  }, [
+    activeIndex,
+    highlightX,
+    lens,
+    railWidth,
+    reduceMotion,
+    settle,
+    tabWidth,
+  ]);
 
   useEffect(() => {
     const show = Keyboard.addListener(
@@ -370,7 +380,7 @@ export function FloatingTabBar({ blurTarget }: BarProps) {
         {
           left: insets.left,
           right: insets.right,
-          bottom: docked ? 0 : insets.bottom + 8,
+          bottom: docked ? 0 : bottom,
         },
         docked && {
           paddingBottom: insets.bottom,
@@ -379,26 +389,62 @@ export function FloatingTabBar({ blurTarget }: BarProps) {
         },
       ]}
     >
-      {docked && <BarGlass docked blurTarget={blurTarget} />}
+      {docked && <BarGlass docked solid={solid} blurTarget={blurTarget} />}
       <View
         style={[
           !docked && styles.shadow,
           {
-            width: Math.min(
-              width - insets.left - insets.right - (docked ? 0 : 24),
-              480,
-            ),
+            width: Math.min(availableWidth - (docked ? 0 : margin * 2), 480),
           },
         ]}
       >
-        <GlassSurface
+        <View
           style={[
             styles.dock,
-            { backgroundColor: "transparent" },
+            ios && { padding: 4, borderRadius: 32 },
+            { borderColor: colors.border },
+            translucent &&
+              ios && {
+                borderWidth: StyleSheet.hairlineWidth,
+                borderColor: isDark
+                  ? "rgba(255,255,255,0.14)"
+                  : "rgba(0,0,0,0.09)",
+              },
+            translucent &&
+              !ios && {
+                borderWidth: StyleSheet.hairlineWidth,
+                borderColor: isDark
+                  ? "rgba(255,255,255,0.22)"
+                  : "rgba(0,0,0,0.16)",
+                borderTopColor: isDark
+                  ? "rgba(255,255,255,0.39)"
+                  : "rgba(255,255,255,0.95)",
+              },
             docked && { borderRadius: 0, borderWidth: 0, paddingVertical: 4 },
           ]}
         >
-          {!docked && <BarGlass docked={false} blurTarget={blurTarget} />}
+          {!docked && (
+            <BarGlass solid={solid} docked={false} blurTarget={blurTarget} />
+          )}
+          {translucent && !ios && !docked && (
+            <LinearGradient
+              pointerEvents="none"
+              colors={[
+                "rgba(255,255,255,0)",
+                "rgba(255,255,255,0.88)",
+                "rgba(255,255,255,0.08)",
+              ]}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 0 }}
+              style={{
+                position: "absolute",
+                left: 26,
+                right: 26,
+                top: 0,
+                height: 1,
+              }}
+            />
+          )}
           <View
             {...swipe.panHandlers}
             onLayout={(event) => setRailWidth(event.nativeEvent.layout.width)}
@@ -416,7 +462,7 @@ export function FloatingTabBar({ blurTarget }: BarProps) {
                       {
                         scaleX: lens.interpolate({
                           inputRange: [-0.25, 0, 1],
-                          outputRange: [0.97, 1, 1.12],
+                          outputRange: [0.97, 1, 1.19],
                           extrapolate: "clamp",
                         }),
                       },
@@ -431,15 +477,53 @@ export function FloatingTabBar({ blurTarget }: BarProps) {
                   },
                 ]}
               >
-                <View
-                  style={{
-                    flex: 1,
-                    borderRadius: 28,
-                    borderWidth: 1,
-                    borderColor: isDark ? "#854363" : "#F6B8D7",
-                    backgroundColor: isDark ? "#381F2C" : "#FFEDF6",
-                  }}
-                />
+                {ios ? (
+                  <View
+                    style={{
+                      flex: 1,
+                      borderRadius: 28,
+                      backgroundColor: translucent
+                        ? isDark
+                          ? "rgba(0,0,0,0.52)"
+                          : "rgba(22,19,24,0.09)"
+                        : isDark
+                          ? "#381F2C"
+                          : "#FFEDF6",
+                    }}
+                  />
+                ) : (
+                  <LinearGradient
+                    colors={
+                      translucent
+                        ? isDark
+                          ? ["rgba(255,160,210,0.26)", "rgba(241,32,144,0.15)"]
+                          : ["rgba(255,195,225,0.47)", "rgba(241,36,141,0.14)"]
+                        : isDark
+                          ? ["#381F2C", "#381F2C"]
+                          : ["#FFEDF6", "#FFEDF6"]
+                    }
+                    start={{ x: 0.35, y: 0 }}
+                    end={{ x: 0.65, y: 1 }}
+                    style={{
+                      flex: 1,
+                      borderRadius: 28,
+                      overflow: "hidden",
+                      borderWidth: translucent ? StyleSheet.hairlineWidth : 1,
+                      borderColor: translucent
+                        ? isDark
+                          ? "rgba(255,187,222,0.28)"
+                          : "rgba(177,0,98,0.15)"
+                        : isDark
+                          ? "#854363"
+                          : "#F6B8D7",
+                      borderTopColor: translucent
+                        ? isDark
+                          ? "rgba(255,215,236,0.52)"
+                          : "#FFF6FB"
+                        : undefined,
+                    }}
+                  />
+                )}
               </Animated.View>
             ) : null}
             {destinations.map((destination) => {
@@ -457,6 +541,7 @@ export function FloatingTabBar({ blurTarget }: BarProps) {
                   onPress={() => navigateTo(destinations.indexOf(destination))}
                   style={({ pressed }) => [
                     styles.tab,
+                    ios && { minHeight: 53 },
                     pressed && !reduceMotion && styles.pressed,
                   ]}
                 >
@@ -483,16 +568,21 @@ export function FloatingTabBar({ blurTarget }: BarProps) {
                       <View style={styles.tabIcon}>
                         <Ionicons
                           name={focused ? destination.active : destination.icon}
-                          size={22}
-                          color={focused ? colors.brandStrong : colors.cocoa}
+                          size={ios ? 25 : 22}
+                          color={focused ? colors.brandStrong : colors.ink}
+                          style={contrast}
                         />
                       </View>
                     )}
                     <Text
                       style={[
                         styles.label,
+                        ios && { fontSize: 10.5, lineHeight: 13 },
+                        { color: colors.ink },
+                        contrast,
                         focused && styles.activeLabel,
                         isClub && styles.clubIdleLabel,
+                        ios && { fontWeight: focused ? "700" : "600" },
                       ]}
                     >
                       {destination.label}
@@ -502,7 +592,7 @@ export function FloatingTabBar({ blurTarget }: BarProps) {
               );
             })}
           </View>
-        </GlassSurface>
+        </View>
       </View>
     </View>
   );
@@ -512,13 +602,20 @@ const baseStyles = StyleSheet.create({
   position: { position: "absolute", left: 0, right: 0, alignItems: "center" },
   shadow: {
     borderRadius: 34,
-    shadowColor: "#526474",
-    shadowOpacity: 0.09,
-    shadowOffset: { width: 0, height: 8 },
-    shadowRadius: 20,
-    elevation: 8,
+    shadowColor: "#000000",
+    shadowOpacity: 0.11,
+    shadowOffset: { width: 0, height: 4 },
+    shadowRadius: 9,
+    elevation: 5,
   },
-  dock: { padding: 6, borderRadius: 34 },
+  dock: {
+    padding: 5,
+    borderRadius: 34,
+    overflow: "hidden",
+    borderCurve: "continuous",
+    backgroundColor: "transparent",
+    borderWidth: 1,
+  },
   rail: { flexDirection: "row", gap: 2 },
   highlight: {
     position: "absolute",
@@ -530,7 +627,7 @@ const baseStyles = StyleSheet.create({
   tab: {
     flex: 1,
     minWidth: 44,
-    minHeight: 58,
+    minHeight: 56,
     borderRadius: 28,
     alignItems: "center",
     justifyContent: "center",

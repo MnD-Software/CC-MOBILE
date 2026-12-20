@@ -132,7 +132,10 @@ export function DeliveryComplete({ order }: { order: AppOrder }) {
             onPress={() =>
               router.push({
                 pathname: "/requests",
-                params: { kind: "support", reference: order.reference },
+                params: {
+                  kind: "support",
+                  reference: order.order_number ?? order.reference,
+                },
               })
             }
           />

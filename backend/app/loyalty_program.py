@@ -54,7 +54,7 @@ class LoyaltyAccrual(Base):
 
 
 class CounterPurchase(BaseModel):
-    barcode: str = Field(min_length=26, max_length=26)
+    barcode: str = Field(min_length=8, max_length=26)
     reference: str = Field(min_length=8, max_length=80)
 
 
@@ -64,7 +64,8 @@ async def counter_purchase(body: CounterPurchase, actor=Depends(member), db: Ses
         raise HTTPException(403, "Counter access required")
     from .routes_club import branch_lookup, BranchLookup, OrderEvent, apply_order_event
     identity = (await branch_lookup(BranchLookup(barcode=body.barcode), actor, db))["member_id"]
-    order = db.scalar(select(AppOrder).where(AppOrder.reference == body.reference))
+    from .customer_codes import order_match
+    order = db.scalar(select(AppOrder).where(order_match(body.reference)))
     if not order or order.customer_id != identity or order.payment_state != "completed" or order.channel != "app" or order.environment != "live":
         raise HTTPException(409, "Use a verified paid app order belonging to this member")
     return apply_order_event(OrderEvent(event_id="counter-"+order.reference, order_id=order.reference,

@@ -65,7 +65,7 @@ export function CampaignStories({ members = false }: { members?: boolean }) {
           alignItems: "center",
         }}
       >
-        <Text style={{ fontSize: 18, fontWeight: "800", color: colors.ink }}>
+        <Text style={{ fontSize: 16, fontWeight: "800", color: colors.ink }}>
           {members ? "For our members" : "Fresh from Cake City"}
         </Text>
         <Ionicons name="sparkles" size={18} color={colors.brandStrong} />
@@ -121,7 +121,7 @@ export function CampaignStories({ members = false }: { members?: boolean }) {
               </Text>
               <Text
                 numberOfLines={2}
-                style={{ color: colors.ink, fontSize: 15, fontWeight: "800" }}
+                style={{ color: colors.ink, fontSize: 14, fontWeight: "800" }}
               >
                 {story.title}
               </Text>

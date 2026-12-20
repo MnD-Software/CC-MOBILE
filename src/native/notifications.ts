@@ -4,7 +4,7 @@ export function notificationRoute(data: Record<string, unknown>): Href | null {
   if (data.workspace === "rider") return "/rider";
   if (
     typeof data.reference === "string" &&
-    /^APP-[A-Za-z0-9-]{1,46}$/.test(data.reference)
+    /^(?:APP-[A-Za-z0-9-]{1,46}|CC\d{6,10})$/.test(data.reference)
   )
     return {
       pathname: "/order/[reference]",

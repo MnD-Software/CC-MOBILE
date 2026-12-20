@@ -1,10 +1,11 @@
+require("./register.cjs");
 const { test } = require("node:test"),
   assert = require("node:assert/strict"),
   fs = require("node:fs"),
   vm = require("node:vm"),
   ts = require("typescript");
 const pause = () => new Promise((resolve) => setImmediate(resolve));
-function history(status = "completed") {
+function history(status = "completed", order_number) {
   let cursor = 0,
     tree,
     requests = 0,
@@ -16,6 +17,7 @@ function history(status = "completed") {
   const jsx = (type, props) => ({ type, props });
   const order = {
     reference: "APP-TEST",
+    order_number,
     status,
     payment_state: "completed",
     created_at: "2026-11-27T10:00:00Z",
@@ -40,6 +42,13 @@ function history(status = "completed") {
     useEffect: () => {},
   };
   const modules = {
+    "./customer-reference": require("../src/features/commerce/customer-reference.ts"),
+    "./OrderHistoryTabs": {
+      OrderHistoryTabs: "Tabs",
+      OrderHistorySwipe: "Swipe",
+    },
+    "@/components/ui/BakeryArt": { BakeryArt: "BakeryArt" },
+    "@/components/ui/Delight": { Reveal: "Reveal" },
     "@/components/storefront/GlassSurface": { GlassSurface: "GlassSurface" },
     react,
     "react/jsx-runtime": { jsx, jsxs: jsx },
@@ -65,9 +74,12 @@ function history(status = "completed") {
     "@/components/ui/Typography": { Text: "Text" },
     "@/components/ui/Input": { Input: "Input" },
     "@/components/ui/Button": { Button: "Button" },
-    "@/components/ui/Disclosure": { Disclosure: "Disclosure" },
+    "@/components/ui/BottomSheet": { BottomSheet: "BottomSheet" },
     "@/components/ui/LoadingImage": { LoadingImage: "Image" },
-    "@/components/ui/Skeleton": { Skeleton: "Skeleton" },
+    "@/components/ui/Skeleton": {
+      Skeleton: "Skeleton",
+      SkeletonHandoff: "Handoff",
+    },
     "./app-media": { appMedia: (x) => x },
     "./app-orders": { appOrders: {} },
     "./ActiveOrderCard": { orderStageLabel: (x) => x },
@@ -125,11 +137,16 @@ function history(status = "completed") {
   function all(node = tree) {
     if (!node || typeof node !== "object") return [];
     if (Array.isArray(node)) return node.flatMap((n) => (n ? all(n) : []));
-    return [node, ...(node.props?.children ? all(node.props.children) : [])];
+    return [
+      node,
+      ...(node.props?.fixedContent ? all(node.props.fixedContent) : []),
+      ...(node.props?.children ? all(node.props.children) : []),
+    ];
   }
   render();
   return {
     render,
+    all,
     buttons: () => all().filter((n) => n.type === "Button"),
     resolve: () => resolveRequest([]),
     stats: () => ({ requests, added, routes }),
@@ -154,6 +171,50 @@ test("completed history offers green View order and Reorder, with one in-flight 
   assert.equal(h.stats().added, 1);
   assert.deepEqual(h.stats().routes, ["/cart"]);
 });
+test("one-page history hides pagination and keeps filter and tracking controls reachable", () => {
+  const h = history();
+  assert.ok(
+    !h.buttons().some((b) => ["Previous", "Next"].includes(b.props.label)),
+  );
+  const find = (type) => h.all().find((n) => n.type === type);
+  find("Tabs").props.onChange("active");
+  h.render();
+  assert.equal(find("Tabs").props.tab, "active");
+  h.all()
+    .find((n) => n.props?.accessibilityLabel === "Filter by date or cake")
+    .props.onPress();
+  h.render();
+  assert.equal(find("BottomSheet").props.visible, true);
+  find("Input").props.onChangeText("Lotus");
+  h.render();
+  h.buttons()
+    .find((b) => b.props.label === "Apply filters")
+    .props.onPress();
+  h.render();
+  assert.equal(find("BottomSheet").props.visible, false);
+  assert.ok(h.all().some((n) => n.props?.children === "Lotus"));
+  find("Track").props.onPress();
+  assert.equal(h.stats().routes[0].params.reference, "APP-TEST");
+});
+test("tabs stay outside the order scroll area and rows carry time and a short route", () => {
+  const h = history("completed", "CC000032");
+  const screen = h.all().find((n) => n.type === "Screen");
+  assert.equal(screen.props.fixedContent.props.testID, "orders-fixed-controls");
+  assert.ok(h.all(screen.props.fixedContent).find((n) => n.type === "Tabs"));
+  assert.ok(
+    h
+      .all()
+      .some(
+        (n) =>
+          typeof n.props?.children === "string" &&
+          /27 Nov 2026.*1:00/i.test(n.props.children),
+      ),
+  );
+  h.buttons()
+    .find((b) => b.props.label === "View order")
+    .props.onPress();
+  assert.equal(h.stats().routes[0].params.reference, "CC000032");
+});
 test("cancelled orders are not styled as completed and have no Reorder action", () => {
   const h = history("cancelled");
   assert.equal(
@@ -161,4 +222,18 @@ test("cancelled orders are not styled as completed and have no Reorder action", 
     "outline",
   );
   assert.ok(!h.buttons().some((b) => b.props.label === "Reorder"));
+});
+
+test("swiping back to active orders shows only known fulfilment progress", () => {
+  for (const status of ["preparing", "awaiting_payment", "unknown"]) {
+    const h = history(status);
+    const swipe = h.all().find((n) => n.type === "Swipe");
+    assert.equal(swipe.props.tab, "past");
+    swipe.props.onChange("active");
+    h.render();
+    const bar = h.all().find((n) => n.props?.testID === "order-progress");
+    assert.equal(!!bar, status === "preparing");
+    assert.equal(h.all().find((n) => n.type === "Tabs").props.tab, "active");
+    assert.equal(h.stats().requests, 0);
+  }
 });

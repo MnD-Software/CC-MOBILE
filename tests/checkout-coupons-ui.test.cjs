@@ -7,7 +7,7 @@ function screen(coupons, code = "") {
   const changes = [];
   const jsx = (type, props) => ({ type, props });
   const modules = {
-    "./PromotionPreview": { PromotionPreview: "PromotionPreview" },
+    "./PromotionPreview": { WalletCouponTicket: "WalletCouponTicket" },
     react: {
       useState(value) {
         return [value, () => {}];
@@ -80,6 +80,7 @@ const reward = {
 };
 test("an eligible reward is offered without spending it and its checkbox can apply or remove it", () => {
   const offered = screen([reward]);
+  assert.equal(offered.checkbox.props.children.type, "WalletCouponTicket");
   assert.equal(offered.changes.length, 0);
   assert.equal(offered.checkbox.props.accessibilityState.checked, false);
   offered.checkbox.props.onPress();
@@ -116,7 +117,11 @@ test("coupon preview shows scope, terms, code and Nairobi expiry without inventi
     "@expo/vector-icons/Ionicons": { __esModule: true, default: "Icon" },
     "@/components/ui/Typography": { Text: "Text" },
     "@/components/ui/LoadingImage": { LoadingImage: "Image" },
-    "@/theme/ThemeProvider": { useTheme: () => ({ colors: {} }) },
+    "@/components/ui/RewardTicket": { RewardTicket: "RewardTicket" },
+    "./contracts": { money: (value) => "KSh " + value.toLocaleString("en-KE") },
+    "@/theme/ThemeProvider": {
+      useTheme: () => ({ colors: { surface: "#fff" } }),
+    },
     "@/features/editorial/content": { mediaSource: (value) => value },
   };
   const context = { exports: {}, require: (name) => modules[name] };
@@ -165,4 +170,37 @@ test("coupon preview shows scope, terms, code and Nairobi expiry without inventi
   assert.match(delivery, /12.5% off delivery/);
   assert.match(delivery, /First order only/);
   assert.match(delivery, /Ends .*19.*2026/);
+  const wallet = context.exports.WalletCouponTicket;
+  const fixed = wallet({
+    offer: { ...reward, title: reward.code },
+    selected: false,
+  });
+  assert.equal(fixed.type, "RewardTicket");
+  assert.equal(fixed.props.compact, true);
+  assert.equal(fixed.props.notchColor, "#fff");
+  assert.equal(fixed.props.title, "Your coupon");
+  assert.equal(fixed.props.value, "KSh 100 off");
+  assert.equal(fixed.props.action, "Apply coupon");
+  assert.equal(fixed.props.detail, "Min. KSh 1,000");
+  const chosen = wallet({
+    offer: {
+      ...reward,
+      title: "Birthday special",
+      scope: "delivery",
+      discount_type: "percentage",
+      percentage_bps: 1250,
+      first_order_only: true,
+      maximum_minor: 50000,
+      expires_at: "2026-12-18T22:00:00Z",
+    },
+    selected: true,
+  });
+  assert.equal(chosen.props.value, "12.5% off delivery");
+  assert.equal(chosen.props.title, "Birthday special");
+  assert.equal(chosen.props.selected, true);
+  assert.equal(chosen.props.action, "Remove from checkout");
+  assert.match(
+    chosen.props.detail,
+    /Min. KSh 1,000.*Up to KSh 500.*First order only.*Ends .*19.*2026/,
+  );
 });

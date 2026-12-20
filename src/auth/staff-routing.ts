@@ -25,7 +25,7 @@ export const isStaffRole = (role?: string) => !!role && role !== "customer";
 
 export function isShoppingRoute(path: string) {
   return (
-    /^\/(?:home|shop|search|loyalty|rewards|orders|account|cart|checkout|custom|celebration-builder|addresses|billing-details|branches|help|for-you|favourites|moments|requests|concierge|product|order|payment|offers|information|legal|page|account-privacy)(?:\/|$)/.test(
+    /^\/(?:home|shop|search|loyalty|rewards|orders|account|cart|checkout|custom|celebration-builder|addresses|billing-details|branches|help|for-you|favourites|moments|requests|concierge|product|p|order|payment|offers|information|legal|page|account-privacy)(?:\/|$)/.test(
       path,
     ) || path === "/"
   );

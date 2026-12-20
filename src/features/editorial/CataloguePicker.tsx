@@ -62,6 +62,7 @@ export function CataloguePicker({
     >
       <Input
         placeholder="Search by cake name"
+        returnKeyType="search"
         value={search}
         onChangeText={setSearch}
         autoCapitalize="none"

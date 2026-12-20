@@ -8,6 +8,23 @@ const {
   themedStyleMap,
   darkColors,
 } = require("../src/theme/appearance.ts");
+const { tokens } = require("../src/theme/tokens.ts");
+
+test("the native canvas matches the light theme and cards stay white in light mode", () => {
+  const { background, surface, surfaceRaised } = tokens.color;
+  assert.equal(require("../app.json").expo.backgroundColor, background);
+  assert.notEqual(background, surface);
+  assert.equal(surface, "#FFFFFF");
+  assert.equal(surfaceRaised, surface);
+  assert.equal(
+    themeColor("backgroundColor", background, true),
+    darkColors.background,
+  );
+  assert.equal(
+    themeColor("backgroundColor", surface, true),
+    darkColors.surface,
+  );
+});
 
 test("appearance preference safely restores and follows system only when selected", () => {
   assert.equal(parseAppearance("dark"), "dark");

@@ -205,6 +205,7 @@ function Operations({ role }: { role: string }) {
           <Text>Made-to-order availability and prices</Text>
           <Input
             label="Find a product"
+            returnKeyType="search"
             value={filter}
             onChangeText={setFilter}
           />

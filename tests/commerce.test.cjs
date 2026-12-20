@@ -208,6 +208,32 @@ test("WooCommerce minor-unit prices never become unvalidated or wrong-currency t
     null,
   );
 });
+test("login exposes the server countdown without retrying credentials", async () => {
+  let requests = 0;
+  for (const [status, header, expected] of [
+    [429, "37", 37],
+    [429, "invalid", null],
+    [429, "-1", null],
+    [401, "37", null],
+  ]) {
+    global.fetch = async () => {
+      requests++;
+      return Response.json(
+        { detail: "Please wait" },
+        {
+          status,
+          headers: { "Retry-After": header },
+        },
+      );
+    };
+    await assert.rejects(authApi.login("first@example.com", "test-password"), {
+      status,
+      retryAfterSeconds: expected,
+    });
+  }
+  assert.equal(requests, 4);
+});
+
 test("concurrent expired bearer requests rotate once and preserve request bodies", async () => {
   api.setAccessToken("expired");
   let refreshes = 0;

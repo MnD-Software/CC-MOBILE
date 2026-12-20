@@ -1,4 +1,5 @@
 import { SearchIcon } from "@/components/ui/SearchIcon";
+import { SearchSurface } from "@/components/ui/InteractionMotion";
 import { CakeCityLoader as ActivityIndicator } from "@/components/ui/CakeCityLoader";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
@@ -16,7 +17,8 @@ import {
   View,
   useWindowDimensions,
 } from "react-native";
-import { Text, brandFontFamily } from "@/components/ui/Typography";
+import { Text } from "@/components/ui/Typography";
+import { searchHeight, searchStyles } from "@/components/ui/search-styles";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   Chip,
@@ -39,6 +41,7 @@ import { ShopOptionsSheet, type ShopSheetMode } from "./ShopOptionsSheet";
 
 import { HeaderActions } from "@/components/storefront/HeaderActions";
 import { SearchPredictions } from "./SearchPredictions";
+import { CakeSearchHint } from "./CakeSearchHint";
 import { BrandLogo } from "@/components/BrandLogo";
 import {
   shopDepartments,
@@ -113,7 +116,6 @@ export function ShopScreen({ searchOnly = false }: { searchOnly?: boolean }) {
   const routeCategory = params.category
     ? Number(params.category)
     : (matchedCategory?.id ?? knownIds[categoryName]);
-
   useEffect(() => {
     const selected = routeCategory;
     setCategory(
@@ -192,10 +194,14 @@ export function ShopScreen({ searchOnly = false }: { searchOnly?: boolean }) {
           ),
     [catalogue, department, subfilter, debounced],
   );
-  const tileWidth = Math.max(0, (paneWidth - 40) / 2);
+  const collection = debounced
+    ? "Search results"
+    : (categoryList.data?.find((item) => item.id === category)?.name ??
+      selection.name);
+  const tileWidth = Math.max(0, (paneWidth - 30) / 2);
   const renderProduct = useCallback(
     ({ item }: { item: StoreProduct }) => (
-      <ProductTile product={item} compact width={tileWidth} />
+      <ProductTile product={item} compact layout="shop" width={tileWidth} />
     ),
     [tileWidth],
   );
@@ -259,11 +265,14 @@ export function ShopScreen({ searchOnly = false }: { searchOnly?: boolean }) {
                   }
                 />
               ) : null}
-              <BrandLogo width={searchOnly ? (compactHeader ? 40 : 60) : 100} />
+              {searchOnly && compactHeader ? null : (
+                <BrandLogo header width={searchOnly ? 60 : 76} />
+              )}
             </View>
           }
         >
-          <View
+          <SearchSurface
+            expanded={predicting}
             style={[
               styles.searchGlass,
               {
@@ -278,32 +287,40 @@ export function ShopScreen({ searchOnly = false }: { searchOnly?: boolean }) {
                 accessibilityLabel="Search products"
                 onPress={submitSearch}
                 style={{
-                  minWidth: 44,
-                  minHeight: 44,
+                  minWidth: searchHeight,
+                  minHeight: searchHeight,
                   alignItems: "center",
                   justifyContent: "center",
                 }}
               >
-                <SearchIcon size={34} />
+                <SearchIcon size={26} />
               </Pressable>
-              <TextInput
-                ref={searchInputRef}
-                value={search}
-                onChangeText={(value) => {
-                  changeSearch(value);
-                  setPredicting(true);
-                }}
-                onFocus={() => setPredicting(true)}
-                placeholder="Search cakes"
-                placeholderTextColor={colors.muted}
-                accessibilityLabel="Search Cake City"
-                autoFocus={searchOnly || params.focus === "1"}
-                maxLength={120}
-                returnKeyType="search"
-                autoCorrect={false}
-                onSubmitEditing={submitSearch}
-                style={styles.searchInput}
-              />
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <TextInput
+                  ref={searchInputRef}
+                  value={search}
+                  onChangeText={(value) => {
+                    changeSearch(value);
+                    setPredicting(true);
+                  }}
+                  onFocus={() => setPredicting(true)}
+                  onBlur={() => {
+                    if (!search) setPredicting(false);
+                  }}
+                  placeholder={predicting ? "Search cakes" : ""}
+                  placeholderTextColor={colors.muted}
+                  accessibilityLabel="Search Cake City"
+                  autoFocus={searchOnly || params.focus === "1"}
+                  maxLength={120}
+                  returnKeyType="search"
+                  autoCorrect={false}
+                  onSubmitEditing={submitSearch}
+                  style={styles.searchInput}
+                />
+                {!predicting && !search ? (
+                  <CakeSearchHint products={catalogue} />
+                ) : null}
+              </View>
               {search ? (
                 <IconButton
                   name="close-circle"
@@ -313,7 +330,7 @@ export function ShopScreen({ searchOnly = false }: { searchOnly?: boolean }) {
                 />
               ) : null}
             </View>
-          </View>
+          </SearchSurface>
         </CommerceBrowseHeader>
       }
     >
@@ -321,7 +338,7 @@ export function ShopScreen({ searchOnly = false }: { searchOnly?: boolean }) {
         <View style={styles.body}>
           {!searchOnly && !debounced ? (
             <ScrollView
-              style={styles.sidebar}
+              style={[styles.sidebar, !compactHeader && { width: 86 }]}
               showsVerticalScrollIndicator={false}
               contentContainerStyle={{ paddingBottom: insets.bottom + 112 }}
             >
@@ -335,15 +352,26 @@ export function ShopScreen({ searchOnly = false }: { searchOnly?: boolean }) {
                     accessibilityState={{ selected }}
                     aria-selected={selected}
                     onPress={() => selectDepartment(item.id)}
-                    style={[styles.railItem, selected && styles.railSelected]}
+                    style={({ pressed }) => [
+                      styles.railItem,
+                      selected && styles.railSelected,
+                      pressed && { opacity: 0.72 },
+                    ]}
                   >
-                    <Image
-                      source={{ uri: item.image }}
-                      contentFit="cover"
-                      cachePolicy="memory-disk"
-                      style={styles.categoryImage}
-                      accessibilityLabel={item.name}
-                    />
+                    <View
+                      style={[
+                        styles.thumb,
+                        selected && { borderColor: colors.brandStrong },
+                      ]}
+                    >
+                      <Image
+                        source={{ uri: item.image }}
+                        contentFit="contain"
+                        cachePolicy="memory-disk"
+                        style={styles.categoryImage}
+                        accessible={false}
+                      />
+                    </View>
                     <Text
                       numberOfLines={3}
                       style={[
@@ -367,116 +395,102 @@ export function ShopScreen({ searchOnly = false }: { searchOnly?: boolean }) {
           >
             <View
               testID="shop-options"
-              style={{ paddingHorizontal: 10, paddingTop: 10 }}
+              style={{ paddingHorizontal: 10, paddingTop: 6 }}
             >
               <View style={styles.listHeader}>
-                <ScrollView
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  contentContainerStyle={{ gap: 8, paddingVertical: 4 }}
-                >
-                  {(
-                    [
-                      {
-                        id: "filters",
-                        label: "Filters",
-                        icon: "options-outline",
-                        active: hasBudget,
-                      },
-                      {
-                        id: "categories",
-                        label: "Categories",
-                        icon: "grid-outline",
-                        active: department !== "all",
-                      },
-                      {
-                        id: "sort",
-                        label: "Sort",
-                        icon: "swap-vertical-outline",
-                        active: sort !== "popular",
-                      },
-                      {
-                        id: "deals",
-                        label: "Deals & Steals",
-                        icon: "pricetag-outline",
-                        active: department === "deals",
-                      },
-                    ] as const
-                  ).map((item) => (
-                    <Pressable
-                      key={item.id}
-                      accessibilityRole="button"
-                      accessibilityLabel={
-                        item.id === "filters"
-                          ? "Filter by budget"
-                          : item.id === "sort"
-                            ? "Sort cakes"
-                            : item.id === "categories"
-                              ? "Choose categories"
-                              : "Browse deals & steals"
-                      }
-                      accessibilityState={{ selected: item.active }}
-                      aria-selected={item.active}
-                      onPress={() =>
-                        item.id === "deals"
-                          ? selectDepartment(
-                              department === "deals" ? "all" : "deals",
-                            )
-                          : setSheet(item.id)
-                      }
-                      style={{
-                        minHeight: 44,
-                        paddingHorizontal: 13,
-                        borderRadius: 12,
-                        borderWidth: 1,
-                        borderColor: item.active
-                          ? colors.brandStrong
-                          : colors.border,
-                        backgroundColor: item.active
-                          ? colors.brandLight
-                          : colors.surface,
-                        flexDirection: "row",
-                        alignItems: "center",
-                        gap: 7,
-                      }}
+                <View style={styles.toolbar}>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`Choose categories, ${plainText(collection)}`}
+                    onPress={() => setSheet("categories")}
+                    style={({ pressed }) => [
+                      styles.collection,
+                      pressed && { opacity: 0.62 },
+                    ]}
+                  >
+                    <Text
+                      numberOfLines={2}
+                      style={[styles.sectionTitle, { flexShrink: 1 }]}
                     >
-                      <Ionicons
-                        name={item.icon}
-                        size={16}
-                        color={item.active ? colors.brandStrong : colors.ink}
-                      />
-                      <Text
-                        style={{
-                          fontSize: 13,
-                          fontWeight: "700",
-                          color: item.active ? colors.brandStrong : colors.ink,
-                        }}
-                      >
-                        {item.label}
-                      </Text>
-                      {item.active ? (
-                        <View
-                          style={{
-                            width: 5,
-                            height: 5,
-                            borderRadius: 3,
-                            backgroundColor: colors.action,
-                          }}
-                        />
-                      ) : null}
-                    </Pressable>
-                  ))}
-                </ScrollView>
-
-                {!debounced ? (
+                      {plainText(collection)}
+                    </Text>
+                    <Ionicons
+                      name="chevron-down"
+                      size={15}
+                      color={colors.muted}
+                    />
+                  </Pressable>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Filter by budget"
+                    accessibilityState={{ selected: hasBudget }}
+                    onPress={() => setSheet("filters")}
+                    style={({ pressed }) => [
+                      styles.tool,
+                      (hasBudget || pressed) && {
+                        backgroundColor: colors.brandLight,
+                      },
+                    ]}
+                  >
+                    <Ionicons
+                      name="options-outline"
+                      size={21}
+                      color={hasBudget ? colors.brandStrong : colors.ink}
+                    />
+                  </Pressable>
+                </View>
+                <View style={styles.toolsRow}>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Sort cakes"
+                    accessibilityValue={{
+                      text: shopSorts.find((item) => item.id === sort)?.label,
+                    }}
+                    onPress={() => setSheet("sort")}
+                    style={({ pressed }) => [
+                      styles.sortButton,
+                      pressed && { opacity: 0.6 },
+                    ]}
+                  >
+                    <Ionicons
+                      name="swap-vertical"
+                      size={15}
+                      color={colors.muted}
+                    />
+                    <Text style={[styles.sortLabel, { flexShrink: 1 }]}>
+                      {shopSorts.find((item) => item.id === sort)?.label}
+                    </Text>
+                  </Pressable>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Browse deals & steals"
+                    accessibilityState={{ selected: department === "deals" }}
+                    onPress={() =>
+                      selectDepartment(department === "deals" ? "all" : "deals")
+                    }
+                    style={({ pressed }) => [
+                      styles.deals,
+                      pressed && { opacity: 0.62 },
+                    ]}
+                  >
+                    <Ionicons
+                      name={
+                        department === "deals"
+                          ? "close-circle"
+                          : "pricetag-outline"
+                      }
+                      size={15}
+                      color={colors.brandStrong}
+                    />
+                    <Text style={styles.budgetText}>Deals</Text>
+                  </Pressable>
+                </View>
+                {!debounced && selection.filters.length > 1 ? (
                   <ScrollView
+                    key={department}
                     horizontal
                     showsHorizontalScrollIndicator={false}
-                    contentContainerStyle={{
-                      gap: 10,
-                      paddingHorizontal: 4,
-                      paddingVertical: 4,
-                    }}
+                    contentContainerStyle={{ gap: 7, paddingVertical: 3 }}
                   >
                     {selection.filters.map((item) => (
                       <Pressable
@@ -489,25 +503,23 @@ export function ShopScreen({ searchOnly = false }: { searchOnly?: boolean }) {
                         }
                         onPress={() => setSubfilter(item.id)}
                         style={{
-                          paddingHorizontal: 19,
-                          paddingVertical: 10,
-                          minHeight: 56,
-                          maxWidth: 155,
+                          paddingHorizontal: 12,
+                          paddingVertical: 5,
+                          minHeight: 44,
+                          maxWidth: 158,
                           justifyContent: "center",
                           alignItems: "center",
-                          gap: 3,
-                          borderRadius: 999,
-                          borderWidth: 1,
+                          gap: 1,
+                          borderRadius: 14,
+                          borderWidth: StyleSheet.hairlineWidth,
                           borderColor:
                             subfilter === item.id
-                              ? colors.brand
+                              ? colors.brandStrong
                               : colors.border,
                           backgroundColor:
                             subfilter === item.id
                               ? colors.brandLight
                               : colors.surface,
-                          overflow: "hidden",
-                          elevation: subfilter === item.id ? 2 : 0,
                         }}
                       >
                         <Text
@@ -536,11 +548,6 @@ export function ShopScreen({ searchOnly = false }: { searchOnly?: boolean }) {
                       </Pressable>
                     ))}
                   </ScrollView>
-                ) : null}
-                {sort !== "popular" ? (
-                  <Text style={styles.sortLabel}>
-                    {shopSorts.find((item) => item.id === sort)!.label}
-                  </Text>
                 ) : null}
                 {hasBudget ? (
                   <Pressable
@@ -583,14 +590,14 @@ export function ShopScreen({ searchOnly = false }: { searchOnly?: boolean }) {
               style={{ flex: 1 }}
               data={rows}
               numColumns={2}
-              columnWrapperStyle={{ gap: 12 }}
+              columnWrapperStyle={{ gap: 10 }}
               keyExtractor={(item) => String(item.id)}
               renderItem={renderProduct}
               contentContainerStyle={[
                 styles.content,
                 { paddingBottom: insets.bottom + 128 },
               ]}
-              ItemSeparatorComponent={() => <View style={{ height: 18 }} />}
+              ItemSeparatorComponent={() => <View style={{ height: 12 }} />}
               keyboardShouldPersistTaps="handled"
               keyboardDismissMode="on-drag"
               showsVerticalScrollIndicator={false}
@@ -685,7 +692,6 @@ export function ShopScreen({ searchOnly = false }: { searchOnly?: boolean }) {
               setSubfilter(value.subfilter);
               setCategory(value.category);
             }
-            setSheet(null);
           }}
         />
       ) : null}
@@ -699,43 +705,25 @@ const baseStyles = StyleSheet.create({
     width: "100%",
     maxWidth: 900,
     alignSelf: "center",
-    backgroundColor: "#FFFFFF",
+    backgroundColor: tokens.color.surface,
   },
   titleRow: { flexDirection: "row", alignItems: "center", gap: 6 },
-  title: {
-    fontSize: 22,
-    fontWeight: "800",
-    letterSpacing: -0.7,
-    color: tokens.color.ink,
-  },
   searchGlass: {
-    borderRadius: 16,
+    ...searchStyles.frame,
     overflow: "hidden",
-    borderWidth: 1,
     borderColor: tokens.color.border,
   },
   search: {
     flexDirection: "row",
     alignItems: "center",
-    paddingLeft: 2,
-    minHeight: 52,
-    gap: 4,
+    minHeight: searchHeight,
+    paddingRight: 6,
     backgroundColor: "transparent",
   },
   searchInput: {
-    fontFamily: brandFontFamily,
-    flex: 1,
-    minWidth: 0,
-    height: 48,
-    fontSize: 13,
+    ...searchStyles.field,
     color: tokens.color.ink,
   },
-  departments: {
-    paddingVertical: 10,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: tokens.color.border,
-  },
-  departmentContent: { paddingHorizontal: 12, gap: 8 },
   body: { flex: 1, flexDirection: "row" },
   sidebar: {
     width: 74,
@@ -744,26 +732,33 @@ const baseStyles = StyleSheet.create({
     borderRightWidth: StyleSheet.hairlineWidth,
     borderRightColor: tokens.color.border,
   },
-  categoryImage: {
+  thumb: {
     width: 56,
     height: 56,
-    borderRadius: 28,
-    backgroundColor: "#FFFFFF",
-  },
-  railItem: {
-    minHeight: 86,
-    paddingVertical: 10,
-    paddingHorizontal: 5,
-    gap: 7,
+    borderRadius: 19,
+    borderWidth: 1.5,
+    borderColor: "transparent",
     alignItems: "center",
     justifyContent: "center",
-    borderLeftWidth: 3,
-    borderLeftColor: "transparent",
   },
-  railSelected: {
-    borderLeftColor: tokens.color.brandStrong,
-    backgroundColor: tokens.color.brandLight,
+  categoryImage: {
+    width: 48,
+    height: 48,
+    borderRadius: 15,
+    backgroundColor: tokens.color.background,
   },
+  railItem: {
+    minHeight: 88,
+    paddingVertical: 8,
+    paddingHorizontal: 3,
+    gap: 5,
+    alignItems: "center",
+    justifyContent: "center",
+    marginHorizontal: 3,
+    marginVertical: 2,
+    borderRadius: 16,
+  },
+  railSelected: { backgroundColor: tokens.color.brandLight },
   railText: {
     fontSize: 11,
     lineHeight: 14,
@@ -771,45 +766,50 @@ const baseStyles = StyleSheet.create({
     textAlign: "center",
   },
   productPane: { flex: 1, backgroundColor: tokens.color.background },
-  content: { padding: 14, flexGrow: 1 },
+  content: { padding: 10, flexGrow: 1 },
   listHeader: {
-    gap: 10,
-    paddingTop: 0,
-    paddingBottom: 10,
-    backgroundColor: tokens.color.surface,
+    paddingBottom: 5,
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: tokens.color.border,
   },
-  banner: {
-    height: 142,
-    borderRadius: 26,
-    overflow: "hidden",
+  toolbar: { flexDirection: "row", alignItems: "center", gap: 6 },
+  collection: {
+    flex: 1,
+    minHeight: 44,
     flexDirection: "row",
+    gap: 6,
     alignItems: "center",
   },
-  bannerCopy: { flex: 1, paddingLeft: 13, zIndex: 1 },
-  eyebrow: {
-    fontSize: 7,
-    lineHeight: 10,
-    fontWeight: "800",
-    letterSpacing: 0.7,
-    color: tokens.color.brandStrong,
+  tool: {
+    width: 44,
+    height: 44,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: 15,
+    backgroundColor: tokens.color.surface,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: tokens.color.border,
   },
-  bannerTitle: {
-    fontSize: 19,
-    lineHeight: 22,
-    fontWeight: "800",
-    letterSpacing: -0.6,
-    marginTop: 9,
-    color: tokens.color.cocoa,
+  toolsRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 8,
   },
-  bannerSubtitle: {
-    fontSize: 10,
-    lineHeight: 14,
-    marginTop: 8,
-    color: tokens.color.muted,
+  sortButton: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    minHeight: 44,
   },
-  bannerImage: { width: "43%", height: 128 },
+  deals: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    minHeight: 44,
+    paddingHorizontal: 6,
+  },
   sectionTitle: {
     fontSize: 17,
     lineHeight: 23,
@@ -817,29 +817,7 @@ const baseStyles = StyleSheet.create({
     color: tokens.color.ink,
     letterSpacing: -0.4,
   },
-  filterRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    gap: 8,
-    flexWrap: "wrap",
-  },
-  sortLabel: { fontSize: 11, lineHeight: 17, color: tokens.color.muted },
-  budgetButton: {
-    minHeight: 36,
-    flexDirection: "row",
-    gap: 5,
-    paddingHorizontal: 9,
-    alignItems: "center",
-    borderRadius: 12,
-    backgroundColor: "#FFFFFF",
-    borderWidth: 1,
-    borderColor: "#EADFE5",
-  },
-  budgetActive: {
-    backgroundColor: tokens.color.brandLight,
-    borderColor: tokens.color.brandStrong,
-  },
+  sortLabel: { fontSize: 12, lineHeight: 17, color: tokens.color.muted },
   budgetText: {
     fontSize: 11,
     fontWeight: "700",
@@ -851,7 +829,12 @@ const baseStyles = StyleSheet.create({
     alignSelf: "flex-start",
   },
   suggestions: { flexDirection: "row", gap: 8, flexWrap: "wrap" },
-  empty: { padding: 14, gap: 15, borderRadius: 16, backgroundColor: "#FFFFFF" },
+  empty: {
+    padding: 14,
+    gap: 15,
+    borderRadius: 16,
+    backgroundColor: tokens.color.surface,
+  },
   endNote: {
     fontSize: 11,
     lineHeight: 17,
@@ -859,38 +842,4 @@ const baseStyles = StyleSheet.create({
     paddingVertical: 24,
     color: tokens.color.muted,
   },
-  modalBackdrop: {
-    flex: 1,
-    backgroundColor: "rgba(25,15,22,0.4)",
-    justifyContent: "flex-end",
-  },
-  dismissArea: { flex: 1 },
-  sheet: {
-    backgroundColor: "#FFFFFF",
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
-    padding: 22,
-    gap: 18,
-    maxWidth: 600,
-    width: "100%",
-    alignSelf: "center",
-  },
-  budgetInputs: { flexDirection: "row", gap: 14 },
-  inputLabel: {
-    fontSize: 12,
-    fontWeight: "700",
-    color: tokens.color.cocoa,
-    marginBottom: 8,
-  },
-  budgetInput: {
-    borderWidth: 1,
-    borderColor: tokens.color.borderStrong,
-    borderRadius: 13,
-    height: 48,
-    paddingHorizontal: 13,
-    fontSize: 16,
-    color: tokens.color.ink,
-    backgroundColor: "#FCFAFC",
-  },
-  error: { color: tokens.color.error, fontSize: 13 },
 });

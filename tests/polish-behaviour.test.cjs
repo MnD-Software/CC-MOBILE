@@ -23,12 +23,29 @@ test("page colour choices apply only to recognised customer pages", () => {
   );
   assert.deepEqual(parseCardPages("corrupt"), {});
 });
-test("confetti launches one full burst with a continuous slow fall", () => {
+test("confetti launches from both sides, followed by a layered metallic shower", () => {
   const pieces = celebrationPieces();
-  assert.equal(pieces.length, 156);
-  assert.deepEqual([...new Set(pieces.map((p) => p.burst))], [0]);
-  assert.ok(Math.max(...pieces.map((p) => p.delay)) <= 0.024);
-  assert.ok(pieces.every((p) => p.delay + 0.94 <= 1));
+  assert.equal(pieces.length, 500);
+  const first = pieces.filter((p) => !p.shower);
+  const shower = pieces.filter((p) => p.shower);
+  assert.equal(new Set(first.map((p) => p.side)).size, 2);
+  assert.ok(
+    Math.max(...first.map((p) => p.delay)) <
+      Math.min(...shower.map((p) => p.delay)),
+  );
+  assert.ok(shower.length > 200);
+  assert.deepEqual([...new Set(pieces.map((p) => p.depth))], [0, 1, 2]);
+  const sizes = (depth) =>
+    pieces.filter((p) => p.depth === depth).map((p) => p.size);
+  assert.ok(Math.max(...sizes(0)) < Math.min(...sizes(2)));
+  assert.deepEqual(
+    new Set(pieces.map((p) => p.color)),
+    new Set(["#EC008C", "#00AEEF", "#FF74BA", "#6BD7FF", "#BBC7DB"]),
+  );
+  assert.ok(
+    pieces.every((p) => p.end > p.delay && p.end <= 1 && p.color !== p.reverse),
+  );
+  assert.ok(new Set(pieces.map((p) => p.end)).size > 200);
   assert.ok(Math.abs(gracefulFall(0, 400, 844)) === 0);
   assert.equal(gracefulFall(1, 400, 844), 844);
   assert.ok(

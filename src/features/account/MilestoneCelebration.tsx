@@ -1,4 +1,6 @@
-import { ConfettiBurst } from "@/components/ui/ConfettiBurst";
+import { useConfettiLayer } from "@/components/ui/ConfettiLayer";
+import { CELEBRATION_DURATION } from "@/components/ui/celebration-motion";
+import { MedalSeal } from "./ClubJourney";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/api/client";
@@ -12,6 +14,7 @@ import {
   Platform,
   Pressable,
   StyleSheet,
+  ScrollView,
   View,
   useWindowDimensions,
 } from "react-native";
@@ -19,7 +22,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuth } from "@/auth/AuthProvider";
 import { Button } from "@/components/ui/Button";
 import { Text } from "@/components/ui/Typography";
-import { useReducedMotion } from "@/design/useReducedMotion";
+import { useMotionAccessibilityPreference } from "@/design/useReducedMotion";
 import { purchaseTestOrigin } from "@/features/purchase-test/client";
 import { usePurchasePreview } from "@/features/purchase-test/usePurchasePreview";
 import { useTheme } from "@/theme/ThemeProvider";
@@ -64,6 +67,8 @@ export function MilestoneCelebrationObserver() {
   const [celebration, setCelebration] = useState<Celebration | null>(null);
   const sequence = useRef(0);
   const dismissed = useRef(new Set<string>());
+  const saving = useRef(false);
+  const [pending, setPending] = useState(false);
   const [ackError, setAckError] = useState("");
   useEffect(() => {
     if (!origin && live.data?.celebrations && owner) {
@@ -98,9 +103,11 @@ export function MilestoneCelebrationObserver() {
     return () => clearTimeout(timer);
   }, [owner, pathname, queued, celebration]);
   async function acknowledge(view = false) {
-    if (!celebration) return;
+    if (!celebration || saving.current) return;
     setAckError("");
     if (celebration.kind) {
+      saving.current = true;
+      setPending(true);
       try {
         await api.post(
           `/v1/club/celebrations/${encodeURIComponent(celebration.id)}/ack`,
@@ -110,6 +117,9 @@ export function MilestoneCelebrationObserver() {
       } catch {
         setAckError("Your celebration could not be saved. Please try again.");
         return;
+      } finally {
+        saving.current = false;
+        setPending(false);
       }
       dismissed.current.add(celebration.id);
       void client.invalidateQueries({ queryKey: ["club"] });
@@ -128,6 +138,7 @@ export function MilestoneCelebrationObserver() {
       tier={celebration.tier}
       first={celebration.kind === "first_points"}
       points={celebration.points}
+      pending={pending}
       error={ackError}
       onClose={() => void acknowledge()}
       onView={() => void acknowledge(true)}
@@ -140,6 +151,7 @@ export function MilestoneCelebration({
   onClose,
   onView,
   first = false,
+  pending = false,
   points,
   error,
 }: {
@@ -147,6 +159,7 @@ export function MilestoneCelebration({
   onClose: () => void;
   onView: () => void;
   first?: boolean;
+  pending?: boolean;
   points?: number;
   error?: string;
 }) {
@@ -154,127 +167,213 @@ export function MilestoneCelebration({
   const palette = membershipPalette(tier);
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
-  const reduce = useReducedMotion();
-  const motion = useRef(new Animated.Value(reduce ? 1 : 0)).current;
-  const [burst, setBurst] = useState(!reduce);
-  const [prompt, setPrompt] = useState(true);
+  const { reduceMotion: reduce, isResolved } =
+    useMotionAccessibilityPreference();
+  const register = useConfettiLayer();
+  const motion = useRef(new Animated.Value(0)).current;
+  const title = first
+    ? points
+      ? `+${points} Club ${points === 1 ? "point" : "points"}`
+      : "Your first points!"
+    : `${tier} unlocked!`;
+  const subtitle = first
+    ? "Your first points are in. See what you can earn next."
+    : "Your new card is ready to flip.";
+  const bottom = height < 500 ? insets.bottom + 10 : insets.bottom + 92;
   useEffect(() => {
-    AccessibilityInfo.announceForAccessibility(
-      first
-        ? `Your first ${points} Club points have arrived! View your member card.`
-        : `${tier} unlocked! Your membership card has a new colour.`,
-    );
-  }, [tier, first, points]);
+    AccessibilityInfo.announceForAccessibility(`${title}. ${subtitle}`);
+  }, [title, subtitle]);
   useEffect(() => {
-    if (reduce) {
-      motion.setValue(1);
-      setBurst(false);
-      return;
-    }
+    if (!isResolved || reduce) return;
     motion.setValue(0);
-    setBurst(true);
+    const unregister = register?.(motion);
     const animation = Animated.timing(motion, {
       toValue: 1,
-      duration: 4800,
+      duration: CELEBRATION_DURATION,
       easing: Easing.linear,
       useNativeDriver: Platform.OS !== "web",
+      isInteraction: false,
     });
     animation.start(({ finished }) => {
-      if (finished) setBurst(false);
+      if (finished) unregister?.();
     });
-    return () => animation.stop();
-  }, [reduce, motion]);
-  useEffect(() => {
-    if (!burst && !prompt) onClose();
-  }, [burst, prompt, onClose]);
+    return () => {
+      animation.stop();
+      unregister?.();
+    };
+  }, [reduce, isResolved, motion, register]);
+  if (!isResolved) return null;
   return (
     <View
       pointerEvents="box-none"
       style={[StyleSheet.absoluteFill, { zIndex: 1000, elevation: 30 }]}
     >
-      {burst && !reduce ? (
-        <ConfettiBurst motion={motion} testID="milestone-confetti" />
-      ) : null}
-      {prompt ? (
-        <Animated.View
-          testID="milestone-prompt"
-          accessibilityRole="alert"
-          accessibilityLiveRegion="polite"
-          style={{
-            position: "absolute",
-            bottom: Math.max(108, insets.bottom + 96),
-            width: Math.min(420, width - 32),
-            alignSelf: "center",
-            padding: 18,
-            gap: 12,
-            borderRadius: 26,
-            backgroundColor: colors.surface,
-            borderWidth: 1,
-            borderColor: palette.accent,
-            shadowColor: "#21131B",
-            shadowOpacity: 0.2,
-            shadowRadius: 22,
-            shadowOffset: { width: 0, height: 8 },
-            elevation: 18,
-            opacity: motion.interpolate({
-              inputRange: [0, 0.09, 1],
-              outputRange: [0, 1, 1],
-            }),
-            transform: [
-              {
-                translateY: motion.interpolate({
-                  inputRange: [0, 0.09, 1],
-                  outputRange: [16, 0, 0],
-                }),
-              },
-            ],
-          }}
+      <Animated.View
+        testID="milestone-prompt"
+        accessibilityLiveRegion="polite"
+        style={{
+          position: "absolute",
+          bottom,
+          width: Math.min(390, width - 32),
+          maxHeight: height - bottom - insets.top - 12,
+          alignSelf: "center",
+          borderRadius: 28,
+          backgroundColor: colors.surface,
+          borderColor: colors.border,
+          borderWidth: 1,
+          shadowColor: "#21131B",
+          shadowOpacity: 0.2,
+          shadowRadius: 20,
+          shadowOffset: { width: 0, height: 9 },
+          elevation: 16,
+          opacity: reduce
+            ? 1
+            : motion.interpolate({
+                inputRange: [0, 0.055, 1],
+                outputRange: [0, 1, 1],
+              }),
+          transform: reduce
+            ? []
+            : [
+                {
+                  translateY: motion.interpolate({
+                    inputRange: [0, 0.035, 0.085, 1],
+                    outputRange: [26, 6, 0, 0],
+                  }),
+                },
+                {
+                  scale: motion.interpolate({
+                    inputRange: [0, 0.065, 0.105, 1],
+                    outputRange: [0.95, 1.012, 1, 1],
+                  }),
+                },
+              ],
+        }}
+      >
+        <ScrollView
+          bounces={false}
+          style={{ borderRadius: 28 }}
+          contentContainerStyle={{ padding: 18, gap: 14 }}
         >
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-            <LinearGradient
-              colors={palette.gradient}
+          <View style={{ alignItems: "center", gap: 6 }}>
+            <View
               style={{
-                width: 48,
-                height: 48,
-                borderRadius: 16,
+                height: 90,
+                width: 132,
                 alignItems: "center",
                 justifyContent: "center",
               }}
             >
-              <Ionicons name="ribbon" size={26} color={palette.accent} />
-            </LinearGradient>
-            <View style={{ flex: 1, gap: 4 }}>
-              <Text
-                style={{ color: colors.ink, fontSize: 20, fontWeight: "800" }}
+              {[-1, 1].map((side) => (
+                <LinearGradient
+                  key={side}
+                  colors={palette.gradient}
+                  style={{
+                    position: "absolute",
+                    width: 18,
+                    height: 42,
+                    top: 45,
+                    borderBottomLeftRadius: 4,
+                    borderBottomRightRadius: 4,
+                    transform: [
+                      { translateX: side * 13 },
+                      { rotate: `${-side * 21}deg` },
+                    ],
+                  }}
+                />
+              ))}
+              <View
+                style={{ transform: [{ translateY: -7 }, { scale: 1.36 }] }}
               >
-                {first ? "Your first points!" : `${tier} unlocked!`}
-              </Text>
-              <Text
-                style={{ color: colors.muted, fontSize: 13, lineHeight: 18 }}
-              >
-                {first
-                  ? `You earned ${points} ${points === 1 ? "point" : "points"}. Your Club journey has begun—come reveal your card.`
-                  : "Milestone achieved! Come see your membership card and your next goal."}
-              </Text>
+                <MedalSeal tier={tier} />
+              </View>
+              <Ionicons
+                name="sparkles"
+                size={21}
+                color={colors.brandStrong}
+                style={{ position: "absolute", top: 9, right: 5 }}
+              />
+              <Ionicons
+                name="star"
+                size={13}
+                color={colors.accentStrong}
+                style={{ position: "absolute", bottom: 20, left: 4 }}
+              />
+              <Ionicons
+                name="sparkles"
+                size={14}
+                color={colors.sunshineStrong}
+                style={{ position: "absolute", top: 15, left: 12 }}
+              />
             </View>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Dismiss milestone celebration"
-              onPress={onClose}
-              style={{ padding: 8 }}
+            <Text
+              style={{
+                color: colors.brandStrong,
+                fontSize: 11,
+                fontWeight: "700",
+                letterSpacing: 1.6,
+              }}
             >
-              <Ionicons name="close" size={20} color={colors.muted} />
-            </Pressable>
+              CAKE CITY CLUB
+            </Text>
+            <Text
+              accessibilityRole="header"
+              style={{
+                color: colors.ink,
+                fontSize: 25,
+                fontWeight: "700",
+                letterSpacing: -0.6,
+                textAlign: "center",
+              }}
+            >
+              {title}
+            </Text>
+            <Text
+              style={{
+                color: colors.muted,
+                fontSize: 14,
+                lineHeight: 20,
+                maxWidth: 260,
+                textAlign: "center",
+              }}
+            >
+              {subtitle}
+            </Text>
           </View>
+          {error ? (
+            <Text
+              accessibilityRole="alert"
+              style={{ color: colors.error, textAlign: "center" }}
+            >
+              {error}
+            </Text>
+          ) : null}
           <Button
+            loading={pending}
+            disabled={pending}
             label={first ? "Reveal my Club card" : "View new card"}
-            onPress={() => {
-              onView();
-            }}
+            onPress={onView}
           />
-          {error ? <Text style={{ color: colors.error }}>{error}</Text> : null}
-        </Animated.View>
-      ) : null}
+        </ScrollView>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Dismiss milestone celebration"
+          disabled={pending}
+          onPress={onClose}
+          style={({ pressed }) => ({
+            position: "absolute",
+            top: 7,
+            right: 7,
+            width: 44,
+            height: 44,
+            alignItems: "center",
+            justifyContent: "center",
+            opacity: pressed ? 0.55 : 1,
+          })}
+        >
+          <Ionicons name="close-circle" color={colors.muted} size={25} />
+        </Pressable>
+      </Animated.View>
     </View>
   );
 }

@@ -96,7 +96,8 @@ def close(data: Closure, actor=Depends(member), db: Session = Depends(get_db)):
     db.execute(delete(PushJob).where(PushJob.notification_id.in_(notifications)))
     db.execute(delete(AccountNotification).where(AccountNotification.customer_id == owner.id))
     from .marketing_crm import MarketingConsent,CheckoutActivity
-    for model in [MarketingConsent,CheckoutActivity,Address, Celebration, AppQuote, AppDeliveryQuote, PasswordResetToken, NotificationPreference]:
+    from .models import EmailChange, ClubIdentity
+    for model in [MarketingConsent,CheckoutActivity,Address, Celebration, AppQuote, AppDeliveryQuote, PasswordResetToken, NotificationPreference, EmailChange, ClubIdentity]:
         db.execute(delete(model).where(model.customer_id == owner.id))
     from .models import ClubProfile
     from .experience import DiscoveryPreference

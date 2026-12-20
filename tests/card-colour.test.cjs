@@ -34,7 +34,12 @@ function appearance() {
       useMemo: (fn) => fn(),
     },
     "react/jsx-runtime": { jsx, jsxs: jsx },
-    "react-native": { Pressable: "Radio", Switch: "Switch", View: "View" },
+    "react-native": {
+      Pressable: "Pressable",
+      View: "View",
+      useWindowDimensions: () => ({ fontScale: 1 }),
+    },
+    "./PinkSimba": { PinkSimbaArtist: "Artist" },
     "expo-linear-gradient": { LinearGradient: "Gradient" },
     "@expo/vector-icons/Ionicons": { __esModule: true, default: "Icon" },
     zustand: {
@@ -89,18 +94,25 @@ function appearance() {
     ).outputText,
     context,
   );
-  const radios = (node) =>
+  const buttons = (node) =>
     !node || typeof node !== "object"
       ? []
       : [
-          ...(node.type === "Radio" ? [node] : []),
-          ...[node.props?.children].flat(2).flatMap(radios),
+          ...(node.type === "Pressable" ? [node] : []),
+          ...[node.props?.children].flat(2).flatMap(buttons),
         ];
   return {
     disk,
     appearance: () => context.exports.useClubAppearance(),
     hook: (value = tier) => context.exports.useCardColour(value),
-    controls: () => radios(context.exports.ClubAppearanceControl()),
+    controls: () =>
+      buttons(context.exports.ClubAppearanceControl()).filter(
+        (n) => n.props.accessibilityRole === "radio",
+      ),
+    pages: () =>
+      buttons(context.exports.ClubAppearanceControl()).filter(
+        (n) => n.props.accessibilityRole === "checkbox",
+      ),
     switchAccount: (value, level = "Platinum") => {
       owner = value;
       tier = level;
@@ -111,6 +123,32 @@ function appearance() {
     },
   };
 }
+
+test("Club and the seven customer pages can be changed independently from the sheet", async () => {
+  const app = appearance();
+  const choices = app.pages();
+  assert.equal(choices.length, 8);
+  assert.ok(choices.every((n) => !n.props.accessibilityState.checked));
+  choices[0].props.onPress();
+  choices
+    .find((n) => n.props.accessibilityLabel.endsWith("on Home"))
+    .props.onPress();
+  await app.hydrate();
+  assert.equal(app.appearance().enabled, true);
+  app.pages()[0].props.onPress();
+  await app.hydrate();
+  assert.equal(app.appearance().enabled, false);
+  assert.deepEqual(
+    JSON.parse(app.disk.get("cakecity.card-pages.v1.member-a")),
+    { home: true },
+  );
+  assert.equal(
+    app.pages().filter((n) => n.props.accessibilityState.checked).length,
+    1,
+  );
+  app.switchAccount("member-b");
+  assert.ok(app.pages().every((n) => !n.props.accessibilityState.checked));
+});
 
 test("colour controls save per account and leave another member on their own default", async () => {
   const app = appearance();

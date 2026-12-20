@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 
 from .config import get_settings
 from .db import get_db
+from .middleware import limited_login
 from .models import Customer, PasswordResetToken, RefreshToken
 from .password_recovery import issue_reset_token, send_reset_email
 from .schemas import (
@@ -63,7 +64,7 @@ def register(payload: RegisterRequest, db: Session = Depends(get_db)):
 
 
 @router.post("/mobile/login", response_model=SessionResponse)
-def login(payload: LoginRequest, db: Session = Depends(get_db)):
+def login(payload: LoginRequest = Depends(limited_login), db: Session = Depends(get_db)):
     customer = get_by_email(db, str(payload.email).lower())
     if not customer or not verify_password(payload.password, customer.password_hash):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid email or password")

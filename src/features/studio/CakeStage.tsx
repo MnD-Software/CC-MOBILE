@@ -1,6 +1,5 @@
 import { useMemo, useRef, useState } from "react";
 import {
-  Pressable,
   TextInput,
   View,
   useWindowDimensions,
@@ -9,6 +8,8 @@ import {
 } from "react-native";
 import { Text } from "@/components/ui/Typography";
 import { LoadingImage } from "@/components/ui/LoadingImage";
+import { CakeElevation } from "./CakeElevation";
+import { searchHeight, searchStyles } from "@/components/ui/search-styles";
 import { useTheme } from "@/theme/ThemeProvider";
 import { useMotionAccessibilityPreference } from "@/design/useReducedMotion";
 import { useDeviceTier } from "@/design/device-tier";
@@ -46,13 +47,8 @@ export type StageDesign = Pick<
   | "balloons"
 >;
 
-/**
- * The DIY preview is the live 3D illustration only (the owner removed the
- * "Real cake" photo option). The product photo is shown plainly only when
- * the phone cannot run 3D, so the stage is never left empty.
- */
+/** Keep the customer's design visible even when a WebView loses its renderer. */
 export function CakeStage({
-  image,
   name,
   colour,
   message,
@@ -64,13 +60,13 @@ export function CakeStage({
   caption,
   paused = false,
   writing = false,
+  reviewHeight,
   focusTarget,
   messageEditor,
   onFinishWriting,
   onSearch,
   onPreviewImage,
 }: {
-  image: string | null;
   name: string;
   colour: string;
   message: string;
@@ -84,6 +80,8 @@ export function CakeStage({
   /** Keep the scene mounted, but stop its motion while the customer types. */
   paused?: boolean;
   writing?: boolean;
+  /** Match the build sheet snapshot while the scene is still being captured. */
+  reviewHeight?: number;
   focusTarget?: "message" | "decor";
   messageEditor?: Pick<
     TextInputProps,
@@ -103,8 +101,8 @@ export function CakeStage({
   const [topView, setTopView] = useState(false);
   const tier = useDeviceTier();
   const messageInput = useRef<TextInputInstance | null>(null);
-  // Set when WebGL cannot start or the GPU drops it (common on budget phones).
-  const [glFailed, setGlFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const capture = useRef<{ key: string; uri: string } | null>(null);
   // Parents rebuild the design object each render; compare by value instead.
   const designKey = JSON.stringify(design ?? null);
   const config = useMemo(
@@ -130,7 +128,7 @@ export function CakeStage({
                 : "orbit",
         reduceMotion: reduceMotion || !active || paused,
         backdrop: [colors.surface, colors.surfaceRaised],
-        quality: tier,
+        quality: attempt ? "lite" : tier,
       }),
     [
       designKey,
@@ -151,33 +149,45 @@ export function CakeStage({
       colors.surface,
       colors.surfaceRaised,
       tier,
+      attempt,
     ],
   );
   // The document is created once per mount; later changes stream into it.
   // Each view (compact or enlarged) opens on the design as it is now, then
   // later changes stream in, so closing the sheet never replays the build.
-  const html = useMemo(() => sceneHtml(config), [expanded]);
-  const fallback = glFailed && image;
+  const html = useMemo(() => sceneHtml(config), [expanded, attempt]);
+  const fingerprint = JSON.stringify([
+    designKey,
+    name,
+    colour,
+    message,
+    candles,
+    sprinkles,
+    sizeKg,
+  ]);
+  const remember = useMemo(
+    () => (uri: string) => {
+      capture.current = { key: fingerprint, uri };
+      onPreviewImage?.(uri);
+    },
+    [fingerprint, onPreviewImage],
+  );
+  const fallback = attempt >= 2;
+  const still =
+    capture.current?.key === fingerprint ? capture.current.uri : null;
   const editor = (large: boolean) => {
-    const h =
-      messageEditor && !large
-        ? Math.round(Math.min(300, height * 0.34))
-        : stageHeight(height, large, width);
+    const h = reviewHeight ?? stageHeight(height, large, width);
+    const fitEditor = !large && (writing || !!messageEditor);
     return (
       <GlassSurface
         style={{
-          marginTop: 8,
+          marginTop: reviewHeight ? 0 : 8,
           borderRadius: 24,
           overflow: "hidden",
           borderWidth: 1,
           borderColor: colors.border,
           backgroundColor: colors.surfaceRaised,
-          shadowColor: "#51382D",
-          shadowOpacity: 0.12,
-          shadowRadius: 16,
-          shadowOffset: { width: 0, height: 8 },
-          elevation: 4,
-          flex: writing ? 1 : undefined,
+          flex: fitEditor ? 1 : undefined,
           minHeight: 0,
         }}
       >
@@ -197,84 +207,50 @@ export function CakeStage({
             </Text>
           </View>
         ) : null}
-        <View style={writing ? { flex: 1, minHeight: 72 } : { height: h }}>
+        <View
+          style={
+            fitEditor
+              ? { flex: 1, minHeight: 0, overflow: "hidden" }
+              : { height: h }
+          }
+        >
           {fallback ? (
-            <LoadingImage
-              source={{ uri: image ?? "" }}
-              contentFit="cover"
-              style={{ width: "100%", height: "100%" }}
-              accessibilityLabel={`Photo of ${name}`}
-            />
+            <>
+              {still ? (
+                <LoadingImage
+                  source={{ uri: still }}
+                  contentFit="contain"
+                  style={{ width: "100%", height: "100%" }}
+                  accessibilityLabel="Your cake design"
+                />
+              ) : (
+                <CakeElevation config={config} />
+              )}
+              <View style={{ position: "absolute", bottom: 6, right: 8 }}>
+                <StageControl
+                  role="button"
+                  icon="refresh-outline"
+                  label="Retry 3D preview"
+                  onPress={() => setAttempt(0)}
+                />
+              </View>
+            </>
           ) : (
             <ModelScene
+              key={attempt}
               html={html}
               config={config}
-              onPreviewImage={onPreviewImage}
-              onUnavailable={() => setGlFailed(true)}
+              onPreviewImage={remember}
+              onUnavailable={() => setAttempt(attempt + 1)}
             />
           )}
-          {onSearch && !large && !writing ? (
+          {onSearch && !large && !writing && !reviewHeight ? (
             <FlavourSearchButton onPress={onSearch} />
-          ) : null}
-          {messageEditor ? (
-            <>
-              <TextInput
-                {...messageEditor}
-                ref={messageInput}
-                testID="diy-on-cake-message"
-                accessibilityLabel="Message on your cake"
-                accessibilityHint="Type to write directly on the cake. Use Done to close the keyboard."
-                maxLength={32}
-                disableFullscreenUI
-                autoCorrect={false}
-                autoCapitalize="sentences"
-                returnKeyType="done"
-                caretHidden
-                selectionColor="transparent"
-                underlineColorAndroid="transparent"
-                style={{
-                  position: "absolute",
-                  width: 1,
-                  height: 1,
-                  bottom: 0,
-                  left: 0,
-                  color: "transparent",
-                  backgroundColor: "transparent",
-                  fontSize: 16,
-                  padding: 0,
-                }}
-              />
-              {!message || fallback ? (
-                <View
-                  pointerEvents="none"
-                  style={{
-                    position: "absolute",
-                    left: 20,
-                    right: 20,
-                    top: "38%",
-                    alignItems: "center",
-                  }}
-                >
-                  <Text
-                    style={{
-                      color: colors.ink,
-                      backgroundColor: colors.surface,
-                      paddingHorizontal: 12,
-                      paddingVertical: 6,
-                      borderRadius: 14,
-                      textAlign: "center",
-                      fontWeight: "700",
-                    }}
-                  >
-                    {message || "Use the pencil to write on your cake"}
-                  </Text>
-                </View>
-              ) : null}
-            </>
           ) : null}
           <View
             style={{
               position: "absolute",
+              display: reviewHeight ? "none" : "flex",
               top: 4,
               right: 4,
               gap: 2,
@@ -336,64 +312,100 @@ export function CakeStage({
             flexDirection: "row",
             alignItems: "center",
             paddingHorizontal: 12,
-            paddingVertical: writing ? 3 : 7,
+            display: writing || reviewHeight ? "none" : "flex",
+            paddingVertical: 8,
+            backgroundColor: colors.surface,
             gap: 8,
           }}
         >
           <Text
             numberOfLines={1}
-            style={{ color: colors.muted, fontSize: 10, flex: 1 }}
+            style={{ color: colors.muted, fontSize: 11, flex: 1 }}
           >
-            {messageEditor
-              ? `${message.length}/32 · Pencil to write · Drag to turn`
-              : fallback
-                ? "3D isn't available on this phone · product photo"
+            {fallback
+              ? "Design preview · Tap refresh for 3D"
+              : messageEditor
+                ? "Drag to rotate"
                 : slice
                   ? "Illustrative layers · drag to turn, pinch to zoom"
                   : caption
                     ? `${caption} · drag to turn`
-                    : "Live 3D - drag to turn"}
+                    : "Drag to rotate · Pinch to zoom"}
           </Text>
           {!writing ? (
             <Text
               style={{
                 color: colors.brandStrong,
                 fontWeight: "800",
-                fontSize: 12,
+                fontSize: 13,
+                flexShrink: 1,
               }}
             >
               {price}
             </Text>
           ) : null}
         </View>
-        {messageEditor && !writing && !large ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={message ? "Change message" : "Add your message"}
-            onPress={() => {
-              setSlice(false);
-              messageInput.current?.focus();
-            }}
+        {messageEditor && !large ? (
+          <View
             style={{
-              minHeight: 44,
-              marginHorizontal: 12,
-              marginBottom: 10,
-              borderRadius: 14,
-              backgroundColor: colors.brandLight,
-              alignItems: "center",
-              justifyContent: "center",
+              paddingHorizontal: 10,
+              paddingBottom: 8,
+              backgroundColor: colors.surface,
             }}
           >
-            <Text
+            <View
               style={{
-                color: colors.brandStrong,
-                fontWeight: "800",
-                fontSize: 13,
+                flexDirection: "row",
+                alignItems: "center",
+                gap: 6,
+                backgroundColor: colors.surfaceRaised,
+                ...searchStyles.frame,
+                borderWidth: writing ? 1 : searchStyles.frame.borderWidth,
+                borderColor: writing ? colors.brandStrong : colors.border,
+                paddingHorizontal: 12,
               }}
             >
-              {message ? "Change message" : "Add your message"}
-            </Text>
-          </Pressable>
+              <TextInput
+                {...messageEditor}
+                ref={messageInput}
+                testID="diy-on-cake-message"
+                accessibilityLabel="Message on your cake"
+                accessibilityHint="The preview updates as you type. Use Done to close the keyboard."
+                placeholder="Write your cake message"
+                placeholderTextColor={colors.muted}
+                onFocus={(event) => {
+                  setSlice(false);
+                  messageEditor.onFocus?.(event);
+                }}
+                maxLength={32}
+                disableFullscreenUI
+                autoCorrect={false}
+                autoCapitalize="sentences"
+                returnKeyType="done"
+                selectionColor={colors.brandStrong}
+                cursorColor={colors.brandStrong}
+                underlineColorAndroid="transparent"
+                style={{
+                  flex: 1,
+                  minWidth: 0,
+                  minHeight: searchHeight,
+                  color: colors.ink,
+                  fontSize: 16,
+                  paddingVertical: 8,
+                  paddingHorizontal: 0,
+                }}
+              />
+              <Text
+                style={{
+                  color: colors.muted,
+                  fontSize: 12,
+                  fontVariant: ["tabular-nums"],
+                }}
+              >
+                {message.length}/32
+              </Text>
+            </View>
+          </View>
         ) : null}
       </GlassSurface>
     );
@@ -402,7 +414,7 @@ export function CakeStage({
     <>
       <View
         testID="diy-fixed-preview"
-        style={writing ? { flex: 1, minHeight: 0 } : undefined}
+        style={writing || messageEditor ? { flex: 1, minHeight: 0 } : undefined}
         accessibilityLabel={
           name ? `Live cake preview: ${name}` : "Live cake preview"
         }

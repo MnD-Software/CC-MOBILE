@@ -11,6 +11,7 @@ import { useAuth } from "@/auth/AuthProvider";
 import { Text } from "@/components/ui/Typography";
 import { useTheme } from "@/theme/ThemeProvider";
 import { notificationRoute } from "@/native/notifications";
+import { useConnectivityState } from "@/platform/connectivity";
 
 const updateSchema = z.object({
   id: z.string(),
@@ -53,7 +54,9 @@ export function OrderUpdateBanner() {
   });
 
   const owner = customer?.id;
-  const paused = !foreground || /checkout|payment|sign-in|custom/.test(path);
+  const offline = useConnectivityState() === "offline";
+  const paused =
+    offline || !foreground || /checkout|payment|sign-in|custom/.test(path);
   const seen = useRef<Set<string> | null>(null);
   const [queue, setQueue] = useState<OrderUpdate[]>([]);
   const banner = queue[0];
@@ -114,6 +117,7 @@ export function OrderUpdateBanner() {
       }}
     >
       <MessageSurface
+        floating
         style={{
           borderRadius: Platform.OS === "ios" ? 26 : 19,
           overflow: "hidden",

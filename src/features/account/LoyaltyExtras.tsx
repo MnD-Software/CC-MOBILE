@@ -7,6 +7,9 @@ import { Button } from "@/components/ui/Button";
 import { Text } from "@/components/ui/Typography";
 import { Notice } from "@/components/ui/Commerce";
 import { Disclosure } from "@/components/ui/Disclosure";
+import Ionicons from "@expo/vector-icons/Ionicons";
+import { useTheme } from "@/theme/ThemeProvider";
+import { money } from "@/features/commerce/contracts";
 
 type StaffBenefit = { eligible: boolean; year: number; remaining_25: number };
 type ClubWallet = { apple: boolean; google: boolean };
@@ -24,6 +27,112 @@ type ClubProgram = {
     multiplier: number;
   }[];
 };
+
+function StampCard({ stamps, target, reward_minor }: ClubProgram["stamps"]) {
+  const { colors } = useTheme();
+  const remaining = Math.max(0, target - stamps);
+  return (
+    <View
+      style={{
+        borderRadius: 17,
+        shadowColor: "#211119",
+        shadowOffset: { width: 0, height: 4 },
+        shadowOpacity: 0.12,
+        shadowRadius: 7,
+        elevation: 2,
+        padding: 16,
+        gap: 10,
+        backgroundColor: colors.surface,
+        borderWidth: 1,
+        borderColor: colors.border,
+      }}
+    >
+      <View
+        style={{
+          flexDirection: "row",
+          flexWrap: "wrap",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: 6,
+        }}
+      >
+        <Text
+          accessibilityRole="header"
+          style={{ color: colors.ink, fontSize: 18, fontWeight: "700" }}
+        >
+          My stamps
+        </Text>
+        <Text
+          style={{
+            color: colors.accentStrong,
+            fontSize: 14,
+            fontWeight: "700",
+          }}
+        >
+          {stamps} of {target}
+        </Text>
+      </View>
+      {target > 0 && target <= 12 ? (
+        <View
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+          style={{ flexDirection: "row", flexWrap: "wrap", rowGap: 9 }}
+        >
+          {Array.from({ length: target }, (_, index) => (
+            <View
+              key={index}
+              style={{
+                width: `${100 / (target > 6 ? Math.ceil(target / 2) : target)}%`,
+                alignItems: "center",
+              }}
+            >
+              <View
+                style={{
+                  width: 34,
+                  height: 34,
+                  borderRadius: 17,
+                  alignItems: "center",
+                  justifyContent: "center",
+                  backgroundColor:
+                    index < stamps ? colors.brandLight : colors.surfaceRaised,
+                  borderWidth: 1,
+                  borderColor:
+                    index < stamps ? colors.brandStrong : colors.borderStrong,
+                  borderStyle: index < stamps ? "solid" : "dashed",
+                  elevation: index < stamps ? 2 : 0,
+                }}
+              >
+                <Ionicons
+                  name={
+                    index === target - 1
+                      ? "gift"
+                      : index < stamps
+                        ? "ice-cream"
+                        : "ellipse-outline"
+                  }
+                  size={index < stamps || index === target - 1 ? 18 : 8}
+                  color={
+                    index < stamps
+                      ? colors.brandStrong
+                      : index === target - 1
+                        ? colors.accentStrong
+                        : colors.muted
+                  }
+                />
+              </View>
+            </View>
+          ))}
+        </View>
+      ) : null}
+      <Text style={{ fontSize: 13, lineHeight: 19, color: colors.ink }}>
+        {remaining
+          ? `${remaining} more ${remaining === 1 ? "stamp" : "stamps"} for `
+          : "You've collected all your stamps for "}
+        {money(reward_minor / 100)} off at checkout.
+      </Text>
+    </View>
+  );
+}
 
 // An older server may offer only some of these optional features.
 function useClubExtra<T>(owner: string | undefined, path: string) {
@@ -45,6 +154,7 @@ function useClubExtra<T>(owner: string | undefined, path: string) {
 }
 
 export function LoyaltyExtras() {
+  const { colors } = useTheme();
   const { customer } = useAuth();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -88,22 +198,18 @@ export function LoyaltyExtras() {
     <View style={{ gap: 12 }}>
       {benefit?.eligible ? (
         <Disclosure title="Your staff cake benefit">
-          <Text>
+          <Text style={{ color: colors.ink, fontWeight: "700", fontSize: 16 }}>
             {benefit.year}: {benefit.remaining_25} cakes remaining at 25% off.
             Further cakes receive 10% off.
           </Text>
-          <Text>
+          <Text style={{ color: colors.muted, lineHeight: 20 }}>
             Applied automatically at checkout. Delivery and extras are excluded.
             Choose either your staff benefit or a coupon. The allowance resets
             each January.
           </Text>
         </Disclosure>
       ) : null}
-      {program?.stamps.enabled ? (
-        <Notice
-          message={`${program.stamps.stamps} of ${program.stamps.target} stamps toward your next KES ${program.stamps.reward_minor / 100} reward. Completed-card coupons appear at checkout.`}
-        />
-      ) : null}
+      {program?.stamps.enabled ? <StampCard {...program.stamps} /> : null}
       {program?.bonus_windows.map((w) => (
         <Notice
           key={w.starts_at}

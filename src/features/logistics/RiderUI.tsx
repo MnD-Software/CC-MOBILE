@@ -1,15 +1,17 @@
+import { CompactTabs } from "@/components/ui/CompactTabs";
 import { CakeCityLoader } from "@/components/ui/CakeCityLoader";
 import { LoadingBar } from "@/components/ui/LoadingBar";
+import { MessageSurface } from "@/components/ui/MessageSurface";
 import { TypingScrollView } from "@/components/ui/TypingScrollView";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useState, type ReactNode } from "react";
+import { Input } from "@/components/ui/Input";
 import {
   Platform,
   Pressable,
   KeyboardAvoidingView,
   StyleSheet,
   Text as NativeText,
-  TextInput,
   View,
   type TextProps,
   type TextInputProps,
@@ -29,10 +31,10 @@ export function useRiderColors() {
   const { colors, isDark } = useTheme();
   return {
     ...colors,
-    canvas: isDark ? colors.background : "#F5F4F1",
-    panel: isDark ? colors.surface : "#FFFFFF",
-    line: isDark ? colors.border : "#E4E1DE",
-    quiet: isDark ? colors.surfaceRaised : "#F1F0ED",
+    canvas: colors.background,
+    panel: colors.surface,
+    line: colors.border,
+    quiet: isDark ? colors.surfaceRaised : "#F0F1F5",
     title: isDark ? colors.ink : "#24242A",
     secondary: isDark ? colors.muted : "#65656C",
   };
@@ -249,24 +251,7 @@ export function RiderInput({
   label,
   ...props
 }: TextInputProps & { label: string }) {
-  const c = useRiderColors();
-  return (
-    <View style={{ gap: 7 }}>
-      <RiderText style={[s.fieldLabel, { color: c.secondary }]}>
-        {label}
-      </RiderText>
-      <TextInput
-        {...props}
-        accessibilityLabel={label}
-        placeholderTextColor={c.secondary}
-        style={[
-          s.input,
-          { color: c.title, backgroundColor: c.panel, borderColor: c.line },
-          props.style,
-        ]}
-      />
-    </View>
-  );
+  return <Input {...props} label={label} />;
 }
 
 export function RiderNotice({
@@ -278,15 +263,10 @@ export function RiderNotice({
 }) {
   const c = useRiderColors();
   return (
-    <View
+    <MessageSurface
       accessibilityRole={error ? "alert" : undefined}
-      style={[
-        s.notice,
-        {
-          borderColor: error ? c.error : c.line,
-          backgroundColor: error ? c.errorLight : c.quiet,
-        },
-      ]}
+      accessibilityLiveRegion="polite"
+      style={s.notice}
     >
       <Ionicons
         name={error ? "alert-circle-outline" : "information-circle-outline"}
@@ -298,7 +278,7 @@ export function RiderNotice({
       >
         {message}
       </RiderText>
-    </View>
+    </MessageSurface>
   );
 }
 
@@ -409,45 +389,26 @@ export function RiderNavigation({
   page: "trips" | "earnings";
   onChange: (page: "trips" | "earnings") => void;
 }) {
-  const c = useRiderColors();
   return (
-    <View
-      accessibilityRole="tablist"
-      style={[s.navigation, { borderBottomColor: c.line }]}
-    >
-      {(
-        [
-          { id: "trips", label: "My trips", icon: "navigate-outline" },
-          { id: "earnings", label: "Earnings", icon: "wallet-outline" },
-        ] as const
-      ).map((item) => {
-        const selected = page === item.id;
-        return (
-          <Pressable
-            key={item.id}
-            accessibilityRole="tab"
-            accessibilityState={{ selected }}
-            aria-selected={selected}
-            onPress={() => onChange(item.id)}
-            style={[
-              s.navItem,
-              { borderBottomColor: selected ? c.action : "transparent" },
-            ]}
-          >
-            <Ionicons
-              name={item.icon}
-              size={19}
-              color={selected ? c.title : c.secondary}
-            />
-            <RiderText
-              style={[s.navText, { color: selected ? c.title : c.secondary }]}
-            >
-              {item.label}
-            </RiderText>
-          </Pressable>
-        );
-      })}
-    </View>
+    <CompactTabs<"trips" | "earnings">
+      label="Rider dashboard"
+      value={page}
+      onChange={onChange}
+      items={[
+        {
+          id: "trips",
+          label: "My trips",
+          icon: "navigate-outline",
+          activeIcon: "navigate",
+        },
+        {
+          id: "earnings",
+          label: "Earnings",
+          icon: "wallet-outline",
+          activeIcon: "wallet",
+        },
+      ]}
+    />
   );
 }
 
@@ -458,43 +419,17 @@ export function RiderFilters({
   scope: string;
   onChange: (scope: string) => void;
 }) {
-  const c = useRiderColors();
   return (
-    <View
-      accessibilityRole="tablist"
-      style={[s.filters, { backgroundColor: c.quiet }]}
-    >
-      {[
+    <CompactTabs
+      label="Filter trips"
+      value={scope}
+      onChange={onChange}
+      items={[
         { id: "live", label: "Active" },
         { id: "upcoming", label: "Upcoming" },
         { id: "past", label: "Completed" },
-      ].map((item) => (
-        <Pressable
-          key={item.id}
-          accessibilityRole="tab"
-          accessibilityLabel={item.label}
-          accessibilityState={{ selected: scope === item.id }}
-          aria-selected={scope === item.id}
-          onPress={() => onChange(item.id)}
-          style={[
-            s.filter,
-            {
-              backgroundColor: scope === item.id ? c.panel : "transparent",
-              borderColor: scope === item.id ? c.line : "transparent",
-            },
-          ]}
-        >
-          <RiderText
-            style={[
-              s.filterText,
-              { color: scope === item.id ? c.title : c.secondary },
-            ]}
-          >
-            {item.label}
-          </RiderText>
-        </Pressable>
-      ))}
-    </View>
+      ]}
+    />
   );
 }
 
@@ -1084,28 +1019,6 @@ const s = StyleSheet.create({
   },
   title: { fontSize: 30, lineHeight: 36, letterSpacing: -1, fontWeight: "700" },
   caption: { fontSize: 12, lineHeight: 18 },
-  navigation: { flexDirection: "row", borderBottomWidth: 1, gap: 26 },
-  navItem: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    minHeight: 51,
-    paddingHorizontal: 2,
-    borderBottomWidth: 2,
-  },
-  navText: { fontSize: 14, fontWeight: "600" },
-  filters: { flexDirection: "row", padding: 4, borderRadius: 10 },
-  filter: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    minHeight: 42,
-    paddingHorizontal: 5,
-    paddingVertical: 8,
-    borderRadius: 7,
-    borderWidth: 1,
-  },
-  filterText: { fontSize: 12, fontWeight: "600" },
   tripCard: { padding: 18, borderWidth: 1, borderRadius: 16, gap: 19 },
   tripReference: {
     fontSize: 11,
@@ -1198,15 +1111,6 @@ const s = StyleSheet.create({
   },
   sectionLabel: { fontSize: 14, lineHeight: 20, fontWeight: "600" },
   sectionBody: { borderTopWidth: 1, padding: 16, gap: 14 },
-  fieldLabel: { fontSize: 12, lineHeight: 17, fontWeight: "500" },
-  input: {
-    minHeight: 48,
-    borderWidth: 1,
-    borderRadius: 9,
-    paddingHorizontal: 13,
-    paddingVertical: 11,
-    fontSize: 14,
-  },
   empty: {
     alignItems: "center",
     paddingHorizontal: 28,

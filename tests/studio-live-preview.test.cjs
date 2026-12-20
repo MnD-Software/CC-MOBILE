@@ -97,6 +97,9 @@ function studio() {
     GlassSurface: "GlassSurface",
     StageControl: "StageControl",
     LoadingImage: "LoadingImage",
+    CakeElevation: "CakeElevation",
+    searchHeight: 44,
+    searchStyles: { frame: { borderWidth: 1 } },
     ModelScene: "ModelScene",
     BottomSheet: "BottomSheet",
   };
@@ -174,17 +177,34 @@ test("full preview never mounts a second GPU scene and pauses motion away from t
   assert.equal(s.stageHeight(568, false), 112);
   assert.equal(s.stageHeight(844, false), 180);
 });
-test("failed GPU shows a plain product photo, without the slice control", () => {
+test("lost renderer retries in lite mode and keeps only a matching design image", () => {
   const s = studio();
-  let tree = s.render();
-  findAll(tree, (n) => n.type === "ModelScene")[0].props.onUnavailable();
-  tree = s.render();
-  assert.equal(findAll(tree, (n) => n.type === "ModelScene").length, 0);
-  assert.equal(findAll(tree, (n) => n.type === "LoadingImage").length, 1);
+  const scene = () => findAll(s.render(), (n) => n.type === "ModelScene")[0];
+  scene().props.onPreviewImage("data:image/png;base64,AAAA");
+  scene().props.onUnavailable();
+  assert.equal(scene().props.config.quality, "lite");
+  scene().props.onUnavailable();
+  const tree = s.render();
+  assert.equal(
+    findAll(tree, (n) => n.type === "LoadingImage")[0].props.source.uri,
+    "data:image/png;base64,AAAA",
+  );
   assert.equal(
     findAll(tree, (n) => n.props?.label === "Show inside layers").length,
     0,
   );
+  s.props.message = "Happy birthday";
+  assert.equal(findAll(s.render(), (n) => n.type === "LoadingImage").length, 0);
+  assert.equal(
+    findAll(s.render(), (n) => n.type === "CakeElevation")[0].props.config
+      .message,
+    "Happy birthday",
+  );
+  findAll(
+    tree,
+    (n) => n.props?.label === "Retry 3D preview",
+  )[0].props.onPress();
+  assert.equal(scene().props.config.message, "Happy birthday");
 });
 test("typing pauses the live cake without changing its current design", () => {
   const s = studio();
@@ -214,7 +234,7 @@ test("the cake itself accepts typing, faces its icing toward the customer and ke
   s.props.focusTarget = "message";
   let tree = s.render();
   const input = findAll(tree, (n) => n.type === "TextInput")[0];
-  assert.equal(input.props.style.color, "transparent");
+  assert.equal(input.props.style.color, "#221");
   assert.equal(input.props.accessibilityLabel, "Message on your cake");
   assert.equal(input.props.disableFullscreenUI, true);
   input.props.onChangeText("Happy Birthday Amani");
@@ -238,11 +258,10 @@ test("Message retains the pencil, layers, enlarge, top view and size guide witho
   };
   let tree = s.render();
   const input = findAll(tree, (n) => n.type === "TextInput")[0];
-  assert.equal(
-    input.props.style.width,
-    1,
-    "the canvas keeps its drag and pinch surface",
-  );
+  assert.ok(input.props.style.minHeight >= 44);
+  assert.equal(input.props.style.color, "#221");
+  assert.notEqual(input.props.caretHidden, true);
+  assert.equal(input.props.style.position, undefined);
   input.props.ref.current = {
     focus() {
       focused++;
@@ -257,11 +276,12 @@ test("Message retains the pencil, layers, enlarge, top view and size guide witho
   assert.equal(focused, 1);
   s.props.message = "Happy Birthday";
   tree = s.render();
-  findAll(
-    tree,
-    (n) => n.props?.accessibilityLabel === "Change message",
-  )[0].props.onPress();
-  assert.equal(focused, 2);
+  s.props.writing = true;
+  const editing = findAll(s.render(), (n) => n.type === "TextInput")[0];
+  assert.equal(editing.props.value, "Happy Birthday");
+  assert.equal(editing.props.ref, input.props.ref);
+  assert.equal(editing.props.selectionColor, "#B80068");
+  s.props.writing = false;
   findAll(
     tree,
     (n) => n.props?.label === "Show inside layers",
@@ -287,12 +307,26 @@ test("Message retains the pencil, layers, enlarge, top view and size guide witho
 test("the navbar keeps its glass behind the controls and respects accessibility settings", () => {
   const colors = { surface: "#FFFFFF", glass: "rgba(255,255,255,0.82)" };
   const target = { current: {} };
-  for (const [OS, Version, liquidGlass, solid, highContrast, expected] of [
+  for (const [
+    OS,
+    Version,
+    isDark,
+    solid,
+    highContrast,
+    expected,
+    api = true,
+    enabled = true,
+  ] of [
     ["ios", 26, true, false, false, "GlassView"],
+    ["ios", 26, false, false, false, "GlassView"],
+    ["ios", 26, true, false, false, "BlurView", false],
+    ["ios", 26, false, false, false, "BlurView", true, false],
+    ["ios", 18, true, false, false, "BlurView"],
     ["ios", 18, false, false, false, "BlurView"],
     ["android", 34, false, false, false, "BlurView"],
     ["android", 30, false, false, false, "tint"],
     ["ios", 26, true, true, false, "solid"],
+    ["ios", 26, false, false, true, "solid"],
     ["android", 34, false, false, true, "solid"],
   ]) {
     const { BarGlass } = loadFunctions(
@@ -303,16 +337,21 @@ test("the navbar keeps its glass behind the controls and respects accessibility 
         require: () => ({ jsx, jsxs: jsx }),
         useState: () => [solid, () => {}],
         useEffect: () => {},
-        useTheme: () => ({ colors, highContrast, isDark: false }),
+        useTheme: () => ({ colors, highContrast, isDark }),
         Platform: { OS, Version },
         StyleSheet: { absoluteFill: {} },
-        liquidGlass,
         View: "View",
         GlassView: "GlassView",
+        isLiquidGlassAvailable: () => Version >= 26 && enabled,
+        isGlassEffectAPIAvailable: () => api,
         BlurView: "BlurView",
       },
     );
-    const tree = BarGlass({ blurTarget: target, docked: OS === "android" });
+    const tree = BarGlass({
+      blurTarget: target,
+      docked: OS === "android",
+      solid,
+    });
     assert.equal(tree.props.pointerEvents, "none");
     const effects = findAll(tree, (node) =>
       ["GlassView", "BlurView"].includes(node.type),
@@ -320,15 +359,76 @@ test("the navbar keeps its glass behind the controls and respects accessibility 
     if (expected === "solid" || expected === "tint") {
       assert.equal(effects.length, 0);
       const fill = expected === "solid" ? tree : tree.props.children.at(-1);
-      assert.equal(
-        fill.props.style.at(-1).backgroundColor,
-        expected === "solid" ? colors.surface : colors.glass,
-      );
+      const color = fill.props.style.at(-1).backgroundColor;
+      if (expected === "solid") assert.equal(color, colors.surface);
+      else assert.match(color, /^rgba\(255,255,255,0\.72\)$/);
     } else {
       assert.equal(effects.length, 1);
       assert.equal(effects[0].type, expected);
+      if (expected === "GlassView") {
+        assert.equal(tree.props.glassEffectStyle, "regular");
+        assert.equal(tree.props.colorScheme, isDark ? "dark" : "light");
+        assert.equal(tree.props.tintColor, undefined);
+        assert.equal(tree.props.children, undefined);
+      } else if (OS === "ios") {
+        assert.equal(tree, effects[0]);
+        assert.equal(tree.props.intensity, 78);
+        assert.equal(
+          tree.props.tint,
+          isDark ? "systemMaterialDark" : "systemMaterialLight",
+        );
+        assert.equal(tree.props.children, undefined);
+      }
       if (OS === "android") assert.equal(effects[0].props.blurTarget, target);
     }
+  }
+});
+test("Home has no DIY promo in the loaded or fallback catalogue", () => {
+  const source = fs.readFileSync(
+    "src/features/commerce/HomeScreen.tsx",
+    "utf8",
+  );
+  assert.doesNotMatch(source, /CakePlaygroundLink/);
+  assert.equal((source.match(/<OccasionRail /g) || []).length, 3);
+});
+test("carousel badges keep the text and icon together on a contrasting solid surface", () => {
+  const baseStyles = { dealPill: {}, dealPillText: {} };
+  const { DealSlide } = loadFunctions(
+    "src/features/commerce/HomeScreen.tsx",
+    ["DealSlide"],
+    {
+      exports: {},
+      require: () => ({ jsx, jsxs: jsx }),
+      baseStyles,
+      Pressable: "Pressable",
+      LinearGradient: "Gradient",
+      Text: "Text",
+      View: "View",
+      Ionicons: "Icon",
+      StyleSheet: { absoluteFill: {} },
+      isDealsAndSteals: (p) => p.deal,
+      plainText: (v) => v,
+      carouselProductTitle: (p) => p.name,
+      productPrice: () => null,
+    },
+  );
+  for (const deal of [true, false]) {
+    const tree = DealSlide({ product: { name: "Lotus", images: [], deal } });
+    const pill = findAll(
+      tree,
+      (n) => n.props?.style?.[0] === baseStyles.dealPill,
+    )[0];
+    const [icon, label] = pill.props.children;
+    assert.equal(icon.props.color, label.props.style[1].color);
+    assert.equal(
+      label.props.children,
+      deal ? "Deals & Steals" : "Signature Cakes",
+    );
+    assert.equal(
+      pill.props.style[1].backgroundColor,
+      deal ? "#B80068" : "#FFF2F8",
+    );
+    assert.equal(icon.props.color, deal ? "#FFFFFF" : "#80104A");
   }
 });
 test("shared cards have a solid theme surface without overlays", () => {

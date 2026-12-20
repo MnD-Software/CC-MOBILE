@@ -10,7 +10,7 @@ import { useScreenActive } from "@/design/useScreenActive";
 import { Text } from "@/components/ui/Typography";
 
 /** A shared, labelled studio shortcut: always legible, gently breathing neon. */
-export function NeonDiyShortcut() {
+export function NeonDiyShortcut({ compact = false }: { compact?: boolean }) {
   const { customer } = useAuth();
   const path = usePathname();
   const active = useScreenActive();
@@ -55,6 +55,7 @@ export function NeonDiyShortcut() {
       }}
       style={({ pressed }) => [
         styles.button,
+        compact && { width: 44 },
         pressed && { opacity: 0.8, transform: [{ scale: 0.96 }] },
       ]}
     >
@@ -65,7 +66,7 @@ export function NeonDiyShortcut() {
           {
             opacity: glow.interpolate({
               inputRange: [0, 1],
-              outputRange: [0.25, 0.65],
+              outputRange: [0.16, 0.38],
             }),
           },
         ]}
@@ -74,7 +75,7 @@ export function NeonDiyShortcut() {
         colors={tokens.gradient.primary}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
-        style={styles.face}
+        style={[styles.face, compact && { width: 42 }]}
       >
         <LinearGradient
           colors={["rgba(255,255,255,0.12)", "rgba(255,255,255,0)"]}
@@ -97,8 +98,20 @@ export function NeonDiyShortcut() {
             },
           ]}
         />
-        <Ionicons name="sparkles" size={11} color={tokens.color.surfaceTint} />
-        <Text style={styles.label}>DIY</Text>
+        {!compact && (
+          <Ionicons
+            name="sparkles"
+            size={11}
+            color={tokens.color.surfaceTint}
+          />
+        )}
+        <Text
+          numberOfLines={1}
+          maxFontSizeMultiplier={1.1}
+          style={styles.label}
+        >
+          DIY
+        </Text>
       </LinearGradient>
     </Pressable>
   );
@@ -106,7 +119,7 @@ export function NeonDiyShortcut() {
 
 const styles = StyleSheet.create({
   button: {
-    width: 64,
+    width: 60,
     height: 44,
     flexShrink: 0,
     justifyContent: "center",
@@ -114,19 +127,22 @@ const styles = StyleSheet.create({
   },
   halo: {
     position: "absolute",
-    inset: 2,
+    top: 7,
+    bottom: 7,
+    left: 3,
+    right: 3,
     borderRadius: 16,
     backgroundColor: tokens.color.brand,
     shadowColor: tokens.color.brand,
-    shadowOpacity: 0.65,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 0 },
-    elevation: 5,
+    shadowOpacity: 0.5,
+    shadowRadius: 6,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 2,
   },
   face: {
-    width: 64,
-    height: 44,
-    borderRadius: 15,
+    width: 58,
+    height: 32,
+    borderRadius: 16,
     borderWidth: 0,
     alignItems: "center",
     justifyContent: "center",
@@ -139,7 +155,7 @@ const styles = StyleSheet.create({
     left: 1,
     right: 1,
     top: 1,
-    height: 20,
+    height: 15,
     borderRadius: 13,
   },
   sheen: {
@@ -151,11 +167,8 @@ const styles = StyleSheet.create({
   },
   label: {
     color: tokens.color.white,
-    fontSize: 15,
-    fontWeight: "900",
-    letterSpacing: 0.6,
-    textShadowColor: tokens.color.brand,
-    textShadowRadius: 7,
-    textShadowOffset: { width: 0, height: 0 },
+    fontSize: 13,
+    fontWeight: "800",
+    letterSpacing: 0.35,
   },
 });

@@ -4,7 +4,7 @@ const fs = require("node:fs");
 const ts = require("typescript");
 const vm = require("node:vm");
 
-test("Pink Simba waves every five seconds only on the active screen and slide", () => {
+test("Pink Simba greets every five seconds and pauses for focus, press, sheet and reduced motion", () => {
   let active = true,
     reduced = false,
     cleanup,
@@ -40,6 +40,11 @@ test("Pink Simba waves every five seconds only on the active screen and slide", 
               5000,
             );
             const motion = steps.filter((step) => step.toValue !== undefined);
+            assert.ok(
+              motion.every(
+                (step) => step.useNativeDriver && !step.isInteraction,
+              ),
+            );
             assert.equal(motion.at(-1).toValue, 0);
             assert.ok(steps.at(-1).duration >= 3000);
           },
@@ -64,16 +69,24 @@ test("Pink Simba waves every five seconds only on the active screen and slide", 
     ).outputText,
     context,
   );
-  const { PinkSimba } = context.exports;
+  const { PinkSimba, PinkSimbaArtist } = context.exports;
   PinkSimba({});
   assert.equal(starts, 1);
   cleanup();
   assert.equal(stops, 1);
   PinkSimba({ animate: false });
+  PinkSimbaArtist({});
+  assert.equal(starts, 2);
+  cleanup();
+  assert.equal(stops, 2);
+  PinkSimbaArtist({ pressed: true });
+  PinkSimbaArtist({ animate: false });
   active = false;
   PinkSimba({});
+  PinkSimbaArtist({});
   active = true;
   reduced = true;
   PinkSimba({});
-  assert.equal(starts, 1);
+  PinkSimbaArtist({});
+  assert.equal(starts, 2);
 });

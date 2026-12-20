@@ -4,6 +4,7 @@ import * as Sharing from "expo-sharing";
 import * as FileSystem from "expo-file-system/legacy";
 import type { AppOrder } from "./app-orders";
 import { appReceiptHtml } from "./app-receipt";
+import { receiptLabel } from "./customer-reference";
 
 export function receiptWindow(): Window | null {
   if (Platform.OS !== "web" || typeof window === "undefined") return null;
@@ -20,7 +21,9 @@ export async function downloadReceipt(
   page: Window | null = null,
 ) {
   const html = appReceiptHtml(order);
-  const filename = `Cake-City-Receipt-${order.reference.replace(/[^a-zA-Z0-9_-]/g, "-")}.pdf`;
+  const filename = `Cake-City-Receipt-${receiptLabel(order)
+    .replace(/^…/, "")
+    .replace(/[^a-zA-Z0-9_-]/g, "-")}.pdf`;
   if (Platform.OS === "web") {
     if (!page || page.closed)
       throw new Error(

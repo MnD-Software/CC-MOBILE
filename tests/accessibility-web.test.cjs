@@ -99,7 +99,7 @@ test("shared buttons announce busy and disabled states in the real web renderer"
     useTheme: () => ({ colors: {} }),
     useReducedMotion: () => true,
     getPressScale: () => 1,
-    CakeCityLoader: () => null,
+    ButtonContent: ({ children }) => children,
     GlossSheen: () => null,
     selectionFeedback: async () => {},
   });

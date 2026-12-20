@@ -1,6 +1,7 @@
 import { MarketingSegments } from "./MarketingSegments";
 import { useState } from "react";
-import { Pressable, View } from "react-native";
+import { CompactTabs } from "@/components/ui/CompactTabs";
+import { View } from "react-native";
 import { useQuery } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { api } from "@/api/client";
@@ -58,37 +59,16 @@ export function MarketingDesk() {
     ) || [];
   return (
     <View style={{ gap: 14 }}>
-      <View style={{ flexDirection: "row", gap: 6 }}>
-        {["overview", "discounts", "audiences"].map((v) => (
-          <Pressable
-            key={v}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: tab === v }}
-            onPress={() => setTab(v)}
-            style={{
-              flex: 1,
-              padding: 13,
-              borderRadius: 16,
-              backgroundColor:
-                tab === v ? colors.brandLight : colors.surfaceRaised,
-            }}
-          >
-            <Text
-              style={{
-                color: colors.ink,
-                fontWeight: "700",
-                textAlign: "center",
-              }}
-            >
-              {v === "overview"
-                ? "Overview"
-                : v === "discounts"
-                  ? "Discounts"
-                  : "Audiences"}
-            </Text>
-          </Pressable>
-        ))}
-      </View>
+      <CompactTabs
+        label="Marketing"
+        value={tab}
+        onChange={setTab}
+        items={[
+          { id: "overview", label: "Overview" },
+          { id: "discounts", label: "Discounts" },
+          { id: "audiences", label: "Audiences" },
+        ]}
+      />
       {tab === "audiences" ? (
         <MarketingSegments />
       ) : tab === "discounts" ? (

@@ -1,10 +1,11 @@
 import { LinearGradient } from "expo-linear-gradient";
+import { ClubArtwork } from "@/components/ui/ClubArtwork";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { Button } from "@/components/ui/Button";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useScreenActive } from "@/design/useScreenActive";
 import { tokens } from "@/theme/tokens";
-import { PromotionPreview } from "./PromotionPreview";
+import { WalletCouponTicket } from "./PromotionPreview";
 import { useState } from "react";
 import { Pressable, View } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
@@ -140,15 +141,16 @@ export function PromotionsShelf({ floating = false }: { floating?: boolean }) {
               : {
                   flexDirection: "row",
                   alignItems: "center",
+                  ...tokens.shadow.subtle,
                   gap: 10,
-                  minHeight: 48,
-                  paddingHorizontal: 16,
-                  paddingVertical: 14,
-                  borderRadius: 16,
-                  opacity: pressed ? 0.76 : 1,
-                  backgroundColor: colors.surface,
+                  paddingHorizontal: 13,
+                  paddingVertical: 7,
+                  borderRadius: 17,
+                  backgroundColor: pressed
+                    ? colors.surfaceRaised
+                    : colors.surface,
                   borderWidth: 1,
-                  borderColor: colors.border,
+                  borderColor: pressed ? colors.brandStrong : colors.border,
                 }
           }
         >
@@ -193,21 +195,42 @@ export function PromotionsShelf({ floating = false }: { floating?: boolean }) {
             </LinearGradient>
           ) : (
             <>
-              <Ionicons
-                name="ticket-outline"
-                color={colors.brandStrong}
-                size={22}
-              />
+              <ClubArtwork motif="coupon" />
               <View style={{ flex: 1, gap: 3 }}>
                 <Text
-                  style={{ color: colors.ink, fontWeight: "600", fontSize: 15 }}
+                  style={{ color: colors.ink, fontWeight: "700", fontSize: 15 }}
                 >
-                  Coupons
+                  My coupons
                 </Text>
-                <Text style={{ color: colors.muted, fontSize: 13 }}>
-                  {selected
-                    ? "Selected for checkout"
-                    : offers.length + " available"}
+                <Text
+                  style={{
+                    color: selected ? colors.success : colors.muted,
+                    fontSize: 12,
+                    lineHeight: 16,
+                  }}
+                >
+                  {selected ? "Selected for checkout" : "Available at checkout"}
+                </Text>
+              </View>
+              <View
+                style={{
+                  minWidth: 30,
+                  paddingHorizontal: 8,
+                  paddingVertical: 5,
+                  borderRadius: 16,
+                  alignItems: "center",
+                  backgroundColor: colors.brandLight,
+                }}
+              >
+                <Text
+                  style={{
+                    fontWeight: "700",
+                    fontSize: 14,
+                    color: colors.brandStrong,
+                    fontVariant: ["tabular-nums"],
+                  }}
+                >
+                  {offers.length}
                 </Text>
               </View>
               <Ionicons name="chevron-forward" color={colors.muted} size={17} />
@@ -217,17 +240,18 @@ export function PromotionsShelf({ floating = false }: { floating?: boolean }) {
       </View>
       <BottomSheet
         visible={open}
+        slideFromBottom
         title="Coupon wallet"
         onClose={() => setOpen(false)}
       >
-        <View style={{ gap: 10 }}>
+        <View style={{ gap: 8 }}>
           {query.isError ? (
             <Feedback
               error={query.error}
               onRetry={() => void query.refetch()}
             />
           ) : query.isPending ? (
-            <Skeleton height={80} radius={15} />
+            <Skeleton height={100} radius={15} />
           ) : offers.length ? (
             offers.map((item) => (
               <Pressable
@@ -244,10 +268,9 @@ export function PromotionsShelf({ floating = false }: { floating?: boolean }) {
                 }
                 disabled={busy}
                 onPress={() => void choose(item)}
-                style={({ pressed }) => ({ opacity: pressed ? 0.75 : 1 })}
+                style={({ pressed }) => ({ opacity: pressed ? 0.86 : 1 })}
               >
-                <PromotionPreview
-                  compact
+                <WalletCouponTicket
                   offer={item}
                   selected={wallet.selected === item.code}
                 />

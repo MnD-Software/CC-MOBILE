@@ -201,6 +201,8 @@ function studioContext(h, prefs, cakes, overrides = {}) {
     useCallback: (fn) => fn,
     useFocusEffect() {},
     SearchIcon: "SearchIcon",
+    searchHeight: 44,
+    searchStyles: { frame: {}, field: { minHeight: 44 } },
     SavedCakePreview: "SavedCakePreview",
     EMPTY_DESIGNS: [],
     tokens: require("../src/theme/tokens.ts").tokens,
@@ -222,13 +224,16 @@ function studioContext(h, prefs, cakes, overrides = {}) {
     Input: "Input",
     ScrollView: "ScrollView",
     TypingScrollView: "TypingScrollView",
-    StudioSlider: "StudioSlider",
+    TabRail: "TabRail",
+    TabSwipeArea: "TabSwipeArea",
+    SuccessBurst: "SuccessBurst",
     LoadingBar: "LoadingBar",
     TextInput: "TextInput",
     Ionicons: "Icon",
     CakeCanvas: "Canvas",
     CakeStage: "CakeStage",
     useWindowDimensions: () => ({ height: 844, width: 390 }),
+    Platform: { OS: "ios" },
     useStudioKeyboard: () => ({
       editing: false,
       field: "",
@@ -247,7 +252,8 @@ function studioContext(h, prefs, cakes, overrides = {}) {
     ...require("../src/features/studio/diy-spec.ts"),
     ...require("../src/features/studio/studio-choices.ts"),
     STEPS: ["Flavour", "Colours", "Build", "Extras", "Message"],
-    LAST_STEP: 4,
+    MESSAGE_STEP: 4,
+    REVIEW_STEP: 5,
     DEFAULT_TIERS: ["#FFF8EE", "#FFF8EE", "#FFF8EE"],
     ChoiceCard: "ChoiceCard",
     TierGlyph: "TierGlyph",
@@ -579,6 +585,8 @@ test("DIY offers colours, then shape, tiers and icing, and keeps every tier colo
   press((n) => n.type === "Button" && n.props.label === "Next: Build");
   press((n) => n.type === "Button" && n.props.label === "Next: Extras");
   press((n) => n.type === "Button" && n.props.label === "Next: Message");
+  assert.ok(!find(tree, (n) => n.props?.testID === "diy-summary"));
+  press((n) => n.type === "Button" && n.props.label === "Review design");
   assert.ok(find(tree, (n) => n.props?.testID === "diy-summary"));
   // Shrinking the cake lowers the tiers it can carry.
   press((n) => n.props?.accessibilityLabel === "Step 3: Build");
@@ -735,11 +743,13 @@ test("in-app updates wait during checkout, open the right order and dismiss once
     isFetchedAfterMount: true,
   };
   const cache = { invalidateQueries: () => Promise.resolve() };
+  let connectivity = "online";
   const ctx = {
     ...h,
     exports: {},
     require: () => ({ jsx, jsxs: jsx }),
     useCallback: (fn) => fn,
+    useConnectivityState: () => connectivity,
     usePathname: () => path,
     useAuth: () => ({ customer: { id: "alice" } }),
     useQueryClient: () => cache,
@@ -775,6 +785,9 @@ test("in-app updates wait during checkout, open the right order and dismiss once
   assert.equal(render(), null);
   path = "/home";
   render();
+  connectivity = "offline";
+  assert.equal(render(), null, "the offline notice has the top banner space");
+  connectivity = "online";
   const open = find(render(), (node) =>
     node.props?.accessibilityLabel?.includes("View update"),
   );

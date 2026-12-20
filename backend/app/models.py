@@ -41,6 +41,22 @@ class Customer(Base):
     refresh_tokens: Mapped[list[RefreshToken]] = relationship(back_populates="customer", cascade="all, delete-orphan")
 
 
+class ClubIdentity(Base):
+    __tablename__ = "club_identities"
+    customer_id: Mapped[str] = mapped_column(ForeignKey("customers.id", ondelete="CASCADE"), primary_key=True)
+    member_number: Mapped[str] = mapped_column(String(8), unique=True)
+    invite_code: Mapped[str] = mapped_column(String(8), unique=True)
+
+
+class EmailChange(Base):
+    __tablename__ = "pending_email_changes"
+    customer_id: Mapped[str] = mapped_column(ForeignKey("customers.id", ondelete="CASCADE"), primary_key=True)
+    email: Mapped[str] = mapped_column(String(320))
+    digest: Mapped[str] = mapped_column(String(64))
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
 class RefreshToken(Base):
     __tablename__ = "refresh_tokens"
 

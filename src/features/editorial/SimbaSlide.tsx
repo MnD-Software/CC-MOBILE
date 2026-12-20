@@ -79,7 +79,7 @@ export function SimbaSlide({
           </Text>
           <Text
             style={{
-              fontSize: 28,
+              fontSize: 24,
               lineHeight: 31,
               fontWeight: "800",
               letterSpacing: -0.8,

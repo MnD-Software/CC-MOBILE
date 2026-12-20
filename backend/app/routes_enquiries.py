@@ -31,7 +31,8 @@ class OrderHelp(BaseModel):
 @router.post("/v1/app-orders/{reference}/support", status_code=201)
 def order_help(reference: str, data: OrderHelp, customer=Depends(member), db: Session = Depends(get_db)):
     from .commerce_models import AppOrder
-    order = db.scalar(select(AppOrder).where(AppOrder.reference == reference, AppOrder.customer_id == customer.id).with_for_update())
+    from .customer_codes import order_match
+    order = db.scalar(select(AppOrder).where(order_match(reference), AppOrder.customer_id == customer.id).with_for_update())
     if not order:
         raise HTTPException(404, "Order not found")
     details = data.details.strip()
@@ -39,7 +40,7 @@ def order_help(reference: str, data: OrderHelp, customer=Depends(member), db: Se
         raise HTTPException(422, "Describe your request in at least 10 characters.")
     if data.category == "refund" and order.payment_state not in {"completed", "reversed"}:
         raise HTTPException(409, "A refund review requires a confirmed payment. Choose payment help for a pending payment.")
-    subject = f"{data.category.title()} request: {order.reference}"
+    subject = f"{data.category.title()} request: {reference}"
     old = db.scalar(select(Enquiry).where(Enquiry.customer_id == customer.id, Enquiry.request_key == data.request_key))
     if old:
         link = db.get(OrderSupportLink, old.id)

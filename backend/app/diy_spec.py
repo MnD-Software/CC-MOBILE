@@ -59,7 +59,7 @@ class DiySpec(BaseModel):
     topper_text: str = Field(default='', max_length=24)
     number: str = Field(default='', pattern=r'^\d{0,3}$')
     # Products from the same order that go on the cake (candles, toppers...).
-    extras: list[int] = Field(default_factory=list, max_length=13)
+    extras: list[int] = Field(default_factory=list)
 
     @model_validator(mode='after')
     def border_suits_icing(self):

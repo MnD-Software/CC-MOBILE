@@ -17,6 +17,7 @@ const transaction = z.object({
 });
 const club = z.object({
   member_id: z.string(),
+  member_number: z.string().optional(),
   points: z.number().int().nonnegative(),
   debt: z.number().int().nonnegative(),
   tier: z.string(),

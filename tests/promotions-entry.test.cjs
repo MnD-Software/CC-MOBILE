@@ -4,7 +4,7 @@ const fs = require("node:fs"),
   vm = require("node:vm"),
   ts = require("typescript");
 
-function entry(query, floating = true) {
+function entry(query, floating = true, selected, changes = []) {
   const routes = [],
     jsx = (type, props) => ({ type, props });
   const modules = {
@@ -22,8 +22,18 @@ function entry(query, floating = true) {
     "@/auth/AuthProvider": { useAuth: () => ({ customer: { id: "buyer" } }) },
     "@/design/useScreenActive": { useScreenActive: () => true },
     "@/components/ui/Commerce": { useToast: () => () => {} },
+    "./PromotionPreview": { WalletCouponTicket: "WalletCouponTicket" },
+    "@/components/ui/ClubArtwork": { ClubArtwork: "ClubArtwork" },
+    "@/components/ui/Typography": { Text: "Text" },
     "./coupon-wallet": {
-      useCouponWallet: () => ({ ready: true, codes: [], scope: "buyer" }),
+      saveCouponCode: async (...args) => changes.push(args),
+      selectCouponCode: async (...args) => changes.push(args),
+      useCouponWallet: () => ({
+        ready: true,
+        codes: [],
+        scope: "buyer",
+        selected,
+      }),
     },
     zod: require("zod"),
   };
@@ -49,6 +59,32 @@ function entry(query, floating = true) {
   }
   return { tree, nodes: all(tree), routes };
 }
+
+test("wallet tickets apply and remove the selected code from both Club and Home", () => {
+  for (const floating of [false, true]) {
+    const changes = [];
+    const { nodes } = entry(
+      { data: [{ code: "FIRST" }, { code: "SECOND" }] },
+      floating,
+      "FIRST",
+      changes,
+    );
+    const actions = nodes.filter(
+      (node) => node.props?.accessibilityRole === "checkbox",
+    );
+    assert.equal(actions.length, 2);
+    for (const [index, action] of actions.entries()) {
+      assert.equal(action.props.children.type, "WalletCouponTicket");
+      assert.equal(action.props.children.props.selected, index === 0);
+      assert.equal(action.props.accessibilityState.checked, index === 0);
+      action.props.onPress();
+    }
+    assert.deepEqual(changes, [
+      ["buyer", null],
+      ["buyer", "SECOND", true],
+    ]);
+  }
+});
 
 test("floating rewards stay reachable while offers load, fail or are empty", () => {
   for (const query of [{ isPending: true }, { isError: true }, { data: [] }]) {
@@ -76,4 +112,27 @@ test("Home retains the original floating rewards capsule independently of Club c
   const action = home.nodes.find((n) => n.type === "Pressable");
   assert.equal(action.props.style({ pressed: false }).borderRadius, 28);
   assert.ok(!entry(offers, false).nodes.some((n) => n.type === "Gradient"));
+});
+
+test("the Club coupon card counts live offers and reports checkout selection", () => {
+  const offers = {
+    data: [
+      { code: "FIRST" },
+      { code: "SECOND" },
+      { code: "OLD", expires_at: "2020-01-01" },
+    ],
+  };
+  const { nodes } = entry(offers, false, "SECOND");
+  assert.ok(
+    nodes.some((n) => n.type === "ClubArtwork" && n.props.motif === "coupon"),
+  );
+  const labels = nodes
+    .filter((n) => n.type === "Text")
+    .map((n) => n.props.children);
+  assert.deepEqual(labels, ["My coupons", "Selected for checkout", 2]);
+  assert.ok(
+    entry(offers, false, "OLD").nodes.some(
+      (n) => n.props?.children === "Available at checkout",
+    ),
+  );
 });

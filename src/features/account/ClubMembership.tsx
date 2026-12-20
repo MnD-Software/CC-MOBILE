@@ -24,13 +24,47 @@ import { ClubTransactions } from "./ClubTransactions";
 import { OccasionDateField } from "@/components/ui/OccasionDateField";
 import { SuccessBurst } from "@/components/ui/Delight";
 import { router, useFocusEffect } from "expo-router";
-import { milestoneProgress } from "./milestones";
-import { ClubJourney } from "./ClubJourney";
+import { clubMilestones, milestoneProgress } from "./milestones";
+import { ClubRewardTicket } from "./ClubRewardTicket";
+import { ClubTools } from "./ClubTools";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { LoadingBar } from "@/components/ui/LoadingBar";
 import { NumberWheel } from "@/components/ui/NumberWheel";
 import { useCardColour } from "./ClubAppearance";
 import { trackCommerceEvent } from "@/observability/commerce-events";
+
+function PointRule({
+  icon,
+  title,
+  children,
+}: {
+  icon: keyof typeof Ionicons.glyphMap;
+  title: string;
+  children: import("react").ReactNode;
+}) {
+  const { colors } = useTheme();
+  return (
+    <View style={{ flexDirection: "row", gap: 12, alignItems: "flex-start" }}>
+      <View
+        style={{
+          borderRadius: 18,
+          backgroundColor: colors.surfaceRaised,
+          padding: 8,
+        }}
+      >
+        <Ionicons name={icon} size={19} color={colors.brandStrong} />
+      </View>
+      <View style={{ flex: 1, gap: 3 }}>
+        <Text style={{ fontSize: 15, fontWeight: "700", color: colors.ink }}>
+          {title}
+        </Text>
+        <Text style={{ fontSize: 13, lineHeight: 19, color: colors.muted }}>
+          {children}
+        </Text>
+      </View>
+    </View>
+  );
+}
 
 export function ClubMembership({
   walletScope,
@@ -42,7 +76,7 @@ export function ClubMembership({
   revealToken?: string;
 }) {
   const { customer } = useAuth();
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
   const client = useQueryClient();
   const key = ["club", customer?.id, null];
   const identity = useRef({ scope: customer?.id, key: randomUUID() });
@@ -111,7 +145,8 @@ export function ClubMembership({
   const selectedPoints =
     redemptionAttempt.current?.points ??
     Math.max(minimumPoints, Math.min(maximumPoints, rewardPoints));
-  const progress = milestoneProgress(data?.purchase_progress);
+  const milestones = clubMilestones(data?.journey, data?.purchase_progress);
+  const progress = milestoneProgress(data?.purchase_progress, milestones);
   useEffect(() => {
     if (!customer || !data) return;
     const previous = previousPoints.current;
@@ -123,14 +158,34 @@ export function ClubMembership({
     }
     previousPoints.current = { owner: customer.id, points: data.points };
   }, [customer?.id, data?.points]);
-  const text = { color: colors.ink, fontSize: 15, lineHeight: 22 };
+  const couponValue = selectedPoints * (data?.rules.point_value_kes ?? 0);
+  const blockedReason = !data
+    ? ""
+    : data.coupons.some((c) => c.status === "pending")
+      ? "Finish your pending reward before choosing another."
+      : data.review_required
+        ? "Rewards are paused while we review a refund."
+        : data.debt > 0
+          ? `Your next ${data.debt} points will cover a refund before you can redeem again.`
+          : !data.redemption_available
+            ? "Rewards are temporarily unavailable. Your balance is saved."
+            : "";
+  const canChoose =
+    !!redemptionAttempt.current ||
+    (!blockedReason && maximumPoints >= minimumPoints);
+  function openReward() {
+    if (!canChoose || redeem.isPending) return;
+    setNotice("");
+    setRewardPoints(maximumPoints);
+    setReviewReward(true);
+  }
   if (!customer)
     return (
       <Notice message="Sign in to see your Club membership and save celebrations across devices." />
     );
   return (
-    <View testID="club-membership" style={{ gap: 18 }}>
-      {!data ? couponWallet : null}
+    <View testID="club-membership" style={{ gap: 12 }}>
+      {!data ? <ClubTools couponWallet={couponWallet} /> : null}
       {query.isPending ? <LoadingBar label="Loading membership" /> : null}
       {query.isError ? (
         <>
@@ -152,9 +207,11 @@ export function ClubMembership({
       {data ? (
         <>
           <MembershipCard
+            milestones={milestones}
             progress={progress}
             revealToken={revealToken}
             id={data.member_id}
+            memberNumber={data.member_number}
             name={
               [customer.first_name, customer.last_name]
                 .filter(Boolean)
@@ -174,7 +231,8 @@ export function ClubMembership({
             style={{
               flexDirection: "row",
               alignItems: "flex-start",
-              paddingVertical: 6,
+              paddingTop: 4,
+              marginBottom: 8,
             }}
           >
             {(
@@ -183,19 +241,19 @@ export function ClubMembership({
                   id: "history",
                   title: "View Club transactions",
                   short: "History",
-                  icon: "receipt-outline",
+                  icon: "receipt",
                 },
                 {
                   id: "perks",
                   title: "Member perks",
                   short: "Perks",
-                  icon: "gift-outline",
+                  icon: "gift",
                 },
                 {
                   id: "celebrations",
                   title: "My celebrations",
-                  short: "Dates",
-                  icon: "calendar-outline",
+                  short: "Celebrations",
+                  icon: "calendar",
                 },
               ] as const
             ).map((item) => (
@@ -216,16 +274,28 @@ export function ClubMembership({
                 }
                 style={({ pressed }) => ({
                   flex: 1,
-                  gap: 7,
+                  gap: 5,
                   alignItems: "center",
-                  opacity: pressed ? 0.65 : 1,
+                  transform: [{ scale: pressed ? 0.94 : 1 }],
                 })}
               >
                 <View
                   style={{
                     width: 46,
-                    height: 46,
+                    height: 42,
                     borderRadius: 16,
+                    borderTopWidth: 1,
+                    borderTopColor: isDark ? "#FFFFFF29" : "#FFFFFFB5",
+                    borderBottomWidth: 2,
+                    borderBottomColor: isDark ? "#00000057" : "#37112414",
+                    shadowColor: "#210E18",
+                    shadowOffset: { width: 0, height: 3 },
+                    shadowOpacity: isDark ? 0.35 : 0.1,
+                    shadowRadius: 4,
+                    elevation: 2,
+                    transform: [
+                      { rotate: item.id === "perks" ? "5deg" : "-5deg" },
+                    ],
                     backgroundColor:
                       item.id === "history"
                         ? colors.accentLight
@@ -249,224 +319,44 @@ export function ClubMembership({
                   />
                 </View>
                 <Text
-                  style={{ fontSize: 14, fontWeight: "600", color: colors.ink }}
+                  style={{
+                    fontSize: 13,
+                    fontWeight: "600",
+                    color: colors.ink,
+                    textAlign: "center",
+                  }}
                 >
                   {item.short}
                 </Text>
               </Pressable>
             ))}
           </View>
-          <View
-            testID="club-next-reward"
-            style={{
-              gap: 12,
-              padding: 16,
-              backgroundColor: colors.surface,
-              borderRadius: 20,
-              borderWidth: 1,
-              borderColor: colors.border,
-            }}
-          >
-            <View
-              style={{ flexDirection: "row", alignItems: "center", gap: 12 }}
-            >
-              <View style={{ flex: 1, gap: 3 }}>
-                <Text
-                  style={{
-                    color: colors.muted,
-                    fontSize: 13,
-                    fontWeight: "500",
-                  }}
-                >
-                  {data.points >= minimumPoints
-                    ? "Available reward"
-                    : "Next reward"}
-                </Text>
-                <Text
-                  style={{
-                    color: colors.ink,
-                    fontSize: 22,
-                    fontWeight: "700",
-                    letterSpacing: -0.5,
-                  }}
-                >
-                  {money(
-                    (data.points >= minimumPoints
-                      ? maximumPoints
-                      : minimumPoints) * data.rules.point_value_kes,
-                  )}{" "}
-                  off
-                </Text>
-              </View>
-              <Pressable
-                accessibilityRole="button"
-                onPress={() =>
-                  data.points >= minimumPoints
-                    ? setReviewReward(true)
-                    : router.push("/(tabs)/shop")
-                }
-                style={({ pressed }) => ({
-                  minHeight: 44,
-                  borderRadius: 22,
-                  backgroundColor: colors.brandLight,
-                  paddingHorizontal: 12,
-                  flexDirection: "row",
-                  gap: 4,
-                  alignItems: "center",
-                  opacity: pressed ? 0.65 : 1,
-                })}
-              >
-                <Text
-                  style={{
-                    color: colors.brandStrong,
-                    fontSize: 14,
-                    fontWeight: "600",
-                  }}
-                >
-                  {data.points >= minimumPoints
-                    ? "Review reward"
-                    : "Browse cakes"}
-                </Text>
-                <Ionicons
-                  name="chevron-forward"
-                  size={15}
-                  color={colors.brandStrong}
-                />
-              </Pressable>
-            </View>
-            {data.points < minimumPoints ? (
-              <>
-                <View
-                  style={{ flexDirection: "row", alignItems: "center", gap: 7 }}
-                >
-                  <Ionicons
-                    name="sparkles"
-                    size={16}
-                    color={colors.sunshineStrong}
-                  />
-                  <Text style={{ color: colors.muted, fontSize: 13, flex: 1 }}>
-                    {minimumPoints - data.points}{" "}
-                    {minimumPoints - data.points === 1 ? "point" : "points"} to
-                    go
-                  </Text>
-                </View>
-              </>
-            ) : null}
-          </View>
-          {couponWallet}
-          {reviewReward ? (
-            <BottomSheet
-              visible
-              title="Your Club reward"
-              onClose={() => !redeem.isPending && setReviewReward(false)}
-              footer={
-                <Button
-                  label={`${redemptionAttempt.current && redeem.isError ? "Retry" : "Use"} ${selectedPoints} points`}
-                  loading={redeem.isPending}
-                  disabled={
-                    !redemptionAttempt.current &&
-                    (!data.redemption_available ||
-                      data.review_required ||
-                      data.debt > 0 ||
-                      data.points < data.rules.minimum_redemption ||
-                      data.coupons.some((c) => c.status === "pending"))
-                  }
-                  onPress={() => {
-                    if (
-                      !redemptionAttempt.current ||
-                      redemptionAttempt.current.points !== selectedPoints
-                    ) {
-                      redemptionAttempt.current = {
-                        points: selectedPoints,
-                        key: randomUUID(),
-                      };
-                    }
-                    redeem.mutate(
-                      {
-                        points: selectedPoints,
-                        requestKey: redemptionAttempt.current.key,
-                      },
-                      {
-                        onSuccess: () => {
-                          redemptionAttempt.current = null;
-                          setReviewReward(false);
-                        },
-                      },
-                    );
-                  }}
-                />
-              }
-            >
-              <Text
-                style={{
-                  color: colors.muted,
-                  fontSize: 14,
-                  textAlign: "center",
-                }}
-              >
-                Choose how much to turn into a treat.
-              </Text>
-              {maximumPoints >= minimumPoints ? (
-                <NumberWheel
-                  minimum={minimumPoints}
-                  maximum={maximumPoints}
-                  value={selectedPoints}
-                  onChange={setRewardPoints}
-                  label="points"
-                  disabled={redeem.isPending || !!redemptionAttempt.current}
-                />
-              ) : null}
-              <Text
-                style={{
-                  color: colors.muted,
-                  textAlign: "center",
-                  fontSize: 12,
-                }}
-              >
-                {data.points} available ·{" "}
-                {Math.max(0, data.points - selectedPoints)} left after
-                redemption
-              </Text>
-              <Text style={text}>
-                Exchange {selectedPoints} points for a{" "}
-                {money(selectedPoints * data.rules.point_value_kes)} coupon.
-                Minimum order:{" "}
-                {money(
-                  selectedPoints *
-                    data.rules.point_value_kes *
-                    data.rules.minimum_order_multiple,
-                )}
-                .
-              </Text>
-              <Text style={text}>
-                The coupon is saved to your wallet. Checkout confirms
-                eligibility before payment. Issued coupons expire after 90 days
-                and cannot be combined.
-              </Text>
-              {!data.redemption_available ||
+          <ClubRewardTicket
+            remaining={Math.max(0, minimumPoints - data.points)}
+            value={
+              (data.points >= minimumPoints ? maximumPoints : minimumPoints) *
+              data.rules.point_value_kes
+            }
+            paused={
+              !data.redemption_available ||
               data.review_required ||
-              data.debt > 0 ? (
-                <Notice message="Reward redemption is currently unavailable. Your points remain visible; contact our team for help." />
-              ) : null}
-              {redeem.isError ? (
-                <Notice error message={redeem.error.message} />
-              ) : null}
-            </BottomSheet>
-          ) : null}
-          {data.journey ? (
-            <ClubJourney
-              points={data.points}
-              minimum={minimumPoints}
-              journey={data.journey}
-            />
-          ) : null}
+              data.debt > 0 ||
+              data.coupons.some((c) => c.status === "pending")
+            }
+            onPress={() =>
+              canChoose ? openReward() : router.push("/(tabs)/shop")
+            }
+          />
           {transactionsOpen ? (
             <ClubTransactions
               key={customer.id}
               onClose={() => setTransactionsOpen(false)}
             />
           ) : null}
-          {!data.journey && !progress && data.next_tier ? (
+          {!data.journey?.milestones.length &&
+          !data.purchase_progress?.milestones?.length &&
+          !progress &&
+          data.next_tier ? (
             <Text style={{ color: colors.muted, fontSize: 14 }}>
               {money(data.next_tier.spend_required_kes)} qualifying spend to{" "}
               {data.next_tier.name}
@@ -483,83 +373,203 @@ export function ClubMembership({
               <Celebrations />
             ) : null}
           </BottomSheet>
-          <Disclosure title="Points & reward details">
-            <Disclosure title="How points work">
-              <Text selectable style={text}>
-                Member {data.member_id}
-              </Text>
-              <Text style={text}>
-                {data.purchase_progress ? (
-                  <>
-                    Earn 25 test points with each verified KES 1 test payment.{" "}
-                    {data.purchase_progress.milestones
-                      ?.filter((milestone) => milestone.purchases > 0)
-                      .map(
-                        (milestone) =>
-                          `${milestone.name} after ${milestone.purchases} purchases`,
-                      )
-                      .join("; ")}
-                    .
-                  </>
-                ) : (
-                  <>
-                    Earn 1 point per {money(data.rules.earn_spend_kes)} of
-                    qualifying spend. Each point is worth{" "}
-                    {money(data.rules.point_value_kes)}. Points expire after{" "}
-                    {data.rules.expiry_days} days.
-                  </>
-                )}
-              </Text>
-              {data.next_tier && !data.purchase_progress ? (
-                <Text style={text}>
-                  {money(data.next_tier.spend_required_kes)} more qualifying
-                  spend to {data.next_tier.name}.
-                </Text>
-              ) : null}
-            </Disclosure>
-            {data.debt > 0 ? (
-              <Notice
-                message={`${data.debt} points from refunded purchases will be recovered from future earnings.`}
-              />
-            ) : null}
-            {!data.redemption_available ? (
-              <Notice
-                message={
-                  data.review_required
-                    ? "Redemption is paused while staff reconcile a refunded order. Contact support for help."
-                    : "Reward issuing is not connected yet. Your verified points and history remain available."
-                }
-              />
-            ) : (
-              <>
-                <Disclosure title="Reward details">
-                  <Text style={text}>
-                    Exchange {minimumPoints}–
-                    {Math.max(minimumPoints, maximumPoints)} points for a
-                    coupon. Each point is worth{" "}
-                    {money(data.rules.point_value_kes)}. Minimum order:{" "}
-                    {money(
-                      minimumPoints *
-                        data.rules.point_value_kes *
-                        data.rules.minimum_order_multiple,
-                    )}
-                    . Reward coupons expire after 90 days and cannot be combined
-                    with other coupons.
-                  </Text>
-                </Disclosure>
+          <ClubTools
+            couponWallet={couponWallet}
+            pointsAction={
+              canChoose ? (
                 <Button
                   label="Choose points to use"
                   loading={redeem.isPending}
-                  disabled={
-                    data.points < minimumPoints ||
-                    data.debt > 0 ||
-                    redeem.isPending ||
-                    data.coupons.some((c) => c.status === "pending")
-                  }
-                  onPress={() => setReviewReward(true)}
+                  onPress={openReward}
                 />
-              </>
-            )}
+              ) : null
+            }
+            reward={
+              reviewReward
+                ? {
+                    onClose: () => !redeem.isPending && setReviewReward(false),
+                    footer: (
+                      <Button
+                        label={`${redemptionAttempt.current && redeem.isError ? "Retry" : "Use"} ${selectedPoints} ${selectedPoints === 1 ? "point" : "points"}`}
+                        loading={redeem.isPending}
+                        disabled={!redemptionAttempt.current && !canChoose}
+                        onPress={() => {
+                          if (
+                            !redemptionAttempt.current ||
+                            redemptionAttempt.current.points !== selectedPoints
+                          ) {
+                            redemptionAttempt.current = {
+                              points: selectedPoints,
+                              key: randomUUID(),
+                            };
+                          }
+                          redeem.mutate(
+                            {
+                              points: selectedPoints,
+                              requestKey: redemptionAttempt.current.key,
+                            },
+                            {
+                              onSuccess: () => {
+                                redemptionAttempt.current = null;
+                                setReviewReward(false);
+                              },
+                            },
+                          );
+                        }}
+                      />
+                    ),
+                    body: (
+                      <>
+                        <View
+                          style={{
+                            backgroundColor: colors.brandLight,
+                            borderRadius: 20,
+                            padding: 16,
+                            gap: 4,
+                          }}
+                        >
+                          <Text
+                            style={{
+                              color: colors.brandStrong,
+                              fontSize: 13,
+                              fontWeight: "700",
+                            }}
+                          >
+                            Coupon value
+                          </Text>
+                          <Text
+                            accessibilityLiveRegion="polite"
+                            style={{
+                              color: colors.ink,
+                              fontSize: 28,
+                              fontWeight: "800",
+                            }}
+                          >
+                            {money(couponValue)} off
+                          </Text>
+                          <Text style={{ color: colors.ink, fontSize: 13 }}>
+                            On orders from{" "}
+                            {money(
+                              couponValue * data.rules.minimum_order_multiple,
+                            )}
+                          </Text>
+                        </View>
+                        {maximumPoints > minimumPoints &&
+                        !redemptionAttempt.current ? (
+                          <NumberWheel
+                            minimum={minimumPoints}
+                            maximum={maximumPoints}
+                            value={selectedPoints}
+                            onChange={setRewardPoints}
+                            label="points"
+                            disabled={
+                              redeem.isPending || !!redemptionAttempt.current
+                            }
+                          />
+                        ) : (
+                          <Text
+                            style={{
+                              color: colors.ink,
+                              textAlign: "center",
+                              fontWeight: "700",
+                            }}
+                          >
+                            {selectedPoints}{" "}
+                            {selectedPoints === 1 ? "point" : "points"}
+                          </Text>
+                        )}
+                        <Text
+                          style={{
+                            color: colors.muted,
+                            textAlign: "center",
+                            fontSize: 13,
+                          }}
+                        >
+                          {data.points} available ·{" "}
+                          {Math.max(0, data.points - selectedPoints)} left after
+                        </Text>
+                        <Text
+                          style={{
+                            color: colors.muted,
+                            fontSize: 13,
+                            lineHeight: 19,
+                          }}
+                        >
+                          Confirm to save this coupon to My coupons. It’s valid
+                          for 90 days. Use one coupon per order.
+                        </Text>
+                        {blockedReason && !redemptionAttempt.current ? (
+                          <Notice message={blockedReason} />
+                        ) : null}
+                        {redeem.isError ? (
+                          <Notice error message={redeem.error.message} />
+                        ) : null}
+                      </>
+                    ),
+                  }
+                : undefined
+            }
+          >
+            <View
+              style={{
+                backgroundColor: colors.brandLight,
+                borderRadius: 20,
+                padding: 16,
+                gap: 6,
+              }}
+            >
+              <View
+                style={{ flexDirection: "row", alignItems: "center", gap: 8 }}
+              >
+                <Ionicons
+                  name="sparkles"
+                  size={18}
+                  color={colors.brandStrong}
+                />
+                <Text
+                  style={{
+                    color: colors.brandStrong,
+                    fontSize: 13,
+                    fontWeight: "700",
+                  }}
+                >
+                  Available balance
+                </Text>
+              </View>
+              <Text
+                style={{ color: colors.ink, fontSize: 27, fontWeight: "800" }}
+              >
+                {data.points.toLocaleString("en-KE")}{" "}
+                {data.points === 1 ? "point" : "points"}
+              </Text>
+              <Text style={{ color: colors.ink, fontSize: 13, lineHeight: 18 }}>
+                {data.points < minimumPoints
+                  ? `${minimumPoints - data.points} more to unlock ${money(minimumPoints * data.rules.point_value_kes)} off`
+                  : `Up to ${money(maximumPoints * data.rules.point_value_kes)} off your order`}
+              </Text>
+            </View>
+            <PointRule icon="bag-handle-outline" title="Earn points">
+              {data.purchase_progress
+                ? "Verified test purchases count towards your next milestone."
+                : `Earn 1 point for every ${money(data.rules.earn_spend_kes)} of qualifying spend.`}{" "}
+              Points expire after {data.rules.expiry_days} days.
+            </PointRule>
+            <PointRule icon="ticket-outline" title="Turn points into a coupon">
+              Each point is worth {money(data.rules.point_value_kes)}. Start
+              with {minimumPoints} {minimumPoints === 1 ? "point" : "points"} on
+              orders from{" "}
+              {money(
+                minimumPoints *
+                  data.rules.point_value_kes *
+                  data.rules.minimum_order_multiple,
+              )}
+              . The minimum order changes with the coupon value.
+            </PointRule>
+            {blockedReason ? <Notice message={blockedReason} /> : null}
+            {notice ? <Notice message={notice} /> : null}
+            {redeem.isError ? (
+              <Notice error message={redeem.error.message} />
+            ) : null}
             {data.coupons
               .filter((c) => c.status === "pending")
               .map((c) => (
@@ -576,7 +586,7 @@ export function ClubMembership({
                   }
                 />
               ))}
-          </Disclosure>
+          </ClubTools>
         </>
       ) : null}
       {redeem.isError ? (
@@ -1101,11 +1111,14 @@ function MembershipBenefits() {
                 style={{
                   color: colors.ink,
                   fontWeight: "700",
-                  fontSize: 12,
-                  lineHeight: 19,
+                  fontSize: data.referral_code.length <= 10 ? 20 : 13,
+                  letterSpacing: data.referral_code.length <= 10 ? 1.6 : 0,
+                  lineHeight: 25,
                 }}
               >
-                {data.referral_code}
+                {data.referral_code.length <= 10
+                  ? data.referral_code
+                  : "Share your invite below"}
               </Text>
             </View>
             <Button
@@ -1119,7 +1132,7 @@ function MembershipBenefits() {
               }
               onPress={() => {
                 void Share.share({
-                  message: `Join Cake City Club and enter my referral code before your first qualifying purchase: ${data.referral_code}`,
+                  message: `Join me at Cake City Club! Use invite code ${data.referral_code} before your first order.`,
                 }).catch(() => setNotice("Sharing is unavailable in the app."));
               }}
             />
@@ -1161,7 +1174,7 @@ function MembershipBenefits() {
                   A birthday treat
                 </Text>
                 <Text style={{ color: colors.muted, fontSize: 12 }}>
-                  50?150 points, depending on your Club tier
+                  50–150 points, depending on your Club tier
                 </Text>
               </View>
             </View>

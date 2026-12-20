@@ -1,0 +1,115 @@
+const { test } = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const vm = require("node:vm");
+const ts = require("typescript");
+const web = require("react-native-web");
+
+// Drive the real navbar's tap and route handlers without waiting for device frames.
+function navbar() {
+  const refs = [],
+    effects = [],
+    glides = [],
+    tabs = {};
+  let path = "/",
+    index = 0,
+    reduced = false,
+    width = 358;
+  const jsx = (type, props) => {
+    if (props.accessibilityRole === "tab")
+      tabs[props.accessibilityLabel] = props;
+    return { type, props };
+  };
+  const source = ts.transpileModule(
+    fs.readFileSync("src/components/storefront/FloatingTabBar.tsx", "utf8"),
+    {
+      compilerOptions: {
+        jsx: ts.JsxEmit.ReactJSX,
+        module: ts.ModuleKind.CommonJS,
+        target: ts.ScriptTarget.ES2022,
+      },
+    },
+  ).outputText;
+  const modules = {
+    "react/jsx-runtime": { jsx, jsxs: jsx },
+    react: {
+      useRef: (current) => (refs[index++] ??= { current }),
+      useEffect: (fn) => effects.push(fn),
+      useState: (value) => [
+        typeof value === "number" ? width : value,
+        () => {},
+      ],
+      useCallback: (fn) => fn,
+    },
+    "react-native": {
+      ...web,
+      PanResponder: { create: () => ({ panHandlers: {} }) },
+      Keyboard: { addListener: () => ({ remove() {} }) },
+      Animated: {
+        ...web.Animated,
+        timing: (value, options) => ({ value, ...options }),
+        sequence: (steps) => steps,
+        parallel: ([travel, lens]) => ({
+          start() {
+            glides.push({ travel, lens });
+          },
+        }),
+      },
+      useWindowDimensions: () => ({ width: 390 }),
+    },
+    "expo-router": {
+      usePathname: () => path,
+      useRouter: () => ({ navigate() {} }),
+    },
+    "react-native-safe-area-context": {
+      useSafeAreaInsets: () => ({ left: 0, right: 0, bottom: 20 }),
+    },
+    "@/theme/ThemeProvider": {
+      useTheme: () => ({ colors: {} }),
+      useThemedStyles: (styles) => styles,
+    },
+    "@/theme/tokens": { tokens: { color: {} } },
+    "@/auth/AuthProvider": { useAuth: () => ({}) },
+    "@/auth/staff-routing": { isStaffRole: () => false },
+    "@/design/useReducedMotion": { useReducedMotion: () => reduced },
+    "@/design/GlassProvider": { useGlassSettings: () => ({ solid: false }) },
+    "@/native/haptics": { selectionFeedback() {} },
+  };
+  const context = { exports: {}, require: (id) => modules[id] ?? {} };
+  vm.runInNewContext(source, context);
+  function render(route, reduce = false, railWidth = 358) {
+    path = route;
+    reduced = reduce;
+    width = railWidth;
+    index = 0;
+    effects.length = 0;
+    context.exports.FloatingTabBar({});
+    for (const effect of effects) effect();
+  }
+  return { render, tabs, glides };
+}
+
+test("rapid taps glide immediately, route confirmation does not restart, and back follows the route", () => {
+  const { render, tabs, glides } = navbar();
+  render("/");
+  assert.equal(glides.length, 0);
+  tabs.Orders.onPress();
+  tabs.Shop.onPress();
+  assert.deepEqual(
+    glides.map((step) => step.travel.toValue),
+    [216, 72],
+  );
+  render("/shop");
+  assert.equal(glides.length, 2);
+  assert.equal(tabs.Shop["aria-selected"], true);
+  assert.equal(tabs.Profile["aria-selected"], false);
+  assert.equal(glides[1].lens.at(-1).toValue, 0);
+  render("/product/lotus");
+  assert.equal(glides.length, 2);
+  render("/");
+  assert.equal(glides.at(-1).travel.toValue, 0);
+  render("/orders", true);
+  render("/account", false, 408);
+  assert.equal(glides.length, 3);
+  assert.equal(tabs.Profile["aria-selected"], true);
+});

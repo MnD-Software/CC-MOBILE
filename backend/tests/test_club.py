@@ -283,6 +283,17 @@ def test_cloud_wallet_merges_codes_idempotently_and_is_account_isolated(client):
     assert client.get("/v1/club/coupons", headers=alice).json() == ["birthday", "welcome"]
 
 
+def test_short_invites_are_stable_and_work_without_punctuation(client):
+    owner, headers = register(client)
+    _, friend = register(client)
+    code = client.get("/v1/club/benefits", headers=headers).json()["referral_code"]
+    assert len(code) == 9 and code[4] == "-" and owner not in code
+    assert client.get("/v1/club/benefits", headers=headers).json()["referral_code"] == code
+    assert client.post("/v1/club/referrals", headers=headers, json={"code": code}).status_code == 422
+    assert client.post("/v1/club/referrals", headers=friend, json={"code": code.replace("-", "").lower()}).status_code == 200
+    assert client.post("/v1/club/referrals", headers=friend, json={"code": "CC-"+owner}).status_code == 200
+
+
 def test_branch_barcode_lookup_is_staff_only_and_identifies_without_redeeming(client):
     import base64
     from uuid import UUID
@@ -299,6 +310,12 @@ def test_branch_barcode_lookup_is_staff_only_and_identifies_without_redeeming(cl
     response = client.post("/v1/admin/club/lookup", headers=staff_headers, json=body)
     assert response.status_code == 200
     assert response.json() == {"member_id": target, "name": "Club Member", "tier": "Silver", "points": 0, "review_required": False}
+    number = client.get("/v1/club", headers=target_headers).json()["member_number"]
+    assert len(number) == 8 and number.isdigit()
+    assert client.get("/v1/club", headers=target_headers).json()["member_number"] == number
+    typed = {"barcode": number[:4]+" "+number[4:]}
+    assert client.post("/v1/admin/club/lookup", headers=target_headers, json=typed).status_code == 403
+    assert client.post("/v1/admin/club/lookup", headers=staff_headers, json=typed).json() == response.json()
     assert client.post("/v1/admin/club/lookup", headers=staff_headers, json={"barcode": "CC1:" + "!" * 22}).status_code == 422
     missing = "CC1:" + base64.urlsafe_b64encode(uuid4().bytes).decode().rstrip("=")
     assert client.post("/v1/admin/club/lookup", headers=staff_headers, json={"barcode": missing}).status_code == 404

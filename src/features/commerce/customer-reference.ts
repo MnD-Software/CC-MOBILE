@@ -1,0 +1,37 @@
+type OrderIdentity = { reference: string; order_number?: string };
+
+/** Only server-issued numbers are routable. A shortened legacy label is display-only. */
+export function orderLink(order: OrderIdentity) {
+  return order.order_number && /^CC\d{6,10}$/.test(order.order_number)
+    ? order.order_number
+    : order.reference;
+}
+
+export function orderLabel(order: OrderIdentity) {
+  const number = orderLink(order);
+  return number.length > 16 ? "…" + number.slice(-8) : number;
+}
+
+export function receiptLabel(order: OrderIdentity) {
+  const number = orderLabel(order);
+  return /^CC\d{6,10}$/.test(number) ? "R" + number.slice(2) : number;
+}
+
+const orderDate = new Intl.DateTimeFormat("en-KE", {
+  timeZone: "Africa/Nairobi",
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+});
+const orderTime = new Intl.DateTimeFormat("en-KE", {
+  timeZone: "Africa/Nairobi",
+  hour: "numeric",
+  minute: "2-digit",
+  hour12: true,
+});
+
+export function orderTimestamp(created: string) {
+  const date = new Date(created);
+  if (!Number.isFinite(date.getTime())) return "";
+  return orderDate.format(date) + " · " + orderTime.format(date);
+}

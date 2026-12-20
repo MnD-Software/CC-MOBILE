@@ -126,6 +126,7 @@ function checkout(optionOverrides = {}, queryState = {}, recovered = null) {
     react,
     "react/jsx-runtime": { jsx, jsxs: jsx },
     "react-native": { View: "View", StyleSheet: { create: (v) => v } },
+    "@/components/ui/InteractionMotion": { SquashSwitch: "Switch" },
     "@expo/vector-icons/Ionicons": { __esModule: true, default: "Icon" },
     "expo-image": { Image: "Image" },
     "expo-linear-gradient": { LinearGradient: "Gradient" },
@@ -184,6 +185,7 @@ function checkout(optionOverrides = {}, queryState = {}, recovered = null) {
       usePaymentSuccess: () => ({ celebrate: false, endCelebration() {} }),
     },
     "./app-delivery": { distanceOptionsSchema: z.any() },
+    "@/components/ui/CompactTabs": { TabRail: "TabRail" },
     "./HqDeliveryPicker": { HqDeliveryPicker: "HqPicker" },
     "./PickupBranchPicker": { PickupBranchPicker: "PickupPicker" },
     "./DeliveryAddressLocation": { DeliveryAddressLocation: "AddressLocation" },
@@ -279,6 +281,33 @@ function checkout(optionOverrides = {}, queryState = {}, recovered = null) {
     starts: () => starts,
   };
 }
+test("checkout keeps the review banner and shows size once, quantity, options and the line total", async () => {
+  const c = checkout();
+  await c.flush();
+  const item = c.findType("CheckoutItem");
+  assert.ok(item);
+  const row = item.type({
+    divider: true,
+    line: {
+      name: "Chocolate truffle",
+      quantity: 3,
+      price: 1200,
+      selection: {
+        size: "1 kg",
+        variation_attributes: [
+          { attribute: "Size", value: "1 kg" },
+          { attribute: "Shape", value: "Square" },
+        ],
+      },
+    },
+  });
+  const copy = JSON.stringify(row);
+  assert.match(copy, /1 kg · Qty 3 · Shape: Square/);
+  assert.equal(copy.match(/1 kg/g).length, 1);
+  assert.match(copy, /KES 3600/);
+  assert.match(JSON.stringify(c.findType("Gradient")), /Review your order/);
+  assert.equal(c.starts(), 0);
+});
 test("unconfigured fulfilment explains the disabled checkout beside its total", async () => {
   const c = checkout({ pickup_enabled: false });
   await c.flush();

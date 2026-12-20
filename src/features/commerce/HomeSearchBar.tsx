@@ -1,4 +1,6 @@
 import { SearchIcon } from "@/components/ui/SearchIcon";
+import { searchHeight, searchStyles } from "@/components/ui/search-styles";
+import { SearchSurface } from "@/components/ui/InteractionMotion";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { router } from "expo-router";
 import { useRef, useState } from "react";
@@ -14,8 +16,12 @@ import { Text } from "@/components/ui/Typography";
 import { tokens } from "@/theme/tokens";
 import { useTheme } from "@/theme/ThemeProvider";
 import { SearchPredictions } from "./SearchPredictions";
+import { CakeSearchHint } from "./CakeSearchHint";
+import type { StoreProduct } from "./contracts";
 
-export function HomeSearchBar() {
+export function HomeSearchBar({
+  products = [],
+}: { products?: readonly StoreProduct[] } = {}) {
   const { colors, isDark } = useTheme();
   const [query, setQuery] = useState("");
   const [focused, setFocused] = useState(false);
@@ -34,7 +40,8 @@ export function HomeSearchBar() {
   };
 
   return (
-    <View
+    <SearchSurface
+      expanded={focused}
       style={[
         styles.surface,
         {
@@ -44,24 +51,30 @@ export function HomeSearchBar() {
       ]}
     >
       <View style={styles.row}>
-        <SearchIcon size={32} />
-        <TextInput
-          ref={input}
-          accessibilityLabel="Search cakes, flavours and themes"
-          autoCapitalize="none"
-          autoCorrect={false}
-          onChangeText={(value) => {
-            setQuery(value);
-            setFocused(true);
-          }}
-          onFocus={() => setFocused(true)}
-          onSubmitEditing={() => submit()}
-          placeholder="Search cakes"
-          placeholderTextColor={colors.muted}
-          returnKeyType="search"
-          style={[styles.input, { color: colors.ink }]}
-          value={query}
-        />
+        <SearchIcon size={26} />
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <TextInput
+            ref={input}
+            accessibilityLabel="Search cakes, flavours and themes"
+            autoCapitalize="none"
+            autoCorrect={false}
+            onChangeText={(value) => {
+              setQuery(value);
+              setFocused(true);
+            }}
+            onFocus={() => setFocused(true)}
+            onBlur={() => {
+              if (!query) setFocused(false);
+            }}
+            onSubmitEditing={() => submit()}
+            placeholder={focused ? "Search cakes" : ""}
+            placeholderTextColor={colors.muted}
+            returnKeyType="search"
+            style={[styles.input, { color: colors.ink }]}
+            value={query}
+          />
+          {!focused && !query ? <CakeSearchHint products={products} /> : null}
+        </View>
         {focused || query ? (
           <Pressable
             accessibilityRole="button"
@@ -73,8 +86,8 @@ export function HomeSearchBar() {
               Keyboard.dismiss();
             }}
             style={{
-              paddingHorizontal: 8,
-              minHeight: 44,
+              paddingHorizontal: 4,
+              minHeight: searchHeight,
               justifyContent: "center",
             }}
           >
@@ -92,49 +105,49 @@ export function HomeSearchBar() {
         <Pressable
           accessibilityLabel="Search products"
           accessibilityRole="button"
-          hitSlop={4}
           onPress={() => submit()}
           style={({ pressed }) => [
             styles.button,
             {
-              backgroundColor: colors.action,
               opacity: pressed ? 0.75 : 1,
             },
           ]}
         >
-          <Ionicons color="#FFFFFF" name="arrow-forward" size={20} />
+          <View style={[styles.arrow, { backgroundColor: colors.action }]}>
+            <Ionicons color={colors.onAction} name="arrow-forward" size={17} />
+          </View>
         </Pressable>
       </View>
       <SearchPredictions query={query} active={focused} onSearch={submit} />
-    </View>
+    </SearchSurface>
   );
 }
 
 const styles = StyleSheet.create({
   surface: {
-    borderRadius: 16,
-    borderWidth: 1,
+    ...searchStyles.frame,
     borderColor: tokens.color.border,
   },
   row: {
-    minHeight: 52,
+    minHeight: searchHeight,
     flexDirection: "row",
     alignItems: "center",
-    gap: 7,
-    paddingLeft: 7,
-    paddingRight: 4,
+    gap: 6,
+    paddingLeft: 10,
   },
   input: {
-    flex: 1,
-    minWidth: 0,
-    minHeight: 48,
-    fontSize: 13.5,
-    paddingVertical: 0,
+    ...searchStyles.field,
   },
   button: {
-    width: 44,
-    height: 44,
-    borderRadius: 12,
+    width: searchHeight,
+    height: searchHeight,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  arrow: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
     alignItems: "center",
     justifyContent: "center",
   },

@@ -67,6 +67,18 @@ def inventory(search: str = '', group: str = 'cake', db: Session = Depends(get_d
         if group=='cake' and not children and (cake_weight(p) or 0)<2: continue
         if p.payload.get('type')=='variable' and not options: continue
         if children and not options or not children and not available(p): continue
+        if group == 'decor' and options:
+            # The editor selects a purchasable SKU, never an unpriced parent.
+            base = product_view(db, p, copied)
+            for child in options:
+                variant = product_view(db, child, copied)
+                detail = " / ".join(a["value"] for a in variant["attributes"])
+                result.append({
+                    **variant, "kind": "decor", "variants": [],
+                    "name": f'{base["name"]} · {detail}' if detail else variant["name"],
+                    "image": variant["image"] or base["image"],
+                })
+            continue
         result.append({**product_view(db,p,copied),'variants':[product_view(db,c,copied) for c in options]})
         if group=='cake' and len(result)==40: break
     return result
@@ -76,7 +88,7 @@ class Design(BaseModel):
     model_config=ConfigDict(extra='forbid',str_strip_whitespace=True)
     product_id:int=Field(gt=0)
     variation_id:int|None=Field(default=None,gt=0)
-    extras:list[int]=Field(default_factory=list,max_length=10)
+    extras:list[int]=Field(default_factory=list)
     # Number candle products in reading order; a digit may repeat ("11").
     numbers:list[int]=Field(default_factory=list,max_length=3)
     colour:str=Field(default='#F7B6D2',pattern=r'^#[0-9a-fA-F]{6}$')
@@ -98,11 +110,24 @@ def quote(data:Design,person=Depends(member),db:Session=Depends(get_db)):
     if data.spec and len(data.spec.number)!=len(data.numbers): raise HTTPException(422,'Choose a number candle for each digit.')
     if data.spec and not set(data.spec.extras)<=set(data.extras)|set(data.numbers): raise HTTPException(422,'Decorations on the cake must be part of this design.')
     parts=[(parent,sku)]
-    for identity in [*data.extras,*data.numbers]:
-        extra=db.get(AppProduct,identity)
-        if not extra or kind(extra)!='decor' or not available(extra) or extra.payload.get('type')=='variable': raise HTTPException(409,'A selected decoration is unavailable.')
-        if identity in data.numbers and 'number cand' not in extra.payload.get('name','').lower(): raise HTTPException(422,'Choose number candles for the age or number.')
-        parts.append((extra,extra))
+    ids = [*data.extras, *data.numbers]
+    if ids:
+        from .category_visibility import visibility_policies
+        policies = visibility_policies(db)
+        products = {row.id: row for row in db.scalars(select(AppProduct).where(AppProduct.id.in_(set(ids))))}
+        parent_ids = {row.parent_id for row in products.values() if row.parent_id}
+        parents = {row.id: row for row in db.scalars(select(AppProduct).where(AppProduct.id.in_(parent_ids)))} if parent_ids else {}
+        for identity in ids:
+            extra = products.get(identity)
+            base = parents.get(extra.parent_id) if extra and extra.parent_id else extra
+            if (not base or not base.enabled or base.payload.get("payment_test") or kind(base) != "decor"
+                    or not product_visible(db, base, policies) or not available(extra)
+                    or extra.payload.get("type") == "variable"
+                    or (extra.parent_id and base.payload.get("type") != "variable")):
+                raise HTTPException(409, "A selected decoration is unavailable.")
+            if identity in data.numbers and "number cand" not in base.payload.get("name", "").lower():
+                raise HTTPException(422, "Choose number candles for the age or number.")
+            parts.append((base, extra))
     from datetime import UTC,datetime,timedelta
     import re
     def size(p,s):

@@ -65,6 +65,31 @@ def issue_reset_token(db: Session, customer: Customer) -> tuple[str, str] | None
     return raw_token, digest
 
 
+def deliver_email(message: EmailMessage) -> None:
+    settings = get_settings()
+    email = str(message["To"])
+    if settings.resend_api_key.strip():
+        response = httpx.post(
+            "https://api.resend.com/emails",
+            headers={"Authorization": f"Bearer {settings.resend_api_key.strip()}"},
+            json={"from": str(message["From"]), "to": [email],
+                  "subject": str(message["Subject"]), "text": message.get_content()},
+            timeout=settings.smtp_timeout_seconds,
+        )
+        response.raise_for_status()
+        return
+    with smtplib.SMTP(
+        settings.smtp_host,
+        settings.smtp_port,
+        timeout=settings.smtp_timeout_seconds,
+    ) as server:
+        server.ehlo()
+        server.starttls(context=ssl.create_default_context())
+        server.ehlo()
+        server.login(settings.smtp_username, settings.smtp_password)
+        server.send_message(message)
+
+
 def send_reset_email(email: str, raw_token: str, digest: str) -> None:
     settings = get_settings()
     try:
@@ -79,26 +104,7 @@ def send_reset_email(email: str, raw_token: str, digest: str) -> None:
             f"If the link does not open, choose Enter reset code in Cake City and paste this code:\n{raw_token}\n\n"
             "Do not share the link or code. If you did not request this, you can ignore this email."
         )
-        if settings.resend_api_key.strip():
-            response = httpx.post(
-                "https://api.resend.com/emails",
-                headers={"Authorization": f"Bearer {settings.resend_api_key.strip()}"},
-                json={"from": str(message["From"]), "to": [email],
-                      "subject": str(message["Subject"]), "text": message.get_content()},
-                timeout=settings.smtp_timeout_seconds,
-            )
-            response.raise_for_status()
-            return
-        with smtplib.SMTP(
-            settings.smtp_host,
-            settings.smtp_port,
-            timeout=settings.smtp_timeout_seconds,
-        ) as server:
-            server.ehlo()
-            server.starttls(context=ssl.create_default_context())
-            server.ehlo()
-            server.login(settings.smtp_username, settings.smtp_password)
-            server.send_message(message)
+        deliver_email(message)
     except (OSError, smtplib.SMTPException, ValueError, httpx.HTTPError) as error:
         logger.error(
             "password_reset_email_failed recipient_fingerprint=%s error_type=%s",

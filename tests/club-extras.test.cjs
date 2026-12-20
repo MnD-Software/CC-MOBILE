@@ -22,6 +22,9 @@ function render(results = {}) {
     react: { useState: (v) => [v, () => {}] },
     "react/jsx-runtime": { jsx, jsxs: jsx },
     "react-native": { View: "View" },
+    "@expo/vector-icons/Ionicons": { default: "Icon" },
+    "@/theme/ThemeProvider": { useTheme: () => ({ colors: {} }) },
+    "@/features/commerce/contracts": { money: (amount) => `KSh ${amount}` },
     "@/auth/AuthProvider": { useAuth: () => ({ customer: { id: "member" } }) },
     "@/api/client": {
       api: {
@@ -76,7 +79,11 @@ test("working Club benefits remain usable and only the failed request retries", 
   });
   const children = tree.props.children.flat().filter(Boolean);
   assert.ok(children.some((c) => c.type === "Disclosure"));
-  assert.ok(children.some((c) => c.props.message?.includes("4 of 10")));
+  const card = children.find((c) => c.type.name === "StampCard");
+  const [heading, stamps, detail] = card.type(card.props).props.children;
+  assert.equal(heading.props.children[1].props.children.join(""), "4 of 10");
+  assert.equal(stamps.props.children.length, 10);
+  assert.match(detail.props.children.join(""), /6 more stamps for KSh 500/);
   children
     .find((c) => c.props.label === "Retry unavailable benefits")
     .props.onPress();

@@ -3,6 +3,231 @@ const ts = require("typescript");
 const vm = require("node:vm");
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
+
+function cardComponent(file, name, mocks) {
+  const source = fs.readFileSync(
+    "src/features/account/" + file + ".tsx",
+    "utf8",
+  );
+  const tree = ts.createSourceFile(
+    file + ".tsx",
+    source,
+    ts.ScriptTarget.Latest,
+    true,
+    ts.ScriptKind.TSX,
+  );
+  const fn = tree.statements.find(
+    (node) => ts.isFunctionDeclaration(node) && node.name?.text === name,
+  );
+  const js = ts.transpileModule(fn.getText(tree), {
+    compilerOptions: {
+      target: ts.ScriptTarget.ES2022,
+      module: ts.ModuleKind.CommonJS,
+      jsx: ts.JsxEmit.React,
+      jsxFactory: "element",
+    },
+  }).outputText;
+  return vm.runInNewContext(js + "\n" + name, {
+    exports: {},
+    View: "View",
+    Image: "Image",
+    Text: "Text",
+    Ionicons: "Ionicons",
+    LinearGradient: "LinearGradient",
+    element: (type, props, ...children) => ({
+      type,
+      props,
+      children: children.flat(),
+    }),
+    ...mocks,
+  });
+}
+
+test("Club centres the original 68 by 49 engraving between equal width columns", () => {
+  const render = cardComponent("MembershipCard", "ClubCardHeader", {
+    StyleSheet: { hairlineWidth: 1 / 3 },
+    PixelRatio: { get: () => 3 },
+    logo: "logo",
+  });
+  for (const ink of ["#FFFFFF", "#271925"]) {
+    const tier = ink === "#FFFFFF" ? "Platinum" : "Gold";
+    const mark = render({ ink, tier, rewards: 2 });
+    assert.equal(mark.props.style.flexDirection, "row");
+    const [left, group, right] = mark.children;
+    assert.equal(left.props.style[0].flex, 1);
+    assert.deepEqual(left.props.style[0], right.props.style[0]);
+    assert.equal(group.props.accessibilityLabel, "Cake City");
+    assert.equal(group.props.style.width, 68);
+    assert.equal(group.props.style.height, 49);
+    assert.equal(group.props.pointerEvents, "none");
+    assert.equal(group.children.length, 3);
+    assert.ok(
+      group.children.every((image) => image.props.resizeMode === "contain"),
+    );
+    assert.equal(group.children.at(-1).props.style.tintColor, ink);
+    assert.equal(left.children.at(-1).children[0], tier);
+    assert.equal(
+      right.children[0].children.at(-1).children.join(""),
+      "2 rewards",
+    );
+    assert.equal(
+      render({ ink, tier, rewards: 0 }).children[2].children.filter(Boolean)
+        .length,
+      0,
+    );
+  }
+});
+
+test("Club medals balance across rows as the available width and text scale change", () => {
+  let width, scale;
+  const render = cardComponent("ClubJourney", "CardMilestones", {
+    useState: () => [width, () => {}],
+    useWindowDimensions: () => ({ fontScale: scale }),
+    badgeStyles: {},
+    symbols: {},
+    membershipPalette: () => ({ gradient: ["a", "b", "c"] }),
+  });
+  const levels = ["Bronze", "Silver", "Gold", "Diamond", "Platinum"].map(
+    (name, index) => ({ name, remaining: index }),
+  );
+  for (const [available, fontScale, columns] of [
+    [280, 1, 5],
+    [240, 1, 3],
+    [360, 2, 3],
+    [215, 2, 2],
+  ]) {
+    width = available;
+    scale = fontScale;
+    const row = render({ levels, tier: "Bronze" });
+    assert.equal(row.children.length, 5);
+    for (const medal of row.children) {
+      const basis = medal.props.style.at(-1).flexBasis;
+      assert.equal(Math.floor(width / basis), columns);
+      assert.ok(basis >= 50 * scale);
+    }
+  }
+});
+
+test("Club tools wrap on compact screens, open the correct sheet and keep appearance available without points", () => {
+  let active = null,
+    fontScale = 1;
+  const modules = {
+    "react/jsx-runtime": {
+      jsx: (type, props) => ({ type, props }),
+      jsxs: (type, props) => ({ type, props }),
+    },
+    "react-native": {
+      useWindowDimensions: () => ({ fontScale }),
+      View: "View",
+      Pressable: "Pressable",
+    },
+    react: {
+      useState: () => [
+        active,
+        (next) => {
+          active = next;
+        },
+      ],
+    },
+    "@/theme/ThemeProvider": { useTheme: () => ({ colors: {} }) },
+    "./ClubAppearance": { ClubAppearanceControl: "Appearance" },
+  };
+  const ctx = { exports: {}, require: (id) => modules[id] ?? {} };
+  vm.runInNewContext(
+    ts.transpileModule(
+      fs.readFileSync("src/features/account/ClubTools.tsx", "utf8"),
+      {
+        compilerOptions: {
+          jsx: ts.JsxEmit.ReactJSX,
+          module: ts.ModuleKind.CommonJS,
+          target: ts.ScriptTarget.ES2022,
+        },
+      },
+    ).outputText,
+    ctx,
+  );
+  function render(children = "points detail") {
+    const [wallet, row, sheet] = ctx.exports.ClubTools({
+      couponWallet: "coupons",
+      children,
+    }).props.children;
+    assert.equal(wallet, "coupons");
+    assert.equal(row.props.style.flexWrap, "wrap");
+    const tiles = row.props.children.filter(Boolean);
+    return {
+      tiles,
+      sheet: sheet.props,
+      needed:
+        row.props.style.gap +
+        2 * tiles[0].props.style({ pressed: false }).flexBasis,
+    };
+  }
+  assert.ok(render().needed <= 358 && render().needed > 288);
+  fontScale = 1.6;
+  assert.ok(render().needed > 398);
+  render().tiles[0].props.onPress();
+  assert.equal(render().sheet.children, "points detail");
+  render().sheet.onClose();
+  assert.equal(render().sheet.visible, false);
+  const fallback = render(null);
+  assert.equal(fallback.tiles.length, 1);
+  fallback.tiles[0].props.onPress();
+  assert.equal(render(null).sheet.children.type, "Appearance");
+});
+
+test("reward perforation cannot stretch a ticket to the scroll content height", () => {
+  const RewardTicket = cardComponent(
+    "../../components/ui/RewardTicket",
+    "RewardTicket",
+    {},
+  );
+  const render = cardComponent("ClubRewardTicket", "ClubRewardTicket", {
+    RewardTicket,
+    Pressable: "Pressable",
+    useTheme: () => ({ colors: { background: "#fff" } }),
+    money: (value) => "KSh " + value,
+  });
+  for (const remaining of [0, 7]) {
+    let opened = false;
+    const ticket = render({
+      remaining,
+      value: 168,
+      paused: false,
+      onPress: () => {
+        opened = true;
+      },
+    });
+    const face = ticket.children[0];
+    assert.equal(face.type, RewardTicket);
+    assert.equal(face.props.value, "KSh 168 off");
+    const [details, stub] = RewardTicket(face.props).children;
+    const [compactDetails, compactStub] = RewardTicket({
+      ...face.props,
+      compact: true,
+    }).children;
+    assert.ok(
+      compactDetails.props.style.paddingVertical <
+        details.props.style.paddingVertical,
+    );
+    assert.ok(compactStub.props.style.minWidth < stub.props.style.minWidth);
+    assert.equal(compactDetails.props.style.height, undefined);
+    assert.equal(details.props.style.flex, 1);
+    const perforation = stub.children.find(
+      (node) => node.props.style.borderStyle === "dashed",
+    );
+    assert.equal(perforation.props.style.position, "absolute");
+    assert.equal(perforation.props.style.height, undefined);
+    assert.equal(perforation.props.style.top, perforation.props.style.bottom);
+    assert.equal(stub.props.style.justifyContent, "center");
+    assert.match(
+      ticket.props.accessibilityLabel,
+      remaining ? /Browse cakes/ : /Review reward/,
+    );
+    ticket.props.onPress();
+    assert.equal(opened, true);
+  }
+});
+
 test("membership reverse face cannot show through before the card turns over", () => {
   const source = ts.createSourceFile(
     "MembershipCard.tsx",
@@ -98,6 +323,7 @@ test("membership measures natural content without a growing minimum-height feedb
     const pending = [];
     const context = {
       setFaceHeights: (updater) => pending.push(updater),
+      verticalPadding: 9,
       Math,
       Number,
     };
@@ -111,8 +337,8 @@ test("membership measures natural content without a growing minimum-height feedb
     context.handle(side)(event);
     event.nativeEvent = null; // React Native recycles the event after dispatch.
     assert.equal(pending.length, 1);
-    const first = pending[0]({ front: 266, back: 266 });
-    assert.equal(first[side], 390);
+    const first = pending[0]({ front: 220, back: 220 });
+    assert.equal(first[side], 368);
     let current = first;
     for (let change = 0; change < 100; change++) current = pending[0](current);
     assert.equal(
@@ -122,7 +348,7 @@ test("membership measures natural content without a growing minimum-height feedb
     );
     assert.equal(
       pending[0]({ ...first, [side]: 700 })[side],
-      390,
+      368,
       "card can shrink after a narrower layout or larger text is removed",
     );
   }

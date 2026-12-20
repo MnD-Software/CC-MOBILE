@@ -1,6 +1,7 @@
 import { CakeCityLoader as ActivityIndicator } from "@/components/ui/CakeCityLoader";
 import { useState } from "react";
-import { Pressable, Switch, View } from "react-native";
+import { Pressable, View } from "react-native";
+import { SquashSwitch as Switch } from "@/components/ui/InteractionMotion";
 import { LoadingImage as Image } from "@/components/ui/LoadingImage";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useQuery } from "@tanstack/react-query";

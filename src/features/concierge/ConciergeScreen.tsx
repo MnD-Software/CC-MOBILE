@@ -384,7 +384,7 @@ function Conversation({ signedIn }: { signedIn: boolean }) {
               <Button
                 key={order.reference}
                 variant="outline"
-                label={`Track ${order.reference}`}
+                label="Track order"
                 onPress={() =>
                   router.push({
                     pathname: "/order/[reference]",

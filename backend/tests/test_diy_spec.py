@@ -81,6 +81,52 @@ def test_quote_checks_tiers_against_the_weight_and_returns_the_plan(system):  # 
     assert s["client"].post("/v1/diy/quote", json={**data, "spec": {**data["spec"], "extras": [99]}}).status_code == 422
 
 
+def test_large_design_prices_all_extras_through_checkout(system):  # noqa: F811
+    diy_inventory(system)
+    ids = list(range(400, 435))
+    with Session(system["engine"]) as db:
+        for identity in ids:
+            db.add(AppProduct(id=identity, slug=f"topper-{identity}", price_minor=10000, enabled=True,
+                              payload={"name": f"Cake Topper {identity}", "type": "simple", "order_mode": "made_to_order",
+                                       "images": [{"src": f"https://example.test/{identity}.jpg"}],
+                                       "categories": [{"name": "Party Accessories"}]}))
+        db.commit()
+    client = system["client"]
+    design = {"product_id": 12, "variation_id": 15, "extras": ids, "spec": {**SPEC, "extras": ids}}
+    priced = client.post("/v1/diy/quote", json=design)
+    assert priced.status_code == 200, priced.text
+    assert priced.json()["subtotal_minor"] == 500000 + 10000 * len(ids)
+    items = [{"product_id": line["product_id"], "variation_id": line["variation_id"], "quantity": 1,
+              "size": line["size"]} for line in priced.json()["lines"]]
+    items[0].update(design_colour="#F7B6D2", design_spec=priced.json()["spec"])
+    result = client.post("/v1/app-checkout/quote", json={**system["payload"], "requested_at": (datetime.now(UTC) + timedelta(days=2)).isoformat(), "items": items})
+    assert result.status_code == 200, result.text
+    with Session(system["engine"]) as db:
+        lines = db.get(AppQuote, result.json()["id"]).snapshot["lines"]
+        assert [line["product_id"] for line in lines] == [12, *ids]
+        assert lines[0]["selection"]["design_spec"]["extras"] == ids
+    assert client.post("/v1/app-checkout/quote", json={**system["payload"], "items": [items[0]] * 31}).status_code == 422
+    assert not system["calls"]
+
+
+def test_variable_accessories_use_the_actual_sku_and_parent(system):  # noqa: F811
+    diy_inventory(system)
+    with Session(system["engine"]) as db:
+        parent = db.get(AppProduct, 14)
+        parent.payload = {**parent.payload, "type": "variable"}
+        db.add(AppProduct(id=450, parent_id=14, slug="gold-topper", price_minor=18000, enabled=True,
+                          payload={"name": "Gold", "type": "variation", "order_mode": "made_to_order",
+                                   "variation_attributes": [{"name": "Colour", "value": "Gold"}]}))
+        db.commit()
+    client = system["client"]
+    extras = client.get("/v1/diy/inventory?group=decor").json()
+    assert any(row["id"] == 450 and "Gold" in row["name"] for row in extras)
+    result = client.post("/v1/diy/quote", json={"product_id": 12, "variation_id": 15, "extras": [450]})
+    assert result.status_code == 200, result.text
+    line = result.json()["lines"][1]
+    assert (line["product_id"], line["variation_id"], line["unit_minor"]) == (14, 450, 18000)
+
+
 def test_checkout_keeps_the_build_sheet_and_server_plan_for_the_kitchen(system):  # noqa: F811
     s = system
     diy_inventory(s)

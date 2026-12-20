@@ -1,5 +1,12 @@
-import { useEffect, useRef, useState } from "react";
-import { Pressable, Switch, View } from "react-native";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type PropsWithChildren,
+} from "react";
+import { Pressable, View, useWindowDimensions } from "react-native";
+import { PinkSimbaArtist } from "./PinkSimba";
 import { LinearGradient } from "expo-linear-gradient";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { create } from "zustand";
@@ -8,7 +15,6 @@ import { useAuth } from "@/auth/AuthProvider";
 import { getStorageItem, setStorageItem } from "@/auth/secure-storage";
 import { Text } from "@/components/ui/Typography";
 import { ThemeScope, useTheme } from "@/theme/ThemeProvider";
-import { useMemo, type PropsWithChildren } from "react";
 import { clubApi } from "./club-api";
 import {
   membershipSurface,
@@ -163,6 +169,24 @@ export function useClubAppearance() {
   };
   return { enabled, setEnabled, error };
 }
+const pageIcons = {
+  club: "ribbon-outline",
+  home: "home-outline",
+  shop: "storefront-outline",
+  orders: "receipt-outline",
+  profile: "person-outline",
+  diy: "brush-outline",
+  checkout: "bag-handle-outline",
+  forYou: "gift-outline",
+} as const;
+const colourIcons = {
+  Silver: "ice-cream",
+  Gold: "star",
+  Diamond: "diamond",
+  Platinum: "trophy",
+} as const;
+const destinations = [{ id: "club", label: "Club" }, ...cardPages] as const;
+
 export function ClubAppearanceControl() {
   const { customer } = useAuth();
   const { colors } = useTheme();
@@ -175,25 +199,19 @@ export function ClubAppearanceControl() {
     staleTime: 60000,
   });
   const colour = useCardColour(query.data?.tier);
+  const { fontScale } = useWindowDimensions();
+  const tileWidth = Math.ceil(132 * Math.max(1, fontScale));
+  const palette = colour.tier ? membershipPalette(colour.tier) : undefined;
+  const selectedCount =
+    Number(enabled) +
+    cardPages.filter((page) => pages.values?.[page.id]).length;
+
   return (
-    <View
-      style={{
-        padding: 16,
-        borderRadius: 22,
-        backgroundColor: colors.surface,
-        borderWidth: 1,
-        borderColor: colors.border,
-        gap: 6,
-      }}
-    >
+    <View style={{ gap: 14 }}>
       {colour.canChoose ? (
-        <View style={{ gap: 8, paddingBottom: 12 }}>
-          <Text style={{ color: colors.ink, fontSize: 16, fontWeight: "800" }}>
+        <View style={{ gap: 8 }}>
+          <Text style={{ color: colors.ink, fontSize: 15, fontWeight: "700" }}>
             Card colour
-          </Text>
-          <Text style={{ color: colors.muted, fontSize: 12, lineHeight: 18 }}>
-            Platinum unlocks all four colours. Choose a look for your card and
-            the pages you select below. Your Platinum benefits stay the same.
           </Text>
           <View
             accessibilityRole="radiogroup"
@@ -201,7 +219,7 @@ export function ClubAppearanceControl() {
             style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}
           >
             {cardColours.map((value) => {
-              const palette = membershipPalette(value);
+              const swatch = membershipPalette(value);
               const selected = colour.tier === value;
               return (
                 <Pressable
@@ -210,91 +228,189 @@ export function ClubAppearanceControl() {
                   accessibilityLabel={`${value} card colour`}
                   accessibilityState={{ checked: selected }}
                   onPress={() => colour.choose(value)}
-                  style={{
-                    width: "48%",
-                    borderRadius: 16,
-                    overflow: "hidden",
+                  style={({ pressed }) => ({
+                    flexGrow: 1,
+                    flexBasis: "46%",
+                    minWidth: tileWidth,
+                    maxWidth: "100%",
+                    padding: 2,
+                    borderRadius: 15,
                     borderWidth: 2,
-                    borderColor: selected ? colors.brandStrong : colors.border,
-                  }}
+                    borderColor: selected ? colors.brandStrong : "transparent",
+                    opacity: pressed ? 0.8 : 1,
+                  })}
                 >
                   <LinearGradient
-                    colors={palette.gradient}
+                    colors={swatch.gradient}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 0.9 }}
                     style={{
-                      minHeight: 64,
-                      padding: 12,
+                      flexGrow: 1,
                       flexDirection: "row",
-                      alignItems: "center",
                       gap: 6,
+                      paddingHorizontal: 9,
+                      paddingVertical: 9,
+                      minHeight: 48,
+                      alignItems: "center",
+                      borderRadius: 11,
                     }}
                   >
+                    <Ionicons
+                      name={colourIcons[value]}
+                      size={16}
+                      color={swatch.accent}
+                    />
                     <Text
                       style={{
                         flex: 1,
-                        color: palette.ink,
-                        fontSize: 14,
-                        fontWeight: "800",
+                        color: swatch.ink,
+                        fontSize: 13,
+                        fontWeight: "700",
                       }}
                     >
                       {value}
                     </Text>
-                    <Ionicons
-                      name={selected ? "checkmark-circle" : "ellipse-outline"}
-                      size={20}
-                      color={palette.ink}
-                    />
+                    {selected && (
+                      <Ionicons
+                        name="checkmark-circle"
+                        size={17}
+                        color={swatch.ink}
+                      />
+                    )}
                   </LinearGradient>
                 </Pressable>
               );
             })}
           </View>
-        </View>
-      ) : null}
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-        <View style={{ flex: 1, gap: 4 }}>
-          <Text style={{ color: colors.ink, fontWeight: "700", fontSize: 14 }}>
-            Match Club to my card
-          </Text>
-          <Text style={{ color: colors.muted, fontSize: 12, lineHeight: 18 }}>
-            Your card keeps its milestone colour. Use it on the Club page too.
+          <Text style={{ color: colors.muted, fontSize: 12, lineHeight: 17 }}>
+            Your Platinum benefits stay the same.
           </Text>
         </View>
-        <Switch
-          accessibilityLabel="Match Club page to my membership card"
-          value={enabled}
-          onValueChange={setEnabled}
-          trackColor={{ false: colors.border, true: colors.brandStrong }}
-        />
-      </View>
-      <View style={{ gap: 8, paddingTop: 12 }}>
-        <Text style={{ color: colors.ink, fontSize: 14, fontWeight: "700" }}>
-          Choose pages for my card colour
-        </Text>
-        <Text style={{ color: colors.muted, fontSize: 12, lineHeight: 18 }}>
-          Choose each page independently. Turning Club off keeps your other
-          choices.
-        </Text>
-        {cardPages.map((page) => (
-          <View
-            key={page.id}
+      ) : (
+        <LinearGradient
+          colors={
+            palette?.gradient ?? [colors.brandLight, colors.surfaceRaised]
+          }
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 0.8 }}
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            paddingHorizontal: 16,
+            paddingVertical: 12,
+            borderRadius: 18,
+            gap: 12,
+            overflow: "hidden",
+          }}
+        >
+          <View style={{ flex: 1, gap: 3 }}>
+            <Text
+              style={{
+                color: palette?.muted ?? colors.muted,
+                fontSize: 12,
+                fontWeight: "600",
+              }}
+            >
+              Your card colour
+            </Text>
+            <Text
+              style={{
+                color: palette?.ink ?? colors.ink,
+                fontSize: 20,
+                fontWeight: "700",
+              }}
+            >
+              {colour.tier || "Cake City"}
+            </Text>
+          </View>
+          <PinkSimbaArtist animate={false} />
+        </LinearGradient>
+      )}
+      <View style={{ gap: 10 }}>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+          <Text
             style={{
-              flexDirection: "row",
-              alignItems: "center",
-              gap: 12,
-              minHeight: 48,
+              flex: 1,
+              color: colors.ink,
+              fontWeight: "700",
+              fontSize: 15,
             }}
           >
-            <Text style={{ color: colors.ink, flex: 1, fontSize: 14 }}>
-              {page.label}
-            </Text>
-            <Switch
-              accessibilityLabel={`Use my card colour on ${page.label}`}
-              value={pages.values?.[page.id] === true}
-              onValueChange={(value) => pages.change(page.id, value)}
-              trackColor={{ false: colors.border, true: colors.brandStrong }}
-            />
-          </View>
-        ))}
+            Use this colour on
+          </Text>
+          <Text
+            style={{
+              color: colors.muted,
+              fontSize: 12,
+              fontVariant: ["tabular-nums"],
+            }}
+          >
+            {selectedCount} of {destinations.length}
+          </Text>
+        </View>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+          {destinations.map(({ id, label }) => {
+            const checked =
+              id === "club" ? enabled : pages.values?.[id] === true;
+            const ink = checked ? colors.brandStrong : colors.ink;
+            return (
+              <Pressable
+                key={id}
+                accessibilityRole="checkbox"
+                accessibilityLabel={
+                  id === "club"
+                    ? "Match Club page to my membership card"
+                    : `Use my card colour on ${label}`
+                }
+                accessibilityState={{ checked }}
+                onPress={() =>
+                  id === "club"
+                    ? setEnabled(!checked)
+                    : pages.change(id, !checked)
+                }
+                style={({ pressed }) => ({
+                  flexBasis: "46%",
+                  minWidth: tileWidth,
+                  maxWidth: "100%",
+                  flexGrow: 1,
+                  minHeight: 52,
+                  flexDirection: "row",
+                  alignItems: "center",
+                  gap: 7,
+                  paddingHorizontal: 10,
+                  paddingVertical: 8,
+                  borderRadius: 14,
+                  borderWidth: 1,
+                  borderColor: checked ? colors.brandStrong : colors.border,
+                  backgroundColor:
+                    checked || pressed ? colors.brandLight : colors.background,
+                })}
+              >
+                <Ionicons
+                  name={pageIcons[id]}
+                  size={17}
+                  color={checked ? ink : colors.muted}
+                />
+                <Text
+                  style={{
+                    color: ink,
+                    flex: 1,
+                    fontWeight: checked ? "700" : "500",
+                    fontSize: 13,
+                    lineHeight: 17,
+                  }}
+                >
+                  {label}
+                </Text>
+                <Ionicons
+                  name={checked ? "checkmark-circle" : "ellipse-outline"}
+                  size={16}
+                  color={checked ? ink : colors.borderStrong}
+                />
+              </Pressable>
+            );
+          })}
+        </View>
       </View>
       {error || pages.error || colour.error ? (
         <Text style={{ color: colors.muted, fontSize: 12 }}>

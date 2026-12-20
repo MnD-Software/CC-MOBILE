@@ -7,7 +7,7 @@ export function CelebrationArtwork({
   kind = "celebration",
   size = 116,
 }: {
-  kind?: "celebration" | "bag" | "heart";
+  kind?: "celebration" | "heart";
   size?: number;
 }) {
   return (
@@ -32,9 +32,7 @@ export function CelebrationArtwork({
         }}
       >
         <Ionicons
-          name={
-            kind === "bag" ? "bag-handle" : kind === "heart" ? "heart" : "gift"
-          }
+          name={kind === "heart" ? "heart" : "gift"}
           size={size * 0.48}
           color="#BC006F"
         />

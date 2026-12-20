@@ -1,42 +1,56 @@
 import { ConfettiBurst } from "./ConfettiBurst";
+import { CELEBRATION_DURATION } from "./celebration-motion";
 import { useConfettiLayer } from "./ConfettiLayer";
 import { useEffect, useRef, useState } from "react";
-import { Animated, AppState, Easing, View, type ViewProps } from "react-native";
+import {
+  Animated,
+  AppState,
+  Easing,
+  Platform,
+  View,
+  type ViewProps,
+} from "react-native";
+import { useMotionAccessibilityPreference } from "@/design/useReducedMotion";
 import { useScreenActive as useIsFocused } from "@/design/useScreenActive";
 import { useReducedMotion } from "@/design";
 import { Text } from "./Typography";
 
-export function Reveal({ children, style, ...props }: ViewProps) {
-  const reduce = useReducedMotion();
-  const progress = useRef(new Animated.Value(reduce ? 1 : 0)).current;
+export function Reveal({
+  children,
+  style,
+  delay = 0,
+  ...props
+}: ViewProps & { delay?: number }) {
+  const { reduceMotion: reduce, isResolved } =
+    useMotionAccessibilityPreference();
+  const progress = useRef(new Animated.Value(0)).current;
   useEffect(() => {
+    if (!isResolved) return;
     if (reduce) {
       progress.setValue(1);
       return;
     }
     const animation = Animated.timing(progress, {
       toValue: 1,
-      duration: 180,
-      useNativeDriver: true,
+      delay,
+      duration: 160,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: Platform.OS !== "web",
+      isInteraction: false,
     });
     animation.start();
     return () => animation.stop();
-  }, [reduce, progress]);
+  }, [reduce, progress, isResolved, delay]);
   return (
     <Animated.View
       {...props}
       style={[
         style,
         {
-          opacity: progress,
-          transform: [
-            {
-              translateY: progress.interpolate({
-                inputRange: [0, 1],
-                outputRange: [5, 0],
-              }),
-            },
-          ],
+          opacity: progress.interpolate({
+            inputRange: [0, 1],
+            outputRange: [0.86, 1],
+          }),
         },
       ]}
     >
@@ -122,7 +136,7 @@ export function SuccessBurst({ trigger }: { trigger: number }) {
     progress.setValue(0);
     const animation = Animated.timing(progress, {
       toValue: 1,
-      duration: 9000,
+      duration: CELEBRATION_DURATION,
       easing: Easing.linear,
       isInteraction: false,
       useNativeDriver: true,

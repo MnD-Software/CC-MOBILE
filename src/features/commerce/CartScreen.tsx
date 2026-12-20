@@ -13,7 +13,8 @@ import { CheckoutProgress } from "@/components/storefront/CheckoutProgress";
 import { money } from "./contracts";
 import { specSummary } from "@/features/studio/diy-spec";
 import { selectSavedSlugs, useBag, usePreferences } from "./store";
-import { CelebrationArtwork } from "@/components/ui/CelebrationArtwork";
+import { BakeryArt } from "@/components/ui/BakeryArt";
+import { CakeCartIcon } from "@/components/ui/CakeCartIcon";
 import { AnimatedNumber } from "@/components/ui/Delight";
 import { CartSuggestions } from "./CartSuggestions";
 import { Disclosure } from "@/components/ui/Disclosure";
@@ -31,15 +32,11 @@ export function CartScreen() {
   );
 
   return (
-    <Screen
-      title="Your bag"
-      subtitle="Everything for your next celebration."
-      back
-    >
+    <Screen title="Your bag" back>
       {!bag.lines.length ? (
         <>
           <View style={{ alignItems: "center", gap: 10 }}>
-            <CelebrationArtwork kind="bag" size={80} />
+            <BakeryArt kind="bag" size={144} />
             <Text
               style={{
                 color: colors.ink,
@@ -48,10 +45,10 @@ export function CartScreen() {
                 textAlign: "center",
               }}
             >
-              Your bag is waiting for something delicious.
+              Your bag is empty
             </Text>
             <Text style={{ color: colors.muted, textAlign: "center" }}>
-              Start with an offer or discover a popular pick.
+              Pick a cake to get started.
             </Text>
           </View>
           <CartSuggestions lines={bag.lines} />
@@ -76,19 +73,17 @@ export function CartScreen() {
             end={{ x: 1, y: 1 }}
             style={styles.summary}
           >
-            <View style={styles.summaryIcon}>
-              <Ionicons
-                name="bag-handle-outline"
-                size={24}
-                color={colors.brandStrong}
-              />
+            <View
+              style={[
+                styles.summaryIcon,
+                isDark && { backgroundColor: "#30212E" },
+              ]}
+            >
+              <CakeCartIcon />
             </View>
             <View style={styles.summaryCopy}>
               <Text style={styles.summaryEyebrow}>
                 {itemCount} {itemCount === 1 ? "ITEM" : "ITEMS"}
-              </Text>
-              <Text style={styles.summaryTitle}>
-                Your picks look delicious.
               </Text>
               <Text style={styles.summaryPrice}>
                 <AnimatedNumber value={subtotal} format={money} />
@@ -176,34 +171,33 @@ export function CartScreen() {
                       <Ionicons name="add" size={17} color={colors.cocoa} />
                     </Pressable>
                   </View>
-                </View>
-
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={() => {
-                    if (
-                      !selectSavedSlugs(usePreferences.getState()).includes(
-                        line.slug,
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={() => {
+                      if (
+                        !selectSavedSlugs(usePreferences.getState()).includes(
+                          line.slug,
+                        )
                       )
-                    )
-                      saveCake(line.slug);
-                    bag.remove(line.key);
-                    toast("Moved to My cakes.");
-                  }}
-                  style={styles.saveButton}
-                >
-                  <Ionicons
-                    name="heart-outline"
-                    size={16}
-                    color={colors.brandStrong}
-                  />
-                  <Text style={styles.saveButtonText}>Save for later</Text>
-                </Pressable>
+                        saveCake(line.slug);
+                      bag.remove(line.key);
+                      toast("Moved to My cakes.");
+                    }}
+                    style={styles.saveButton}
+                  >
+                    <Ionicons
+                      name="heart-outline"
+                      size={16}
+                      color={colors.brandStrong}
+                    />
+                    <Text style={styles.saveButtonText}>Save for later</Text>
+                  </Pressable>
+                </View>
               </GlassSurface>
             ))}
           </View>
 
-          <Disclosure title="Make it extra special · optional extras">
+          <Disclosure title="Add extras">
             <CartSuggestions lines={bag.lines} />
           </Disclosure>
           <View style={styles.totalCard}>
@@ -212,8 +206,7 @@ export function CartScreen() {
               <Text style={styles.totalValue}>{money(subtotal)}</Text>
             </View>
             <Text style={styles.totalNote}>
-              Cake City confirms availability, delivery and the final total in
-              one secure checkout for every item in this bag.
+              Delivery and discounts are confirmed at checkout.
             </Text>
           </View>
 
@@ -240,50 +233,50 @@ const baseStyles = StyleSheet.create({
   bagActions: { flexDirection: "row", gap: 10 },
   bagAction: { flex: 1, minWidth: 0, paddingHorizontal: 10 },
   summary: {
-    minHeight: 112,
     flexDirection: "row",
     alignItems: "center",
-    gap: 15,
-    padding: 20,
-    borderRadius: 26,
-    ...tokens.shadow.floating,
+    gap: 9,
+    paddingVertical: 6,
+    paddingHorizontal: 12,
+    borderRadius: 18,
   },
   summaryIcon: {
-    width: 52,
-    height: 52,
+    width: 44,
+    height: 44,
     alignItems: "center",
     justifyContent: "center",
-    borderRadius: 18,
+    borderRadius: 14,
     backgroundColor: "rgba(255,255,255,0.16)",
   },
-  summaryCopy: { flex: 1, gap: 4 },
+  summaryCopy: {
+    flex: 1,
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 4,
+  },
   summaryEyebrow: {
     color: tokens.color.brandStrong,
     fontSize: 9.5,
     fontWeight: "900",
     letterSpacing: 1.2,
   },
-  summaryTitle: {
-    color: tokens.color.cocoa,
-    fontSize: 20,
-    lineHeight: 25,
-    fontWeight: "900",
-  },
-  summaryPrice: { color: tokens.color.cocoa, fontSize: 17, fontWeight: "800" },
-  list: { gap: 14 },
+  summaryPrice: { color: tokens.color.cocoa, fontSize: 17, fontWeight: "700" },
+  list: { gap: 8 },
   lineCard: {
-    gap: 13,
-    padding: 12,
-    borderRadius: 22,
+    gap: 6,
+    padding: 10,
+    borderRadius: 17,
     borderWidth: 1,
     borderColor: tokens.color.border,
     backgroundColor: tokens.color.surface,
     ...tokens.shadow.card,
   },
-  lineTop: { flexDirection: "row", alignItems: "center", gap: 12 },
+  lineTop: { flexDirection: "row", alignItems: "center", gap: 9 },
   imageFrame: {
-    width: 86,
-    height: 86,
+    width: 60,
+    height: 60,
     overflow: "hidden",
     alignItems: "center",
     justifyContent: "center",
@@ -315,7 +308,8 @@ const baseStyles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    gap: 10,
+    gap: 6,
+    flexWrap: "wrap",
   },
   quantity: {
     minHeight: 42,
@@ -340,7 +334,9 @@ const baseStyles = StyleSheet.create({
     fontWeight: "900",
   },
   saveButton: {
-    alignSelf: "flex-start",
+    minHeight: 44,
+    justifyContent: "center",
+    maxWidth: "100%",
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
@@ -348,14 +344,15 @@ const baseStyles = StyleSheet.create({
     paddingVertical: 4,
   },
   saveButtonText: {
+    flexShrink: 1,
     color: tokens.color.brandStrong,
     fontSize: 11.5,
     fontWeight: "700",
   },
   totalCard: {
-    gap: 7,
-    padding: 17,
-    borderRadius: 20,
+    gap: 4,
+    padding: 12,
+    borderRadius: 16,
     backgroundColor: tokens.color.brandLight,
   },
   totalRow: {

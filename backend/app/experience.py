@@ -215,6 +215,7 @@ def purchased_products(response: Response, product_ids: str = Query(max_length=5
 
 @router.post('/orders/{reference}/reorder')
 def reorder(reference: str, product_id: int | None = Query(default=None, gt=0), actor=Depends(member), db: Session = Depends(get_db)):
+    from .diy import kind
     order = owned(db, actor, reference)
     from .product_rules import has_image
     from .app_catalogue import own_media
@@ -241,7 +242,8 @@ def reorder(reference: str, product_id: int | None = Query(default=None, gt=0), 
         selection.pop('design_plan',None)
         if isinstance(selection.get('design_spec'),dict): selection['design_spec']={**selection['design_spec'],'topper_text':''}
         proposal.append({'key':'','product_id':product.id,'slug':product.slug,'name':product.payload.get('name',product.slug),
-            'image':images[0].get('src') if images else None,'price':sku.price_minor/100,'quantity':line['quantity'],'selection':selection})
+            'image':images[0].get('src') if images else None,'price':sku.price_minor/100,'quantity':line['quantity'],'selection':selection,
+            'diy_extra':kind(product)=='decor'})
     if not proposal: raise HTTPException(409,'This order has no repeatable items.')
     # A fresh occasion needs an explicit message/design review; never copy recipient details.
     return {'lines': proposal, 'notice': 'Current prices and availability. Review your message, design and delivery details before ordering.'}

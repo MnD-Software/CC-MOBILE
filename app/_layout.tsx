@@ -3,6 +3,7 @@ import "@/native/rider-background";
 import "@/native/odoo-rider-location";
 import { Image } from "expo-image";
 import { BlurTargetView } from "expo-blur";
+import { GlassProvider } from "@/design/GlassProvider";
 import { router, Stack, usePathname } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useRef } from "react";
@@ -103,49 +104,52 @@ function AppShell() {
         <QueryProvider>
           <AuthProvider>
             <BiometricGate>
-              <ToastProvider>
-                <JourneyMeasurement />
-                <ConciergeIntents />
-                <InAppCelebrationReminders />
-                <AndroidBackNavigator />
-                <OfflineNotice />
-                <StatusBar style={isDark ? "light" : "dark"} />
-                <ConfettiLayerProvider>
-                  <CustomerPageTheme>
-                    <LoadingLayer>
-                      <StaffRouteBoundary>
-                        <ScreenContent
-                          ref={screenRef}
-                          style={{ flex: 1 }}
-                          collapsable={false}
-                        >
-                          <Stack
-                            screenOptions={{
-                              headerShown: false,
-                              contentStyle: {
-                                backgroundColor: colors.background,
-                              },
-                            }}
+              <GlassProvider blurTarget={screenRef}>
+                <ToastProvider>
+                  <JourneyMeasurement />
+                  <ConciergeIntents />
+                  <InAppCelebrationReminders />
+                  <AndroidBackNavigator />
+                  <StatusBar style={isDark ? "light" : "dark"} />
+                  <ConfettiLayerProvider>
+                    <CustomerPageTheme>
+                      <LoadingLayer>
+                        <StaffRouteBoundary>
+                          <ScreenContent
+                            ref={screenRef}
+                            style={{ flex: 1 }}
+                            collapsable={false}
                           >
-                            <Stack.Screen name="(tabs)" />
-                            <Stack.Screen
-                              name="branches"
-                              options={{ presentation: "card" }}
-                            />
-                            <Stack.Screen
-                              name="cart"
-                              options={{ presentation: "card" }}
-                            />
-                          </Stack>
-                        </ScreenContent>
-                        <FloatingTabBar blurTarget={screenRef} />
-                        <CustomerUpdates />
-                        <BrandEntrance />
-                      </StaffRouteBoundary>
-                    </LoadingLayer>
-                  </CustomerPageTheme>
-                </ConfettiLayerProvider>
-              </ToastProvider>
+                            <Stack
+                              screenOptions={{
+                                headerShown: false,
+                                animation: "none",
+                                contentStyle: {
+                                  backgroundColor: colors.background,
+                                },
+                              }}
+                            >
+                              <Stack.Screen name="(tabs)" />
+                              <Stack.Screen
+                                name="branches"
+                                options={{ presentation: "card" }}
+                              />
+                              <Stack.Screen
+                                name="cart"
+                                options={{ presentation: "card" }}
+                              />
+                            </Stack>
+                          </ScreenContent>
+                          <FloatingTabBar />
+                          <CustomerUpdates />
+                          <BrandEntrance />
+                        </StaffRouteBoundary>
+                      </LoadingLayer>
+                    </CustomerPageTheme>
+                  </ConfettiLayerProvider>
+                  <OfflineNotice />
+                </ToastProvider>
+              </GlassProvider>
             </BiometricGate>
           </AuthProvider>
         </QueryProvider>

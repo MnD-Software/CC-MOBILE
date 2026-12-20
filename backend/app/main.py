@@ -93,14 +93,15 @@ async def lifespan(_: FastAPI):
 
 settings = get_settings()
 app = FastAPI(title="Cake City API", version="0.1.0", lifespan=lifespan)
+app.add_middleware(SharedRateLimit)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origin_list,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
+    expose_headers=["Retry-After"],
 )
-app.add_middleware(SharedRateLimit)
 app.add_middleware(RequestTelemetry)
 app.include_router(platform_router)
 app.include_router(journey_router)

@@ -1,14 +1,10 @@
 import { useTheme, useThemedStyles } from "@/theme/ThemeProvider";
 import { SearchIcon } from "@/components/ui/SearchIcon";
+import { SearchSurface } from "./InteractionMotion";
+import { searchHeight, searchStyles } from "./search-styles";
 import { Ionicons } from "@expo/vector-icons";
 import { useState } from "react";
-import {
-  Pressable,
-  StyleSheet,
-  TextInput,
-  TextInputProps,
-  View,
-} from "react-native";
+import { Pressable, StyleSheet, TextInput, TextInputProps } from "react-native";
 import { tokens } from "@/theme/tokens";
 
 type Props = TextInputProps & {
@@ -32,14 +28,15 @@ export function SearchBar({
   const hasValue = typeof value === "string" && value.length > 0;
 
   return (
-    <View
+    <SearchSurface
+      expanded={focused}
       style={[
         styles.container,
         { backgroundColor: isDark ? colors.surfaceRaised : colors.surface },
         focused && { borderColor: colors.brandStrong },
       ]}
     >
-      <SearchIcon size={32} />
+      <SearchIcon size={26} />
       <TextInput
         {...rest}
         accessibilityLabel={accessibilityLabel ?? rest.placeholder ?? "Search"}
@@ -79,30 +76,26 @@ export function SearchBar({
           />
         </Pressable>
       ) : null}
-    </View>
+    </SearchSurface>
   );
 }
 
 const baseStyles = StyleSheet.create({
   container: {
-    width: "100%",
+    alignSelf: "stretch",
     minWidth: 0,
-    height: 50,
+    ...searchStyles.frame,
+    minHeight: searchHeight,
     backgroundColor: tokens.color.surface,
-    borderWidth: 1,
     borderColor: tokens.color.border,
-    borderRadius: tokens.radius.md,
-    paddingHorizontal: 14,
+    paddingHorizontal: 10,
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
   },
   input: {
+    ...searchStyles.field,
     flex: 1,
-    minWidth: 0,
-    paddingVertical: 0,
-    fontSize: 15,
-    lineHeight: 20,
     color: tokens.color.ink,
   },
   clear: {

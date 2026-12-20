@@ -1,7 +1,8 @@
 import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
 import { PromotionPreview } from "@/features/commerce/PromotionPreview";
 import { useState } from "react";
-import { Pressable, Switch, View } from "react-native";
+import { Pressable, View } from "react-native";
+import { SquashSwitch as Switch } from "@/components/ui/InteractionMotion";
 import * as ImagePicker from "expo-image-picker";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { z } from "zod";
@@ -459,6 +460,7 @@ export function NativeStaffModule({ module }: { module: string }) {
         <>
           <Input
             label={`Search ${module}`}
+            returnKeyType="search"
             value={search}
             onChangeText={(value) => {
               setSearch(value);

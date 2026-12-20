@@ -96,6 +96,11 @@ def queue(kind:Literal['order','enquiry']='order',scope:Literal['mine','unassign
         term=search.strip()
         matches=[field.icontains(term,autoescape=True),Customer.email.icontains(term,autoescape=True),Customer.phone.icontains(term,autoescape=True),Customer.first_name.icontains(term,autoescape=True),Customer.last_name.icontains(term,autoescape=True)]
         if kind=='order':
+            from .customer_codes import order_match
+            number = term.upper()
+            if number.startswith("R") and number[1:].isdigit():
+                number = "CC" + number[1:]
+            matches.append(order_match(number))
             for contact in ['email','phone','first_name','last_name']:
                 matches.append(AppOrder.snapshot['checkout']['billing'][contact].as_string().icontains(term,autoescape=True))
         query=query.where(or_(*matches))

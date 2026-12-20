@@ -44,39 +44,35 @@ export function PickupBranchPicker({
           setSearch("");
         }}
         style={{
-          padding: 18,
-          borderRadius: 22,
+          paddingVertical: 7,
+          paddingHorizontal: 12,
+          borderRadius: 24,
           borderWidth: 1,
           borderColor: colors.border,
           backgroundColor: colors.surfaceRaised,
           flexDirection: "row",
-          gap: 14,
+          gap: 9,
           alignItems: "center",
         }}
       >
         <View
           style={{
             backgroundColor: colors.brandLight,
-            padding: 12,
+            padding: 7,
             borderRadius: 16,
           }}
         >
           <Ionicons
             name="storefront-outline"
             color={colors.brandStrong}
-            size={24}
+            size={17}
           />
         </View>
-        <View style={{ flex: 1, gap: 4 }}>
-          <Text
-            style={{ color: colors.muted, fontSize: 11, fontWeight: "700" }}
-          >
-            COLLECT YOUR HAPPINESS
-          </Text>
-          <Text style={{ color: colors.ink, fontWeight: "800", fontSize: 16 }}>
+        <View style={{ flex: 1, gap: 1 }}>
+          <Text style={{ color: colors.ink, fontWeight: "700", fontSize: 14 }}>
             {current?.name || "Choose a Cake City branch"}
           </Text>
-          <Text style={{ color: colors.muted, fontSize: 12 }}>
+          <Text numberOfLines={1} style={{ color: colors.muted, fontSize: 12 }}>
             {current?.address || `${active.length} pickup locations`}
           </Text>
         </View>
@@ -97,6 +93,7 @@ export function PickupBranchPicker({
           </Text>
           <Input
             label="Search branches or neighbourhoods"
+            returnKeyType="search"
             value={search}
             onChangeText={setSearch}
           />

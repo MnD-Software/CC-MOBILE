@@ -10,10 +10,14 @@ def test_order_support_is_scoped_idempotent_and_does_not_refund(delivery):
     first = s["client"].post(path, json=data)
     assert first.status_code == 201, first.text
     assert s["reference"] in first.json()["subject"]
+    number = s["client"].get(f"/v1/app-orders/{s['reference']}").json()["order_number"]
+    short_path = f"/v1/app-orders/{number}/support"
+    assert s["client"].post(short_path, json=data).json()["id"] == first.json()["id"]
     assert s["client"].post(path, json=data).json()["id"] == first.json()["id"]
     assert s["client"].post(path, json={**data, "details": "This is a different request now."}).status_code == 409
     assert s["client"].get(f"/v1/app-orders/{s['reference']}").json()["payment_state"] == "completed"
     actor("other-rider", "rider")
+    assert s["client"].post(short_path, json={**data, "request_key": uuid4().hex}).status_code == 404
     assert s["client"].post(path, json={**data, "request_key": uuid4().hex}).status_code == 404
     actor("buyer", "customer")
     assert len(s["client"].get("/v1/account/enquiries").json()) == 1

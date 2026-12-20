@@ -11,6 +11,7 @@ from sqlalchemy import select, update, or_, cast, String, func
 from sqlalchemy.orm import Session
 
 from . import app_commerce as commerce
+from .customer_codes import order_match, order_number
 from .commerce_models import AppProduct, AppOrder, AppPolicy, AppQuote, CommerceIssue
 from .config import get_settings
 from .db import get_db
@@ -22,7 +23,7 @@ router = APIRouter(tags=["independent-app-payments"])
 
 
 def owned(db, reference, customer_id):
-    order = db.scalar(select(AppOrder).where(AppOrder.reference == reference, AppOrder.customer_id == customer_id))
+    order = db.scalar(select(AppOrder).where(order_match(reference), AppOrder.customer_id == customer_id))
     if not order:
         raise HTTPException(404, "App order not found.")
     return order
@@ -200,7 +201,7 @@ async def start_payment(reference: str, customer: Customer = Depends(member), db
         submitted = True
         result = await provider.call("POST", "/Transactions/SubmitOrderRequest", {
             "id": order.reference, "currency": "KES", "amount": order.total_minor/100,
-            "description": f"Cake City app {order.reference}"[:100],
+            "description": f"Cake City order {order_number(order)}",
             "callback_url": public_url() + PREFIX + "/return", "cancellation_url": public_url() + PREFIX + "/return",
             "notification_id": notification, "billing_address": {"email_address": billing["email"],
                 "phone_number": billing["phone"], "country_code": "KE", "first_name": billing["first_name"],
@@ -226,7 +227,7 @@ async def start_payment(reference: str, customer: Customer = Depends(member), db
             order.payment_state = "uncertain" if submitted else "not_started"
         commerce.issue(db, order.reference, "payment_submission_uncertain" if submitted else "payment_setup_failed")
         db.commit()
-        raise HTTPException(502, f"Payment for {order.reference} needs confirmation. Check this app order before paying again.") from None
+        raise HTTPException(502, f"Payment for {order_number(order)} needs confirmation. Check this app order before paying again.") from None
     return commerce.order_view(order)
 
 

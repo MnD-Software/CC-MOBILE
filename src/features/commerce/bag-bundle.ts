@@ -1,5 +1,13 @@
 import { bagLineSchema, lineKey, type BagLine } from "./contracts";
 
+// Studio extras are individually priced inventory lines. The API verifies
+// their category against the catalogue when it prices the whole bag.
+export function fitsBag(lines: BagLine[]) {
+  return (
+    lines.length <= 30 || lines.filter((line) => !line.diy_extra).length <= 30
+  );
+}
+
 /** A cake and its extras enter the bag together, or nothing changes. */
 export function appendBagBundle(
   current: BagLine[],
@@ -17,7 +25,6 @@ export function appendBagBundle(
     if (quantity > 20) return null;
     if (index < 0) result.push({ ...line, key });
     else result[index] = { ...line, key, quantity };
-    if (result.length > 30) return null;
   }
-  return result;
+  return fitsBag(result) ? result : null;
 }

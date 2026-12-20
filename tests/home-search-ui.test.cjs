@@ -24,6 +24,7 @@ function homeSearch() {
             ],
     },
     "./SearchPredictions": { SearchPredictions: "Predictions" },
+    "./CakeSearchHint": { CakeSearchHint: "CakeSearchHint" },
     "react/jsx-runtime": { jsx, jsxs: jsx },
     "react-native": {
       Keyboard: { dismiss() {} },
@@ -33,6 +34,11 @@ function homeSearch() {
       StyleSheet: { create: (styles) => styles },
     },
     "@/components/ui/SearchIcon": { SearchIcon: "SearchIcon" },
+    "@/components/ui/search-styles": {
+      searchHeight: 44,
+      searchStyles: { frame: {}, field: { minHeight: 44 } },
+    },
+    "@/components/ui/InteractionMotion": { SearchSurface: "View" },
     "@/components/ui/Typography": { Text: "Text" },
     "@expo/vector-icons/Ionicons": { __esModule: true, default: "Icon" },
     "expo-router": { router: { navigate: (route) => routes.push(route) } },
@@ -78,6 +84,7 @@ function homeSearch() {
   render();
   return {
     routes,
+    hint: () => find(tree, "CakeSearchHint"),
     input: () => find(tree, "TextInput").props,
     type: (value) => {
       find(tree, "TextInput").props.onChangeText(value);
@@ -90,6 +97,47 @@ function homeSearch() {
     },
   };
 }
+
+test("search fields use compact platform touch heights and allow larger text to grow", () => {
+  const source = ts.transpileModule(
+    fs.readFileSync("src/components/ui/search-styles.ts", "utf8"),
+    {
+      compilerOptions: {
+        module: ts.ModuleKind.CommonJS,
+        target: ts.ScriptTarget.ES2022,
+      },
+    },
+  ).outputText;
+  for (const [OS, height] of [
+    ["ios", 44],
+    ["android", 48],
+    ["web", 44],
+  ]) {
+    const context = {
+      exports: {},
+      require: () => ({
+        Platform: { OS },
+        StyleSheet: { create: (styles) => styles, hairlineWidth: 0.5 },
+      }),
+    };
+    vm.runInNewContext(source, context);
+    const { field, frame } = context.exports.searchStyles;
+    assert.equal(field.minHeight, height);
+    assert.equal(field.height, undefined);
+    assert.equal(frame.borderRadius, height / 2);
+  }
+});
+test("rotating suggestions never replace typed text or become the submitted search", () => {
+  const ui = homeSearch();
+  assert.ok(ui.hint());
+  assert.equal(ui.input().value, "");
+  ui.press();
+  assert.equal(ui.routes[0].params.search, "");
+  ui.type("Lotus");
+  assert.equal(ui.hint(), undefined);
+  ui.cancel();
+  assert.ok(ui.hint());
+});
 
 test("Home accepts a query and keyboard Search sends the full trimmed query to results", () => {
   const ui = homeSearch();

@@ -24,13 +24,14 @@ function session(id) {
     expires_in: 300,
   };
 }
-function load(storageOverrides = {}, apiOverrides = {}) {
+function load(storageOverrides = {}, apiOverrides = {}, timers = {}) {
   const calls = { claimed: [], wiped: [], revoked: [] };
   class ApiError extends Error {
     constructor(message, init = {}) {
       super(message);
       this.code = init.code;
       this.status = init.status ?? null;
+      this.retryAfterSeconds = init.retryAfterSeconds ?? null;
     }
   }
   const connectivity = { state: "unknown", listeners: new Set() };
@@ -65,6 +66,7 @@ function load(storageOverrides = {}, apiOverrides = {}) {
   const context = {
     setTimeout,
     clearTimeout,
+    ...timers,
     exports: {},
     require(name) {
       if (name === "react") return react;
@@ -395,6 +397,7 @@ test("an offline cold start keeps restoring and retries when the connection retu
   value.effects[0]();
   for (let i = 0; i < 5; i++) await turn();
   assert.equal(value.render().restoring, true);
+  assert.equal(value.render().restoreWaiting, true);
   assert.equal(value.render().customer, null);
   assert.equal(value.storage.get("cakecity.refresh-token"), "refresh-first");
   value.goOnline();
@@ -402,6 +405,81 @@ test("an offline cold start keeps restoring and retries when the connection retu
   assert.equal(attempts, 2);
   assert.equal(value.render().customer.id, "first");
   assert.equal(value.render().restoring, false);
+  assert.equal(value.render().restoreWaiting, false);
+});
+
+test("retry immediately resumes a stalled launch without replaying the saved token", async () => {
+  let attempts = 0;
+  let finish;
+  const value = load(
+    {},
+    {
+      refresh: async () => {
+        if (++attempts === 1)
+          throw new value.ApiError("Server unavailable", { status: 503 });
+        return new Promise((resolve) => {
+          finish = resolve;
+        });
+      },
+    },
+  );
+  value.storage.set("cakecity.refresh-token", "refresh-first");
+  value.render();
+  const cleanup = value.effects[0]();
+  await turn();
+  const waiting = value.render();
+  assert.equal(waiting.restoreWaiting, true);
+  waiting.retryRestore();
+  waiting.retryRestore();
+  value.goOnline();
+  await turn();
+  assert.equal(attempts, 2);
+  assert.equal(value.render().restoreWaiting, false);
+  assert.equal(value.render().restoring, true);
+  assert.equal(value.render().customer, null);
+  finish(session("first"));
+  await turn();
+  assert.equal(value.render().restoring, false);
+  assert.equal(value.render().customer.id, "first");
+  cleanup();
+});
+
+test("a throttled refresh waits for Retry-After even on reconnect and manual retry", async () => {
+  let attempts = 0;
+  let resume;
+  const value = load(
+    {},
+    {
+      refresh: async () => {
+        if (++attempts === 1)
+          throw new value.ApiError("Wait", {
+            status: 429,
+            retryAfterSeconds: 37,
+          });
+        return session("first");
+      },
+    },
+    {
+      setTimeout(callback, delay) {
+        assert.equal(delay, 37000);
+        resume = callback;
+      },
+    },
+  );
+  value.storage.set("cakecity.refresh-token", "refresh-first");
+  value.render();
+  const cleanup = value.effects[0]();
+  await turn();
+  value.goOnline();
+  value.render().retryRestore();
+  await turn();
+  assert.equal(attempts, 1);
+  assert.equal(value.storage.get("cakecity.refresh-token"), "refresh-first");
+  resume();
+  await turn();
+  assert.equal(attempts, 2);
+  assert.equal(value.render().customer.id, "first");
+  cleanup();
 });
 
 test("a rejected saved token still signs out on cold start", async () => {

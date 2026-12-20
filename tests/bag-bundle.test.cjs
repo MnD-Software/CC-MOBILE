@@ -19,6 +19,31 @@ test("parent cake and accessories add together without mutating the previous bag
   assert.equal(result[1].slug, "candles");
   assert.equal(old[0].quantity, 2);
 });
+test("large studio designs retain the build sheet and their separately priced extras", () => {
+  const cake = line("studio");
+  const extras = Array.from({ length: 35 }, (_, i) => ({
+    ...line("hat-" + i),
+    product_id: i + 10,
+    diy_extra: true,
+    selection: { size: "Item", message: "", add_ons: [] },
+  }));
+  cake.selection.design_colour = "#FAABCC";
+  cake.selection.design_spec = {
+    shape: "round",
+    icing: "soft",
+    border: "clean",
+    tiers: [{ colour: "#FAABCC" }],
+    accent: "#FFFFFF",
+    topper_text: "",
+    number: "",
+    extras: extras.map((row) => row.product_id),
+  };
+  const bag = appendBagBundle([], [cake, ...extras]);
+  assert.equal(bag.length, 36);
+  assert.equal(bag[0].selection.design_spec.extras.length, 35);
+  assert.equal(bag.filter((row) => row.diy_extra).length, 35);
+  assert.equal(appendBagBundle(bag, [line("another-cake")]).length, 37);
+});
 test("bag limits reject the entire bundle instead of dropping an extra", () => {
   const full = Array.from({ length: 29 }, (_, i) => line("cake-" + i));
   assert.equal(appendBagBundle(full, [line("parent"), line("extra")]), null);

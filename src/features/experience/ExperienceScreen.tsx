@@ -1,5 +1,7 @@
+import { CompactTabs, TabSwipeArea } from "@/components/ui/CompactTabs";
 import { useState } from "react";
-import { Pressable, ScrollView, Switch, View } from "react-native";
+import { Pressable, ScrollView, View } from "react-native";
+import { SquashSwitch as Switch } from "@/components/ui/InteractionMotion";
 import { router } from "expo-router";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -38,7 +40,7 @@ export async function repeatOrder(
     {},
     { auth: true },
   );
-  const lines = bagLineSchema.array().min(1).max(30).parse(result.lines);
+  const lines = bagLineSchema.array().min(1).parse(result.lines);
   trackCommerceEvent("reorder_completed");
   return lines;
 }
@@ -92,6 +94,12 @@ export function ExperienceScreen() {
   const { customer } = useAuth();
   const { colors } = useTheme();
   const cache = useQueryClient();
+  const tabs = [
+    { id: "discover", label: "For you" },
+    { id: "usual", label: "My usual" },
+    { id: "plan", label: "Plan" },
+    { id: "care", label: "Care" },
+  ];
   const [tab, setTab] = useState("discover"),
     [editing, setEditing] = useState(false),
     [flavours, setFlavours] = useState<string[]>([]),
@@ -129,12 +137,17 @@ export function ExperienceScreen() {
     refetchInterval: tab === "care" ? 30000 : false,
   });
   const panel = {
-    padding: 18,
-    borderRadius: 24,
-    gap: 12,
+    padding: 14,
+    borderRadius: 20,
+    gap: 10,
     backgroundColor: colors.surface,
-    borderWidth: 1,
+    borderWidth: 0.6,
     borderColor: colors.border,
+    shadowColor: "#221425",
+    shadowOpacity: 0.07,
+    shadowRadius: 9,
+    shadowOffset: { width: 0, height: 3 },
+    elevation: 2,
   } as const;
   async function again(reference: string) {
     if (busy) return;
@@ -152,199 +165,187 @@ export function ExperienceScreen() {
     }
   }
   return (
-    <Screen
-      title="Your kind of celebration"
-      subtitle="Less searching. More celebrating."
-      back
-    >
-      <View
-        accessibilityRole="tablist"
-        style={{ flexDirection: "row", gap: 6 }}
-      >
-        {["discover", "usual", "plan", "care"].map((v) => (
-          <Pressable
-            key={v}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: tab === v }}
-            onPress={() => setTab(v)}
-            style={{
-              flex: 1,
-              minHeight: 46,
-              alignItems: "center",
-              justifyContent: "center",
-              borderRadius: 16,
-              backgroundColor: tab === v ? colors.action : colors.surfaceRaised,
-            }}
-          >
-            <Text
-              style={{
-                fontSize: 12,
-                fontWeight: "700",
-                color: tab === v ? "#FFFFFF" : colors.ink,
-              }}
-            >
-              {
-                {
-                  discover: "For you",
-                  usual: "My usual",
-                  plan: "Plan",
-                  care: "Care",
-                }[v as "plan"]
-              }
-            </Text>
-          </Pressable>
-        ))}
-      </View>
+    <Screen title="Your kind of celebration" back>
+      <CompactTabs
+        label="Celebrations"
+        slide
+        vivid
+        value={tab}
+        onChange={setTab}
+        items={tabs}
+      />
       {error ? <Notice error message={error} /> : null}
-      {tab === "discover" ? (
-        <>
-          <View style={panel}>
-            <Text
-              style={{ color: colors.ink, fontSize: 20, fontWeight: "800" }}
-            >
-              A taste that's yours
-            </Text>
-            <Text style={{ color: colors.muted, fontSize: 13 }}>
-              {query.data?.reason ||
-                "Choose what you love and make discovery yours."}
-            </Text>
-            <Button
-              size="sm"
-              variant="outline"
-              label="My flavours & budget"
-              onPress={() => {
-                const p = query.data?.preferences;
-                setFlavours(p?.flavours || []);
-                setBudget(p?.budget_minor ? String(p.budget_minor / 100) : "");
-                setPersonalised(p?.personalised ?? true);
-                setEditing(true);
-              }}
-            />
-          </View>
-          {query.isPending ? (
-            <Feedback loading />
-          ) : query.isError ? (
-            <Feedback
-              error={query.error}
-              onRetry={() => void query.refetch()}
-            />
-          ) : (
-            <View style={{ gap: 12 }}>
-              {query.data?.products.length ? (
-                <ScrollView
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  contentContainerStyle={{ gap: 12, paddingBottom: 8 }}
-                >
-                  {query.data.products
-                    .map((p) => storeProductSchema.safeParse(p))
-                    .filter((p) => p.success)
-                    .map((p) =>
-                      p.success ? (
-                        <View key={p.data.id} style={{ width: 220 }}>
-                          <ProductTile product={p.data} />
-                        </View>
-                      ) : null,
-                    )}
-                </ScrollView>
-              ) : (
-                <Notice message="No cakes match these preferences right now. Try another flavour or budget." />
-              )}
+      <TabSwipeArea
+        index={tabs.findIndex((t) => t.id === tab)}
+        count={tabs.length}
+        onChange={(i) => setTab(tabs[i].id)}
+        enabled={!editing && !busy}
+      >
+        {tab === "discover" ? (
+          <>
+            <View style={panel}>
+              <Text
+                style={{ color: colors.ink, fontSize: 20, fontWeight: "800" }}
+              >
+                A taste that's yours
+              </Text>
+              <Text style={{ color: colors.muted, fontSize: 13 }}>
+                {query.data?.reason ||
+                  "Choose what you love and make discovery yours."}
+              </Text>
+              <Button
+                size="sm"
+                variant="outline"
+                label="My flavours & budget"
+                onPress={() => {
+                  const p = query.data?.preferences;
+                  setFlavours(p?.flavours || []);
+                  setBudget(
+                    p?.budget_minor ? String(p.budget_minor / 100) : "",
+                  );
+                  setPersonalised(p?.personalised ?? true);
+                  setEditing(true);
+                }}
+              />
             </View>
-          )}
-        </>
-      ) : null}
-      {tab === "usual" ? (
-        <>
-          <Notice message="We use current prices and stock. Add a fresh message and check delivery before placing your order." />
-          {query.isPending ? (
-            <Feedback loading />
-          ) : query.isError ? (
-            <Feedback
-              error={query.error}
-              onRetry={() => void query.refetch()}
-            />
-          ) : query.data?.usual.length ? (
-            query.data.usual.map((o) => (
-              <View key={o.reference} style={panel}>
-                <Ionicons name="repeat" size={24} color={colors.brandStrong} />
-                <Text
-                  style={{ color: colors.ink, fontSize: 17, fontWeight: "800" }}
-                >
-                  {o.title}
-                </Text>
-                <Text style={{ color: colors.muted, fontSize: 12 }}>
-                  {new Date(o.created_at).toLocaleDateString()} · {o.reference}
-                </Text>
-                <Button
-                  disabled={busy}
-                  label="Add my usual to bag"
-                  onPress={() => void again(o.reference)}
-                />
+            {query.isPending ? (
+              <Feedback loading />
+            ) : query.isError ? (
+              <Feedback
+                error={query.error}
+                onRetry={() => void query.refetch()}
+              />
+            ) : (
+              <View style={{ gap: 12 }}>
+                {query.data?.products.length ? (
+                  <ScrollView
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
+                    contentContainerStyle={{ gap: 12, paddingBottom: 8 }}
+                  >
+                    {query.data.products
+                      .map((p) => storeProductSchema.safeParse(p))
+                      .filter((p) => p.success)
+                      .map((p) =>
+                        p.success ? (
+                          <View key={p.data.id} style={{ width: 220 }}>
+                            <ProductTile product={p.data} />
+                          </View>
+                        ) : null,
+                      )}
+                  </ScrollView>
+                ) : (
+                  <Notice message="No cakes match these preferences right now. Try another flavour or budget." />
+                )}
               </View>
-            ))
-          ) : (
-            <Notice message="Your first completed purchase will appear here for easy reordering." />
-          )}
-        </>
-      ) : null}
-      {tab === "plan" ? (
-        <>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Build a happy moment"
-            onPress={() => router.push("/celebration-builder")}
-          >
-            <MomentHero
-              name={customer?.first_name}
-              step={0}
-              title="Build a happy moment"
-            />
-          </Pressable>
-          <CelebrationDashboard />
-        </>
-      ) : null}
-      {tab === "care" ? (
-        <>
-          {care.isPending ? (
-            <Feedback loading />
-          ) : care.isError ? (
-            <Feedback error={care.error} onRetry={() => void care.refetch()} />
-          ) : care.data?.length ? (
-            care.data.map((c) => (
-              <View key={c.id} style={panel}>
-                <Text
-                  style={{
-                    fontSize: 17,
-                    fontWeight: "800",
-                    color: c.state === "resolved" ? colors.success : colors.ink,
-                  }}
-                >
-                  {c.state === "resolved"
-                    ? "Taken care of"
-                    : c.state === "contacted"
-                      ? "We're in touch"
-                      : "We're following up"}
-                </Text>
-                <Text style={{ color: colors.muted, fontSize: 13 }}>
-                  {c.reference}
-                </Text>
-                <Text style={{ color: colors.ink, lineHeight: 21 }}>
-                  {c.reply ||
-                    "Our team is reviewing your delivery feedback. Your update will appear here."}
-                </Text>
-                {c.state !== "resolved" ? (
-                  <Text style={{ color: colors.muted, fontSize: 12 }}>
-                    Response target: {new Date(c.due_at).toLocaleString()}
+            )}
+          </>
+        ) : null}
+        {tab === "usual" ? (
+          <>
+            <Notice message="We use current prices and stock. Add a fresh message and check delivery before placing your order." />
+            {query.isPending ? (
+              <Feedback loading />
+            ) : query.isError ? (
+              <Feedback
+                error={query.error}
+                onRetry={() => void query.refetch()}
+              />
+            ) : query.data?.usual.length ? (
+              query.data.usual.map((o) => (
+                <View key={o.reference} style={panel}>
+                  <Ionicons
+                    name="repeat"
+                    size={24}
+                    color={colors.brandStrong}
+                  />
+                  <Text
+                    style={{
+                      color: colors.ink,
+                      fontSize: 17,
+                      fontWeight: "800",
+                    }}
+                  >
+                    {o.title}
                   </Text>
-                ) : null}
-              </View>
-            ))
-          ) : (
-            <Notice message="No delivery follow-ups. Your feedback after each order helps us care for your next celebration." />
-          )}
-        </>
-      ) : null}
+                  <Text style={{ color: colors.muted, fontSize: 12 }}>
+                    {new Date(o.created_at).toLocaleString("en-KE", {
+                      timeZone: "Africa/Nairobi",
+                      dateStyle: "medium",
+                      timeStyle: "short",
+                    })}
+                  </Text>
+                  <Button
+                    disabled={busy}
+                    label="Add my usual to bag"
+                    onPress={() => void again(o.reference)}
+                  />
+                </View>
+              ))
+            ) : (
+              <Notice message="Your first completed purchase will appear here for easy reordering." />
+            )}
+          </>
+        ) : null}
+        {tab === "plan" ? (
+          <>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Build a happy moment"
+              onPress={() => router.push("/celebration-builder")}
+            >
+              <MomentHero
+                name={customer?.first_name}
+                step={0}
+                title="Build a happy moment"
+              />
+            </Pressable>
+            <CelebrationDashboard />
+          </>
+        ) : null}
+        {tab === "care" ? (
+          <>
+            {care.isPending ? (
+              <Feedback loading />
+            ) : care.isError ? (
+              <Feedback
+                error={care.error}
+                onRetry={() => void care.refetch()}
+              />
+            ) : care.data?.length ? (
+              care.data.map((c) => (
+                <View key={c.id} style={panel}>
+                  <Text
+                    style={{
+                      fontSize: 17,
+                      fontWeight: "800",
+                      color:
+                        c.state === "resolved" ? colors.success : colors.ink,
+                    }}
+                  >
+                    {c.state === "resolved"
+                      ? "Taken care of"
+                      : c.state === "contacted"
+                        ? "We're in touch"
+                        : "We're following up"}
+                  </Text>
+                  <Text style={{ color: colors.ink, lineHeight: 21 }}>
+                    {c.reply ||
+                      "Our team is reviewing your delivery feedback. Your update will appear here."}
+                  </Text>
+                  {c.state !== "resolved" ? (
+                    <Text style={{ color: colors.muted, fontSize: 12 }}>
+                      Response target: {new Date(c.due_at).toLocaleString()}
+                    </Text>
+                  ) : null}
+                </View>
+              ))
+            ) : (
+              <Notice message="No delivery follow-ups. Your feedback after each order helps us care for your next celebration." />
+            )}
+          </>
+        ) : null}
+      </TabSwipeArea>
       <BottomSheet
         visible={editing}
         title="Your flavour profile"

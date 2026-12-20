@@ -1,4 +1,4 @@
-import { CakeCityLoader } from "@/components/ui/CakeCityLoader";
+import { ButtonContent } from "./InteractionMotion";
 import {
   Platform,
   Pressable,
@@ -161,33 +161,29 @@ export function Button({
           borderRadius: android ? 20 : 12,
           opacity: pressed && !android && !isDisabled ? 0.65 : 1,
         },
-        isDisabled && styles.disabled,
+        isDisabled && !loading && styles.disabled,
         style,
       ]}
     >
-      {loading ? (
-        <CakeCityLoader color={v.text} size="small" />
-      ) : (
-        <>
-          {icon}
-          <Text
-            numberOfLines={2}
-            ellipsizeMode="tail"
-            style={[
-              styles.label,
-              {
-                color: v.text,
-                fontFamily: Platform.OS === "ios" ? "System" : undefined,
-                fontWeight: android ? "500" : "600",
-                fontSize: s.fontSize,
-                lineHeight: Math.ceil(s.fontSize * 1.35),
-              },
-            ]}
-          >
-            {label}
-          </Text>
-        </>
-      )}
+      <ButtonContent loading={loading} color={v.text}>
+        {icon}
+        <Text
+          numberOfLines={2}
+          ellipsizeMode="tail"
+          style={[
+            styles.label,
+            {
+              color: v.text,
+              fontFamily: Platform.OS === "ios" ? "System" : undefined,
+              fontWeight: android ? "500" : "600",
+              fontSize: s.fontSize,
+              lineHeight: Math.ceil(s.fontSize * 1.35),
+            },
+          ]}
+        >
+          {label}
+        </Text>
+      </ButtonContent>
     </Pressable>
   );
 }

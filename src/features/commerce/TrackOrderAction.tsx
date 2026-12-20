@@ -50,26 +50,31 @@ export function TrackOrderAction({
       accessibilityLabel={`${label} ${reference}`}
       onPress={onPress}
       style={({ pressed }) => ({
-        minHeight: 52,
+        minHeight: Platform.OS === "android" ? 48 : 44,
         flexDirection: "row",
         alignItems: "center",
         gap: 10,
         paddingHorizontal: 12,
-        paddingVertical: 10,
+        paddingVertical: 7,
         borderRadius: 14,
         borderWidth: 1,
         borderColor: colors.action,
         backgroundColor: pressed ? colors.brandPressed : colors.action,
       })}
     >
-      <Ionicons
-        name={label === "Track order" ? "navigate-outline" : "receipt-outline"}
-        size={19}
-        color={colors.onAction}
-      />
+      <View style={{ width: 24, alignItems: "center" }}>
+        <Ionicons
+          name={
+            label === "Track order" ? "navigate-outline" : "receipt-outline"
+          }
+          size={19}
+          color={colors.onAction}
+        />
+      </View>
       <Text
         style={{
           flex: 1,
+          textAlign: "center",
           color: colors.onAction,
           fontSize: 14,
           fontWeight: "700",
@@ -79,6 +84,8 @@ export function TrackOrderAction({
       </Text>
       <Animated.View
         style={{
+          width: 24,
+          alignItems: "center",
           transform: [
             {
               translateX: motion.interpolate({

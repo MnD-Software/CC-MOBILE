@@ -1,6 +1,6 @@
 from datetime import UTC, date, datetime, timedelta
 from calendar import monthrange
-from uuid import UUID, uuid4
+from uuid import uuid4
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field, model_validator
@@ -38,7 +38,10 @@ def benefits(customer: Customer = Depends(member), db: Session = Depends(get_db)
     referrals = db.scalars(select(ClubReferral).where(ClubReferral.inviter_id == customer.id)).all()
     from .loyalty_program import program
     cfg = program(db)
-    return {"referral_code": "CC-"+customer.id,
+    from .customer_codes import club_identity
+    code = club_identity(db, customer.id).invite_code
+    db.commit()
+    return {"referral_code": code[:4]+"-"+code[4:],
         "referral_status": applied.status if applied else None,
         "referrals_completed": sum(item.status == "earned" for item in referrals),
         "referral_points": cfg.referral_points, "referral_minimum_kes": cfg.referral_minimum_kes, "referral_annual_limit": cfg.referral_annual_limit,
@@ -106,12 +109,9 @@ class ReferralInput(BaseModel):
 
 @router.post("/v1/club/referrals")
 def apply_referral(data: ReferralInput, customer: Customer = Depends(member), db: Session = Depends(get_db)):
-    try:
-        raw = data.code.strip()
-        inviter = str(UUID(raw[3:] if raw[:3].upper() == "CC-" else raw))
-    except ValueError:
-        raise HTTPException(422, "Invalid referral code") from None
-    if inviter == customer.id or not db.get(Customer, inviter):
+    from .customer_codes import invite_owner
+    inviter = invite_owner(db, data.code)
+    if not inviter or inviter == customer.id or not db.get(Customer, inviter):
         raise HTTPException(422, "Invalid referral code")
     # Sorted member locks prevent deadlocks and serialize competing reciprocal
     # referrals. Traversal rejects cycles before storing a new relationship.

@@ -20,8 +20,7 @@ const attemptSchema = z.object({
             quantity: z.number().int().min(1).max(20),
           }),
         )
-        .min(1)
-        .max(30),
+        .min(1),
       fulfilment: z.enum(["delivery", "pickup"]),
       delivery_area: z.string().optional(),
       delivery_slot: z.string().optional(),

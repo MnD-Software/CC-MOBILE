@@ -1,6 +1,6 @@
 import { OrderConfirmationCard } from "./OrderConfirmationCard";
 import { AppState } from "react-native";
-import { Switch } from "react-native";
+import { SquashSwitch as Switch } from "@/components/ui/InteractionMotion";
 import { FulfilmentSlots } from "@/features/experience/FulfilmentSlots";
 import { validRequestTime } from "./preparation";
 import { useScreenActive } from "@/design/useScreenActive";
@@ -42,6 +42,7 @@ import { useBag } from "./store";
 import { money, type CheckoutInput } from "./contracts";
 import { distanceOptionsSchema, type DeliveryRouteQuote } from "./app-delivery";
 import { HqDeliveryPicker } from "./HqDeliveryPicker";
+import { TabRail } from "@/components/ui/CompactTabs";
 import { CheckoutProgress } from "@/components/storefront/CheckoutProgress";
 import { CheckoutCoupons } from "./CheckoutCoupons";
 import { PickupBranchPicker } from "./PickupBranchPicker";
@@ -245,7 +246,16 @@ function AppCheckout({
     distance?.enabled || (options.data?.test_checkout && distance?.preview);
   const useRoute =
     distance?.enabled || (fulfilment === "delivery" && routeAvailable);
+  const deliveryAvailable = Boolean(
+    options.data?.delivery_zones.length || routeAvailable,
+  );
   const autoAddress = useRef("");
+  function chooseFulfilment(next: "pickup" | "delivery") {
+    if (fulfilment !== next) {
+      setDeliveryQuote(null);
+      setFulfilment(next);
+    }
+  }
   const custom =
     !!options.data?.custom_preparation ||
     lines.some(
@@ -255,9 +265,6 @@ function AppCheckout({
     if (options.data?.delivery_zones.length === 1)
       setZone(options.data.delivery_zones[0].id);
     if (options.data) {
-      const deliveryAvailable = Boolean(
-        options.data.delivery_zones.length || routeAvailable,
-      );
       setFulfilment((previous) =>
         previous === "delivery" &&
         !deliveryAvailable &&
@@ -771,7 +778,7 @@ function AppCheckout({
               ).then(() =>
                 router.push({
                   pathname: "/order/[reference]",
-                  params: { reference: order.reference },
+                  params: { reference: order.order_number ?? order.reference },
                 }),
               )
             }
@@ -783,7 +790,10 @@ function AppCheckout({
             onPress={() =>
               router.push({
                 pathname: "/requests",
-                params: { kind: "support", reference: order.reference },
+                params: {
+                  kind: "support",
+                  reference: order.order_number ?? order.reference,
+                },
               })
             }
           />
@@ -858,11 +868,7 @@ function AppCheckout({
       ? "Loading pickup and delivery options…"
       : options.isError
         ? "Pickup and delivery options could not be loaded. Retry below."
-        : !(
-              options.data?.pickup_enabled ||
-              routeAvailable ||
-              options.data?.delivery_zones.length
-            )
+        : !(options.data?.pickup_enabled || deliveryAvailable)
           ? "Ordering is waiting for pickup or delivery to be configured. Your bag is saved."
           : useRoute && !deliveryQuote
             ? fulfilment === "pickup"
@@ -880,7 +886,7 @@ function AppCheckout({
                   : "Please choose a future time."
                 : "";
   return (
-    <View style={{ gap: 18 }}>
+    <View style={{ gap: 10 }}>
       <CheckoutProgress current={quote ? 2 : 1} />
       <LinearGradient
         colors={["#930052", "#B80068", "#DB218D"]}
@@ -940,20 +946,18 @@ function AppCheckout({
           },
         ]}
       >
-        <View style={{ flex: 1, gap: 4 }}>
+        <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
           <Text style={{ color: colors.muted, fontSize: 12 }}>
             Bag subtotal · {itemCount} {itemCount === 1 ? "item" : "items"}
           </Text>
-          <Text style={{ color: colors.ink, fontSize: 22, fontWeight: "800" }}>
+          <Text style={{ color: colors.ink, fontSize: 17, fontWeight: "700" }}>
             {money(
               lines.reduce((sum, line) => sum + line.price * line.quantity, 0),
             )}
           </Text>
-          <Text style={{ color: colors.muted, fontSize: 12 }}>
-            Delivery and discounts confirmed before payment.
-          </Text>
         </View>
         <Button
+          size="sm"
           variant="ghost"
           label="Edit bag"
           onPress={() => router.push("/cart")}
@@ -962,11 +966,7 @@ function AppCheckout({
       {!lines.length ? <Notice message="Your bag is empty." /> : null}
       <View style={checkoutStyles.columns}>
         <View style={checkoutStyles.mainColumn}>
-          <CheckoutSection
-            step="01"
-            title="Your details"
-            subtitle="For your order updates and payment receipt."
-          >
+          <CheckoutSection step="01" title="Your details">
             <View style={checkoutStyles.contactGrid}>
               {Object.entries({
                 firstName: "First name",
@@ -1005,15 +1005,30 @@ function AppCheckout({
               ))}
             </View>
           </CheckoutSection>
-          <CheckoutSection
-            step="02"
-            title="How should it arrive?"
-            subtitle="Delivered to your door or collected from a branch."
-          >
-            <View
+          <CheckoutSection step="02" title="Pickup or delivery">
+            <TabRail
               accessibilityRole="radiogroup"
               accessibilityLabel="Pickup or delivery"
-              style={checkoutStyles.fulfilmentChoices}
+              index={
+                fulfilment === "delivery"
+                  ? deliveryAvailable
+                    ? 0
+                    : -1
+                  : options.data?.pickup_enabled
+                    ? 1
+                    : -1
+              }
+              count={2}
+              vivid
+              onSlide={
+                deliveryAvailable &&
+                options.data?.pickup_enabled &&
+                !busy &&
+                !options.isError
+                  ? (index) =>
+                      chooseFulfilment(index === 0 ? "delivery" : "pickup")
+                  : undefined
+              }
             >
               <FulfilmentChoice
                 title="Delivery"
@@ -1022,32 +1037,25 @@ function AppCheckout({
                     ? "Checking availability..."
                     : options.isError
                       ? "Retry options below"
-                      : options.data?.delivery_zones.length || routeAvailable
+                      : deliveryAvailable
                         ? "To your doorstep"
                         : "Currently unavailable"
                 }
                 icon="bicycle-outline"
-                selected={
-                  fulfilment === "delivery" &&
-                  Boolean(options.data?.delivery_zones.length || routeAvailable)
-                }
+                selected={fulfilment === "delivery" && deliveryAvailable}
                 disabled={
                   options.isPending ||
                   options.isError ||
-                  !(options.data?.delivery_zones.length || routeAvailable)
+                  busy ||
+                  !deliveryAvailable
                 }
-                onPress={() => {
-                  if (fulfilment !== "delivery") {
-                    setDeliveryQuote(null);
-                    setFulfilment("delivery");
-                  }
-                }}
+                onPress={() => chooseFulfilment("delivery")}
               />
               <FulfilmentChoice
                 title="Pickup"
                 description={
                   options.isPending
-                    ? "Checking branches?"
+                    ? "Checking branches…"
                     : options.isError
                       ? "Retry options below"
                       : options.data?.pickup_enabled
@@ -1062,16 +1070,12 @@ function AppCheckout({
                 disabled={
                   options.isPending ||
                   options.isError ||
+                  busy ||
                   !options.data?.pickup_enabled
                 }
-                onPress={() => {
-                  if (fulfilment !== "pickup") {
-                    setDeliveryQuote(null);
-                    setFulfilment("pickup");
-                  }
-                }}
+                onPress={() => chooseFulfilment("pickup")}
               />
-            </View>
+            </TabRail>
             {options.isPending ? (
               <Notice message="Finding your pickup branches and delivery options..." />
             ) : null}
@@ -1079,7 +1083,7 @@ function AppCheckout({
               <View style={{ gap: 10 }}>
                 <Notice
                   error
-                  message="We couldn?t load your branches and delivery options. Your bag is safe."
+                  message="We couldn’t load your branches and delivery options. Your bag is safe."
                 />
                 <Button
                   label="Retry pickup and delivery options"
@@ -1267,55 +1271,13 @@ function AppCheckout({
           ) : null}
         </View>
         <View style={checkoutStyles.summaryColumn}>
-          <CheckoutSection
-            step="03"
-            title="Your order"
-            subtitle="Made to order, with your chosen details."
-          >
-            {lines.map((line) => (
-              <View key={line.key} style={checkoutStyles.bagLine}>
-                {line.image ? (
-                  <Image
-                    source={{ uri: line.image }}
-                    contentFit="contain"
-                    style={checkoutStyles.bagImage}
-                  />
-                ) : (
-                  <View style={checkoutStyles.bagImage} />
-                )}
-                <View style={{ flex: 1, gap: 5 }}>
-                  <Text style={{ fontWeight: "700", color: colors.ink }}>
-                    {line.name}
-                  </Text>
-                  <Text style={{ color: colors.muted, fontSize: 12 }}>
-                    {line.selection.size} · Qty {line.quantity}
-                  </Text>
-                  <Text
-                    style={{
-                      color: colors.brandStrong,
-                      fontWeight: "800",
-                      fontSize: 15,
-                    }}
-                  >
-                    {money(line.price * line.quantity)}
-                  </Text>
-                  {line.selection.variation_attributes?.length ? (
-                    <Text style={{ color: colors.muted, fontSize: 11 }}>
-                      {line.selection.variation_attributes
-                        .map((a) => `${a.attribute}: ${a.value}`)
-                        .join(" · ")}
-                    </Text>
-                  ) : null}
-                </View>
-              </View>
+          <CheckoutSection step="03" title="Your order">
+            {lines.map((line, index) => (
+              <CheckoutItem key={line.key} line={line} divider={index > 0} />
             ))}
           </CheckoutSection>
           {error ? <Notice error message={error} /> : null}
-          <CheckoutSection
-            step="04"
-            title="Order total"
-            subtitle="Review your total, then pay securely."
-          >
+          <CheckoutSection step="04" title="Order total">
             {quote ? (
               <>
                 <PriceRow
@@ -1455,12 +1417,10 @@ function AppCheckout({
 function CheckoutSection({
   step,
   title,
-  subtitle,
   children,
 }: {
   step: string;
   title: string;
-  subtitle: string;
   children: ReactNode;
 }) {
   const { colors } = useTheme();
@@ -1485,21 +1445,21 @@ function CheckoutSection({
                     ? "bag-handle-outline"
                     : "wallet-outline"
             }
-            size={21}
+            size={17}
             color={colors.brandStrong}
           />
         </View>
-        <View style={{ flex: 1, gap: 3 }}>
-          <Text
-            accessibilityRole="header"
-            style={{ color: colors.ink, fontWeight: "800", fontSize: 18 }}
-          >
-            {title}
-          </Text>
-          <Text style={{ color: colors.muted, fontSize: 12, lineHeight: 18 }}>
-            {subtitle}
-          </Text>
-        </View>
+        <Text
+          accessibilityRole="header"
+          style={{
+            color: colors.ink,
+            fontWeight: "700",
+            fontSize: 16,
+            flex: 1,
+          }}
+        >
+          {title}
+        </Text>
       </View>
       {children}
     </View>
@@ -1526,14 +1486,13 @@ function FulfilmentChoice({
     <Pressable
       accessibilityRole="radio"
       accessibilityLabel={title}
+      accessibilityHint={description}
       accessibilityState={{ checked: selected, disabled }}
       disabled={disabled}
       onPress={onPress}
       style={({ pressed }) => [
         checkoutStyles.choice,
         {
-          backgroundColor: selected ? colors.brandLight : colors.background,
-          borderColor: selected ? colors.brandStrong : colors.border,
           opacity: disabled ? 0.6 : pressed ? 0.75 : 1,
         },
       ]}
@@ -1541,22 +1500,122 @@ function FulfilmentChoice({
       <View style={checkoutStyles.choiceTop}>
         <Ionicons
           name={icon}
-          size={25}
-          color={selected ? colors.brandStrong : colors.muted}
+          size={18}
+          color={selected ? colors.onAction : colors.muted}
         />
-        <Ionicons
-          name={selected ? "checkmark-circle" : "ellipse-outline"}
-          size={20}
-          color={selected ? colors.brandStrong : colors.muted}
-        />
+        <Text
+          style={{
+            flexShrink: 1,
+            color: selected ? colors.onAction : colors.ink,
+            fontWeight: "700",
+            fontSize: 14,
+          }}
+        >
+          {title}
+        </Text>
       </View>
-      <Text style={{ color: colors.ink, fontWeight: "800", fontSize: 15 }}>
-        {title}
-      </Text>
-      <Text style={{ color: colors.muted, fontSize: 11, lineHeight: 16 }}>
-        {description}
-      </Text>
+      {disabled && (
+        <Text
+          style={{ color: colors.muted, fontSize: 12, textAlign: "center" }}
+        >
+          {description}
+        </Text>
+      )}
     </Pressable>
+  );
+}
+
+function CheckoutItem({ line, divider }: { line: BagLine; divider: boolean }) {
+  const { colors } = useTheme();
+  const size = line.selection.size?.trim();
+  const options =
+    line.selection.variation_attributes
+      ?.filter(
+        ({ attribute, value }) =>
+          !(
+            attribute.trim().toLowerCase() === "size" &&
+            value.trim().toLowerCase() === size?.toLowerCase()
+          ),
+      )
+      .map(({ attribute, value }) => `${attribute}: ${value}`) ?? [];
+  return (
+    <View
+      style={[
+        checkoutStyles.bagLine,
+        divider && {
+          borderTopWidth: StyleSheet.hairlineWidth,
+          borderTopColor: colors.border,
+          paddingTop: 10,
+        },
+      ]}
+    >
+      <View
+        style={[
+          checkoutStyles.bagImage,
+          { backgroundColor: colors.surfaceRaised },
+        ]}
+      >
+        {line.image ? (
+          <Image
+            source={{ uri: line.image }}
+            contentFit="contain"
+            style={checkoutStyles.bagImage}
+          />
+        ) : (
+          <Ionicons name="bag-handle-outline" size={21} color={colors.muted} />
+        )}
+      </View>
+      <View
+        style={{
+          flex: 1,
+          minWidth: 0,
+          flexDirection: "row",
+          flexWrap: "wrap",
+          alignItems: "center",
+          columnGap: 8,
+          rowGap: 3,
+        }}
+      >
+        <View
+          style={{
+            flexBasis: 106,
+            flexGrow: 1,
+            flexShrink: 1,
+            minWidth: 0,
+            gap: 3,
+          }}
+        >
+          <Text
+            style={{
+              fontWeight: "700",
+              color: colors.ink,
+              fontSize: 14,
+              lineHeight: 18,
+            }}
+          >
+            {line.name}
+          </Text>
+          <Text style={{ color: colors.muted, fontSize: 12, lineHeight: 16 }}>
+            {[size, `Qty ${line.quantity}`, ...options]
+              .filter(Boolean)
+              .join(" · ")}
+          </Text>
+        </View>
+        <Text
+          style={{
+            color: colors.ink,
+            fontWeight: "700",
+            fontSize: 13,
+            fontVariant: ["tabular-nums"],
+            marginLeft: "auto",
+            maxWidth: "100%",
+            textAlign: "right",
+          }}
+        >
+          {money(line.price * line.quantity)}
+        </Text>
+      </View>
+    </View>
   );
 }
 
@@ -1613,45 +1672,45 @@ const checkoutStyles = StyleSheet.create({
     flexDirection: "row",
     flexWrap: "wrap",
     alignItems: "flex-start",
-    gap: 18,
+    gap: 10,
   },
   mainColumn: {
     flexBasis: 420,
     flexGrow: 1,
     flexShrink: 1,
     minWidth: 0,
-    gap: 18,
+    gap: 10,
   },
   summaryColumn: {
     flexBasis: 300,
     flexGrow: 1,
     flexShrink: 1,
     minWidth: 0,
-    gap: 18,
+    gap: 10,
   },
-  contactGrid: { flexDirection: "row", flexWrap: "wrap", gap: 12 },
+  contactGrid: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   nameField: { flexBasis: 120, flexGrow: 1, minWidth: 0 },
   fullField: { width: "100%" },
-  fulfilmentChoices: { flexDirection: "row", gap: 10 },
   choice: {
-    flexBasis: 0,
+    flex: 1,
     minWidth: 0,
-    flexGrow: 1,
-    borderRadius: 18,
-    borderWidth: 1.5,
-    padding: 14,
-    gap: 6,
+    minHeight: 44,
+    justifyContent: "center",
+    paddingHorizontal: 5,
+    paddingVertical: 6,
+    gap: 2,
   },
   choiceTop: {
     flexDirection: "row",
-    justifyContent: "space-between",
-    marginBottom: 5,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 5,
   },
   quoteHint: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 12,
-    padding: 15,
+    gap: 9,
+    padding: 10,
     borderRadius: 16,
   },
   payButton: { borderRadius: 16 },
@@ -1681,37 +1740,23 @@ const checkoutStyles = StyleSheet.create({
     lineHeight: 33,
   },
   secure: { flexDirection: "row", alignItems: "center", gap: 7 },
-  section: {
-    padding: 18,
-    borderRadius: 24,
-    borderWidth: 1,
-    gap: 18,
-  },
-  sectionHeading: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-    paddingBottom: 4,
-  },
+  section: { padding: 12, borderRadius: 18, borderWidth: 1, gap: 10 },
+  sectionHeading: { flexDirection: "row", alignItems: "center", gap: 8 },
   step: {
-    width: 42,
-    height: 42,
+    width: 30,
+    height: 30,
     borderRadius: 15,
-    backgroundColor: "#FFF0F7",
     alignItems: "center",
     justifyContent: "center",
   },
-  bagLine: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-    paddingVertical: 8,
-  },
+  bagLine: { flexDirection: "row", alignItems: "center", gap: 10 },
   bagImage: {
-    width: 72,
-    height: 80,
+    width: 48,
+    height: 48,
     borderRadius: 12,
-    backgroundColor: "#FAF5F8",
+    alignItems: "center",
+    justifyContent: "center",
+    overflow: "hidden",
   },
   totalRow: {
     flexDirection: "row",

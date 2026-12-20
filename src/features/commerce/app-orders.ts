@@ -4,6 +4,7 @@ import { api } from "@/api/client";
 
 export const appOrderSchema = z.object({
   reference: z.string(),
+  order_number: z.string().optional(),
   tax_invoice: z
     .object({ buyer_pin: z.string(), state: z.string() })
     .nullable()
@@ -99,6 +100,7 @@ export const appOrderSchema = z.object({
         .nullable()
         .optional(),
       tax_minor: z.number(),
+      prices_include_tax: z.boolean().optional(),
       pickup_instructions: z.string().optional(),
       fulfilment_window: z
         .object({

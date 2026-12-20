@@ -8,6 +8,7 @@ import {
 } from "react-native";
 import { Text } from "@/components/ui/Typography";
 import { tokens } from "@/theme/tokens";
+import { searchStyles } from "./search-styles";
 import { useTheme, useThemedStyles } from "@/theme/ThemeProvider";
 
 type Props = TextInputProps & {
@@ -36,11 +37,40 @@ export const Input = forwardRef<TextInputInstance, Props>(function Input(
   const styles = useThemedStyles(baseStyles);
   const { colors, isDark } = useTheme();
   const [focused, setFocused] = useState(false);
+  const disabled = rest.editable === false;
+  const radius = multiline ? 18 : searchStyles.frame.borderRadius;
+  const edge = error
+    ? colors.error
+    : focused
+      ? colors.brandStrong
+      : colors.border;
 
   return (
     <View style={styles.wrapper}>
       {label ? <Text style={styles.label}>{label}</Text> : null}
-      <View style={[styles.field, { backgroundColor: colors.surface }]}>
+      <View
+        style={[
+          styles.field,
+          {
+            borderRadius: radius,
+            borderColor: edge,
+            backgroundColor: disabled
+              ? colors.background
+              : isDark
+                ? "rgba(45,45,51,0.80)"
+                : "rgba(255,255,255,0.92)",
+            shadowColor: focused ? edge : "#231823",
+            shadowOpacity: disabled
+              ? 0
+              : focused
+                ? 0.13
+                : isDark
+                  ? 0.19
+                  : 0.055,
+            elevation: disabled ? 0 : focused ? 2 : 1,
+          },
+        ]}
+      >
         <TextInput
           disableFullscreenUI
           {...rest}
@@ -65,9 +95,8 @@ export const Input = forwardRef<TextInputInstance, Props>(function Input(
           style={[
             styles.input,
             multiline && styles.inputMultiline,
-            focused && !error && styles.inputFocused,
-            error ? styles.inputError : null,
-            rest.editable === false && styles.inputDisabled,
+            { borderRadius: radius },
+            disabled && { color: colors.muted },
             style,
           ]}
         />
@@ -83,8 +112,13 @@ export const Input = forwardRef<TextInputInstance, Props>(function Input(
 });
 
 const baseStyles = StyleSheet.create({
-  wrapper: { width: "100%", minWidth: 0, gap: 6 },
-  field: { borderRadius: 13, overflow: "hidden" },
+  wrapper: { width: "100%", minWidth: 0, gap: 5 },
+  field: {
+    ...searchStyles.frame,
+    borderCurve: "continuous",
+    shadowOffset: { width: 0, height: 2 },
+    shadowRadius: 5,
+  },
   label: {
     fontSize: 13,
     lineHeight: 17,
@@ -93,37 +127,19 @@ const baseStyles = StyleSheet.create({
   },
   input: {
     width: "100%",
-    minWidth: 0,
-    minHeight: 52,
-    borderWidth: 1,
-    borderColor: tokens.color.border,
-    borderRadius: 13,
-    paddingHorizontal: 16,
-    paddingVertical: 14,
+    ...searchStyles.field,
+    paddingHorizontal: 15,
     fontSize: 16,
     lineHeight: 20,
     color: tokens.color.ink,
     backgroundColor: "transparent",
   },
   inputMultiline: {
-    minHeight: 124,
+    minHeight: 92,
     maxHeight: 180,
-    paddingTop: 16,
-    paddingBottom: 16,
+    paddingTop: 12,
+    paddingBottom: 12,
     textAlignVertical: "top",
-  },
-  inputFocused: {
-    borderColor: tokens.color.brandStrong,
-    borderWidth: 1,
-    backgroundColor: "rgba(184,0,104,0.025)",
-  },
-  inputError: {
-    borderColor: tokens.color.error,
-    borderWidth: 1,
-  },
-  inputDisabled: {
-    backgroundColor: tokens.color.background,
-    color: tokens.color.muted,
   },
   hint: { fontSize: 12, lineHeight: 16, color: tokens.color.muted },
   error: {

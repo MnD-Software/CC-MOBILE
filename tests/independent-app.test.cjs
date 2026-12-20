@@ -10,6 +10,8 @@ function load(file, modules) {
     URL,
     require(name) {
       if (name in modules) return modules[name];
+      if (name === "./customer-reference")
+        return load("src/features/commerce/customer-reference.ts", {});
       if (name === "zod") return require(name);
       throw new Error("Unexpected dependency: " + name);
     },
@@ -152,6 +154,10 @@ test("app receipt exports are escaped, app-referenced and require verified payme
   const html = appReceiptHtml(order);
   assert.doesNotMatch(html, /LEGACY-PIN|KRA PIN/i);
   assert.match(html, /RCPT-APP-20261103-ABC/);
+  const short = appReceiptHtml({ ...order, order_number: "CC001234" });
+  assert.match(short, /R001234/);
+  assert.match(short, /CC001234/);
+  assert.doesNotMatch(short, /APP-20261103-ABC/);
   assert.match(html, /<img class="logo" src="data:image\/png;base64,/);
   assert.doesNotMatch(html, /<h1>Cake City<\/h1>/);
   assert.match(html, /SANDBOX/);

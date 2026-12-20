@@ -25,7 +25,7 @@ export const diySpecSchema = z.object({
   accent: hex,
   topper_text: z.string().max(24),
   number: z.string().regex(/^\d{0,3}$/),
-  extras: z.array(z.number().int().positive()).max(13),
+  extras: z.array(z.number().int().positive()),
 });
 export type DiySpec = z.infer<typeof diySpecSchema>;
 const planSchema = z

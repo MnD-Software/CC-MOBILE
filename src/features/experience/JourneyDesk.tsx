@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Switch, View } from "react-native";
+import { View } from "react-native";
+import { SquashSwitch as Switch } from "@/components/ui/InteractionMotion";
 import * as ImagePicker from "expo-image-picker";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/api/client";

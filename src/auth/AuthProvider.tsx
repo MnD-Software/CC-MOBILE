@@ -35,6 +35,8 @@ type AuthContextValue = {
   customer: Customer | null;
   isGuest: boolean;
   restoring: boolean;
+  restoreWaiting: boolean;
+  retryRestore(): void;
   login(email: string, password: string): Promise<void>;
   register(input: Parameters<typeof authApi.register>[0]): Promise<void>;
   completeGoogle(idToken: string): Promise<void>;
@@ -49,6 +51,8 @@ export function AuthProvider({ children }: PropsWithChildren) {
   const cache = useQueryClient();
   const [session, setSession] = useState<MobileSession | null>(null);
   const [restoring, setRestoring] = useState(true);
+  const [restoreWaiting, setRestoreWaiting] = useState(false);
+  const retryRestore = useRef<(() => void) | null>(null);
   const generation = useRef(0);
   const signInAttempt = useRef(0);
   const expiry = useRef(0);
@@ -137,8 +141,12 @@ export function AuthProvider({ children }: PropsWithChildren) {
     // on reconnect, on foreground and with a capped backoff.
     let waiting = false;
     let delay = 5_000;
+    let throttled = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const restore = () => {
+      if (throttled) return;
+      waiting = false;
+      setRestoreWaiting(false);
       if (timer !== undefined) clearTimeout(timer);
       timer = undefined;
       const started = generation.current;
@@ -154,17 +162,29 @@ export function AuthProvider({ children }: PropsWithChildren) {
             if (mounted) setRestoring(false);
             return;
           }
-          timer = setTimeout(restore, delay);
+          setRestoreWaiting(true);
+          const retryAfter =
+            error instanceof ApiError ? error.retryAfterSeconds : null;
+          throttled = Boolean(retryAfter);
+          timer = setTimeout(
+            () => {
+              throttled = false;
+              restore();
+            },
+            retryAfter ? retryAfter * 1000 : delay,
+          );
           delay = Math.min(delay * 2, 60_000);
         },
       );
     };
+    retryRestore.current = () => {
+      if (!mounted || !waiting) return;
+      delay = 5_000;
+      restore();
+    };
     restore();
     const stopConnectivity = subscribeToConnectivity(() => {
-      if (waiting && connectivityState() === "online") {
-        delay = 5_000;
-        restore();
-      }
+      if (connectivityState() === "online") retryRestore.current?.();
     });
     const listener = AppState.addEventListener("change", (state) => {
       if (state !== "active") return;
@@ -176,6 +196,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
     });
     return () => {
       mounted = false;
+      retryRestore.current = null;
       if (timer !== undefined) clearTimeout(timer);
       stopConnectivity();
       setSessionRefresher(null);
@@ -211,6 +232,8 @@ export function AuthProvider({ children }: PropsWithChildren) {
       customer: session?.customer ?? null,
       isGuest: !session,
       restoring,
+      restoreWaiting,
+      retryRestore: () => retryRestore.current?.(),
       login: (email, password) =>
         signIn(() => authApi.login(email.trim().toLowerCase(), password)),
       register: (input) => signIn(() => authApi.register(input)),
@@ -249,7 +272,15 @@ export function AuthProvider({ children }: PropsWithChildren) {
         if (token) await authApi.logout(token).catch(() => undefined);
       },
     }),
-    [restoring, session, signIn, cache, withStorage, dropLocalSession],
+    [
+      restoring,
+      restoreWaiting,
+      session,
+      signIn,
+      cache,
+      withStorage,
+      dropLocalSession,
+    ],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

@@ -1,13 +1,74 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useReducedMotion } from "@/design/useReducedMotion";
 import {
   AccessibilityInfo,
   Animated,
+  Easing,
+  Platform,
   StyleSheet,
   View,
   ViewStyle,
 } from "react-native";
 import { tokens } from "@/theme/tokens";
 import { useThemedStyles } from "@/theme/ThemeProvider";
+
+// Only crossfade an actual loading transition. Cached data appears immediately.
+export function SkeletonHandoff({
+  pending,
+  placeholder,
+  children,
+  gap = 0,
+}: {
+  pending: boolean;
+  placeholder: ReactNode;
+  children: ReactNode;
+  gap?: number;
+}) {
+  const reduce = useReducedMotion();
+  const [retained, setRetained] = useState(pending);
+  const progress = useRef(new Animated.Value(pending ? 0 : 1)).current;
+  useEffect(() => {
+    if (pending || reduce || !retained) {
+      progress.setValue(pending ? 0 : 1);
+      setRetained(pending);
+      return;
+    }
+    const animation = Animated.timing(progress, {
+      toValue: 1,
+      duration: 220,
+      easing: Easing.out(Easing.quad),
+      useNativeDriver: Platform.OS !== "web",
+      isInteraction: false,
+    });
+    animation.start(({ finished }) => {
+      if (finished) setRetained(false);
+    });
+    return () => animation.stop();
+  }, [pending, progress, reduce, retained]);
+  return (
+    <View style={{ overflow: !pending && retained ? "hidden" : "visible" }}>
+      {pending || retained ? (
+        <Animated.View
+          pointerEvents={pending ? "auto" : "none"}
+          accessibilityElementsHidden={!pending}
+          importantForAccessibility={pending ? "auto" : "no-hide-descendants"}
+          aria-hidden={!pending}
+          style={[
+            !pending && StyleSheet.absoluteFill,
+            { gap, opacity: pending ? 1 : Animated.subtract(1, progress) },
+          ]}
+        >
+          {placeholder}
+        </Animated.View>
+      ) : null}
+      {!pending ? (
+        <Animated.View style={{ gap, opacity: progress }}>
+          {children}
+        </Animated.View>
+      ) : null}
+    </View>
+  );
+}
 
 type Props = {
   width?: number | `${number}%`;

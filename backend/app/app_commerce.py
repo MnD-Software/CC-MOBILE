@@ -71,7 +71,7 @@ class Billing(BaseModel):
 
 class CheckoutData(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    items: list[Selection] = Field(min_length=1, max_length=30)
+    items: list[Selection] = Field(min_length=1)
     fulfilment: str = Field(pattern="^(pickup|delivery)$")
     delivery_zone_id: str | None = Field(default=None, max_length=80)
     delivery_quote_id: str | None = Field(default=None, max_length=36)
@@ -141,6 +141,10 @@ def calculate(db, customer_id, data):
     if data.delivery_quote_id and not use_route and not payment_test:
         raise HTTPException(409, "Delivery settings changed. Confirm your destination again.")
     lines, quantities = [], {}
+    # A DIY creation may include every distinct accessory in the catalogue.
+    # Resolve eligibility from inventory, never from a flag in a client's bag.
+    accessory_skus = set()
+    standard_lines = 0
     needs_prep = False
     for item in data.items:
         parent = db.get(AppProduct, item.product_id)
@@ -179,6 +183,14 @@ def calculate(db, customer_id, data):
                 raise HTTPException(503, "Odoo catalogue synchronization is overdue. Refresh before paying; your bag is kept.")
         if (item.variation_id and product.parent_id != parent.id) or (not item.variation_id and parent.payload.get("type") == "variable"):
             raise HTTPException(422, "Choose a valid product variation.")
+        if len(data.items) > 30:
+            from .diy import kind
+            if product.id not in accessory_skus and kind(parent) == "decor":
+                accessory_skus.add(product.id)
+            else:
+                standard_lines += 1
+                if standard_lines > 30:
+                    raise HTTPException(422, "A bag can contain up to 30 lines plus distinct accessories.")
         if item.add_ons:
             raise HTTPException(409, "Add each extra to your bag as its own product before checkout.")
         # Variation price/identity is resolved entirely from the app database.
@@ -451,10 +463,12 @@ def sale(db, order, reversed=False):
 
 
 def order_view(order, private=True):
+    from .customer_codes import order_number
     result = {"reference": order.reference, "channel": "app", "payment_test": order.channel == "app_test", "environment": order.environment,
               "payment_account": order.account_id, "status": order.state, "payment_state": order.payment_state,
               "total_minor": order.total_minor, "currency": "KES", "created_at": utc(order.created_at).isoformat(),
               "paid_at": utc(order.paid_at).isoformat() if order.paid_at else None}
+    result["order_number"] = order_number(order)
     result["items"] = [{"product_id": line.get("product_id"), "slug": line.get("slug", ""),
                         "name": line.get("name", ""), "quantity": line.get("quantity", 1), "image":line.get("image"),
                         "size": str(line.get("selection", {}).get("size", ""))}

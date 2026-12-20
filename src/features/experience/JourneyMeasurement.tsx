@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { Switch, View } from "react-native";
+import { View } from "react-native";
+import { SquashSwitch as Switch } from "@/components/ui/InteractionMotion";
 import { randomUUID } from "expo-crypto";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/api/client";

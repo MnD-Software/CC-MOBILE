@@ -1,4 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
+import { orderLabel, orderLink } from "./customer-reference";
 import { useState } from "react";
 import { LinearGradient } from "expo-linear-gradient";
 import { api } from "@/api/client";
@@ -77,7 +78,7 @@ export function ActiveOrderCard({ compact = false }: { compact?: boolean }) {
   const open = () =>
     router.push({
       pathname: "/order/[reference]",
-      params: { reference: order.reference },
+      params: { reference: orderLink(order) },
     });
   async function acknowledge() {
     if (!order || busy) return;
@@ -118,7 +119,7 @@ export function ActiveOrderCard({ compact = false }: { compact?: boolean }) {
       <Pressable
         testID="hide-order-tracking"
         accessibilityRole="button"
-        accessibilityLabel={`Hide tracking for order ${order.reference}`}
+        accessibilityLabel={`Hide tracking for order ${orderLabel(order)}`}
         accessibilityHint="The order stays available in Orders."
         hitSlop={6}
         onPress={() => {

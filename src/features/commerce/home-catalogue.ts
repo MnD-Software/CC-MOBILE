@@ -1,5 +1,41 @@
 import { plainText, productPrice, type StoreProduct } from "./contracts";
-import { isPinkSimbaPackage } from "./catalogue-kind";
+import { catalogueKind, isPinkSimbaPackage } from "./catalogue-kind";
+import { browseSearchIdeas } from "./search-intelligence";
+
+export function cakeSearchIdeas(products: readonly StoreProduct[]) {
+  const names = new Map<string, string>();
+  for (const product of products) {
+    if (
+      !product.is_in_stock ||
+      !product.is_purchasable ||
+      isPinkSimbaPackage(product) ||
+      catalogueKind(product) !== "cake"
+    )
+      continue;
+    const name = plainText(product.name)
+      .replace(/\s*[-–·]?\s*OFFERS?\s*$/i, "")
+      .trim();
+    if (!name || name.length > 42 || /\b(package|bundle|combo)\b/i.test(name))
+      continue;
+    names.set(name.toLowerCase(), name);
+    if (names.size === 8) break;
+  }
+  return names.size ? [...names.values()] : browseSearchIdeas;
+}
+
+// One extra page on either side allows a single forward/backward swipe at the seam.
+export function loopPages<T>(items: readonly T[]) {
+  return items.length > 1
+    ? [items[items.length - 1], ...items, items[0]]
+    : items;
+}
+
+export function carouselPosition(offset: number, width: number, count: number) {
+  if (count < 2 || width <= 0) return { index: 0, reset: null };
+  const page = Math.max(0, Math.min(count + 1, Math.round(offset / width)));
+  const index = (page - 1 + count) % count;
+  return { index, reset: page === index + 1 ? null : (index + 1) * width };
+}
 
 /** Category membership is separate from app stock and payment availability. */
 export function isDealsAndSteals(product: StoreProduct) {

@@ -2,7 +2,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { Image } from "expo-image";
 import { router } from "expo-router";
 import { Pressable, StyleSheet, View } from "react-native";
-import { Text } from "@/components/ui/Typography";
+import { PinkSimbaPortrait } from "@/features/account/PinkSimba";
 import { useAuth } from "@/auth/AuthProvider";
 import { usePreferences } from "@/features/commerce/store";
 import { tokens } from "@/theme/tokens";
@@ -78,18 +78,7 @@ export function ProfileAvatar({
           />
         </View>
       ) : customer ? (
-        <Text
-          style={[
-            styles.initial,
-            { fontSize: Math.max(14, size * (portrait ? 0.35 : 0.4)) },
-          ]}
-        >
-          {(
-            [customer.first_name, portrait ? customer.last_name : null]
-              .map((part) => part?.trim().slice(0, 1))
-              .join("") || customer.email.slice(0, 1)
-          ).toUpperCase()}
-        </Text>
+        <PinkSimbaPortrait size={size - 2} />
       ) : (
         <Ionicons
           name="person-outline"
@@ -145,6 +134,5 @@ const baseStyles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  initial: { color: tokens.color.brandStrong, fontWeight: "900" },
   pressed: { opacity: 0.78, transform: [{ scale: 0.96 }] },
 });

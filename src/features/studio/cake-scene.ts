@@ -258,8 +258,8 @@ var lite=INITIAL.quality==='lite',Q=lite?.6:1;
 function fail(text){note.textContent=text;try{if(window.ReactNativeWebView)window.ReactNativeWebView.postMessage('cake-webgl-unavailable');else if(window.parent!==window)window.parent.postMessage({type:'cake-webgl-unavailable'},'*')}catch(e){}}
 try{
 var gl=canvas.getContext('webgl',{antialias:!lite,alpha:false,preserveDrawingBuffer:false,powerPreference:lite?'low-power':'default'});
-if(!gl){fail('3D is unavailable on this device. Showing the real cake photo.');return;}
-canvas.addEventListener('webglcontextlost',function(e){e.preventDefault();fail('3D paused to save memory. Showing the real cake photo.')});
+if(!gl){fail('Restarting the cake preview…');return;}
+canvas.addEventListener('webglcontextlost',function(e){e.preventDefault();fail('Restoring your design…')});
 var hp=gl.getShaderPrecisionFormat&&gl.getShaderPrecisionFormat(gl.FRAGMENT_SHADER,gl.HIGH_FLOAT);
 var PREC=(hp&&hp.precision>0)?'highp':'mediump';
 var PI=Math.PI,TAU=PI*2;
@@ -533,7 +533,7 @@ var dpr=Math.min(window.devicePixelRatio||1,lite?1.25:2),w=canvas.clientWidth,h=
 gl.viewport(0,0,canvas.width,canvas.height);
 // Motion state
 if(!Object.keys(pointers).length){if(cam.ty!=null){cam.yaw+=(cam.ty-cam.yaw)*(reduce?1:1-Math.exp(-dt*6));cam.pitch+=(cam.tp-cam.pitch)*(reduce?1:1-Math.exp(-dt*6));if(Math.abs(cam.ty-cam.yaw)<.002&&Math.abs(cam.tp-cam.pitch)<.002){cam.ty=null}busy=true}else if(Math.abs(cam.vy)>.0004&&!reduce){cam.yaw+=cam.vy;cam.vy*=Math.pow(.9,dt*60);busy=true}else if(!reduce&&cur.view==='orbit'&&idle>2.5){cam.yaw+=dt*.24;busy=true}}
-var target=fitTarget(w/h);if(!cam.fit||reduce)cam.fit=target;else{var kf=1-Math.exp(-dt*2.4),moving=false;['d','y','off'].forEach(function(k){var dv=target[k]-cam.fit[k];cam.fit[k]+=dv*kf;if(Math.abs(dv)>.002)moving=true});if(moving)busy=true}
+var target=fitTarget(w/h);if(!cam.fit||reduce||cur.view==='message'||cur.view==='front')cam.fit=target;else{var kf=1-Math.exp(-dt*2.4),moving=false;['d','y','off'].forEach(function(k){var dv=target[k]-cam.fit[k];cam.fit[k]+=dv*kf;if(Math.abs(dv)>.002)moving=true});if(moving)busy=true}
 if(tintTarget){var k=reduce?1:1-Math.exp(-dt*8),diff=0;for(var ti=0;ti<3;ti++)for(var i=0;i<3;i++){tints.t[ti][i]+=(tintTarget.t[ti][i]-tints.t[ti][i])*k;diff+=Math.abs(tintTarget.t[ti][i]-tints.t[ti][i])}for(i=0;i<3;i++){tints.acc[i]+=(tintTarget.acc[i]-tints.acc[i])*k;diff+=Math.abs(tintTarget.acc[i]-tints.acc[i])}if(diff>.004)busy=true}
 ['candle','sprinkle','fruit','drip','flames','deco'].forEach(function(key){if(anim[key]<1){anim[key]=Math.min(1,anim[key]+dt*(key==='drip'?.7:key==='flames'?1.2:1.4));busy=true}});
 if(anim.grow<1){anim.grow=reduce?1:Math.min(1,anim.grow+dt/.7);busy=true}
@@ -589,5 +589,5 @@ if(snapshotKey){try{var capture={type:'cake-preview',key:snapshotKey,uri:canvas.
 if(busy||Object.keys(pointers).length)frame=requestAnimationFrame(draw)}
 window.addEventListener('resize',wake);if(window.ResizeObserver)new ResizeObserver(wake).observe(canvas);document.addEventListener('visibilitychange',function(){if(document.hidden&&frame){cancelAnimationFrame(frame);frame=null}else wake()});
 apply(INITIAL);
-}catch(err){fail('3D preview could not start. Showing the real cake photo.')}
+}catch(err){fail('Restoring your design…')}
 })();`;

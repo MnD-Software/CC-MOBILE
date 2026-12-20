@@ -69,8 +69,12 @@ def consume(db, customer_id, points):
 @router.get("/v1/club")
 async def overview(customer: Customer = Depends(member), db: Session = Depends(get_db)):
     from . import odoo_loyalty
+    from .customer_codes import club_identity
     if odoo_loyalty.authoritative():
-        return await odoo_loyalty.overview(customer.id)
+        remote = await odoo_loyalty.overview(customer.id)
+        number = club_identity(db, customer.id).member_number
+        db.commit()
+        return {**remote, "member_number": number}
     value = account(db, customer.id)
     settings = get_settings()
     tiers = TIERS
@@ -81,7 +85,8 @@ async def overview(customer: Customer = Depends(member), db: Session = Depends(g
         .order_by(ClubEntry.created_at.desc(), ClubEntry.id.desc()).limit(30)).all()
     coupons = db.scalars(select(ClubRedemption).where(ClubRedemption.customer_id == customer.id)
         .order_by(ClubRedemption.id).limit(100)).all()
-    payload = {"member_id": customer.id, "points": value.points, "debt": value.debt,
+    payload = {"member_id": customer.id, "member_number": club_identity(db, customer.id).member_number,
+        "points": value.points, "debt": value.debt,
         "tier": tier, "next_tier": next_tier,
         "celebrations": pending_achievements(db, customer.id),
         "journey": {"qualifying_spend_kes": value.spend_minor/100,
@@ -139,7 +144,7 @@ async def transactions(before: str | None = Query(default=None, max_length=36), 
 
 
 class BranchLookup(BaseModel):
-    barcode: str = Field(min_length=26, max_length=26)
+    barcode: str = Field(min_length=8, max_length=26)
 
 
 @router.post("/v1/admin/club/lookup")
@@ -147,12 +152,17 @@ async def branch_lookup(body: BranchLookup, customer: Customer = Depends(member)
     # The printed pass identifies a member; it never grants redemption authority.
     if customer.role not in ("staff", "admin", "ecommerce_manager", "branch_manager", "sales"):
         raise HTTPException(403, "Staff access required")
-    if not re.fullmatch(r"CC1:[A-Za-z0-9_-]{22}", body.barcode):
+    if re.fullmatch(r"[0-9]{4}[ -]?[0-9]{4}", body.barcode):
+        from .models import ClubIdentity
+        number = re.sub(r"[ -]", "", body.barcode)
+        target = db.scalar(select(Customer).join(ClubIdentity).where(ClubIdentity.member_number == number))
+    elif re.fullmatch(r"CC1:[A-Za-z0-9_-]{22}", body.barcode):
+        raw = base64.urlsafe_b64decode(body.barcode[4:] + "==")
+        if base64.urlsafe_b64encode(raw).decode().rstrip("=") != body.barcode[4:]:
+            raise HTTPException(422, "Invalid membership barcode")
+        target = db.get(Customer, str(UUID(bytes=raw)))
+    else:
         raise HTTPException(422, "Invalid membership barcode")
-    raw = base64.urlsafe_b64decode(body.barcode[4:] + "==")
-    if base64.urlsafe_b64encode(raw).decode().rstrip("=") != body.barcode[4:]:
-        raise HTTPException(422, "Invalid membership barcode")
-    target = db.get(Customer, str(UUID(bytes=raw)))
     if not target:
         raise HTTPException(404, "Member not found")
     from . import odoo_loyalty

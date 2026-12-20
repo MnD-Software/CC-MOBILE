@@ -12,4 +12,6 @@ test("track order button has a steady status dot, not a pulsing halo", () => {
   assert.equal((source.match(/<Animated\.View/g) || []).length, 1);
   assert.doesNotMatch(source, /opacity:\s*motion\.interpolate/);
   assert.match(source, /translateX:\s*motion\.interpolate/);
+  assert.equal((source.match(/width: 24/g) || []).length, 2);
+  assert.match(source, /textAlign: "center"/);
 });

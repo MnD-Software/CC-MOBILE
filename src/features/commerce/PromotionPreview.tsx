@@ -1,5 +1,7 @@
 import { View } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
+import { RewardTicket } from "@/components/ui/RewardTicket";
+import { money } from "./contracts";
 import { LoadingImage } from "@/components/ui/LoadingImage";
 import { Text } from "@/components/ui/Typography";
 import { useTheme } from "@/theme/ThemeProvider";
@@ -18,6 +20,77 @@ export type PreviewOffer = {
   first_order_only?: boolean;
   expires_at?: string | null;
 };
+function offerDetails(
+  item: PreviewOffer,
+  format = (value: number) => "KES " + value.toLocaleString("en-KE"),
+) {
+  const value =
+    item.discount_type === "percentage"
+      ? `${(item.percentage_bps || 0) / 100}%`
+      : format(item.amount_minor / 100);
+  const expiry = item.expires_at ? new Date(item.expires_at) : null;
+  const terms = [
+    item.minimum_minor > 0 ? "Min. " + format(item.minimum_minor / 100) : null,
+    item.maximum_minor ? "Up to " + format(item.maximum_minor / 100) : null,
+    item.first_order_only ? "First order only" : null,
+    expiry && Number.isFinite(expiry.getTime())
+      ? "Ends " +
+        expiry.toLocaleDateString("en-KE", {
+          day: "numeric",
+          month: "short",
+          year: "numeric",
+          timeZone: "Africa/Nairobi",
+        })
+      : null,
+  ].filter(Boolean);
+  return { value, terms };
+}
+
+export function WalletCouponTicket({
+  offer,
+  selected,
+  requirement,
+}: {
+  offer: PreviewOffer;
+  selected: boolean;
+  requirement?: string;
+}) {
+  const { colors } = useTheme();
+  const { value, terms } = offerDetails(offer, money);
+  const delivery = offer.scope === "delivery";
+  const title = offer.title?.trim();
+  return (
+    <RewardTicket
+      compact
+      title={
+        title && title !== offer.code
+          ? title
+          : delivery
+            ? "Delivery coupon"
+            : "Your coupon"
+      }
+      value={value + (delivery ? " off delivery" : " off")}
+      detail={terms.join(" · ")}
+      action={selected ? "Remove from checkout" : requirement || "Apply coupon"}
+      selected={selected}
+      notchColor={colors.surface}
+      artwork={
+        offer.banner_url &&
+        /^(https:\/\/|\/v1\/content\/assets\/[a-f0-9]{64}$)/.test(
+          offer.banner_url,
+        ) ? (
+          <LoadingImage
+            source={{ uri: mediaSource(offer.banner_url) }}
+            cachePolicy="memory-disk"
+            contentFit="cover"
+            style={{ width: "82%", aspectRatio: 1, borderRadius: 12 }}
+          />
+        ) : undefined
+      }
+    />
+  );
+}
+
 export function PromotionPreview({
   offer: item,
   selected = false,
@@ -30,29 +103,7 @@ export function PromotionPreview({
   requirement?: string;
 }) {
   const { colors } = useTheme();
-  const value =
-    item.discount_type === "percentage"
-      ? `${(item.percentage_bps || 0) / 100}%`
-      : `KES ${(item.amount_minor / 100).toLocaleString("en-KE")}`;
-  const expiry = item.expires_at ? new Date(item.expires_at) : null;
-  const terms = [
-    item.minimum_minor > 0
-      ? "Min. KES " + (item.minimum_minor / 100).toLocaleString("en-KE")
-      : null,
-    item.maximum_minor
-      ? "Up to KES " + (item.maximum_minor / 100).toLocaleString("en-KE")
-      : null,
-    item.first_order_only ? "First order only" : null,
-    expiry && Number.isFinite(expiry.getTime())
-      ? "Ends " +
-        expiry.toLocaleDateString("en-KE", {
-          day: "numeric",
-          month: "short",
-          year: "numeric",
-          timeZone: "Africa/Nairobi",
-        })
-      : null,
-  ].filter(Boolean);
+  const { value, terms } = offerDetails(item);
   const disabled = Boolean(requirement);
   const delivery = item.scope === "delivery";
   const accent = disabled

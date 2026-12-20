@@ -40,7 +40,7 @@ export function ToastMessage({ message }: { message: string }) {
         maxWidth: added ? "90%" : 380,
         zIndex: 3000,
         alignSelf: "center",
-        borderRadius: added ? 20 : android ? 4 : 24,
+        borderRadius: added ? 20 : android ? 14 : 24,
         opacity: progress,
         elevation: android ? 3 : 0,
         transform: [
@@ -54,17 +54,9 @@ export function ToastMessage({ message }: { message: string }) {
       }}
     >
       <MessageSurface
+        floating
         style={{
-          borderRadius: added ? 20 : android ? 4 : 24,
-          ...(added
-            ? {
-                backgroundColor: colors.surface,
-                borderColor: colors.border,
-                borderWidth: 1,
-              }
-            : android
-              ? { backgroundColor: "#323232", borderWidth: 0 }
-              : {}),
+          borderRadius: added ? 20 : android ? 14 : 24,
           paddingHorizontal: 13,
           paddingVertical: added ? 8 : 10,
           flexDirection: "row",
@@ -96,7 +88,7 @@ export function ToastMessage({ message }: { message: string }) {
           style={{
             flex: added ? undefined : 1,
             flexShrink: 1,
-            color: !added && android ? "#FFFFFF" : colors.ink,
+            color: colors.ink,
             fontSize: added ? 13 : 14,
             lineHeight: 20,
             fontWeight: !added && android ? "400" : "600",

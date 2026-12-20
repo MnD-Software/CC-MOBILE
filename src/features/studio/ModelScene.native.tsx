@@ -66,6 +66,10 @@ export function ModelScene({
       onRenderProcessGone={() => onUnavailable?.()}
       onContentProcessDidTerminate={() => onUnavailable?.()}
       javaScriptEnabled
+      // The message input is native. Only the parent resizes for the keyboard.
+      removeIosKeyboardObserver
+      automaticallyAdjustContentInsets={false}
+      contentInsetAdjustmentBehavior="never"
       scrollEnabled={false}
       bounces={false}
       allowsInlineMediaPlayback={false}

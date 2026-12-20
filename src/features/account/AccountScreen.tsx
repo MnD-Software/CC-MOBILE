@@ -6,14 +6,25 @@ import { useQuery } from "@tanstack/react-query";
 import { clubApi } from "./club-api";
 import { membershipPalette } from "./member-card";
 import { customerApi } from "@/features/commerce/api";
-import { useState } from "react";
-import { Linking, Pressable, StyleSheet, View } from "react-native";
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  Animated,
+  Linking,
+  Platform,
+  Pressable,
+  StyleSheet,
+  useWindowDimensions,
+  View,
+} from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Text } from "@/components/ui/Typography";
 import { useAuth } from "@/auth/AuthProvider";
 import { BrandLogo } from "@/components/BrandLogo";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { Disclosure } from "@/components/ui/Disclosure";
 import { BakeryScene } from "./BakeryScene";
+import { PinkSimbaPortrait } from "./PinkSimba";
+import { BakeryArt } from "@/components/ui/BakeryArt";
 import { ProfileAvatar } from "@/components/ProfileAvatar";
 import {
   CommerceBrowseHeader,
@@ -31,6 +42,7 @@ import { useTheme, useThemedStyles } from "@/theme/ThemeProvider";
 const SUPPORT_PHONE = "tel:+254141248648";
 
 const avatarChoices = [
+  { id: "simba", label: "Pink Simba", tint: "#FFE1ED" },
   {
     id: "sparkles",
     label: "Sparkles",
@@ -117,44 +129,78 @@ const supportLinks: AccountLink[] = [
   },
 ];
 
-function CountLabel({ count, singular }: { count: number; singular: string }) {
-  const styles = useThemedStyles(baseStyles);
-  return (
-    <Text style={styles.shortcutValue} numberOfLines={1}>
-      {count
-        ? `${count} ${count === 1 ? singular : `${singular}s`}`
-        : "None yet"}
-    </Text>
-  );
-}
-
 function Shortcut({
   icon,
   label,
-  children,
+  count,
   onPress,
 }: {
   icon: keyof typeof Ionicons.glyphMap;
   label: string;
-  children: React.ReactNode;
+  count?: number;
   onPress: () => void;
 }) {
   const styles = useThemedStyles(baseStyles);
   const { colors } = useTheme();
+  const art =
+    icon === "heart-outline"
+      ? "saved"
+      : icon === "receipt-outline"
+        ? "orders"
+        : icon === "color-palette-outline"
+          ? "designs"
+          : null;
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={label}
+      accessibilityLabel={count === undefined ? label : `${label}, ${count}`}
+      android_ripple={{ color: colors.brandLight }}
       onPress={onPress}
       style={({ pressed }) => [styles.shortcut, pressed && styles.pressed]}
     >
-      <View style={styles.shortcutIcon}>
-        <Ionicons name={icon} size={20} color={colors.brandStrong} />
-      </View>
-      <Text style={styles.shortcutLabel} numberOfLines={1}>
-        {label}
-      </Text>
-      {children}
+      {({ pressed }) => (
+        <>
+          <View style={styles.shortcutArt}>
+            {art ? (
+              <BakeryArt
+                kind={art}
+                size={34}
+                pressed={pressed}
+                delay={art === "saved" ? 0 : art === "orders" ? 110 : 220}
+              />
+            ) : (
+              <Ionicons name={icon} size={23} color={colors.brandStrong} />
+            )}
+            {count !== undefined && count > 0 ? (
+              <View
+                style={[
+                  styles.shortcutCount,
+                  { backgroundColor: colors.brandLight },
+                ]}
+              >
+                <Text
+                  style={{
+                    fontSize: 10,
+                    fontWeight: "700",
+                    color: colors.brandStrong,
+                    fontVariant: ["tabular-nums"],
+                  }}
+                >
+                  {count > 99 ? "99+" : count}
+                </Text>
+              </View>
+            ) : null}
+          </View>
+          <Text
+            style={[
+              styles.shortcutLabel,
+              { textAlign: "center", fontSize: 13 },
+            ]}
+          >
+            {label}
+          </Text>
+        </>
+      )}
     </Pressable>
   );
 }
@@ -293,7 +339,34 @@ export function AccountScreen() {
   const styles = useThemedStyles(baseStyles);
   const { colors, isDark } = useTheme();
   const [editingProfile, setEditingProfile] = useState(false);
+  const insets = useSafeAreaInsets();
+  const { width, fontScale } = useWindowDimensions();
+  const stackClub = width / fontScale < 360;
   const { customer, logout, restoring } = useAuth();
+  const scrollY = useMemo(() => new Animated.Value(0), [customer?.id]);
+  const lastOffset = useRef(0);
+  useEffect(() => {
+    lastOffset.current = 0;
+    setEditingProfile(false);
+  }, [scrollY]);
+  const [avatarTop, setAvatarTop] = useState(90);
+  const [stripHeight, setStripHeight] = useState(0);
+  const [pinned, setPinned] = useState(false);
+  // Use the measured hero so the handoff follows the artwork on rotation.
+  const pinAt = avatarTop + 54;
+  useEffect(() => {
+    let last = lastOffset.current >= pinAt - 12;
+    setPinned(last);
+    const listener = scrollY.addListener(({ value }) => {
+      lastOffset.current = value;
+      const visible = value >= pinAt - 12;
+      if (visible !== last) {
+        last = visible;
+        setPinned(visible);
+      }
+    });
+    return () => scrollY.removeListener(listener);
+  }, [scrollY, pinAt]);
   const membership = useQuery({
     queryKey: ["club", customer?.id, null],
     queryFn: ({ signal }) => clubApi.overview(signal),
@@ -359,10 +432,7 @@ export function AccountScreen() {
     return (
       <Screen
         header={
-          <CommerceBrowseHeader
-            brand={<BrandLogo width={105} />}
-            children={null}
-          />
+          <CommerceBrowseHeader brand={<BrandLogo header />} children={null} />
         }
       >
         <Feedback loading />
@@ -374,10 +444,7 @@ export function AccountScreen() {
     return (
       <Screen
         header={
-          <CommerceBrowseHeader
-            brand={<BrandLogo width={105} />}
-            children={null}
-          />
+          <CommerceBrowseHeader brand={<BrandLogo header />} children={null} />
         }
       >
         <BakeryScene />
@@ -441,9 +508,8 @@ export function AccountScreen() {
             icon="heart-outline"
             label="Saved"
             onPress={() => router.push("/favourites")}
-          >
-            <CountLabel count={savedCount} singular="cake" />
-          </Shortcut>
+            count={savedCount}
+          />
           <Shortcut
             icon="color-palette-outline"
             label="Sketches"
@@ -453,16 +519,13 @@ export function AccountScreen() {
                 params: { saved: String(Date.now()) },
               })
             }
-          >
-            <CountLabel count={designCount} singular="sketch" />
-          </Shortcut>
+            count={designCount}
+          />
           <Shortcut
             icon="chatbubbles-outline"
             label="Need help?"
             onPress={() => router.push("/help")}
-          >
-            <Text style={styles.shortcutValue}>Talk to us</Text>
-          </Shortcut>
+          />
         </View>
         <AppearanceSelector />
         <Section title="Your essentials" />
@@ -497,470 +560,654 @@ export function AccountScreen() {
   const firstName =
     customer.first_name?.trim() ||
     (customer.last_name?.trim() ? "" : "My profile");
-  const avatarChoice = avatarChoices.find(
-    (choice) => avatar?.kind === "preset" && choice.id === avatar.value,
-  );
+  const selectedAvatar = !avatar
+    ? "simba"
+    : avatar.kind === "preset"
+      ? avatar.value
+      : null;
 
   return (
     <Screen
+      scroll={false}
       header={
-        <CommerceBrowseHeader
-          brand={<BrandLogo width={105} />}
-          children={null}
-        />
+        <CommerceBrowseHeader brand={<BrandLogo header />} children={null} />
       }
     >
-      <View style={{ gap: 10 }}>
-        <BakeryScene />
-        <View style={styles.memberHero}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Choose your profile photo"
-            onPress={() => void choosePhoto()}
-            style={({ pressed }) => [
-              styles.avatarPressable,
-              pressed && styles.pressed,
-            ]}
+      <View style={{ flex: 1, overflow: "hidden" }}>
+        <Animated.ScrollView
+          key={customer.id}
+          style={{ flex: 1 }}
+          showsVerticalScrollIndicator={false}
+          onScroll={Animated.event(
+            [{ nativeEvent: { contentOffset: { y: scrollY } } }],
+            { useNativeDriver: Platform.OS !== "web" },
+          )}
+          scrollEventThrottle={16}
+          directionalLockEnabled
+          keyboardDismissMode="on-drag"
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={{
+            alignSelf: "center",
+            maxWidth: 640,
+            width: "100%",
+            paddingHorizontal: 16,
+            paddingTop: 4,
+            gap: 14,
+            paddingBottom: insets.bottom + 96,
+          }}
+        >
+          <View
+            accessibilityElementsHidden={pinned}
+            importantForAccessibility={pinned ? "no-hide-descendants" : "auto"}
+            style={{ gap: 10 }}
           >
-            <ProfileAvatar size={78} portrait />
+            <BakeryScene />
             <View
-              style={[
-                styles.editBadge,
-                { backgroundColor: colors.action, borderColor: colors.surface },
-              ]}
+              style={styles.memberHero}
+              onLayout={(event) => setAvatarTop(event.nativeEvent.layout.y)}
             >
-              <Ionicons name="camera" size={14} color={colors.onAction} />
-            </View>
-          </Pressable>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Profile settings"
-            accessibilityState={{ expanded: editingProfile }}
-            onPress={() => setEditingProfile(true)}
-            style={({ pressed }) => [
-              styles.editProfile,
-              {
-                backgroundColor: pressed
-                  ? colors.surfaceRaised
-                  : colors.surface,
-                borderColor: colors.border,
-              },
-              pressed && styles.pressed,
-            ]}
-          >
-            <Ionicons name="pencil-outline" size={15} color={colors.ink} />
-            <Text
-              style={{ color: colors.ink, fontSize: 13, fontWeight: "600" }}
-            >
-              Edit profile
-            </Text>
-          </Pressable>
-        </View>
-        <View style={styles.memberHeroCopy}>
-          <Text accessibilityRole="header" style={styles.memberName}>
-            {[firstName, customer.last_name?.trim()].filter(Boolean).join(" ")}
-          </Text>
-          <Text style={styles.memberEmail} numberOfLines={2} selectable>
-            {customer.email}
-          </Text>
-        </View>
-      </View>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={
-          "Open Cake City Club" +
-          (membership.data
-            ? ", " +
-              membership.data.tier +
-              " membership, " +
-              membership.data.points +
-              " points"
-            : "")
-        }
-        onPress={() => router.push("/(tabs)/loyalty")}
-        style={({ pressed }) => pressed && styles.pressed}
-      >
-        <LinearGradient
-          colors={
-            clubPalette?.gradient ?? [colors.brandLight, colors.brandLight]
-          }
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={styles.clubPreview}
-        >
-          {[0, 1, 2, 3, 4].map((n) => (
-            <View
-              key={n}
-              pointerEvents="none"
-              style={{
-                position: "absolute",
-                right: 36 - n * 8,
-                top: -50 - n * 8,
-                width: 130 + n * 16,
-                height: 130 + n * 16,
-                borderRadius: 95,
-                borderWidth: 1,
-                borderColor: clubPalette?.ink ?? colors.brandStrong,
-                opacity: 0.07,
-              }}
-            />
-          ))}
-          <View style={styles.clubPreviewCopy}>
-            <Text
-              style={[
-                styles.clubPreviewTitle,
-                { color: clubPalette?.ink ?? colors.ink },
-              ]}
-            >
-              Cake City Club
-            </Text>
-            <View
-              style={{ flexDirection: "row", gap: 5, alignItems: "center" }}
-            >
-              <Ionicons
-                name="ribbon-outline"
-                size={16}
-                color={clubPalette?.accent ?? colors.brandStrong}
-              />
-              <Text
-                style={[
-                  styles.clubPreviewText,
-                  { color: clubPalette?.muted ?? colors.muted },
-                ]}
-              >
-                {membership.data
-                  ? membership.data.tier + " member"
-                  : "View membership"}
-              </Text>
-            </View>
-          </View>
-          {membership.data ? (
-            <Text
-              style={{
-                color: clubPalette?.ink ?? colors.ink,
-                fontSize: 20,
-                letterSpacing: -0.4,
-                fontWeight: "700",
-                flexShrink: 1,
-              }}
-            >
-              {membership.data.points.toLocaleString()}{" "}
-              <Text style={{ fontSize: 13 }}>pts</Text>
-            </Text>
-          ) : null}
-          <Ionicons
-            name="chevron-forward"
-            size={17}
-            color={clubPalette?.ink ?? colors.ink}
-          />
-        </LinearGradient>
-      </Pressable>
-
-      <View style={styles.shortcutRail}>
-        <Shortcut
-          icon="heart-outline"
-          label="Saved"
-          onPress={() => router.push("/favourites")}
-        >
-          <CountLabel count={savedCount} singular="cake" />
-        </Shortcut>
-        <Shortcut
-          icon="receipt-outline"
-          label="Orders"
-          onPress={() => router.push("/(tabs)/orders")}
-        >
-          <Text style={styles.shortcutValue}>Track order</Text>
-        </Shortcut>
-        <Shortcut
-          icon="color-palette-outline"
-          label="Designs"
-          onPress={() =>
-            router.push({
-              pathname: "/(tabs)/custom",
-              params: { saved: String(Date.now()) },
-            })
-          }
-        >
-          <CountLabel count={designCount} singular="design" />
-        </Shortcut>
-      </View>
-
-      <BottomSheet
-        visible={editingProfile}
-        title="Edit profile"
-        onClose={() => setEditingProfile(false)}
-      >
-        <>
-          <View style={styles.profileDetails}>
-            <View style={styles.profileDetailsHeading}>
-              <View style={styles.profileDetailsIcon}>
-                <Ionicons
-                  name="person-outline"
-                  size={19}
-                  color={colors.accentStrong}
-                />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.profileDetailsTitle}>
-                  Your account details
-                </Text>
-                <Text style={styles.profileDetailsCopy}>
-                  Keep your name and contact information up to date
-                </Text>
-              </View>
-            </View>
-            <View style={styles.profileDetailRow}>
-              <Text style={styles.profileDetailLabel}>Email</Text>
-              <Text style={styles.profileDetailValue} numberOfLines={1}>
-                {customer.email}
-              </Text>
-            </View>
-            <ProfileDetailsForm key={customer.id} customer={customer} />
-          </View>
-
-          <View style={styles.avatarPanel}>
-            <View style={styles.avatarPanelHeading}>
-              <View style={{ flex: 1, gap: 3 }}>
-                <Text style={styles.avatarPanelTitle}>Make it yours</Text>
-                <Text style={styles.avatarPanelCopy}>
-                  Choose a photo or a Cake City avatar. It updates your
-                  navigation icon too.
-                </Text>
-              </View>
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel="Choose a profile photo"
+                accessibilityLabel="Choose your profile photo"
                 onPress={() => void choosePhoto()}
                 style={({ pressed }) => [
-                  styles.photoButton,
+                  styles.avatarPressable,
                   pressed && styles.pressed,
                 ]}
               >
-                <Ionicons name="images-outline" size={18} color="#FFFFFF" />
-                <Text style={styles.photoButtonText}>Photo</Text>
+                <ProfileAvatar size={78} portrait />
+                <View
+                  style={[
+                    styles.editBadge,
+                    {
+                      backgroundColor: colors.action,
+                      borderColor: colors.surface,
+                    },
+                  ]}
+                >
+                  <Ionicons name="camera" size={14} color={colors.onAction} />
+                </View>
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Profile settings"
+                accessibilityState={{ expanded: editingProfile }}
+                onPress={() => setEditingProfile(true)}
+                style={({ pressed }) => [
+                  styles.editProfile,
+                  {
+                    backgroundColor: pressed
+                      ? colors.surfaceRaised
+                      : colors.surface,
+                    borderColor: colors.border,
+                  },
+                  pressed && styles.pressed,
+                ]}
+              >
+                <Ionicons name="pencil-outline" size={15} color={colors.ink} />
+                <Text
+                  style={{ color: colors.ink, fontSize: 13, fontWeight: "600" }}
+                >
+                  Edit profile
+                </Text>
               </Pressable>
             </View>
-            <View style={styles.avatarChoices}>
-              {avatarChoices.map((choice) => {
-                const selected = avatarChoice?.id === choice.id;
-                return (
+            <View style={styles.memberHeroCopy}>
+              <Text accessibilityRole="header" style={styles.memberName}>
+                {[firstName, customer.last_name?.trim()]
+                  .filter(Boolean)
+                  .join(" ")}
+              </Text>
+              <Text style={styles.memberEmail} numberOfLines={2} selectable>
+                {customer.email}
+              </Text>
+            </View>
+          </View>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={
+              "Open Cake City Club" +
+              (membership.data
+                ? ", " +
+                  membership.data.tier +
+                  " membership, " +
+                  membership.data.points +
+                  " points"
+                : "")
+            }
+            onPress={() => router.push("/(tabs)/loyalty")}
+            style={({ pressed }) => pressed && styles.pressed}
+          >
+            <LinearGradient
+              colors={
+                clubPalette?.gradient ?? [colors.brandLight, colors.brandLight]
+              }
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={styles.clubPreview}
+            >
+              {[0, 1, 2, 3, 4].map((n) => (
+                <View
+                  key={n}
+                  pointerEvents="none"
+                  style={{
+                    position: "absolute",
+                    right: 36 - n * 8,
+                    top: -50 - n * 8,
+                    width: 130 + n * 16,
+                    height: 130 + n * 16,
+                    borderRadius: 95,
+                    borderWidth: 1,
+                    borderColor: clubPalette?.ink ?? colors.brandStrong,
+                    opacity: 0.07,
+                  }}
+                />
+              ))}
+              <View style={styles.clubPreviewCopy}>
+                <Text
+                  style={[
+                    styles.clubPreviewTitle,
+                    { color: clubPalette?.ink ?? colors.ink },
+                  ]}
+                >
+                  Cake City Club
+                </Text>
+                <View
+                  style={{ flexDirection: "row", gap: 5, alignItems: "center" }}
+                >
+                  <Ionicons
+                    name="ribbon-outline"
+                    size={16}
+                    color={clubPalette?.accent ?? colors.brandStrong}
+                  />
+                  <Text
+                    style={[
+                      styles.clubPreviewText,
+                      { color: clubPalette?.muted ?? colors.muted },
+                    ]}
+                  >
+                    {membership.data
+                      ? membership.data.tier + " member"
+                      : "View membership"}
+                  </Text>
+                </View>
+              </View>
+              {membership.data ? (
+                <Text
+                  style={{
+                    color: clubPalette?.ink ?? colors.ink,
+                    fontSize: 20,
+                    letterSpacing: -0.4,
+                    fontWeight: "700",
+                    flexShrink: 1,
+                  }}
+                >
+                  {membership.data.points.toLocaleString()}{" "}
+                  <Text style={{ fontSize: 13 }}>pts</Text>
+                </Text>
+              ) : null}
+              <Ionicons
+                name="chevron-forward"
+                size={17}
+                color={clubPalette?.ink ?? colors.ink}
+              />
+            </LinearGradient>
+          </Pressable>
+
+          <View style={styles.shortcutRail}>
+            <Shortcut
+              icon="heart-outline"
+              label="Saved"
+              onPress={() => router.push("/favourites")}
+              count={savedCount}
+            />
+            <Shortcut
+              icon="receipt-outline"
+              label="Orders"
+              onPress={() => router.push("/(tabs)/orders")}
+            />
+            <Shortcut
+              icon="color-palette-outline"
+              label="Designs"
+              onPress={() =>
+                router.push({
+                  pathname: "/(tabs)/custom",
+                  params: { saved: String(Date.now()) },
+                })
+              }
+              count={designCount}
+            />
+          </View>
+
+          <BottomSheet
+            visible={editingProfile}
+            title="Edit profile"
+            onClose={() => setEditingProfile(false)}
+          >
+            <>
+              <View style={styles.avatarPanel}>
+                <View style={styles.avatarPanelHeading}>
+                  <ProfileAvatar size={56} portrait />
+                  <View style={{ flex: 1, gap: 3 }}>
+                    <Text numberOfLines={1} style={styles.avatarPanelTitle}>
+                      {firstName} {customer.last_name}
+                    </Text>
+                    <Text style={styles.avatarPanelCopy}>
+                      Choose an avatar or photo
+                    </Text>
+                  </View>
                   <Pressable
-                    key={choice.id}
                     accessibilityRole="button"
-                    accessibilityLabel={`Use ${choice.label} avatar`}
-                    accessibilityState={{ selected }}
-                    aria-selected={selected}
-                    onPress={() => {
-                      setAvatar(customer.id, {
-                        kind: "preset",
-                        value: choice.id,
-                      });
-                      toast("Avatar updated everywhere in Cake City.");
-                    }}
+                    accessibilityLabel="Choose a profile photo"
+                    onPress={() => void choosePhoto()}
                     style={({ pressed }) => [
-                      styles.avatarChoice,
-                      { backgroundColor: choice.tint },
-                      selected && styles.avatarChoiceSelected,
+                      styles.photoButton,
                       pressed && styles.pressed,
                     ]}
                   >
-                    <Ionicons
-                      name={choice.icon}
-                      size={22}
-                      color={choice.color}
-                    />
+                    <Ionicons name="images-outline" size={18} color="#FFFFFF" />
+                    <Text style={styles.photoButtonText}>Photo</Text>
                   </Pressable>
-                );
-              })}
+                </View>
+                <View style={styles.avatarChoices}>
+                  {avatarChoices.map((choice) => {
+                    const selected = selectedAvatar === choice.id;
+                    return (
+                      <Pressable
+                        key={choice.id}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Use ${choice.label} avatar`}
+                        accessibilityState={{ selected }}
+                        aria-selected={selected}
+                        onPress={() => {
+                          setAvatar(customer.id, {
+                            kind: "preset",
+                            value: choice.id,
+                          });
+                          toast("Avatar updated.");
+                        }}
+                        style={({ pressed }) => [
+                          styles.avatarChoice,
+                          { backgroundColor: choice.tint },
+                          selected && styles.avatarChoiceSelected,
+                          pressed && styles.pressed,
+                        ]}
+                      >
+                        {choice.id === "simba" ? (
+                          <PinkSimbaPortrait size={39} />
+                        ) : (
+                          <Ionicons
+                            name={choice.icon!}
+                            size={22}
+                            color={choice.color}
+                          />
+                        )}
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              </View>
+              <ProfileDetailsForm key={customer.id} customer={customer} />
+            </>
+          </BottomSheet>
+          <Text accessibilityRole="header" style={styles.groupTitle}>
+            My account
+          </Text>
+          <View
+            style={[
+              styles.accountList,
+              { backgroundColor: colors.surface, borderColor: colors.border },
+            ]}
+          >
+            <AccountRow
+              link={{
+                id: "addresses",
+                title: "My addresses",
+                href: "/addresses",
+                icon: "location-outline",
+                detail: defaultAddress
+                  ? [
+                      defaultAddress.line1,
+                      defaultAddress.area,
+                      defaultAddress.city,
+                    ]
+                      .filter(Boolean)
+                      .join(", ")
+                  : addresses.isPending
+                    ? "Loading addresses"
+                    : addresses.isError
+                      ? "Open address book"
+                      : "Add a delivery address",
+              }}
+            />
+            {["rider", "driver"].includes(customer.role) ? (
+              <AccountRow
+                link={{
+                  id: "rider",
+                  title: "Your deliveries",
+                  detail: "Assigned collections and delivery updates",
+                  icon: "bicycle-outline",
+                  href: "/rider",
+                }}
+              />
+            ) : null}
+            {[
+              "admin",
+              "staff",
+              "ecommerce_manager",
+              "production",
+              "head_chef",
+            ].includes(customer.role) ? (
+              <AccountRow
+                link={{
+                  id: "kitchen",
+                  title: "Kitchen",
+                  detail: "Production assignments and readiness",
+                  icon: "restaurant-outline",
+                  href: "/kitchen",
+                }}
+              />
+            ) : null}
+            {[
+              "admin",
+              "staff",
+              "ecommerce_manager",
+              "dispatch",
+              "branch_dispatch",
+              "branch_manager",
+            ].includes(customer.role) ? (
+              <AccountRow
+                link={{
+                  id: "dispatch",
+                  title: "Dispatch",
+                  detail: "Allocate riders and follow deliveries",
+                  icon: "navigate-outline",
+                  href: "/dispatch",
+                }}
+              />
+            ) : null}
+            <AccountRow
+              link={{
+                id: "billing",
+                title: "Billing details",
+                detail: "Save your contact and billing address before checkout",
+                icon: "card-outline",
+                href: "/billing-details",
+              }}
+            />
+            <AccountRow
+              link={{
+                id: "requests",
+                title: "Your requests",
+                detail: "Custom cakes, quotes and support replies",
+                icon: "chatbox-ellipses-outline",
+                href: "/requests",
+              }}
+            />
+          </View>
+
+          <Disclosure title="Appearance">
+            <AppearanceSelector />
+          </Disclosure>
+          <AccountRow
+            link={{
+              id: "account-privacy",
+              title: "Privacy & account",
+              detail: "Download your data or delete your account",
+              icon: "shield-checkmark-outline",
+              href: "/account-privacy",
+            }}
+          />
+          <Text accessibilityRole="header" style={styles.groupTitle}>
+            Help &amp; services
+          </Text>
+          <View
+            style={[
+              styles.accountList,
+              { backgroundColor: colors.surface, borderColor: colors.border },
+            ]}
+          >
+            {[
+              "admin",
+              "staff",
+              "ecommerce_manager",
+              "finance",
+              "executive",
+              "analyst",
+            ].includes(customer.role) ? (
+              <AccountRow
+                link={{
+                  id: "app-commerce",
+                  title: "App commerce & sales",
+                  detail: "Product availability, orders and channel reporting",
+                  icon: "stats-chart-outline",
+                  href: "/commerce-operations",
+                }}
+              />
+            ) : null}
+            {customer.role === "staff" || customer.role === "admin" ? (
+              <AccountRow
+                link={{
+                  id: "campaign-studio",
+                  title: "Campaign Studio",
+                  detail: "Stories, offers and cake photography",
+                  icon: "color-palette-outline",
+                  href: "/campaign-studio",
+                }}
+              />
+            ) : null}
+            {customer.role !== "customer" ? (
+              <AccountRow
+                link={{
+                  id: "command-center",
+                  title: "Command Center",
+                  detail: "Team requests, quotations and audit",
+                  icon: "grid-outline",
+                  href: "/command-center",
+                }}
+              />
+            ) : null}
+            {supportLinks.map((link) => (
+              <AccountRow key={link.id} link={link} />
+            ))}
+            <AccountRow
+              link={{
+                id: "password",
+                title: "Reset password",
+                detail: "Keep your account secure",
+                icon: "lock-closed-outline",
+                href: "/forgot-password",
+              }}
+            />
+          </View>
+          <Button
+            variant="outline"
+            label="Sign out"
+            icon={
+              <Ionicons
+                name="log-out-outline"
+                size={18}
+                color={colors.brandStrong}
+              />
+            }
+            onPress={async () => {
+              try {
+                await logout();
+                toast("You have been signed out.");
+              } catch {
+                toast("Unable to clear your session. Try again.");
+              }
+            }}
+          />
+        </Animated.ScrollView>
+        <Animated.View
+          testID="profile-pinned-identity"
+          onLayout={({ nativeEvent }) =>
+            setStripHeight(Math.ceil(nativeEvent.layout.height))
+          }
+          pointerEvents={pinned ? "auto" : "none"}
+          accessibilityElementsHidden={!pinned}
+          importantForAccessibility={pinned ? "auto" : "no-hide-descendants"}
+          style={{
+            position: "absolute",
+            top: 0,
+            left: 0,
+            right: 0,
+            backgroundColor: colors.background,
+            borderBottomWidth: StyleSheet.hairlineWidth,
+            borderBottomColor: colors.border,
+            // Slide the opaque row in as the original photo leaves the viewport.
+            // Text stays crisp even when scrolling very slowly.
+            transform: [
+              {
+                translateY: scrollY.interpolate({
+                  inputRange: [pinAt - 72, pinAt],
+                  outputRange: [-(stripHeight || 256), 0],
+                  extrapolate: "clamp",
+                }),
+              },
+            ],
+          }}
+        >
+          <View style={styles.compactMemberHero}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Choose your profile photo"
+              onPress={() => void choosePhoto()}
+              style={({ pressed }) => [
+                styles.compactAvatarPressable,
+                pressed && styles.pressed,
+              ]}
+            >
+              <ProfileAvatar size={52} portrait />
+              <View
+                style={[
+                  styles.compactEditBadge,
+                  {
+                    backgroundColor: colors.action,
+                    borderColor: colors.surface,
+                  },
+                ]}
+              >
+                <Ionicons name="camera" size={11} color={colors.onAction} />
+              </View>
+            </Pressable>
+            <View
+              style={{
+                flex: 1,
+                minWidth: 0,
+                flexDirection: stackClub ? "column" : "row",
+                alignItems: stackClub ? "flex-start" : "center",
+                gap: stackClub ? 3 : 10,
+              }}
+            >
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Edit profile"
+                accessibilityState={{ expanded: editingProfile }}
+                onPress={() => setEditingProfile(true)}
+                style={({ pressed }) => [
+                  { minHeight: 44, justifyContent: "center", maxWidth: "100%" },
+                  !stackClub && { flex: 1, minWidth: 0 },
+                  pressed && styles.pressed,
+                ]}
+              >
+                <View
+                  style={{ flexDirection: "row", gap: 5, alignItems: "center" }}
+                >
+                  <Text
+                    accessibilityRole="header"
+                    numberOfLines={1}
+                    style={styles.compactMemberName}
+                  >
+                    {[firstName, customer.last_name?.trim()]
+                      .filter(Boolean)
+                      .join(" ")}
+                  </Text>
+                  <Ionicons
+                    name="pencil-outline"
+                    size={13}
+                    color={colors.muted}
+                  />
+                </View>
+                <Text numberOfLines={1} style={styles.compactMemberEmail}>
+                  {customer.email}
+                </Text>
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={
+                  "Open Cake City Club" +
+                  (membership.data
+                    ? ", " +
+                      membership.data.tier +
+                      " membership, " +
+                      membership.data.points +
+                      " points"
+                    : "")
+                }
+                onPress={() => router.push("/(tabs)/loyalty")}
+                style={({ pressed }) => [
+                  {
+                    minHeight: 44,
+                    maxWidth: stackClub ? "100%" : "47%",
+                    justifyContent: "center",
+                  },
+                  pressed && styles.pressed,
+                ]}
+              >
+                <LinearGradient
+                  colors={
+                    clubPalette?.gradient ?? [
+                      colors.brandLight,
+                      colors.brandLight,
+                    ]
+                  }
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 1 }}
+                  style={styles.compactClubPreview}
+                >
+                  <Ionicons
+                    name="ribbon"
+                    size={16}
+                    color={clubPalette?.ink ?? colors.brandStrong}
+                  />
+                  <View style={{ flexShrink: 1 }}>
+                    <Text
+                      style={{
+                        color: clubPalette?.ink ?? colors.brandStrong,
+                        fontSize: 11,
+                        fontWeight: "600",
+                      }}
+                    >
+                      {membership.data
+                        ? membership.data.tier + " Club"
+                        : "Cake City Club"}
+                    </Text>
+                    {membership.data ? (
+                      <Text
+                        style={{
+                          fontVariant: ["tabular-nums"],
+                          color: clubPalette?.ink ?? colors.ink,
+                          fontSize: 14,
+                          fontWeight: "700",
+                        }}
+                      >
+                        {membership.data.points.toLocaleString()} pts
+                      </Text>
+                    ) : null}
+                  </View>
+                  <Ionicons
+                    name="chevron-forward"
+                    size={12}
+                    color={clubPalette?.ink ?? colors.brandStrong}
+                  />
+                </LinearGradient>
+              </Pressable>
             </View>
           </View>
-        </>
-      </BottomSheet>
-      <Text accessibilityRole="header" style={styles.groupTitle}>
-        My account
-      </Text>
-      <View
-        style={[
-          styles.accountList,
-          { backgroundColor: colors.surface, borderColor: colors.border },
-        ]}
-      >
-        <AccountRow
-          link={{
-            id: "addresses",
-            title: "My addresses",
-            href: "/addresses",
-            icon: "location-outline",
-            detail: defaultAddress
-              ? [defaultAddress.line1, defaultAddress.area, defaultAddress.city]
-                  .filter(Boolean)
-                  .join(", ")
-              : addresses.isPending
-                ? "Loading addresses"
-                : addresses.isError
-                  ? "Open address book"
-                  : "Add a delivery address",
-          }}
-        />
-        {["rider", "driver"].includes(customer.role) ? (
-          <AccountRow
-            link={{
-              id: "rider",
-              title: "Your deliveries",
-              detail: "Assigned collections and delivery updates",
-              icon: "bicycle-outline",
-              href: "/rider",
-            }}
-          />
-        ) : null}
-        {[
-          "admin",
-          "staff",
-          "ecommerce_manager",
-          "production",
-          "head_chef",
-        ].includes(customer.role) ? (
-          <AccountRow
-            link={{
-              id: "kitchen",
-              title: "Kitchen",
-              detail: "Production assignments and readiness",
-              icon: "restaurant-outline",
-              href: "/kitchen",
-            }}
-          />
-        ) : null}
-        {[
-          "admin",
-          "staff",
-          "ecommerce_manager",
-          "dispatch",
-          "branch_dispatch",
-          "branch_manager",
-        ].includes(customer.role) ? (
-          <AccountRow
-            link={{
-              id: "dispatch",
-              title: "Dispatch",
-              detail: "Allocate riders and follow deliveries",
-              icon: "navigate-outline",
-              href: "/dispatch",
-            }}
-          />
-        ) : null}
-        <AccountRow
-          link={{
-            id: "billing",
-            title: "Billing details",
-            detail: "Save your contact and billing address before checkout",
-            icon: "card-outline",
-            href: "/billing-details",
-          }}
-        />
-        <AccountRow
-          link={{
-            id: "requests",
-            title: "Your requests",
-            detail: "Custom cakes, quotes and support replies",
-            icon: "chatbox-ellipses-outline",
-            href: "/requests",
-          }}
-        />
+        </Animated.View>
       </View>
-
-      <Disclosure title="Appearance">
-        <AppearanceSelector />
-      </Disclosure>
-      <AccountRow
-        link={{
-          id: "account-privacy",
-          title: "Privacy & account",
-          detail: "Download your data or delete your account",
-          icon: "shield-checkmark-outline",
-          href: "/account-privacy",
-        }}
-      />
-      <Text accessibilityRole="header" style={styles.groupTitle}>
-        Help &amp; services
-      </Text>
-      <View
-        style={[
-          styles.accountList,
-          { backgroundColor: colors.surface, borderColor: colors.border },
-        ]}
-      >
-        {[
-          "admin",
-          "staff",
-          "ecommerce_manager",
-          "finance",
-          "executive",
-          "analyst",
-        ].includes(customer.role) ? (
-          <AccountRow
-            link={{
-              id: "app-commerce",
-              title: "App commerce & sales",
-              detail: "Product availability, orders and channel reporting",
-              icon: "stats-chart-outline",
-              href: "/commerce-operations",
-            }}
-          />
-        ) : null}
-        {customer.role === "staff" || customer.role === "admin" ? (
-          <AccountRow
-            link={{
-              id: "campaign-studio",
-              title: "Campaign Studio",
-              detail: "Stories, offers and cake photography",
-              icon: "color-palette-outline",
-              href: "/campaign-studio",
-            }}
-          />
-        ) : null}
-        {customer.role !== "customer" ? (
-          <AccountRow
-            link={{
-              id: "command-center",
-              title: "Command Center",
-              detail: "Team requests, quotations and audit",
-              icon: "grid-outline",
-              href: "/command-center",
-            }}
-          />
-        ) : null}
-        {supportLinks.map((link) => (
-          <AccountRow key={link.id} link={link} />
-        ))}
-        <AccountRow
-          link={{
-            id: "password",
-            title: "Reset password",
-            detail: "Keep your account secure",
-            icon: "lock-closed-outline",
-            href: "/forgot-password",
-          }}
-        />
-      </View>
-      <Button
-        variant="outline"
-        label="Sign out"
-        icon={
-          <Ionicons
-            name="log-out-outline"
-            size={18}
-            color={colors.brandStrong}
-          />
-        }
-        onPress={async () => {
-          try {
-            await logout();
-            toast("You have been signed out.");
-          } catch {
-            toast("Unable to clear your session. Try again.");
-          }
-        }}
-      />
     </Screen>
   );
 }
@@ -1108,6 +1355,55 @@ const baseStyles = StyleSheet.create({
   clubPreviewCopy: { gap: 4, flex: 1, minWidth: 0 },
   clubPreviewTitle: { fontSize: 17, letterSpacing: -0.3, fontWeight: "700" },
   clubPreviewText: { fontSize: 13, fontWeight: "500" },
+  compactMemberHero: {
+    alignSelf: "center",
+    width: "100%",
+    maxWidth: 640,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    paddingVertical: 9,
+    paddingHorizontal: 16,
+  },
+  compactAvatarPressable: {
+    position: "relative",
+    padding: 2,
+    borderRadius: 30,
+    backgroundColor: tokens.color.surface,
+  },
+  compactEditBadge: {
+    position: "absolute",
+    right: 0,
+    bottom: 0,
+    width: 21,
+    height: 21,
+    borderRadius: 11,
+    borderWidth: 2,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  compactMemberName: {
+    color: tokens.color.ink,
+    fontSize: 18,
+    lineHeight: 23,
+    fontWeight: "700",
+    letterSpacing: -0.45,
+    flexShrink: 1,
+  },
+  compactMemberEmail: {
+    color: tokens.color.muted,
+    fontSize: 12,
+    lineHeight: 18,
+  },
+  compactClubPreview: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 16,
+    overflow: "hidden",
+    flexDirection: "row",
+    gap: 5,
+    alignItems: "center",
+  },
   shortcutRail: {
     flexDirection: "row",
     alignItems: "stretch",
@@ -1115,24 +1411,36 @@ const baseStyles = StyleSheet.create({
     borderWidth: 1,
     borderColor: tokens.color.border,
     backgroundColor: tokens.color.surface,
-    paddingVertical: 11,
+    padding: 3,
   },
   shortcut: {
     flex: 1,
     minWidth: 0,
+    borderRadius: 15,
+    overflow: "hidden",
     alignItems: "center",
-    gap: 3,
-    paddingVertical: 3,
+    gap: 2,
+    paddingVertical: 6,
+    paddingHorizontal: 2,
   },
-  shortcutIcon: {
-    width: 32,
-    height: 30,
+  shortcutArt: {
     alignItems: "center",
     justifyContent: "center",
-    marginBottom: 2,
+    width: 34,
+    height: 34,
+  },
+  shortcutCount: {
+    position: "absolute",
+    top: 0,
+    left: 28,
+    minWidth: 17,
+    minHeight: 17,
+    paddingHorizontal: 4,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
   },
   shortcutLabel: { color: tokens.color.ink, fontWeight: "600", fontSize: 14 },
-  shortcutValue: { color: tokens.color.muted, fontSize: 12, lineHeight: 16 },
   groupTitle: {
     color: tokens.color.ink,
     fontSize: 19,
@@ -1141,62 +1449,17 @@ const baseStyles = StyleSheet.create({
     paddingLeft: 4,
     marginTop: 4,
   },
-  profileDetails: {
-    gap: 12,
-    padding: 16,
-    borderRadius: 22,
-    borderWidth: 1,
-    borderColor: tokens.color.border,
-    backgroundColor: tokens.color.surface,
-  },
-  profileDetailsHeading: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-  },
-  profileDetailsIcon: {
-    width: 38,
-    height: 38,
-    alignItems: "center",
-    justifyContent: "center",
-    borderRadius: 13,
-    backgroundColor: tokens.color.accentLight,
-  },
   profileDetailsTitle: {
     color: tokens.color.ink,
     fontSize: 14,
     fontWeight: "900",
   },
   profileDetailsCopy: { color: tokens.color.muted, fontSize: 11 },
-  profileDetailRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: 14,
-    paddingTop: 11,
-    borderWidth: 1,
-    borderColor: tokens.color.border,
-    borderRadius: 18,
-    paddingHorizontal: 14,
-  },
-  profileDetailLabel: {
-    color: tokens.color.muted,
-    fontSize: 12,
-    fontWeight: "700",
-  },
-  profileDetailValue: {
-    flex: 1,
-    color: tokens.color.ink,
-    fontSize: 12,
-    textAlign: "right",
-  },
   avatarPanel: {
-    gap: 13,
-    padding: 16,
-    borderRadius: 22,
-    borderWidth: 1,
-    borderColor: tokens.color.border,
-    backgroundColor: tokens.color.surface,
+    gap: 11,
+    paddingBottom: 14,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: tokens.color.border,
   },
   avatarPanelHeading: { flexDirection: "row", alignItems: "center", gap: 12 },
   avatarPanelTitle: {
@@ -1210,7 +1473,7 @@ const baseStyles = StyleSheet.create({
     lineHeight: 16,
   },
   photoButton: {
-    minHeight: 39,
+    minHeight: 44,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
@@ -1220,13 +1483,13 @@ const baseStyles = StyleSheet.create({
     backgroundColor: tokens.color.cocoa,
   },
   photoButtonText: { color: "#FFFFFF", fontSize: 11.5, fontWeight: "900" },
-  avatarChoices: { flexDirection: "row", gap: 9 },
+  avatarChoices: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   avatarChoice: {
-    width: 47,
-    height: 47,
+    width: 44,
+    height: 44,
     alignItems: "center",
     justifyContent: "center",
-    borderRadius: 16,
+    borderRadius: 22,
     borderWidth: 2,
     borderColor: "transparent",
   },

@@ -34,7 +34,21 @@ export function ClubWelcome({ name }: { name?: string }) {
           </Text>
         ) : null}
       </View>
-      <PinkSimba size={108} />
+      <View style={{ alignItems: "center" }}>
+        <View
+          pointerEvents="none"
+          style={{
+            position: "absolute",
+            bottom: 0,
+            width: 70,
+            height: 7,
+            borderRadius: 36,
+            backgroundColor: colors.ink,
+            opacity: 0.08,
+          }}
+        />
+        <PinkSimba size={108} />
+      </View>
     </View>
   );
 }

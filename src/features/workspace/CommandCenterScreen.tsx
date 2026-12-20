@@ -111,7 +111,12 @@ export function Queue({
   return (
     <View style={{ gap: 14 }}>
       <Text style={ui.heading}>Requests and quotations</Text>
-      <Input label="Search requests" value={search} onChangeText={setSearch} />
+      <Input
+        label="Search requests"
+        returnKeyType="search"
+        value={search}
+        onChangeText={setSearch}
+      />
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
         {[
           "all",

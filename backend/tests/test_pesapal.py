@@ -104,6 +104,14 @@ def test_completed_payment_stock_receipt_club_and_reporting_are_local(system):
     assert r.json()["payment_state"]=="completed"
     receipt=s["client"].get(f"/v1/app-orders/{s['reference']}/receipt")
     assert receipt.status_code==200 and receipt.json()["receipt_reference"].startswith("RCPT-APP-")
+    number = receipt.json()["order_number"]
+    assert number.startswith("CC") and len(number) == 8
+    assert s["client"].get(f"/v1/app-orders/{number}").json()["reference"] == s["reference"]
+    assert s["client"].get(f"/v1/app-orders/{number}/receipt").json() == receipt.json()
+    from app.routes_pesapal import owned
+    with Session(s["engine"]) as db, pytest.raises(HTTPException) as err:
+        owned(db, number, "different-customer")
+    assert err.value.status_code == 404
     with Session(s["engine"]) as db:
         product=db.get(AppProduct,12);assert product.sold==1 and product.reserved==0
         assert db.get(ClubAccount,"buyer").points==25

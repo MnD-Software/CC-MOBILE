@@ -21,16 +21,27 @@ export const cakeCityBrand = {
 
 type BrandLogoProps = {
   width?: number;
+  header?: boolean;
   style?: StyleProp<ViewStyle>;
 };
 
-export function BrandLogo({ width = 126, style }: BrandLogoProps) {
+export function BrandLogo({
+  width = 126,
+  header = false,
+  style,
+}: BrandLogoProps) {
   return (
     <View
       accessible
       accessibilityRole="image"
       accessibilityLabel="Cake City, Celebrate with Love"
-      style={[styles.frame, { width, height: (width * 46) / 137 }, style]}
+      style={[
+        styles.frame,
+        header
+          ? { width: Math.min(68, width), height: 40, flexShrink: 1 }
+          : { width, height: (width * 46) / 137 },
+        style,
+      ]}
     >
       <Image
         source={require("../../assets/cake-city-logo.png")}

@@ -3,6 +3,9 @@ const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const vm = require("node:vm");
 const {
+  CELEBRATION_DURATION,
+} = require("../src/components/ui/celebration-motion.ts");
+const {
   confettiCanvasHtml,
 } = require("../src/components/ui/confetti-canvas.ts");
 
@@ -62,13 +65,32 @@ test("lightweight canvas starts once, draws a bounded burst and cancels when hid
     "right cannon must launch",
   );
   draws = 0;
-  callback(1280);
-  assert.ok(draws > 40 && draws <= 180, `unexpected density: ${draws}`);
+  positions.length = 0;
+  callback(CELEBRATION_DURATION * 0.38);
+  assert.ok(
+    positions.length > 400 && positions.length <= 500,
+    `unexpected density: ${positions.length}`,
+  );
+  assert.ok(
+    draws > 400 && draws < 900,
+    "paper and glints share one drawing pass",
+  );
+  positions.length = 0;
+  callback(CELEBRATION_DURATION * 0.45);
+  const meanHeight = () =>
+    positions.reduce((sum, [, y]) => sum + y, 0) / positions.length;
+  const middle = meanHeight();
+  positions.length = 0;
+  callback(CELEBRATION_DURATION * 0.72);
+  assert.ok(
+    meanHeight() > middle + 120,
+    "confetti should drift down before fading",
+  );
   document.hidden = true;
   events.visibilitychange();
   assert.equal(cancelled, 1);
   const previous = scheduled;
-  callback(3201);
+  callback(CELEBRATION_DURATION + 1);
   assert.equal(scheduled, previous, "must not schedule forever");
   assert.ok(!/https?:\/\//.test(html), "celebration must be offline");
 });

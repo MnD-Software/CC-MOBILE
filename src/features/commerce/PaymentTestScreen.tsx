@@ -342,7 +342,7 @@ function TestPurchase({
       {done ? (
         <>
           <Notice
-            message={`Order confirmed: ${order.reference}. Your Club is updated. Follow your cake from the kitchen to your door.`}
+            message={`Order confirmed. Your Club is updated. Follow your cake from the kitchen to your door.`}
           />
           <View style={{ flexDirection: "row", gap: 10 }}>
             <Button
@@ -351,7 +351,7 @@ function TestPurchase({
               onPress={() =>
                 router.push({
                   pathname: "/order/[reference]",
-                  params: { reference: order.reference },
+                  params: { reference: order.order_number ?? order.reference },
                 })
               }
             />

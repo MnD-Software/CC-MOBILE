@@ -3,7 +3,7 @@ import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { z } from "zod";
-import { appendBagBundle } from "./bag-bundle";
+import { appendBagBundle, fitsBag } from "./bag-bundle";
 import {
   bagLineSchema,
   lineKey,
@@ -66,18 +66,21 @@ export const useBag = create<BagState>()(
         set((state) => {
           const key = lineKey(line.slug, line.selection);
           const existing = state.lines.find((l) => l.key === key);
+          if (!existing) {
+            const lines = [...state.lines, { ...line, key }];
+            return fitsBag(lines) ? { lines } : state;
+          }
           return {
-            lines: existing
-              ? state.lines.map((l) =>
-                  l.key === key
-                    ? {
-                        ...line,
-                        key,
-                        quantity: Math.min(20, l.quantity + line.quantity),
-                      }
-                    : l,
-                )
-              : [...state.lines, { ...line, key }].slice(0, 30),
+            lines: state.lines.map((l) =>
+              l.key === key
+                ? {
+                    ...line,
+                    diy_extra: l.diy_extra,
+                    key,
+                    quantity: Math.min(20, l.quantity + line.quantity),
+                  }
+                : l,
+            ),
           };
         }),
       quantity: (key, quantity) =>
@@ -110,7 +113,7 @@ export const useBag = create<BagState>()(
             // Bags written before ownership was recorded have no owner and
             // are dropped on the next sign-in rather than adopted.
             owner: z.string().nullable().default(null),
-            lines: bagLineSchema.array().max(30),
+            lines: bagLineSchema.array().refine(fitsBag),
             settled: z.array(z.string()).max(100).default([]),
           })
           .safeParse(saved);

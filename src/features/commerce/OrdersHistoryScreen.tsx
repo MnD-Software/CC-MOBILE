@@ -1,7 +1,10 @@
+import { OrderHistoryTabs, OrderHistorySwipe } from "./OrderHistoryTabs";
+import { BakeryArt } from "@/components/ui/BakeryArt";
+import { orderLabel, orderLink, orderTimestamp } from "./customer-reference";
 import { repeatOrder } from "@/features/experience/ExperienceScreen";
 import { useBag } from "./store";
 import { useEffect, useRef, useState } from "react";
-import { Pressable, View } from "react-native";
+import { Pressable, type ScrollViewInstance, View } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { router, useLocalSearchParams } from "expo-router";
@@ -12,10 +15,10 @@ import { Screen, Feedback, Notice } from "@/components/ui/Commerce";
 import { Text } from "@/components/ui/Typography";
 import { Input } from "@/components/ui/Input";
 import { Button } from "@/components/ui/Button";
-import { Disclosure } from "@/components/ui/Disclosure";
+import { BottomSheet } from "@/components/ui/BottomSheet";
 import { LoadingImage } from "@/components/ui/LoadingImage";
 import { appMedia } from "./app-media";
-import { Skeleton } from "@/components/ui/Skeleton";
+import { Skeleton, SkeletonHandoff } from "@/components/ui/Skeleton";
 import { appOrders } from "./app-orders";
 import { orderStageLabel } from "./ActiveOrderCard";
 import { orderHistoryAction } from "./order-history";
@@ -42,6 +45,7 @@ export function OrdersHistoryScreen() {
   const awaitingCount = homeOrders.data?.awaiting_receipt_count ?? 0;
   const [pageIndex, setPageIndex] = useState(0);
   const [filters, setFilters] = useState<Filters>({});
+  const [filterOpen, setFilterOpen] = useState(false);
   const [cake, setCake] = useState("");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
@@ -109,6 +113,10 @@ export function OrdersHistoryScreen() {
     Math.max(0, (orders.data?.pages.length || 1) - 1),
   );
   const rows = orders.data?.pages[displayPage]?.data ?? [];
+  const listRef = useRef<ScrollViewInstance>(null);
+  useEffect(() => {
+    listRef.current?.scrollTo({ y: 0, animated: false });
+  }, [tab, displayPage, filters, awaitingReceipt]);
   const filtered = !!(
     awaitingReceipt ||
     filters.from_date ||
@@ -130,11 +138,77 @@ export function OrdersHistoryScreen() {
     setAwaitingReceipt(true);
     router.setParams({ awaiting_receipt: undefined });
   }, [params.awaiting_receipt]);
+  function changeTab(value: "active" | "past") {
+    setTab(value);
+    setPageIndex(0);
+    setAwaitingReceipt(false);
+    setError("");
+  }
   return (
-    <Screen title="Your orders" back>
+    <Screen
+      scrollRef={listRef}
+      fixedContent={
+        customer ? (
+          <View
+            testID="orders-fixed-controls"
+            style={{
+              alignSelf: "center",
+              width: "100%",
+              maxWidth: 640,
+              paddingHorizontal: 16,
+              paddingTop: 8,
+              paddingBottom: 6,
+              backgroundColor: colors.background,
+            }}
+          >
+            <View
+              style={{ flexDirection: "row", alignItems: "center", gap: 10 }}
+            >
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <OrderHistoryTabs tab={tab} onChange={changeTab} />
+              </View>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={
+                  filtered ? "Change order filters" : "Filter by date or cake"
+                }
+                accessibilityState={{ expanded: filterOpen }}
+                onPress={() => {
+                  setCake(filters.cake ?? "");
+                  setFrom(filters.from_date ?? "");
+                  setTo(filters.to_date ?? "");
+                  setError("");
+                  setFilterOpen(true);
+                }}
+                style={({ pressed }) => ({
+                  width: 48,
+                  height: 48,
+                  borderRadius: 24,
+                  alignItems: "center",
+                  justifyContent: "center",
+                  backgroundColor:
+                    filtered || pressed ? colors.brandLight : colors.surface,
+                  borderWidth: 1,
+                  borderColor: filtered ? colors.brandStrong : colors.border,
+                })}
+              >
+                <Ionicons
+                  name="options-outline"
+                  size={22}
+                  color={filtered ? colors.brandStrong : colors.ink}
+                />
+              </Pressable>
+            </View>
+          </View>
+        ) : null
+      }
+      title="Your orders"
+      back
+      contentStyle={{ gap: 12, paddingTop: 10, maxWidth: 640 }}
+    >
       {customer ? (
         <>
-          {awaitingCount > 0 ? (
+          {awaitingCount > 0 && !awaitingReceipt ? (
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={`${awaitingCount} orders awaiting receipt confirmation. View orders.`}
@@ -146,16 +220,17 @@ export function OrdersHistoryScreen() {
               style={{
                 flexDirection: "row",
                 alignItems: "center",
-                gap: 12,
-                padding: 16,
-                borderRadius: 18,
+                gap: 10,
+                paddingHorizontal: 12,
+                paddingVertical: 10,
+                borderRadius: 15,
                 backgroundColor: colors.successLight,
               }}
             >
               <Text
                 style={{
                   color: colors.success,
-                  fontSize: 24,
+                  fontSize: 20,
                   fontWeight: "800",
                 }}
               >
@@ -182,80 +257,17 @@ export function OrdersHistoryScreen() {
               />
             </Pressable>
           ) : null}
-          <View
-            accessibilityRole="tablist"
-            accessibilityLabel="Order history"
-            style={{
-              flexDirection: "row",
-              backgroundColor: colors.surfaceRaised,
-              padding: 4,
-              borderRadius: 18,
-              gap: 4,
+          <BottomSheet
+            visible={filterOpen}
+            title="Filter by date or cake"
+            onClose={() => {
+              setFilterOpen(false);
+              setError("");
             }}
-          >
-            {(["active", "past"] as const).map((value) => {
-              const selected = tab === value;
-              const label =
-                value === "active" ? "Active orders" : "Past orders";
-              const ink = selected ? "#FFFFFF" : colors.cocoa;
-              return (
-                <Pressable
-                  key={value}
-                  accessibilityRole="tab"
-                  accessibilityLabel={label}
-                  accessibilityState={{ selected }}
-                  onPress={() => {
-                    setTab(value);
-                    setAwaitingReceipt(false);
-                  }}
-                  style={({ pressed }) => ({
-                    flex: 1,
-                    minHeight: 46,
-                    paddingVertical: 9,
-                    paddingHorizontal: 6,
-                    borderRadius: 14,
-                    alignItems: "center",
-                    justifyContent: "center",
-                    flexDirection: "row",
-                    gap: 6,
-                    backgroundColor: selected
-                      ? colors.action
-                      : pressed
-                        ? colors.surface
-                        : colors.surfaceRaised,
-                  })}
-                >
-                  <Ionicons
-                    name={
-                      value === "active" ? "time-outline" : "receipt-outline"
-                    }
-                    size={18}
-                    color={ink}
-                  />
-                  <Text
-                    style={{
-                      flexShrink: 1,
-                      textAlign: "center",
-                      color: ink,
-                      fontWeight: "600",
-                      fontSize: 14,
-                      lineHeight: 19,
-                    }}
-                  >
-                    {label}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
-          <Disclosure
-            closeOnChange={filters}
-            title={
-              filtered ? "Filters applied · change" : "Filter by date or cake"
-            }
           >
             <Input
               label="Cake or product name"
+              returnKeyType="search"
               placeholder="e.g. chocolate, vanilla, cupcakes"
               value={cake}
               onChangeText={setCake}
@@ -278,6 +290,7 @@ export function OrdersHistoryScreen() {
                     return;
                   }
                   setError("");
+                  setFilterOpen(false);
                   setFilters({
                     from_date: from || undefined,
                     to_date: to || undefined,
@@ -289,10 +302,13 @@ export function OrdersHistoryScreen() {
                 label="Reset"
                 variant="outline"
                 style={{ flex: 1 }}
-                onPress={reset}
+                onPress={() => {
+                  reset();
+                  setFilterOpen(false);
+                }}
               />
             </View>
-          </Disclosure>
+          </BottomSheet>
           {filtered ? (
             <View
               style={{ flexDirection: "row", alignItems: "center", gap: 8 }}
@@ -315,244 +331,403 @@ export function OrdersHistoryScreen() {
       {acknowledge.isError ? (
         <Notice error message={acknowledge.error.message} />
       ) : null}
-      {!customer ? (
-        <Button
-          label="Sign in to view orders"
-          onPress={() => router.push("/sign-in")}
-        />
-      ) : orders.isPending ? (
-        <>
-          <Skeleton height={170} radius={22} />
-          <Skeleton height={170} radius={22} />
-        </>
-      ) : orders.isError ? (
-        <Feedback error={orders.error} onRetry={() => void orders.refetch()} />
-      ) : !rows.length ? (
-        <View
-          style={{
-            paddingVertical: 32,
-            paddingHorizontal: 16,
-            alignItems: "center",
-            gap: 12,
-          }}
+      {error && !filterOpen ? <Notice error message={error} /> : null}
+      <OrderHistorySwipe
+        tab={tab}
+        enabled={!!customer && !filterOpen}
+        onChange={changeTab}
+      >
+        <SkeletonHandoff
+          pending={Boolean(customer && orders.isPending)}
+          gap={9}
+          placeholder={
+            <>
+              <Skeleton height={148} radius={16} />
+              <Skeleton height={148} radius={16} />
+            </>
+          }
         >
-          <Ionicons
-            name={filtered ? "search-outline" : "receipt-outline"}
-            size={38}
-            color={colors.brandStrong}
-          />
-          <Text
-            accessibilityRole="header"
-            style={{
-              fontSize: 20,
-              fontWeight: "700",
-              color: colors.ink,
-              textAlign: "center",
-            }}
-          >
-            {awaitingReceipt
-              ? "All caught up"
-              : filtered
-                ? "No matching orders"
-                : tab === "active"
-                  ? "No active orders"
-                  : "No past orders"}
-          </Text>
-          <Text
-            style={{
-              fontSize: 14,
-              lineHeight: 21,
-              color: colors.muted,
-              textAlign: "center",
-              maxWidth: 300,
-            }}
-          >
-            {awaitingReceipt
-              ? "No orders are awaiting receipt confirmation."
-              : filtered
-                ? "Try a different date or cake name."
-                : tab === "active"
-                  ? "Once you place an order, you can track it here."
-                  : "Completed orders and receipts will appear here."}
-          </Text>
-          <Button
-            variant="outline"
-            label={filtered ? "Clear filters" : "Browse cakes"}
-            onPress={filtered ? reset : () => router.push("/(tabs)/shop")}
-          />
-        </View>
-      ) : (
-        rows.map((order) => (
-          <View
-            key={order.reference}
-            testID={`order-card-${order.reference}`}
-            style={{
-              padding: 16,
-              borderRadius: 18,
-              backgroundColor: colors.surface,
-              borderColor: colors.border,
-              borderWidth: 1,
-              gap: 12,
-            }}
-          >
+          {!customer ? (
+            <Button
+              label="Sign in to view orders"
+              onPress={() => router.push("/sign-in")}
+            />
+          ) : orders.isError ? (
+            <Feedback
+              error={orders.error}
+              onRetry={() => void orders.refetch()}
+            />
+          ) : !rows.length ? (
             <View
-              style={{ flexDirection: "row", gap: 12, alignItems: "center" }}
+              style={{
+                paddingVertical: 28,
+                backgroundColor: colors.surface,
+                borderWidth: 1,
+                borderColor: colors.border,
+                borderRadius: 24,
+                paddingHorizontal: 16,
+                alignItems: "center",
+                gap: 12,
+              }}
             >
-              <View
+              {filtered ? (
+                <Ionicons
+                  name="search-outline"
+                  size={38}
+                  color={colors.brandStrong}
+                />
+              ) : (
+                <BakeryArt
+                  kind={tab === "active" ? "delivery" : "orders"}
+                  size={108}
+                />
+              )}
+              <Text
+                accessibilityRole="header"
                 style={{
-                  width: 60,
-                  height: 60,
-                  borderRadius: 14,
-                  backgroundColor:
-                    order.status === "completed"
-                      ? colors.successLight
-                      : colors.brandLight,
-                  alignItems: "center",
-                  justifyContent: "center",
+                  fontSize: 20,
+                  fontWeight: "700",
+                  color: colors.ink,
+                  textAlign: "center",
                 }}
               >
-                {order.items?.[0]?.image ? (
-                  <LoadingImage
-                    source={{ uri: appMedia(order.items[0].image) }}
-                    contentFit="cover"
-                    style={{ width: 60, height: 60, borderRadius: 14 }}
-                  />
-                ) : (
-                  <Ionicons
-                    name={
-                      order.status === "completed"
-                        ? "checkmark-circle-outline"
-                        : tab === "past"
-                          ? "receipt-outline"
-                          : "gift-outline"
-                    }
-                    size={22}
-                    color={
-                      order.status === "completed"
-                        ? colors.success
-                        : colors.brandStrong
-                    }
-                  />
-                )}
-              </View>
-              <View style={{ flex: 1, gap: 4 }}>
-                <Text
+                {awaitingReceipt
+                  ? "All caught up"
+                  : filtered
+                    ? "No matching orders"
+                    : tab === "active"
+                      ? "No active orders"
+                      : "No past orders"}
+              </Text>
+              <Text
+                style={{
+                  fontSize: 14,
+                  lineHeight: 21,
+                  color: colors.muted,
+                  textAlign: "center",
+                  maxWidth: 300,
+                }}
+              >
+                {awaitingReceipt
+                  ? "No orders are awaiting receipt confirmation."
+                  : filtered
+                    ? "Try a different date or cake name."
+                    : tab === "active"
+                      ? "Once you place an order, you can track it here."
+                      : "Completed orders and receipts will appear here."}
+              </Text>
+              <Button
+                variant="outline"
+                label={filtered ? "Clear filters" : "Browse cakes"}
+                onPress={filtered ? reset : () => router.push("/(tabs)/shop")}
+              />
+            </View>
+          ) : (
+            rows.map((order) => {
+              const complete = order.status === "completed";
+              const live = tab === "active";
+              const tint = complete
+                ? colors.success
+                : live
+                  ? colors.brandStrong
+                  : colors.muted;
+              const first = order.items?.[0];
+              const stage = [
+                "paid",
+                "preparing",
+                "ready",
+                "out_for_delivery",
+                "completed",
+              ].indexOf(order.status);
+              const date = orderTimestamp(order.created_at);
+              const label = orderLabel(order);
+              const detail = [
+                first && first.size !== "Item" && first.size,
+                first && first.quantity > 1 && `Qty ${first.quantity}`,
+                order.items &&
+                  order.items.length > 1 &&
+                  `+${order.items.length - 1} more`,
+              ]
+                .filter(Boolean)
+                .join(" · ");
+              const openOrder = () =>
+                router.push({
+                  pathname: "/order/[reference]",
+                  params: { reference: orderLink(order) },
+                });
+              return (
+                <View
+                  key={order.reference}
+                  testID={`order-card-${order.reference}`}
                   style={{
-                    color:
-                      order.status === "completed"
-                        ? colors.success
-                        : colors.ink,
-                    fontWeight: "800",
-                    fontSize: 16,
+                    paddingHorizontal: 10,
+                    paddingVertical: 8,
+                    borderRadius: 18,
+                    backgroundColor: colors.surface,
+                    borderWidth: 1,
+                    borderColor: colors.border,
+                    gap: 6,
                   }}
                 >
-                  {orderStageLabel(order.status)}
-                </Text>
-                <Text style={{ color: colors.muted, fontSize: 12 }}>
-                  {new Date(order.created_at).toLocaleDateString("en-KE", {
-                    year: "numeric",
-                    month: "short",
-                    day: "numeric",
-                    timeZone: "Africa/Nairobi",
-                  })}
-                </Text>
-              </View>
-              <Text
-                style={{
-                  color: colors.ink,
-                  maxWidth: "40%",
-                  textAlign: "right",
-                  fontWeight: "700",
-                  fontSize: 15,
-                }}
-              >
-                {money(order.total_minor / 100)}
-              </Text>
-            </View>
-            {order.items?.slice(0, 3).map((item, index) => (
-              <Text
-                key={index}
-                style={{ color: colors.ink, fontSize: 14, lineHeight: 21 }}
-              >
-                {item.quantity} × {item.name}
-                {item.size ? ` · ${item.size}` : ""}
-              </Text>
-            ))}
-            {(order.items?.length ?? 0) > 3 ? (
-              <Text style={{ color: colors.muted, fontSize: 12 }}>
-                +{order.items!.length - 3} more items
-              </Text>
-            ) : null}
-            <Text style={{ color: colors.muted, fontSize: 11 }}>
-              {order.reference}
-            </Text>
-            {tab === "active" ? (
-              <TrackOrderAction
-                label={orderHistoryAction(order)}
-                reference={order.reference}
-                active={active}
-                onPress={() => {
-                  void selectionFeedback();
-                  router.push({
-                    pathname: "/order/[reference]",
-                    params: { reference: order.reference },
-                  });
-                }}
-              />
-            ) : (
-              <>
-                <View style={{ flexDirection: "row", gap: 10 }}>
-                  <Button
-                    variant={
-                      order.status === "completed" ? "success" : "outline"
-                    }
-                    style={{ flex: 1, minWidth: 0, paddingHorizontal: 10 }}
-                    label={orderHistoryAction(order)}
-                    onPress={() =>
-                      router.push({
-                        pathname: "/order/[reference]",
-                        params: { reference: order.reference },
-                      })
-                    }
-                  />
-                  {order.status === "completed" ? (
-                    <Button
-                      label="Reorder"
-                      variant="outline"
-                      style={{ flex: 1, minWidth: 0, paddingHorizontal: 10 }}
-                      disabled={!!reordering}
-                      loading={reordering === order.reference}
-                      onPress={() => void reorder(order.reference)}
-                    />
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`View order ${label}, ${date}, ${first?.name || "Cake City order"}, ${money(order.total_minor / 100)}`}
+                    onPress={openOrder}
+                    style={({ pressed }) => ({
+                      flexDirection: "row",
+                      alignItems: "center",
+                      gap: 9,
+                      opacity: pressed ? 0.72 : 1,
+                    })}
+                  >
+                    <View
+                      style={{
+                        width: 58,
+                        height: 58,
+                        borderRadius: 14,
+                        overflow: "hidden",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        backgroundColor: colors.surfaceRaised,
+                      }}
+                    >
+                      {first?.image ? (
+                        <LoadingImage
+                          source={{ uri: appMedia(first.image) }}
+                          contentFit="cover"
+                          style={{ width: "100%", height: "100%" }}
+                        />
+                      ) : (
+                        <BakeryArt kind="orders" size={38} />
+                      )}
+                    </View>
+                    <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
+                      <View
+                        style={{
+                          flexDirection: "row",
+                          alignItems: "baseline",
+                          flexWrap: "wrap",
+                          columnGap: 8,
+                          rowGap: 2,
+                        }}
+                      >
+                        <Text
+                          numberOfLines={2}
+                          style={{
+                            flexGrow: 1,
+                            flexShrink: 1,
+                            flexBasis: 110,
+                            minWidth: 0,
+                            fontSize: 14,
+                            lineHeight: 18,
+                            fontWeight: "700",
+                            letterSpacing: -0.2,
+                            color: colors.ink,
+                          }}
+                        >
+                          {first?.name || "Cake City order"}
+                        </Text>
+                        <Text
+                          style={{
+                            maxWidth: "100%",
+                            textAlign: "right",
+                            marginLeft: "auto",
+                            fontSize: 14,
+                            color: colors.ink,
+                            fontWeight: "700",
+                            fontVariant: ["tabular-nums"],
+                          }}
+                        >
+                          {money(order.total_minor / 100)}
+                        </Text>
+                      </View>
+                      <View
+                        style={{
+                          flexDirection: "row",
+                          alignItems: "baseline",
+                          flexWrap: "wrap",
+                          columnGap: 8,
+                          rowGap: 1,
+                        }}
+                      >
+                        {detail ? (
+                          <Text
+                            style={{
+                              maxWidth: "100%",
+                              fontSize: 12,
+                              lineHeight: 16,
+                              color: colors.muted,
+                            }}
+                          >
+                            {detail}
+                          </Text>
+                        ) : null}
+                        <Text
+                          selectable
+                          style={{
+                            color: colors.muted,
+                            marginLeft: detail ? "auto" : 0,
+                            maxWidth: "100%",
+                            fontSize: 11,
+                            lineHeight: 15,
+                            fontVariant: ["tabular-nums"],
+                          }}
+                        >
+                          {label}
+                        </Text>
+                      </View>
+                      <View
+                        style={{
+                          flexDirection: "row",
+                          alignItems: "center",
+                          justifyContent: "space-between",
+                          flexWrap: "wrap",
+                          columnGap: 6,
+                          rowGap: 2,
+                        }}
+                      >
+                        <View
+                          style={{
+                            flexDirection: "row",
+                            alignItems: "center",
+                            gap: 4,
+                            maxWidth: "100%",
+                          }}
+                        >
+                          <View
+                            style={{
+                              width: 6,
+                              height: 6,
+                              borderRadius: 3,
+                              backgroundColor: tint,
+                            }}
+                          />
+                          <Text
+                            style={{
+                              color: tint,
+                              fontSize: 11,
+                              fontWeight: "700",
+                              flexShrink: 1,
+                            }}
+                          >
+                            {orderStageLabel(order.status)}
+                          </Text>
+                        </View>
+                        <Text
+                          style={{
+                            color: colors.muted,
+                            fontSize: 11,
+                            lineHeight: 15,
+                            fontVariant: ["tabular-nums"],
+                          }}
+                        >
+                          {date}
+                        </Text>
+                      </View>
+                    </View>
+                  </Pressable>
+
+                  {live && stage >= 0 && order.payment_state === "completed" ? (
+                    <View
+                      testID="order-progress"
+                      accessible={false}
+                      style={{ flexDirection: "row", gap: 4 }}
+                    >
+                      {[0, 1, 2, 3, 4].map((i) => (
+                        <View
+                          key={i}
+                          style={{
+                            flex: 1,
+                            height: 3,
+                            borderRadius: 2,
+                            backgroundColor: i <= stage ? tint : colors.border,
+                          }}
+                        />
+                      ))}
+                    </View>
                   ) : null}
+                  {tab === "active" ? (
+                    <TrackOrderAction
+                      label={orderHistoryAction(order)}
+                      reference={label}
+                      active={active}
+                      onPress={() => {
+                        void selectionFeedback();
+                        openOrder();
+                      }}
+                    />
+                  ) : (
+                    <>
+                      <View
+                        style={{
+                          flexDirection: "row",
+                          flexWrap: "wrap",
+                          gap: 8,
+                        }}
+                      >
+                        <Button
+                          size="sm"
+                          variant={
+                            order.status === "completed" ? "success" : "outline"
+                          }
+                          style={{
+                            flexBasis: 112,
+                            flexGrow: 1,
+                            minWidth: 0,
+                            paddingHorizontal: 8,
+                          }}
+                          label={orderHistoryAction(order)}
+                          onPress={openOrder}
+                        />
+                        {order.status === "completed" ? (
+                          <Button
+                            size="sm"
+                            label="Reorder"
+                            variant="outline"
+                            style={{
+                              flexBasis: 112,
+                              flexGrow: 1,
+                              minWidth: 0,
+                              paddingHorizontal: 8,
+                            }}
+                            disabled={!!reordering}
+                            loading={reordering === order.reference}
+                            onPress={() => void reorder(order.reference)}
+                          />
+                        ) : null}
+                      </View>
+                      {awaitingReceipt ? (
+                        <Button
+                          label="Received, thank you"
+                          variant="secondary"
+                          style={{ minWidth: 0, paddingHorizontal: 10 }}
+                          disabled={acknowledge.isPending}
+                          loading={
+                            acknowledge.isPending &&
+                            acknowledge.variables === order.reference
+                          }
+                          onPress={() =>
+                            acknowledge.mutate(order.reference, {
+                              onSuccess: () =>
+                                router.push({
+                                  pathname: "/order/[reference]",
+                                  params: { reference: orderLink(order) },
+                                }),
+                            })
+                          }
+                        />
+                      ) : null}
+                    </>
+                  )}
                 </View>
-                {awaitingReceipt ? (
-                  <Button
-                    label="Received, thank you"
-                    variant="secondary"
-                    style={{ flex: 1, minWidth: 0, paddingHorizontal: 10 }}
-                    disabled={acknowledge.isPending}
-                    loading={
-                      acknowledge.isPending &&
-                      acknowledge.variables === order.reference
-                    }
-                    onPress={() =>
-                      acknowledge.mutate(order.reference, {
-                        onSuccess: () =>
-                          router.push({
-                            pathname: "/order/[reference]",
-                            params: { reference: order.reference },
-                          }),
-                      })
-                    }
-                  />
-                ) : null}
-              </>
-            )}
-          </View>
-        ))
-      )}
-      {customer && rows.length ? (
+              );
+            })
+          )}
+        </SkeletonHandoff>
+      </OrderHistorySwipe>
+      {customer &&
+      rows.length > 0 &&
+      (orders.hasNextPage || (orders.data?.pages.length ?? 0) > 1) ? (
         <View
           style={{
             flexDirection: "row",

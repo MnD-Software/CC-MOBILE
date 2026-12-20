@@ -1,5 +1,5 @@
 import { LoyaltyExtras } from "./LoyaltyExtras";
-import { ClubAppearanceControl, ClubPageTheme } from "./ClubAppearance";
+import { ClubPageTheme } from "./ClubAppearance";
 import { HeaderActions } from "@/components/storefront/HeaderActions";
 import { ClubMembership } from "./ClubMembership";
 import { PromotionsShelf } from "@/features/commerce/PromotionsShelf";
@@ -10,7 +10,6 @@ import { View, type ScrollViewInstance } from "react-native";
 import { useAuth } from "@/auth/AuthProvider";
 import { Screen, CommerceBrowseHeader } from "@/components/ui/Commerce";
 import { Button } from "@/components/ui/Button";
-import { Disclosure } from "@/components/ui/Disclosure";
 import { useCouponWallet } from "@/features/commerce/coupon-wallet";
 import { useTheme } from "@/theme/ThemeProvider";
 import { BrandLogo } from "@/components/BrandLogo";
@@ -53,23 +52,17 @@ function RewardsContent() {
   return (
     <Screen
       backgroundColor={colors.background}
+      contentStyle={{ gap: 10, paddingTop: 6, maxWidth: 560 }}
       scrollRef={scrollRef}
       header={
         <CommerceBrowseHeader
-          brand={<BrandLogo width={105} />}
+          brand={<BrandLogo header />}
           right={<HeaderActions />}
           children={null}
         />
       }
     >
       <ClubWelcome name={customer?.first_name} />
-      {customer && customer.role !== "customer" ? (
-        <Button
-          label="Return to team workspace"
-          variant="outline"
-          onPress={() => router.push("/workspace")}
-        />
-      ) : null}
       <View onLayout={(event) => setMemberY(event.nativeEvent.layout.y)}>
         <ClubMembership
           key={wallet.scope}
@@ -78,12 +71,14 @@ function RewardsContent() {
           revealToken={milestone}
         />
       </View>
-      {customer ? (
-        <Disclosure title="Club appearance">
-          <ClubAppearanceControl />
-        </Disclosure>
-      ) : null}
       <LoyaltyExtras />
+      {customer && customer.role !== "customer" ? (
+        <Button
+          label="Return to team workspace"
+          variant="outline"
+          onPress={() => router.push("/workspace")}
+        />
+      ) : null}
       {!customer ? <PromotionsShelf /> : null}
       {!customer ? (
         <Button

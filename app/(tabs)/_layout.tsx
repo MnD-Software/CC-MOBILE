@@ -3,6 +3,7 @@ import { Tabs } from "expo-router";
 import { Redirect } from "expo-router";
 import { useAuth } from "@/auth/AuthProvider";
 import { Platform, StyleSheet } from "react-native";
+import { useTheme } from "@/theme/ThemeProvider";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { tokens } from "@/theme/tokens";
 
@@ -24,6 +25,7 @@ const tabIcons = {
  */
 export default function TabLayout() {
   const { customer, restoring } = useAuth();
+  const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const bottomInset = Math.max(
     insets.bottom,
@@ -45,6 +47,8 @@ export default function TabLayout() {
 
         return {
           headerShown: false,
+          sceneStyle: { backgroundColor: colors.background },
+          animation: "none",
           tabBarActiveTintColor: tokens.color.brandStrong,
           tabBarInactiveTintColor: tokens.color.mutedSoft,
           tabBarHideOnKeyboard: true,

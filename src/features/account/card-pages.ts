@@ -11,7 +11,7 @@ export type CardPage = (typeof cardPages)[number]["id"];
 export function cardPageForPath(path: string): CardPage | null {
   const route = path.replace(/^\/\(tabs\)/, "") || "/";
   if (["/", "/index", "/home"].includes(route)) return "home";
-  if (/^\/(shop|product)(\/|$)/.test(route)) return "shop";
+  if (/^\/(shop|product|p)(\/|$)/.test(route)) return "shop";
   if (/^\/(orders|order|track-order)(\/|$)/.test(route)) return "orders";
   if (/^\/(profile|account)(\/|$)/.test(route)) return "profile";
   if (/^\/(studio|diy|custom|custom-cake)(\/|$)/.test(route)) return "diy";

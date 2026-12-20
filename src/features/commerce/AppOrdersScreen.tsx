@@ -1,4 +1,5 @@
 import { OrderJourney } from "./OrderJourney";
+import { receiptLabel } from "./customer-reference";
 import { repeatOrder } from "@/features/experience/ExperienceScreen";
 import { useBag } from "./store";
 import { shareBusinessDocument } from "@/features/staff/report-export";
@@ -18,9 +19,10 @@ import { isVerifiedPayment } from "./checkout-success";
 import { Disclosure } from "@/components/ui/Disclosure";
 import { appOrders } from "./app-orders";
 import { isPastOrder } from "./order-history";
+import { trackingTime } from "./order-tracking";
 import { InAppPayment } from "./InAppPayment";
 import { money } from "./contracts";
-import { parseSpec, specSummary } from "@/features/studio/diy-spec";
+import { OrderItems } from "./OrderItems";
 import { api } from "@/api/client";
 import { appOrderSchema } from "./app-orders";
 import { downloadReceipt, receiptWindow } from "./receipt-export";
@@ -31,7 +33,12 @@ import { DeliveryCodes } from "@/features/experience/TripCode";
 export { OrdersHistoryScreen as AppOrdersScreen } from "./OrdersHistoryScreen";
 
 export function AppOrderScreen() {
-  const { reference } = useLocalSearchParams<{ reference: string }>();
+  const { reference: routeReference } = useLocalSearchParams<{
+    reference: string;
+  }>();
+  const validReference =
+    typeof routeReference === "string" &&
+    /^(?:APP-[A-Za-z0-9-]{1,46}|CC\d{6,10})$/.test(routeReference);
   const { customer } = useAuth();
   const active = useScreenActive();
   const { colors } = useTheme();
@@ -40,8 +47,8 @@ export function AppOrderScreen() {
   const [receiptMessage, setReceiptMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const order = useQuery({
-    queryKey: ["app-order", customer?.id, reference],
-    queryFn: () => appOrders.detail(reference),
+    queryKey: ["app-order", customer?.id, routeReference],
+    queryFn: () => appOrders.detail(routeReference),
     refetchInterval: (query) =>
       !active ||
       [
@@ -57,8 +64,9 @@ export function AppOrderScreen() {
             query.state.data?.status === "ready"
           ? 5_000
           : 15_000,
-    enabled: !!customer && active && reference?.startsWith("APP-"),
+    enabled: !!customer && active && validReference,
   });
+  const reference = order.data?.reference ?? routeReference;
   const { celebrate, endCelebration } = usePaymentSuccess(
     order.data,
     customer?.id || "",
@@ -133,8 +141,8 @@ export function AppOrderScreen() {
     >
       {!customer ? (
         <Button label="Sign in" onPress={() => router.push("/sign-in")} />
-      ) : !reference?.startsWith("APP-") ? (
-        <Notice message="This is a legacy website order. App orders have an APP reference. Contact support here for help with an older receipt." />
+      ) : !validReference ? (
+        <Notice message="We couldn’t open this order. Find it in Orders or contact Cake City for help." />
       ) : order.isPending ? (
         <Feedback loading />
       ) : order.isError && !value ? (
@@ -154,15 +162,20 @@ export function AppOrderScreen() {
             </Text>
           ) : null}
           {isPastOrder(value) ? (
-            <Disclosure title="Preparation & delivery history">
-              <OrderJourney
-                order={value}
-                refresh={() => order.refetch()}
-                refreshing={order.isFetching}
-              />
-            </Disclosure>
+            <>
+              <OrderItems key={value.reference} order={value} />
+              <Disclosure title="Preparation & delivery history">
+                <OrderJourney
+                  items="hidden"
+                  order={value}
+                  refresh={() => order.refetch()}
+                  refreshing={order.isFetching}
+                />
+              </Disclosure>
+            </>
           ) : (
             <OrderJourney
+              items="full"
               order={value}
               refresh={() => order.refetch()}
               refreshing={order.isFetching}
@@ -170,153 +183,133 @@ export function AppOrderScreen() {
           )}
           <OrderDesign reference={reference} />
           <DeliveryComplete key={value.reference} order={value} />
-          <Text style={{ color: colors.muted, fontSize: 12 }}>
-            {money(value.total_minor / 100)}
-            {value.payment_test && !value.review_checkout
-              ? " · Preview · no charge"
-              : ""}
-          </Text>
-          <Disclosure title="Order details & receipt">
-            {value.snapshot?.fulfilment_window ? (
-              <Notice
-                message={`${value.snapshot.fulfilment_window.label}: ${new Date(value.snapshot.fulfilment_window.starts_at).toLocaleString()} - ${new Date(value.snapshot.fulfilment_window.ends_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`}
-              />
-            ) : null}
-            {value.paid_at ? (
-              <Button
-                variant="outline"
-                label="Order these again"
-                disabled={busy}
-                onPress={() => {
-                  if (busy) return;
-                  setBusy(true);
-                  setError("");
-                  void repeatOrder(value.reference)
-                    .then((lines) => {
-                      if (!useBag.getState().addBundle(lines))
-                        throw Error(
-                          "Your bag is full. Review it before adding more.",
-                        );
-                      router.push("/cart");
-                    })
-                    .catch((e) => setError(e.message))
-                    .finally(() => setBusy(false));
-                }}
-              />
-            ) : null}
-            {value.snapshot?.lines.map((line, i) => (
-              <Text key={i}>
-                {line.quantity} × {line.name} — {money(line.line_minor / 100)}
-                {Array.isArray(line.selection.variation_attributes)
-                  ? line.selection.variation_attributes
-                      .map(
-                        (a: { attribute: string; value: string }) =>
-                          ` / ${a.attribute}: ${a.value}`,
-                      )
-                      .join("")
-                  : ""}
-                {(() => {
-                  // DIY cakes show the build the kitchen is making.
-                  const spec = parseSpec(line.selection.design_spec);
-                  return spec ? `\n${specSummary(spec)}` : "";
-                })()}
-              </Text>
-            ))}
-            {value.paid_at ? (
-              <View
-                style={{
-                  padding: 16,
-                  borderRadius: 18,
-                  backgroundColor: colors.surfaceRaised,
-                  gap: 10,
-                }}
-              >
-                <View
-                  style={{
-                    flexDirection: "row",
-                    gap: 10,
-                    alignItems: "center",
-                    flexWrap: "wrap",
-                  }}
-                >
-                  <View style={{ flexGrow: 1, gap: 4 }}>
-                    <Text
-                      style={{
-                        fontSize: 16,
-                        fontWeight: "700",
-                        color: colors.ink,
-                      }}
-                    >
-                      {value.review_checkout
-                        ? "Order confirmation"
-                        : value.payment_test
-                          ? "Test receipt"
-                          : "Payment receipt"}
-                    </Text>
-                    <Text
-                      selectable
-                      style={{ color: colors.muted, fontSize: 12 }}
-                    >
-                      RCPT-{value.reference}
-                    </Text>
-                  </View>
-                  <Text
-                    style={{
-                      color: colors.ink,
-                      fontSize: 17,
-                      fontWeight: "700",
-                    }}
-                  >
-                    {money(value.total_minor / 100)}
-                  </Text>
-                </View>
-                <Text style={{ color: colors.muted, fontSize: 12 }}>
-                  {new Date(value.paid_at).toLocaleString("en-KE", {
-                    timeZone: "Africa/Nairobi",
-                    day: "numeric",
-                    month: "short",
-                    year: "numeric",
-                    hour: "numeric",
-                    minute: "2-digit",
-                  })}
-                </Text>
-                {value.payment_state === "reversed" ? (
-                  <Notice
-                    error
-                    message="Payment reversed. Contact Cake City for support."
-                  />
-                ) : value.payment_test || value.review_checkout ? (
-                  <Notice message="No money was collected." />
-                ) : null}
+          {value.paid_at || value.snapshot?.fulfilment_window ? (
+            <Disclosure
+              title={value.paid_at ? "Receipt & options" : "Scheduled time"}
+            >
+              {value.snapshot?.fulfilment_window ? (
+                <Notice
+                  message={`${value.snapshot.fulfilment_window.label} · ${trackingTime(value.snapshot.fulfilment_window.starts_at)} – ${trackingTime(value.snapshot.fulfilment_window.ends_at, false)} EAT`}
+                />
+              ) : null}
+              {value.paid_at ? (
                 <Button
                   variant="outline"
-                  label="Download receipt PDF"
+                  label="Order these again"
                   disabled={busy}
-                  onPress={() => void shareReceipt()}
+                  onPress={() => {
+                    if (busy) return;
+                    setBusy(true);
+                    setError("");
+                    void repeatOrder(value.reference)
+                      .then((lines) => {
+                        if (!useBag.getState().addBundle(lines))
+                          throw Error(
+                            "Your bag is full. Review it before adding more.",
+                          );
+                        router.push("/cart");
+                      })
+                      .catch((e) => setError(e.message))
+                      .finally(() => setBusy(false));
+                  }}
                 />
-                <Text style={{ fontSize: 11, color: colors.muted }}>
-                  This is not an eTIMS tax invoice.
-                </Text>
-              </View>
-            ) : null}
-            {receiptMessage ? <Notice message={receiptMessage} /> : null}
-            {value.paid_at && value.snapshot?.checkout?.recipient_name ? (
-              <Button
-                variant="outline"
-                label="Share price-free gift note"
-                disabled={busy}
-                onPress={() => {
-                  if (busy) return;
-                  setBusy(true);
-                  void shareBusinessDocument(
-                    `/v1/experience/orders/${encodeURIComponent(value.reference)}/gift-note`,
-                  )
-                    .catch((e) => setError(e.message))
-                    .finally(() => setBusy(false));
-                }}
-              />
-            ) : null}
-          </Disclosure>
+              ) : null}
+              {value.paid_at ? (
+                <View
+                  style={{
+                    padding: 16,
+                    borderRadius: 18,
+                    backgroundColor: colors.surfaceRaised,
+                    gap: 10,
+                  }}
+                >
+                  <View
+                    style={{
+                      flexDirection: "row",
+                      gap: 10,
+                      alignItems: "center",
+                      flexWrap: "wrap",
+                    }}
+                  >
+                    <View style={{ flexGrow: 1, gap: 4 }}>
+                      <Text
+                        style={{
+                          fontSize: 16,
+                          fontWeight: "700",
+                          color: colors.ink,
+                        }}
+                      >
+                        {value.review_checkout
+                          ? "Order confirmation"
+                          : value.payment_test
+                            ? "Test receipt"
+                            : "Payment receipt"}
+                      </Text>
+                      <Text
+                        selectable
+                        style={{ color: colors.muted, fontSize: 12 }}
+                      >
+                        {receiptLabel(value)}
+                      </Text>
+                    </View>
+                    <Text
+                      style={{
+                        color: colors.ink,
+                        fontSize: 17,
+                        fontWeight: "700",
+                      }}
+                    >
+                      {money(value.total_minor / 100)}
+                    </Text>
+                  </View>
+                  <Text style={{ color: colors.muted, fontSize: 12 }}>
+                    {new Date(value.paid_at).toLocaleString("en-KE", {
+                      timeZone: "Africa/Nairobi",
+                      day: "numeric",
+                      month: "short",
+                      year: "numeric",
+                      hour: "numeric",
+                      minute: "2-digit",
+                    })}
+                  </Text>
+                  {value.payment_state === "reversed" ? (
+                    <Notice
+                      error
+                      message="Payment reversed. Contact Cake City for support."
+                    />
+                  ) : value.payment_test || value.review_checkout ? (
+                    <Notice message="No money was collected." />
+                  ) : null}
+                  <Button
+                    variant="outline"
+                    label="Download receipt PDF"
+                    disabled={busy}
+                    onPress={() => void shareReceipt()}
+                  />
+                  <Text style={{ fontSize: 11, color: colors.muted }}>
+                    This is not an eTIMS tax invoice.
+                  </Text>
+                </View>
+              ) : null}
+              {receiptMessage ? <Notice message={receiptMessage} /> : null}
+              {value.paid_at && value.snapshot?.checkout?.recipient_name ? (
+                <Button
+                  variant="outline"
+                  label="Share price-free gift note"
+                  disabled={busy}
+                  onPress={() => {
+                    if (busy) return;
+                    setBusy(true);
+                    void shareBusinessDocument(
+                      `/v1/experience/orders/${encodeURIComponent(value.reference)}/gift-note`,
+                    )
+                      .catch((e) => setError(e.message))
+                      .finally(() => setBusy(false));
+                  }}
+                />
+              ) : null}
+            </Disclosure>
+          ) : null}
           {value.received_at ? (
             <Button
               variant="ghost"
@@ -348,7 +341,10 @@ export function AppOrderScreen() {
             onPress={() =>
               router.push({
                 pathname: "/requests",
-                params: { kind: "support", reference: value.reference },
+                params: {
+                  kind: "support",
+                  reference: value.order_number ?? value.reference,
+                },
               })
             }
           />

@@ -7,6 +7,7 @@ import { useTheme } from "@/theme/ThemeProvider";
 import { isVerifiedPayment } from "./checkout-success";
 import type { AppOrder } from "./app-orders";
 import { money } from "./contracts";
+import { orderLabel } from "./customer-reference";
 
 export function OrderConfirmationCard({ order }: { order: AppOrder }) {
   const { colors } = useTheme();
@@ -111,7 +112,7 @@ export function OrderConfirmationCard({ order }: { order: AppOrder }) {
           </View>
         ) : null}
         <Text selectable style={{ color: colors.muted, fontSize: 11 }}>
-          {order.reference}
+          Order {orderLabel(order)}
         </Text>
       </View>
       {confirmed ? (

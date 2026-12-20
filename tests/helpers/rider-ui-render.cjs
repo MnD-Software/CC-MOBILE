@@ -37,10 +37,12 @@ const mocks = {
   "react/jsx-runtime": require("react/jsx-runtime"),
   "react-native": native,
   "@/components/ui/TypingScrollView": { TypingScrollView: native.ScrollView },
+  "@/components/ui/MessageSurface": { MessageSurface: native.View },
   "react-native-safe-area-context": {
     useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }),
   },
   "@/theme/ThemeProvider": {
+    useThemedStyles: (styles) => styles,
     useTheme: () => ({
       colors: dark ? appearance.darkColors : tokens.color,
       isDark: dark,
@@ -56,30 +58,44 @@ const mocks = {
       }),
   },
 };
-const compiled = ts.transpileModule(
-  fs.readFileSync(
-    path.join(root, "src/features/logistics/RiderUI.tsx"),
-    "utf8",
-  ),
-  {
-    compilerOptions: {
-      target: ts.ScriptTarget.ES2022,
-      module: ts.ModuleKind.CommonJS,
-      jsx: ts.JsxEmit.ReactJSX,
-      esModuleInterop: true,
+function renderModule(file) {
+  const compiled = ts.transpileModule(
+    fs.readFileSync(path.join(root, file), "utf8"),
+    {
+      compilerOptions: {
+        target: ts.ScriptTarget.ES2022,
+        module: ts.ModuleKind.CommonJS,
+        jsx: ts.JsxEmit.ReactJSX,
+        esModuleInterop: true,
+      },
     },
-  },
-).outputText;
-const context = {
-  exports: {},
-  require: (name) => {
-    if (!(name in mocks))
-      throw new Error("Unexpected rider UI import: " + name);
-    return mocks[name];
-  },
+  ).outputText;
+  const context = {
+    exports: {},
+    require: (name) => {
+      if (!(name in mocks))
+        throw new Error("Unexpected rider UI import: " + name);
+      return mocks[name];
+    },
+  };
+  vm.runInNewContext(compiled, context);
+  return context.exports;
+}
+mocks["./Typography"] = { Text: native.Text };
+mocks["./search-styles"] = renderModule("src/components/ui/search-styles.ts");
+mocks["@/components/ui/Typography"] = mocks["./Typography"];
+mocks["@/theme/tokens"] = { tokens };
+mocks["@/components/ui/Input"] = renderModule("src/components/ui/Input.tsx");
+mocks["@/design/useReducedMotion"] = {
+  useMotionAccessibilityPreference: () => ({
+    isResolved: true,
+    reduceMotion: true,
+  }),
 };
-vm.runInNewContext(compiled, context);
-const ui = context.exports;
+mocks["@/components/ui/CompactTabs"] = renderModule(
+  "src/components/ui/CompactTabs.tsx",
+);
+const ui = renderModule("src/features/logistics/RiderUI.tsx");
 const sample = {
   id: 401,
   name: "TRIP/2026/00401",

@@ -1,6 +1,8 @@
 import { OrderRefreshButton } from "./OrderRefreshButton";
+import { orderLabel } from "./customer-reference";
 import { useEffect, useState } from "react";
-import { Linking, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { OrderItems } from "./OrderItems";
+import { Linking, Pressable, StyleSheet, View } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { LinearGradient } from "expo-linear-gradient";
 import { Text } from "@/components/ui/Typography";
@@ -13,8 +15,6 @@ import { orderTracking, trackingSummary, trackingTime } from "./order-tracking";
 
 import { useScreenActive } from "@/design/useScreenActive";
 import { LiveDeliveryMap } from "./LiveDeliveryMap";
-import { LoadingImage } from "@/components/ui/LoadingImage";
-import { appMedia } from "./app-media";
 import {
   tripStageLabel,
   visibleRiderPoint,
@@ -25,10 +25,12 @@ export function OrderJourney({
   order,
   refresh,
   refreshing,
+  items = "summary",
 }: {
   order: AppOrder;
   refresh: () => Promise<unknown> | void;
   refreshing: boolean;
+  items?: "summary" | "full" | "hidden";
 }) {
   const { colors } = useTheme();
   const toast = useToast();
@@ -71,15 +73,6 @@ export function OrderJourney({
   const route = order.snapshot?.route;
   const sameDestination =
     !trips.length || trips.every((trip) => trip.destination_matches_checkout);
-  const items =
-    order.snapshot?.lines?.map((line) => ({
-      name: line.name,
-      quantity: line.quantity,
-      image: line.image,
-      size: String(line.selection.size || ""),
-    })) ??
-    order.items ??
-    [];
   const riders = trips.flatMap((trip, index) =>
     trip.rider
       ? [
@@ -109,7 +102,7 @@ export function OrderJourney({
     }
   };
   return (
-    <View testID="order-journey" style={{ gap: 18 }}>
+    <View testID="order-journey" style={{ gap: 14 }}>
       <View style={{ borderRadius: 30, ...tokens.shadow.floating }}>
         <LinearGradient
           colors={
@@ -138,62 +131,6 @@ export function OrderJourney({
           </View>
           <Text style={styles.title}>{summary.title}</Text>
           <Text style={styles.copy}>{summary.detail}</Text>
-          {items.length ? (
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={{ gap: 10, paddingVertical: 8 }}
-            >
-              {items.map((line, index) => (
-                <View
-                  key={index}
-                  style={{
-                    backgroundColor: "rgba(255,255,255,0.09)",
-                    padding: 9,
-                    borderRadius: 18,
-                    flexDirection: "row",
-                    gap: 10,
-                    alignItems: "center",
-                    maxWidth: 250,
-                  }}
-                >
-                  {line.image ? (
-                    <LoadingImage
-                      source={{ uri: appMedia(line.image) }}
-                      contentFit="cover"
-                      style={{ width: 48, height: 48, borderRadius: 13 }}
-                    />
-                  ) : (
-                    <View
-                      style={{
-                        width: 42,
-                        height: 42,
-                        alignItems: "center",
-                        justifyContent: "center",
-                      }}
-                    >
-                      <Ionicons name="gift-outline" color="#FFE1A8" size={24} />
-                    </View>
-                  )}
-                  <View style={{ flex: 1, gap: 4 }}>
-                    <Text
-                      numberOfLines={2}
-                      style={{
-                        color: "white",
-                        fontWeight: "700",
-                        fontSize: 12,
-                      }}
-                    >
-                      {line.name}
-                    </Text>
-                    <Text style={{ color: "#F4DCE9", fontSize: 10 }}>
-                      {line.quantity} × {String(line.size || "Cake")}
-                    </Text>
-                  </View>
-                </View>
-              ))}
-            </ScrollView>
-          ) : null}
           <View style={styles.pips}>
             {steps.map((step, index) => (
               <View
@@ -234,7 +171,7 @@ export function OrderJourney({
             </View>
           ) : null}
           <Text selectable style={styles.reference}>
-            {order.reference}
+            Order {orderLabel(order)}
           </Text>
         </LinearGradient>
       </View>
@@ -335,6 +272,13 @@ export function OrderJourney({
           ) : null}
         </View>
       ))}
+      {items !== "hidden" && (
+        <OrderItems
+          key={order.reference}
+          order={order}
+          summaryOnly={items === "summary"}
+        />
+      )}
       {sameDestination &&
       (route || (!delivery && order.snapshot?.pickup_instructions)) ? (
         <View
@@ -561,7 +505,7 @@ export function OrderJourney({
   );
 }
 const styles = StyleSheet.create({
-  hero: { padding: 26, borderRadius: 30, gap: 20, overflow: "hidden" },
+  hero: { padding: 20, borderRadius: 26, gap: 12, overflow: "hidden" },
   top: { flexDirection: "row", alignItems: "center", gap: 12 },
   kicker: {
     flex: 1,

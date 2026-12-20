@@ -2,15 +2,13 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { router } from "expo-router";
 import { useEffect, useRef, useState } from "react";
-import { Animated, Pressable, View, useWindowDimensions } from "react-native";
-import { ProfileAvatarButton } from "@/components/ProfileAvatar";
+import { Animated, Pressable, View } from "react-native";
 import { useTheme } from "@/theme/ThemeProvider";
 import { useReducedMotion } from "@/design/useReducedMotion";
 import { useScreenActive } from "@/design/useScreenActive";
 
 export function HeaderActions() {
   const { colors } = useTheme();
-  const compact = useWindowDimensions().width < 400;
   const reduced = useReducedMotion();
   const active = useScreenActive();
   const [newcomer, setNewcomer] = useState(false);
@@ -84,13 +82,13 @@ export function HeaderActions() {
             pointerEvents="none"
             style={{
               position: "absolute",
-              width: 40,
-              height: 40,
+              width: 32,
+              height: 32,
               borderRadius: 20,
               backgroundColor: colors.brandLight,
               opacity: glow.interpolate({
                 inputRange: [0, 1],
-                outputRange: [0.35, 1],
+                outputRange: [0.24, 0.75],
               }),
               transform: [
                 {
@@ -105,11 +103,10 @@ export function HeaderActions() {
         ) : null}
         <Ionicons
           name="sparkles-outline"
-          size={23}
+          size={20}
           color={colors.brandStrong}
         />
       </Pressable>
-      {!compact ? <ProfileAvatarButton /> : null}
     </View>
   );
 }

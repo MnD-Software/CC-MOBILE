@@ -1,5 +1,7 @@
 import { useState } from "react";
-import { View, Pressable, Switch } from "react-native";
+import { CompactTabs } from "@/components/ui/CompactTabs";
+import { View } from "react-native";
+import { SquashSwitch as Switch } from "@/components/ui/InteractionMotion";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { randomUUID } from "expo-crypto";
 import { api } from "@/api/client";
@@ -115,37 +117,24 @@ export function ExperienceDesk() {
     tab === "slots" && Array.isArray(query.data) ? (query.data as Slot[]) : [];
   return (
     <View style={{ gap: 16 }}>
-      <View
-        accessibilityRole="tablist"
-        style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}
-      >
-        {tabs.map((t) => (
-          <Pressable
-            key={t}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: tab === t }}
-            onPress={() => setTab(t)}
-            style={{
-              padding: 14,
-              borderRadius: 16,
-              backgroundColor:
-                tab === t ? colors.brandLight : colors.surfaceRaised,
-            }}
-          >
-            <Text style={{ color: colors.ink, fontWeight: "700" }}>
-              {
-                {
-                  attention: "Attention",
-                  care: "Customer care",
-                  slots: "Time slots",
-                  results: "Promotion results",
-                  journey: "Tools & insights",
-                }[t as "care"]
-              }
-            </Text>
-          </Pressable>
-        ))}
-      </View>
+      <CompactTabs
+        label="Customer experience"
+        value={tab}
+        onChange={setTab}
+        items={tabs.map((id) => ({
+          id,
+          ...({
+            attention: { label: "Alerts", accessibilityLabel: "Attention" },
+            care: { label: "Care", accessibilityLabel: "Customer care" },
+            slots: { label: "Slots", accessibilityLabel: "Time slots" },
+            results: {
+              label: "Results",
+              accessibilityLabel: "Promotion results",
+            },
+            journey: { label: "Tools", accessibilityLabel: "Tools & insights" },
+          }[id] ?? { label: id }),
+        }))}
+      />
       {error ? <Notice error message={error} /> : null}
       {tab === "journey" ? (
         <JourneyDesk />

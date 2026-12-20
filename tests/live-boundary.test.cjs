@@ -155,7 +155,19 @@ test("catalogue browsing keeps search and bag controls outside the product scrol
   assert.match(commerce, /export function CommerceBrowseHeader/);
   assert.match(commerce, /<BagButton\s*\/>/);
   assert.match(home, /<Screen\s+scroll=\{false\}[\s\S]*?<CommerceBrowseHeader/);
-  assert.doesNotMatch(home, /headerCompact|updateHeader|onScroll=/);
+  assert.match(
+    home,
+    /<\/CommerceBrowseHeader>[\s\S]*?<HomeWelcome\s*\/>[\s\S]*?<ScrollView\b/,
+  );
+  assert.equal(home.match(/<HomeWelcome\b/g)?.length, 1);
+  // Only the horizontal carousel tracks its offset, never the page header.
+  assert.doesNotMatch(
+    home,
+    /headerCompact|updateHeader|<ScrollView\b[^>]*\bonScroll=/,
+  );
+  assert.deepEqual(home.match(/\bonScroll=\{\w+\}/g), [
+    "onScroll={trackSlide}",
+  ]);
   assert.match(commerce, /height: 44/);
   assert.match(shop, /<Screen\s+scroll=\{false\}[\s\S]*?<CommerceBrowseHeader/);
   assert.match(shop, /ref=\{searchInputRef\}/);

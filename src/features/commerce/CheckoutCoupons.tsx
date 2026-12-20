@@ -11,7 +11,7 @@ import { useTheme } from "@/theme/ThemeProvider";
 import { useCouponWallet, selectCouponCode } from "./coupon-wallet";
 import { money } from "./contracts";
 import { Skeleton } from "@/components/ui/Skeleton";
-import { PromotionPreview } from "./PromotionPreview";
+import { WalletCouponTicket } from "./PromotionPreview";
 
 const offersSchema = z.object({
   coupons: z.array(
@@ -101,9 +101,9 @@ export function CheckoutCoupons({
       }
       accessibilityState={{
         checked: code === coupon.code,
-        disabled: disabled || !coupon.eligible,
+        disabled: disabled || (!coupon.eligible && code !== coupon.code),
       }}
-      disabled={disabled || !coupon.eligible}
+      disabled={disabled || (!coupon.eligible && code !== coupon.code)}
       onPress={() => {
         const next = code === coupon.code ? "" : coupon.code;
         setWalletError("");
@@ -116,16 +116,17 @@ export function CheckoutCoupons({
       }}
       style={({ pressed }) => ({ opacity: pressed ? 0.75 : 1 })}
     >
-      <PromotionPreview
-        compact
+      <WalletCouponTicket
         offer={coupon}
         selected={code === coupon.code}
         requirement={
           coupon.eligible
             ? undefined
-            : "Add " +
-              money(coupon.remaining_to_minimum_minor / 100) +
-              " to qualify"
+            : coupon.remaining_to_minimum_minor > 0
+              ? "Add " +
+                money(coupon.remaining_to_minimum_minor / 100) +
+                " to qualify"
+              : "Not eligible for this order"
         }
       />
     </Pressable>

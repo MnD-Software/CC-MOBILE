@@ -87,7 +87,7 @@ function CounterTools() {
       setMember(
         await api.post(
           "/v1/admin/club/lookup",
-          { barcode: value },
+          { barcode: value.trim() },
           { auth: true },
         ),
       );
@@ -129,7 +129,11 @@ function CounterTools() {
         </>
       ) : null}
       <Input
-        label="Membership barcode"
+        label="Member number or barcode"
+        returnKeyType="search"
+        onSubmitEditing={() => {
+          if (!busy && barcode.trim()) void lookup();
+        }}
         value={barcode}
         onChangeText={(v) => {
           setBarcode(v);
@@ -148,7 +152,7 @@ function CounterTools() {
             {member.name} · {member.tier} · {member.points} points
           </Text>
           <Input
-            label="Paid APP order reference"
+            label="Paid order number"
             value={reference}
             onChangeText={setReference}
           />
@@ -161,7 +165,7 @@ function CounterTools() {
                 try {
                   await api.post(
                     "/v1/admin/club/counter/reconcile",
-                    { barcode, reference },
+                    { barcode: barcode.trim(), reference: reference.trim() },
                     { auth: true },
                   );
                   await lookup();

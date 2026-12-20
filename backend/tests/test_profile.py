@@ -73,3 +73,63 @@ def test_optional_phone_can_be_removed_and_invalid_sessions_are_rejected(client)
     assert client.post("/v1/auth/mobile/logout", json={"refresh_token": session["refresh_token"]}).status_code == 204
     assert client.post("/v1/auth/mobile/refresh", json={"refresh_token": session["refresh_token"]}).status_code == 401
     assert client.get("/v1/account/profile", headers={"Authorization": "Bearer invalid"}).status_code == 401
+
+
+def test_verified_email_change_is_bound_to_recipient_and_account(client, monkeypatch):
+    import re
+    from app import routes_profile
+    from app.models import PasswordResetToken
+    from app.password_recovery import issue_reset_token
+    from app.models import Customer
+    sent = []
+    settings = routes_profile.get_settings().model_copy(update={
+        "password_recovery_enabled": True, "smtp_sender_email": "cake@example.com"})
+    monkeypatch.setattr(routes_profile, "get_settings", lambda: settings)
+    monkeypatch.setattr(routes_profile, "deliver_email", sent.append)
+    original, headers = register(client)
+    other, others = register(client)
+    with SessionLocal() as db:
+        issue_reset_token(db, db.get(Customer, original["customer"]["id"]))
+        db.commit()
+    path = "/v1/account/email-code"
+    email = f"{uuid4().hex}@example.com"
+    request = {"email": email, "password": "profile-test-password"}
+    assert client.post(path, headers=headers, json={**request, "password": "wrong"}).status_code == 403
+    assert client.post(path, headers=headers, json={**request, "email": other["customer"]["email"]}).status_code == 409
+    assert not sent
+    assert client.post(path, headers=headers, json=request).status_code == 204
+    assert str(sent[0]["To"]) == email
+    code = re.search(r"\b[0-9]{6}\b", sent[0].get_content()).group()
+    assert client.post(path, headers=headers, json=request).status_code == 429
+    confirm = details(email_change={"email": email.upper(), "code": code})
+    profile = "/v1/account/profile"
+    assert client.put(profile, headers=others, json=confirm).status_code == 400
+    assert client.put(profile, headers=headers, json=details(email_change={
+        "email": "else@example.com", "code": code})).status_code == 400
+    assert client.get(profile, headers=headers).json() == original["customer"]
+    updated = client.put(profile, headers=headers, json=confirm)
+    assert updated.status_code == 200, updated.text
+    assert updated.json()["email"] == email and updated.json()["id"] == original["customer"]["id"]
+    assert client.put(profile, headers=headers, json=confirm).status_code == 400
+    with SessionLocal() as db:
+        assert not db.scalar(select(PasswordResetToken).where(PasswordResetToken.customer_id == original["customer"]["id"]))
+    assert client.post("/v1/auth/mobile/login", json=request).status_code == 200
+    assert client.post("/v1/auth/mobile/login", json={**request, "email": original["customer"]["email"]}).status_code == 401
+
+
+def test_failed_email_delivery_keeps_existing_login(client, monkeypatch):
+    from app import routes_profile
+    from app.models import EmailChange
+    settings = routes_profile.get_settings().model_copy(update={
+        "password_recovery_enabled": True, "smtp_sender_email": "cake@example.com"})
+    monkeypatch.setattr(routes_profile, "get_settings", lambda: settings)
+    def offline(message):
+        raise OSError("offline")
+    monkeypatch.setattr(routes_profile, "deliver_email", offline)
+    original, headers = register(client)
+    response = client.post("/v1/account/email-code", headers=headers, json={
+        "email": f"{uuid4().hex}@example.com", "password": "profile-test-password"})
+    assert response.status_code == 503
+    with SessionLocal() as db:
+        assert db.get(EmailChange, original["customer"]["id"]) is None
+    assert client.get("/v1/account/profile", headers=headers).json() == original["customer"]

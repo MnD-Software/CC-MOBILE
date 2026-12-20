@@ -3,6 +3,9 @@ const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const {
   dealCarouselProducts,
+  cakeSearchIdeas,
+  loopPages,
+  carouselPosition,
   isDealsAndSteals,
 } = require("../src/features/commerce/home-catalogue.ts");
 const cake = (id, categories, available = true) => ({
@@ -17,6 +20,45 @@ const cake = (id, categories, available = true) => ({
     currency_minor_unit: 2,
     currency_code: "KES",
   },
+});
+
+test("home wraps a single page in both directions with one dot per offer", () => {
+  const offers = ["first", "second", "last"];
+  const pages = loopPages(offers);
+  assert.deepEqual(pages, ["last", ...offers, "first"]);
+  for (const width of [288, 358.5, 568]) {
+    for (const page of [0, 1, 2, 3, 4]) {
+      const { index, reset } = carouselPosition(
+        page * width,
+        width,
+        offers.length,
+      );
+      assert.equal(pages[page], offers[index]);
+      if (page === 0 || page === 4) {
+        assert.equal(pages[reset / width], pages[page]);
+        assert.equal(reset, page === 0 ? width * 3 : width);
+      } else assert.equal(reset, null);
+    }
+  }
+  assert.deepEqual(loopPages([]), []);
+  assert.deepEqual(loopPages(["only"]), ["only"]);
+  assert.deepEqual(carouselPosition(0, 300, 1), { index: 0, reset: null });
+});
+
+test("search advertises distinct orderable cakes without accessories or draft packages", () => {
+  const products = [
+    { ...cake(1, [229]), name: "Lotus Biscoff" },
+    { ...cake(2, [229]), name: "Lotus Biscoff - Offer" },
+    { ...cake(3, [229], false), name: "Unavailable" },
+    { ...cake(4, [109]), name: "Candles" },
+    { ...cake(5, [206]), name: "Pink Simba" },
+    { ...cake(6, [229]), name: "Black Forest" },
+  ];
+  assert.deepEqual(cakeSearchIdeas(products), [
+    "Lotus Biscoff",
+    "Black Forest",
+  ]);
+  assert.ok(cakeSearchIdeas([]).length > 1);
 });
 
 test("carousel shows Deals & Steals only, with no Signature or generic offer substitution", () => {

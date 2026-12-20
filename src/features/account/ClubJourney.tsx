@@ -1,215 +1,286 @@
-import { Pressable, View } from "react-native";
 import { useState } from "react";
+import { StyleSheet, View, useWindowDimensions } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
-import { membershipPalette } from "./member-card";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { Text } from "@/components/ui/Typography";
-import { Disclosure } from "@/components/ui/Disclosure";
 import { useTheme } from "@/theme/ThemeProvider";
-import { money } from "@/features/commerce/contracts";
+import { membershipPalette } from "./member-card";
+import type { clubMilestones } from "./milestones";
 
-/** One next goal; the full tier map stays available on demand. */
-export function ClubJourney({
-  points,
-  minimum,
-  journey,
+type Medal = ReturnType<typeof clubMilestones>[number];
+const symbols = {
+  bronze: "cafe",
+  silver: "ice-cream",
+  gold: "star",
+  diamond: "diamond",
+  platinum: "trophy",
+} as const;
+
+export function MedalSeal({
+  tier,
+  selected = false,
+  earned,
 }: {
-  points: number;
-  minimum: number;
-  journey: {
-    qualifying_spend_kes: number;
-    lifetime_points: number;
-    purchase_count?: number;
-    purchases_per_milestone?: number;
-    milestones: { name: string; spend_kes: number }[];
-  };
+  tier: string;
+  selected?: boolean;
+  earned?: boolean;
 }) {
   const { colors, isDark } = useTheme();
-  const [chapter, setChapter] = useState<string | null>(null);
-  const next = journey.milestones.find(
-    (step) => step.spend_kes > journey.qualifying_spend_kes,
-  );
-  const previous = [...journey.milestones]
-    .reverse()
-    .find((step) => step.spend_kes <= journey.qualifying_spend_kes);
-  const palette = membershipPalette(
-    chapter || next?.name || previous?.name || "Silver",
-  );
-  const chapterAccent = isDark
-    ? palette.gradient[0]
-    : palette === membershipPalette("Platinum")
-      ? "#52657D"
-      : palette.accent;
+  const palette = membershipPalette(tier);
+  const icon = symbols[tier.toLowerCase() as keyof typeof symbols] ?? "ribbon";
   return (
-    <View testID="club-journey" style={{ gap: 12 }}>
-      <View style={{ gap: 10, paddingVertical: 12 }}>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-          <Ionicons
-            name={next ? "sparkles-outline" : "trophy-outline"}
-            size={20}
-            color={chapterAccent}
-          />
-          <View style={{ flex: 1, gap: 3 }}>
-            <Text
-              style={{ color: colors.ink, fontWeight: "700", fontSize: 15 }}
-            >
-              {next ? `Next tier: ${next.name}` : "Every tier unlocked"}
-            </Text>
-            <Text style={{ color: colors.muted, fontSize: 12 }}>
-              {next
-                ? journey.purchases_per_milestone
-                  ? `${journey.purchases_per_milestone - ((journey.purchase_count ?? 0) % journey.purchases_per_milestone)} more purchases to your ${next.name} card`
-                  : `${money(next.spend_kes - journey.qualifying_spend_kes)} qualifying spend to your next card`
-                : "Enjoy your highest Club tier"}
-            </Text>
-          </View>
-        </View>
-      </View>
-      <View
+    <View
+      style={{
+        width: 50,
+        height: 50,
+        alignItems: "center",
+        justifyContent: "center",
+        transform: [{ translateY: selected ? -3 : 0 }],
+      }}
+    >
+      {[0, 30, 60].map((angle) => (
+        <View
+          key={angle}
+          style={{
+            position: "absolute",
+            width: 44,
+            height: 44,
+            borderRadius: 12,
+            backgroundColor: palette.gradient[1],
+            transform: [{ rotate: `${angle}deg` }],
+          }}
+        />
+      ))}
+      <LinearGradient
+        colors={palette.gradient}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 0.85, y: 1 }}
         style={{
-          flexDirection: "row",
-          gap: 8,
-          padding: 12,
-          paddingTop: 20,
-          borderRadius: 24,
-          backgroundColor: colors.surfaceRaised,
+          width: 42,
+          height: 42,
+          borderRadius: 21,
+          alignItems: "center",
+          justifyContent: "center",
         }}
       >
-        {journey.milestones.map((step, index) => {
-          const unlocked = journey.qualifying_spend_kes >= step.spend_kes;
-          return (
-            <Pressable
-              key={step.name}
-              accessibilityRole="button"
-              accessibilityLabel={`Explore ${step.name}${unlocked ? ", unlocked" : ""}`}
-              accessibilityState={{ selected: chapter === step.name }}
-              onPress={() => setChapter(step.name)}
-              style={{ flex: 1, alignItems: "center", gap: 8 }}
-            >
-              <View
-                style={{
-                  width: 44,
-                  height: 50,
-                  borderRadius: 19,
-                  backgroundColor: membershipPalette(step.name).accent,
-                  paddingBottom: 5,
-                  shadowColor: membershipPalette(step.name).accent,
-                  shadowOpacity: 0.32,
-                  shadowRadius: 6,
-                  shadowOffset: { width: 0, height: 5 },
-                  elevation: 5,
-                  transform: [{ translateY: chapter === step.name ? -4 : 0 }],
-                }}
-              >
-                <LinearGradient
-                  colors={membershipPalette(step.name).gradient}
-                  start={{ x: 0, y: 0 }}
-                  end={{ x: 1, y: 1 }}
-                  style={{
-                    flex: 1,
-                    borderRadius: 18,
-                    borderWidth: chapter === step.name ? 2 : 1,
-                    borderColor:
-                      chapter === step.name ? chapterAccent : colors.surface,
-                    alignItems: "center",
-                    justifyContent: "center",
-                    overflow: "hidden",
-                  }}
-                >
-                  <Ionicons
-                    name={
-                      index === journey.milestones.length - 1
-                        ? "diamond"
-                        : "ribbon"
-                    }
-                    color={membershipPalette(step.name).ink}
-                    size={27}
-                  />
-                  {unlocked ? (
-                    <View
-                      style={{
-                        position: "absolute",
-                        right: 0,
-                        bottom: 0,
-                        backgroundColor: colors.success,
-                        borderRadius: 7,
-                        padding: 1,
-                      }}
-                    >
-                      <Ionicons name="checkmark" color="#FFFFFF" size={11} />
-                    </View>
-                  ) : null}
-                </LinearGradient>
-              </View>
-              <Text
-                style={{
-                  color: unlocked ? colors.success : colors.muted,
-                  fontSize: 10,
-                  fontWeight: "800",
-                }}
-              >
-                {step.name}
-              </Text>
-            </Pressable>
-          );
-        })}
-      </View>
-      {chapter ? (
-        <LinearGradient
-          colors={[...palette.gradient]}
-          style={{ padding: 20, borderRadius: 24, gap: 8 }}
+        <View
+          style={{
+            width: 35,
+            height: 35,
+            borderRadius: 18,
+            borderWidth: 1,
+            borderColor: palette.gradient[2],
+            alignItems: "center",
+            justifyContent: "center",
+          }}
         >
-          <Text style={{ color: palette.ink, fontSize: 22, fontWeight: "800" }}>
-            {chapter} chapter
-          </Text>
-          <Text style={{ color: palette.muted, lineHeight: 21 }}>
-            {journey.qualifying_spend_kes >=
-            (journey.milestones.find((s) => s.name === chapter)?.spend_kes ??
-              Infinity)
-              ? "Unlocked. Your membership is part of every celebration."
-              : `Your ${chapter} card is waiting. Follow your progress and explore the published benefits in My rewards.`}
-          </Text>
-        </LinearGradient>
+          <Ionicons name={icon} size={22} color={palette.ink} />
+        </View>
+      </LinearGradient>
+      {earned !== undefined ? (
+        <View
+          style={{
+            position: "absolute",
+            right: -2,
+            bottom: -2,
+            width: 20,
+            height: 20,
+            borderRadius: 10,
+            alignItems: "center",
+            justifyContent: "center",
+            borderWidth: 2,
+            borderColor: colors.surface,
+            backgroundColor: earned ? colors.success : colors.surfaceRaised,
+          }}
+        >
+          <Ionicons
+            name={earned ? "checkmark" : "lock-closed"}
+            size={earned ? 13 : 11}
+            color={
+              earned
+                ? isDark
+                  ? colors.background
+                  : colors.white
+                : colors.muted
+            }
+          />
+        </View>
       ) : null}
-      <Disclosure title="Explore card levels">
-        {journey.milestones.map((step) => (
-          <View
-            key={step.name}
-            style={{
-              flexDirection: "row",
-              alignItems: "center",
-              gap: 12,
-              paddingVertical: 12,
-            }}
-          >
-            <Ionicons
-              name={
-                journey.qualifying_spend_kes >= step.spend_kes
-                  ? "checkmark-circle"
-                  : "lock-closed-outline"
-              }
-              size={20}
-              color={
-                journey.qualifying_spend_kes >= step.spend_kes
-                  ? colors.brandStrong
-                  : colors.muted
-              }
-            />
-            <Text style={{ flex: 1, color: colors.ink, fontWeight: "600" }}>
-              {step.name}
-            </Text>
-            <Text style={{ color: colors.muted, fontSize: 11 }}>
-              {step.spend_kes ? money(step.spend_kes) : "Welcome card"}
-            </Text>
-          </View>
-        ))}
-        <Text style={{ color: colors.muted, fontSize: 12, lineHeight: 19 }}>
-          {points >= minimum
-            ? "Your next reward is ready to explore in My rewards."
-            : `Earn ${Math.max(0, minimum - points)} more points to reach your next reward.`}{" "}
-          Card levels follow verified qualifying spend.
-        </Text>
-      </Disclosure>
     </View>
   );
 }
+
+export function CardMilestones({
+  levels,
+  tier,
+  ink,
+  muted,
+  surface,
+}: {
+  levels: Medal[];
+  tier: string;
+  ink: string;
+  muted: string;
+  surface: string;
+}) {
+  const { fontScale } = useWindowDimensions();
+  const [rowWidth, setRowWidth] = useState(0);
+  if (!levels.length) return null;
+  // Balance wrapped rows, so a fifth medal never ends up alone under four.
+  const minWidth = 50 * Math.max(1, fontScale || 1);
+  const capacity = rowWidth
+    ? Math.max(1, Math.floor(rowWidth / minWidth))
+    : levels.length;
+  const columns = Math.ceil(
+    levels.length / Math.ceil(levels.length / capacity),
+  );
+  return (
+    <View
+      testID="membership-milestones"
+      style={badgeStyles.row}
+      onLayout={({ nativeEvent }) => setRowWidth(nativeEvent.layout.width)}
+    >
+      {levels.map((level) => {
+        const earned = level.remaining === 0;
+        const current = level.name.toLowerCase() === tier.toLowerCase();
+        const palette = membershipPalette(level.name);
+        const symbol =
+          symbols[level.name.toLowerCase() as keyof typeof symbols] ?? "ribbon";
+        return (
+          <View
+            key={level.name}
+            accessible
+            accessibilityLabel={
+              level.name +
+              (current ? ", current tier" : earned ? ", unlocked" : ", locked")
+            }
+            style={[
+              badgeStyles.item,
+              {
+                flexBasis: rowWidth ? Math.floor(rowWidth / columns) : minWidth,
+              },
+            ]}
+          >
+            <View style={[badgeStyles.rim, current && { borderColor: ink }]}>
+              {earned || current ? (
+                <LinearGradient
+                  colors={[
+                    palette.gradient[1],
+                    palette.gradient[0],
+                    palette.gradient[2],
+                    palette.gradient[1],
+                  ]}
+                  locations={[0, 0.32, 0.58, 1]}
+                  start={{ x: 0.12, y: 0 }}
+                  end={{ x: 0.88, y: 1 }}
+                  style={[badgeStyles.coin, { borderColor: palette.accent }]}
+                >
+                  <View
+                    style={[
+                      badgeStyles.stamp,
+                      { borderColor: palette.ink + "52" },
+                    ]}
+                  >
+                    <Ionicons name={symbol} size={12} color={palette.ink} />
+                  </View>
+                </LinearGradient>
+              ) : (
+                <View
+                  style={[
+                    badgeStyles.coin,
+                    { borderColor: muted + "60", backgroundColor: ink + "0A" },
+                  ]}
+                >
+                  <Ionicons
+                    name={symbol}
+                    size={12}
+                    color={muted}
+                    style={{ opacity: 0.68 }}
+                  />
+                </View>
+              )}
+              {current ? null : (
+                <View
+                  style={[
+                    badgeStyles.status,
+                    { backgroundColor: earned ? ink : muted },
+                  ]}
+                >
+                  <Ionicons
+                    name={earned ? "checkmark" : "lock-closed"}
+                    size={earned ? 9 : 7}
+                    color={surface}
+                  />
+                </View>
+              )}
+            </View>
+            <Text
+              style={[
+                badgeStyles.label,
+                {
+                  fontWeight: current ? "800" : "500",
+                  color: earned || current ? ink : muted,
+                },
+              ]}
+            >
+              {level.name}
+            </Text>
+          </View>
+        );
+      })}
+    </View>
+  );
+}
+
+const badgeStyles = StyleSheet.create({
+  row: { flexDirection: "row", flexWrap: "wrap", rowGap: 8 },
+  item: {
+    flexGrow: 1,
+    minWidth: 0,
+    maxWidth: "100%",
+    alignItems: "center",
+    gap: 2,
+  },
+  rim: {
+    width: 25,
+    height: 25,
+    borderRadius: 13,
+    borderWidth: 1,
+    borderColor: "transparent",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  coin: {
+    width: 21,
+    height: 21,
+    borderRadius: 11,
+    borderWidth: StyleSheet.hairlineWidth,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  stamp: {
+    width: 18,
+    height: 18,
+    borderRadius: 9,
+    borderWidth: StyleSheet.hairlineWidth,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  status: {
+    position: "absolute",
+    right: -1,
+    bottom: 0,
+    width: 11,
+    height: 11,
+    borderRadius: 6,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  label: {
+    alignSelf: "stretch",
+    paddingHorizontal: 1,
+    fontSize: 10.5,
+    lineHeight: 15,
+    textAlign: "center",
+  },
+});

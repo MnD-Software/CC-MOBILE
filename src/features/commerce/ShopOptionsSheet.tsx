@@ -36,6 +36,7 @@ export function ShopOptionsSheet({
 }) {
   const { colors } = useTheme();
   const [draft, setDraft] = useState(value);
+  const [closing, setClosing] = useState(false);
   const [minimum, setMinimum] = useState(
     value.budget.minimumKes?.toString() ?? "",
   );
@@ -59,15 +60,18 @@ export function ShopOptionsSheet({
         budget:
           mode === "filters" ? parseBudget(minimum, maximum) : draft.budget,
       });
+      setClosing(true);
     } catch (error) {
       setError(error instanceof Error ? error.message : "Check your budget.");
     }
   };
   return (
     <BottomSheet
-      visible
+      visible={!closing}
+      slideFromBottom
       title={title}
-      onClose={onClose}
+      onClose={() => setClosing(true)}
+      onClosed={onClose}
       footer={
         <View style={{ flexDirection: "row", gap: 12 }}>
           <Button

@@ -39,6 +39,9 @@ function declarations() {
         useAuth: () => ({ customer: { role: "customer" }, restoring: false }),
       },
       "@/auth/staff-routing": { isStaffRole: () => false },
+      "@/theme/ThemeProvider": {
+        useTheme: () => ({ colors: { background: "#121214" } }),
+      },
       "react-native": {
         Platform: { OS: "ios" },
         StyleSheet: { create: (x) => x },
@@ -50,6 +53,10 @@ function declarations() {
     },
   );
   const tree = layout.default();
+  const options = tree.props.screenOptions({ route: { name: "custom" } });
+  assert.equal(options.sceneStyle.backgroundColor, "#121214");
+  assert.equal(options.animation, "none");
+  assert.equal(options.transitionSpec, undefined);
   assert.equal(
     tree.props.tabBar(),
     null,
