@@ -1,5 +1,6 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
+require("./register.cjs");
 const fs = require("node:fs");
 const ts = require("typescript");
 const vm = require("node:vm");
@@ -20,6 +21,7 @@ test("Pink Simba greets every five seconds and pauses for focus, press, sheet an
     },
     "react/jsx-runtime": { jsx, jsxs: jsx },
     "expo-image": { Image: "Image" },
+    "../../components/ui/svg-uri": require("../src/components/ui/svg-uri.ts"),
     "../auth/authArtwork": { authArtwork: (image) => image },
     "@/design/useReducedMotion": { useReducedMotion: () => reduced },
     "@/design/useScreenActive": { useScreenActive: () => active },
@@ -70,6 +72,12 @@ test("Pink Simba greets every five seconds and pauses for focus, press, sheet an
     ).outputText,
     context,
   );
+  for (const { uri } of context.exports.welcomePortraits) {
+    assert.match(uri, /^data:image\/svg\+xml;base64,/);
+    const xml = Buffer.from(uri.split(",")[1], "base64").toString("utf8");
+    assert.match(xml, /^<svg\b[\s\S]+<\/svg>$/);
+    assert.doesNotMatch(xml, /undefined|NaN/);
+  }
   const { PinkSimba, PinkSimbaArtist } = context.exports;
   PinkSimba({});
   assert.equal(starts, 1);
@@ -118,6 +126,7 @@ test("the profile pet walks, runs and sleeps without resizing the Club card", ()
     "@/design/useReducedMotion": { useReducedMotion: () => reduced },
     "@/design/useScreenActive": { useScreenActive: () => focused },
     "expo-image": { Image: "Image" },
+    "../../components/ui/svg-uri": require("../src/components/ui/svg-uri.ts"),
     "../auth/authArtwork": { authArtwork: (image) => image },
     "react-native": {
       View: "View",
@@ -161,9 +170,10 @@ test("the profile pet walks, runs and sleeps without resizing the Club card", ()
   );
   const { PixelSimba } = context.exports;
   const tree = PixelSimba({ animate: true });
-  const svg = decodeURIComponent(
-    tree.props.children.props.children.props.children.props.source.uri,
-  );
+  const uri =
+    tree.props.children.props.children.props.children.props.source.uri;
+  assert.match(uri, /^data:image\/svg\+xml;base64,/);
+  const svg = Buffer.from(uri.split(",")[1], "base64").toString("utf8");
   assert.match(svg, /crispEdges/);
   assert.doesNotMatch(svg, /undefined|NaN/);
   assert.equal(tree.props.style.position, "absolute");

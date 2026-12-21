@@ -1,3 +1,4 @@
+import { svgUri } from "../../components/ui/svg-uri";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Animated, Easing, View } from "react-native";
 import { Image } from "expo-image";
@@ -190,7 +191,7 @@ function sheet(royal = false) {
     });
   }
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W * frameCount * 4}" height="${H * 4}" viewBox="0 0 ${W * frameCount} ${H}" shape-rendering="crispEdges">${Array.from(paths, ([color, path]) => `<path fill="${palette[color]}" d="${path}"/>`).join("")}</svg>`;
-  return { uri: "data:image/svg+xml;utf8," + encodeURIComponent(svg) };
+  return { uri: svgUri(svg) };
 }
 export const sprites = sheet();
 const royalSprites = sheet(true);

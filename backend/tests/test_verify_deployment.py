@@ -55,6 +55,16 @@ def test_sandbox_preflight_refuses_live_api_before_any_requests(responses):
     assert calls == []
 
 
+@pytest.mark.parametrize("endpoint", ["code", "code-login", "register"])
+def test_incomplete_mobile_verification_is_rejected(responses, endpoint):
+    payloads, calls = responses
+    path = f"/v1/auth/mobile/{endpoint}"
+    del payloads["/openapi.json"]["paths"][path]
+    with pytest.raises(RuntimeError, match=f"POST {path}"):
+        checker.verify("https://api.example.com")
+    assert calls == ["/health", "/openapi.json"]
+
+
 def test_old_club_only_deployment_is_rejected(responses):
     payloads, _ = responses
     del payloads["/openapi.json"]["paths"]["/v1/app-checkout/quote"]["post"]
@@ -62,8 +72,10 @@ def test_old_club_only_deployment_is_rejected(responses):
         checker.verify("https://api.example.com")
 
 
-@pytest.mark.parametrize("schema, field", [("Selection", "design_spec"), ("Design", "spec"), ("Design", "numbers")])
-def test_deployment_that_would_refuse_diy_cakes_is_rejected(responses, schema, field):
+@pytest.mark.parametrize("schema, field", [
+    ("RegisterRequest", "code"), ("Selection", "design_spec"), ("Design", "spec"), ("Design", "numbers")
+])
+def test_incompatible_request_schema_is_rejected(responses, schema, field):
     payloads, _ = responses
     del payloads["/openapi.json"]["components"]["schemas"][schema]["properties"][field]
     with pytest.raises(RuntimeError, match=f"missing request fields: {schema}.{field}"):

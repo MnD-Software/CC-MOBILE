@@ -1,3 +1,4 @@
+import { svgUri } from "../../components/ui/svg-uri";
 import { Image } from "expo-image";
 
 // Keep the topper, candles and stand together as the card changes width.
@@ -58,7 +59,7 @@ const illustration = `<svg xmlns="http://www.w3.org/2000/svg" width="540" height
   </g>
 </svg>`;
 const source = {
-  uri: "data:image/svg+xml;utf8," + encodeURIComponent(illustration),
+  uri: svgUri(illustration),
 };
 
 export function CelebrationCake() {

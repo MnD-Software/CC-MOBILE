@@ -1,3 +1,4 @@
+import { svgUri } from "./svg-uri";
 import { LinearGradient } from "expo-linear-gradient";
 import { Image } from "expo-image";
 import { StatusBar } from "expo-status-bar";
@@ -8,9 +9,7 @@ const pink = tokens.color.brand;
 
 // A single continuous icing line.
 const flourish = {
-  uri:
-    "data:image/svg+xml;utf8," +
-    encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="390" viewBox="0 0 400 130" fill="none">
+  uri: svgUri(`<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="390" viewBox="0 0 400 130" fill="none">
 <path d="M-8 23C58 24 62 104 124 84C151 75 138 52 129 65C116 84 179 116 205 81C221 59 184 51 196 77C205 49 229 59 205 81C181 103 246 112 278 89C327 54 318 17 302 40C281 70 362 109 412 65" stroke="#fffaf6" stroke-width="2.1" stroke-linecap="round"/>
 <path d="M74 38Q74 48 84 49Q74 49 74 60Q74 49 64 49Q74 48 74 38M339 75Q339 89 351 89Q339 89 339 104Q339 89 327 89Q339 89 339 75" fill="#fffaf6"/>
 </svg>`),

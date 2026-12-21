@@ -1,5 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
+require("./register.cjs");
 const fs = require("node:fs");
 const vm = require("node:vm");
 const ts = require("typescript");
@@ -34,6 +35,7 @@ test("the year-round splash uses the pink heart cake and Cake City pink", () => 
           useWindowDimensions: () => ({ width: 390, height: 844 }),
         },
         "expo-image": {},
+        "./svg-uri": require("../src/components/ui/svg-uri.ts"),
         "expo-linear-gradient": {},
         "expo-status-bar": {},
       }[name];

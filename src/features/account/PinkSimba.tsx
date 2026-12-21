@@ -1,3 +1,4 @@
+import { svgUri } from "../../components/ui/svg-uri";
 import { useEffect, useRef } from "react";
 import { Animated, Easing, View } from "react-native";
 import { Image } from "expo-image";
@@ -11,7 +12,7 @@ function drawing(body: string) {
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 184" width="600" height="552">' +
     body +
     "</svg>";
-  return { uri: "data:image/svg+xml;utf8," + encodeURIComponent(svg) };
+  return { uri: svgUri(svg) };
 }
 const coat = drawing(`
   <path d="M34 180Q40 133 78 128H120Q157 131 165 180Z" fill="#BB075D"/>
@@ -174,7 +175,7 @@ const giftPortrait = (wink: boolean) =>
 `);
 const gifts = giftPortrait(true);
 const awake = giftPortrait(false);
-export const welcomePortraits = [head, awake, gifts];
+export const welcomePortraits = [head, awake, gifts, stars, coat, paw];
 
 export function SignupSimba({ size }: { size: number }) {
   const active = useScreenActive();
@@ -433,9 +434,19 @@ export function PinkSimba({
       <Animated.View
         style={[layer, { transform: [{ scale: tween([0.96, 1.04]) }] }]}
       >
-        <Image accessible={false} source={stars} style={layer} />
+        <Image
+          accessible={false}
+          source={authArtwork(stars)}
+          transition={0}
+          style={layer}
+        />
       </Animated.View>
-      <Image accessible={false} source={coat} style={layer} />
+      <Image
+        accessible={false}
+        source={authArtwork(coat)}
+        transition={0}
+        style={layer}
+      />
       <Animated.View
         style={[
           layer,
@@ -452,7 +463,12 @@ export function PinkSimba({
           },
         ]}
       >
-        <Image accessible={false} source={head} style={layer} />
+        <Image
+          accessible={false}
+          source={authArtwork(head)}
+          transition={0}
+          style={layer}
+        />
       </Animated.View>
       <Animated.View
         style={[
@@ -470,7 +486,12 @@ export function PinkSimba({
           },
         ]}
       >
-        <Image accessible={false} source={paw} style={layer} />
+        <Image
+          accessible={false}
+          source={authArtwork(paw)}
+          transition={0}
+          style={layer}
+        />
       </Animated.View>
     </View>
   );

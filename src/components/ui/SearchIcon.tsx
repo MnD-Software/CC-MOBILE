@@ -1,3 +1,4 @@
+import { svgUri } from "./svg-uri";
 import { Image } from "expo-image";
 import { useTheme } from "@/theme/ThemeProvider";
 
@@ -29,7 +30,7 @@ const artwork = (
   <path d="M11.7 30.5q.4 3.7 3.6 4.1-3.2.6-3.6 4.4-.6-3.8-3.5-4.4 3-.5 3.5-4.1Z" fill="#ED559F"/>
 </svg>`;
 const iconSource = (dark: boolean) => ({
-  uri: "data:image/svg+xml;utf8," + encodeURIComponent(artwork(dark)),
+  uri: svgUri(artwork(dark)),
 });
 const lightSource = iconSource(false);
 const darkSource = iconSource(true);

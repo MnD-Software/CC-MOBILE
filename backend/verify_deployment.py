@@ -26,6 +26,9 @@ REQUIRED_ROUTES = {
     "/v1/account/notifications/{identity}/read": {"post"},
     "/v1/app-orders/{reference}/review": {"get", "post"},
     "/v1/auth/mobile/login": {"post"},
+    "/v1/auth/mobile/code": {"post"},
+    "/v1/auth/mobile/code-login": {"post"},
+    "/v1/auth/mobile/register": {"post"},
     "/v1/club": {"get"},
     "/v1/club/benefits": {"get"},
     "/v1/account/staff-benefit": {"get"},
@@ -61,9 +64,9 @@ REQUIRED_ROUTES = {
     "/v1/admin/dashboard/products": {"get", "post"},
     "/v1/admin/dashboard/club": {"get"},
 }
-# Request fields added to existing routes. A backend without them refuses the
-# app's DIY cakes, although every route above is present.
+# Newer requests can be incompatible even when all route names are present.
 REQUIRED_FIELDS = {
+    "RegisterRequest": {"code"},
     "Design": {"numbers", "spec"},
     "Selection": {"design_spec"},
 }

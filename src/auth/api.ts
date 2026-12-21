@@ -43,12 +43,27 @@ export const authApi = {
     ),
   login: (email: string, password: string) =>
     session("/v1/auth/mobile/login", { email, password }),
-  requestAccessCode: (destination: string, purpose: "register" | "login") =>
-    api.post<{ channel: "email"; resend_after: number }>(
+  requestAccessCode: async (
+    destination: string,
+    purpose: "register" | "login",
+  ) => {
+    const result = await api.post<unknown>(
       "/v1/auth/mobile/code",
       { destination, purpose },
       { timeoutMs: AUTH_TIMEOUT_MS },
-    ),
+    );
+    const response = z
+      .object({
+        channel: z.literal("email"),
+        resend_after: z.number().int().nonnegative(),
+      })
+      .safeParse(result);
+    if (!response.success)
+      throw new Error(
+        "We couldn’t confirm the email code request. Please try again.",
+      );
+    return response.data;
+  },
   loginWithCode: (email: string, code: string) =>
     session("/v1/auth/mobile/code-login", { email, code }),
   register: (input: {

@@ -1,3 +1,4 @@
+import { svgUri } from "../../components/ui/svg-uri";
 import { Image } from "expo-image";
 import { useTheme } from "@/theme/ThemeProvider";
 import type { Icing } from "./diy-spec";
@@ -24,7 +25,7 @@ export function IcingGlyph({ kind }: { kind: Icing }) {
   </svg>`;
   return (
     <Image
-      source={{ uri: `data:image/svg+xml;utf8,${encodeURIComponent(svg)}` }}
+      source={{ uri: svgUri(svg) }}
       contentFit="contain"
       accessible={false}
       style={{ width: 42, height: 42 }}

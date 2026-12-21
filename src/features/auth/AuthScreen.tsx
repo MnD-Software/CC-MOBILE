@@ -17,8 +17,10 @@ import {
   useRootNavigationState,
 } from "expo-router";
 import {
+  Keyboard,
   Platform,
   Pressable,
+  type ScrollViewInstance,
   useWindowDimensions,
   View,
   type TextInputInstance,
@@ -76,6 +78,9 @@ export function AuthScreen({
   const auth = useAuth();
   const navigation = useRootNavigationState();
   const submitting = useRef(false);
+  const scroll = useRef<ScrollViewInstance>(null);
+  const lastField = useRef<TextInputInstance>(null);
+  const emailField = useRef<TextInputInstance>(null);
   const passwordField = useRef<TextInputInstance>(null);
   const form = useRef<HTMLFormElement>(null);
   const routed = useRef<string | null>(null);
@@ -117,7 +122,11 @@ export function AuthScreen({
     setVisible(false);
   }
   const [cooldowns, setCooldowns] = useState(new Map<string, number>());
-  const loginKey = email.trim().toLowerCase();
+  const loginKey = email
+    .replace(/[\u200B-\u200D\uFEFF]/g, "")
+    .trim()
+    .toLowerCase();
+  const contactNumber = phone.replace(/[\s()-]/g, "");
   const remaining =
     mode === "login" && !codeLogin
       ? Math.max(
@@ -135,6 +144,13 @@ export function AuthScreen({
     }, 1000);
     return () => clearInterval(timer);
   }, [cooldowns.size]);
+  useEffect(() => {
+    if (Platform.OS === "web" || !error) return;
+    const frame = requestAnimationFrame(() =>
+      scroll.current?.scrollToEnd({ animated: false }),
+    );
+    return () => cancelAnimationFrame(frame);
+  }, [error]);
   function requestSubmit() {
     if (form.current?.requestSubmit) form.current.requestSubmit();
     else void submit();
@@ -187,6 +203,7 @@ export function AuthScreen({
   async function submit(resend = false) {
     if (submitting.current || auth.restoring || remaining > 0) return;
     submitting.current = true;
+    if (Platform.OS !== "web") Keyboard.dismiss();
     setError("");
     setBusy(true);
     try {
@@ -198,11 +215,7 @@ export function AuthScreen({
         if (!z.email().safeParse(loginKey).success)
           throw new Error("Enter a valid email address.");
       }
-      if (
-        mode !== "reset" &&
-        mode !== "login" &&
-        !z.email().safeParse(email.trim()).success
-      )
+      if (mode === "forgot" && !z.email().safeParse(loginKey).success)
         throw new Error("Enter a valid email address.");
       if (
         ["register", "reset"].includes(mode) &&
@@ -228,10 +241,7 @@ export function AuthScreen({
       if (mode === "register") {
         if (!name.trim()) throw new Error("Enter your first name.");
         if (!last.trim()) throw new Error("Enter your last name.");
-        if (
-          phone.trim() &&
-          !/^(?:\+?254|0)[17]\d{8}$/.test(phone.replace(/\s/g, ""))
-        )
+        if (phone.trim() && !/^(?:\+?254|0)[17]\d{8}$/.test(contactNumber))
           throw new Error("Enter a valid Kenyan phone number.");
       }
       if (byCode) {
@@ -257,13 +267,13 @@ export function AuthScreen({
           password,
           first_name: name.trim(),
           last_name: last.trim(),
-          phone: phone.trim() || undefined,
+          phone: contactNumber || undefined,
         });
         await finishPasswordEntry(sentTo, password);
         // One account effect owns navigation for both sign-in and sign-up.
       }
       if (mode === "forgot") {
-        await authApi.forgotPassword(email.trim().toLowerCase());
+        await authApi.forgotPassword(loginKey);
         setSuccess(
           "If an account matches this email, a reset link is on its way.",
         );
@@ -281,7 +291,15 @@ export function AuthScreen({
         setSuccess("Your password has been updated. You can sign in now.");
       }
     } catch (e) {
-      if (byCode && e instanceof ApiError && e.status === 429) {
+      if (
+        byCode &&
+        e instanceof ApiError &&
+        (e.status === 404 || e.status === 405 || e.status === 503)
+      ) {
+        setError(
+          "Email verification is temporarily unavailable. Your details are still here. Please try again shortly.",
+        );
+      } else if (byCode && e instanceof ApiError && e.status === 429) {
         setResendAt(Date.now() + (e.retryAfterSeconds || 60) * 1000);
         setError(e.message);
       } else if (
@@ -308,6 +326,7 @@ export function AuthScreen({
   }
   return (
     <Screen
+      scrollRef={scroll}
       backdrop={collage ? <SignatureBackdrop mode={mode} /> : undefined}
       header={
         <View
@@ -431,6 +450,11 @@ export function AuthScreen({
                       label="First name"
                       value={name}
                       onChangeText={setName}
+                      editable={!busy}
+                      autoCapitalize="words"
+                      autoCorrect={false}
+                      returnKeyType="next"
+                      onSubmitEditing={() => lastField.current?.focus()}
                       autoComplete="given-name"
                       maxLength={80}
                     />
@@ -439,7 +463,13 @@ export function AuthScreen({
                     <Input
                       label="Last name"
                       value={last}
+                      ref={lastField}
                       onChangeText={setLast}
+                      editable={!busy}
+                      autoCapitalize="words"
+                      autoCorrect={false}
+                      returnKeyType="next"
+                      onSubmitEditing={() => emailField.current?.focus()}
                       autoComplete="family-name"
                       maxLength={80}
                     />
@@ -450,6 +480,9 @@ export function AuthScreen({
                     label="Phone (optional)"
                     value={phone}
                     onChangeText={setPhone}
+                    editable={!busy}
+                    returnKeyType="next"
+                    onSubmitEditing={() => emailField.current?.focus()}
                     keyboardType="phone-pad"
                     autoComplete="tel"
                     maxLength={40}
@@ -464,6 +497,7 @@ export function AuthScreen({
                     ? "Email or phone number"
                     : "Email address"
                 }
+                ref={emailField}
                 value={email}
                 nativeID={mode === "forgot" ? "email" : "username"}
                 onChangeText={(value) => {
@@ -657,24 +691,38 @@ export function AuthScreen({
                 </View>
               </>
             ) : null}
-            {remaining > 0 ? (
+            {auth.restoreWaiting ? (
+              <View style={{ gap: 8 }}>
+                <Notice
+                  message="We couldn’t check your saved session. Check your connection and retry."
+                  error
+                />
+                <Button
+                  label="Retry connection"
+                  variant="outline"
+                  onPress={auth.retryRestore}
+                />
+              </View>
+            ) : remaining > 0 ? (
               <Notice
                 error
                 icon="time-outline"
                 message={`Too many sign-in attempts. Try again in ${remaining}s.`}
               />
             ) : error ? (
-              <Notice
-                error
-                icon={
-                  /^enter |^choose |^add |^use a password/i.test(error)
-                    ? "create-outline"
-                    : mode === "login"
-                      ? "lock-closed-outline"
-                      : "alert-circle-outline"
-                }
-                message={error}
-              />
+              <View accessibilityLiveRegion="polite">
+                <Notice
+                  error
+                  icon={
+                    /^enter |^choose |^add |^use a password/i.test(error)
+                      ? "create-outline"
+                      : mode === "login"
+                        ? "lock-closed-outline"
+                        : "alert-circle-outline"
+                  }
+                  message={error}
+                />
+              </View>
             ) : null}
             {success ? (
               <Notice message={success} />

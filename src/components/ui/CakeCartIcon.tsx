@@ -1,3 +1,4 @@
+import { svgUri } from "./svg-uri";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { Image } from "expo-image";
 import { useState } from "react";
@@ -26,15 +27,13 @@ function basket() {
       <g fill="${ink}"><circle cx="20" cy="40.5" r="3.5"/><circle cx="35.5" cy="40.5" r="3.5"/></g>
     </g>
   </svg>`;
-  return { uri: "data:image/svg+xml;utf8," + encodeURIComponent(svg) };
+  return { uri: svgUri(svg) };
 }
 
 const light = basket();
 // Leave a dark gap between the sponge and chassis so the cart reads at 1x.
 const dark = {
-  uri:
-    "data:image/svg+xml;utf8," +
-    encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="144" height="144" viewBox="0 0 48 48">
+  uri: svgUri(`<svg xmlns="http://www.w3.org/2000/svg" width="144" height="144" viewBox="0 0 48 48">
     <g stroke-linecap="round" stroke-linejoin="round">
       <path d="M15 18H42L39 28Q38.6 29 37.5 29H18Z" fill="#FFD9A9"/>
       <path d="M16.4 22H41L40.2 25H17Z" fill="#B83A69"/>

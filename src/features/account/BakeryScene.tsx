@@ -1,3 +1,4 @@
+import { svgUri } from "../../components/ui/svg-uri";
 import { View } from "react-native";
 import { Image } from "expo-image";
 
@@ -63,7 +64,7 @@ const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="860" height="284" vi
   <path d="M169 120V71m-5 0h10l2-12h-14z" fill="#FFF1BA" stroke="#69405A" stroke-width="2.5"/><path d="M161 58l8-7 8 7" fill="#69405A"/>
 </svg>`;
 const storefront = {
-  uri: "data:image/svg+xml;utf8," + encodeURIComponent(svg),
+  uri: svgUri(svg),
 };
 
 export function BakeryScene() {

@@ -1,3 +1,4 @@
+import { svgUri } from "../../components/ui/svg-uri";
 import { Image } from "expo-image";
 import { StyleSheet } from "react-native";
 
@@ -21,7 +22,7 @@ const artwork = `<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="67
   </g>
 </svg>`;
 const source = {
-  uri: "data:image/svg+xml;utf8," + encodeURIComponent(artwork),
+  uri: svgUri(artwork),
 };
 
 export function CardFiligree() {

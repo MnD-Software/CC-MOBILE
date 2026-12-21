@@ -1,3 +1,4 @@
+import { svgUri } from "./svg-uri";
 import { Image } from "expo-image";
 import { useEffect, useRef } from "react";
 import { Animated, Easing, Platform } from "react-native";
@@ -23,7 +24,7 @@ function drawing(body: string) {
     <path d="M139 69Q140 55 151 54Q140 53 139 39Q138 53 127 54Q138 55 139 69" fill="#FFB92D"/>
     <circle cx="132" cy="21" r="4" fill="#FF60AC"/>
   </g></svg>`;
-  return { uri: "data:image/svg+xml;utf8," + encodeURIComponent(svg) };
+  return { uri: svgUri(svg) };
 }
 
 const cake = `<path d="M40 61V93Q78 108 120 93V61Z" fill="#B85C38"/>

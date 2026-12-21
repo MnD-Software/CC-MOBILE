@@ -1,12 +1,11 @@
+import { svgUri } from "../../components/ui/svg-uri";
 import { Image } from "expo-image";
 import { View, type ViewStyle } from "react-native";
 import { useTheme } from "@/theme/ThemeProvider";
 
 // One small, reusable botanical drawing. No network request or animation loop.
 const bouquet = {
-  uri:
-    "data:image/svg+xml;utf8," +
-    encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 78" width="480" height="312">
+  uri: svgUri(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 78" width="480" height="312">
     <path fill="#326552" d="M60 36Q37 3 6 18Q15 42 60 36M67 43Q88 8 119 15Q104 43 67 43M50 46Q32 40 15 76Q44 71 50 46"/>
     <path fill="#71A088" d="M58 36Q38 11 51 1Q72 11 58 36M72 48Q100 35 112 57Q87 64 72 48M27 44Q6 34 0 55Q18 60 27 44"/>
     <path stroke="#C6CE94" stroke-width="1.6" d="M12 20L41 32M77 37L111 18M22 69L43 51M78 47L106 55" fill="none"/>

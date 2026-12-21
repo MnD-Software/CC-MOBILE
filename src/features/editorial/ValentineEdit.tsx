@@ -1,3 +1,4 @@
+import { svgUri } from "../../components/ui/svg-uri";
 import { useEffect, useRef, useState } from "react";
 import {
   Animated,
@@ -32,9 +33,7 @@ const photos: Record<string, number> = {
 const shape =
   "M200 264C174 231 23 174 23 91C23 3 139 -14 200 53C261 -14 377 3 377 91C377 174 226 231 200 264Z";
 const frame = {
-  uri:
-    "data:image/svg+xml;utf8," +
-    encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 280" width="1200" height="840">
+  uri: svgUri(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 280" width="1200" height="840">
  <path d="M0 0H400V280H0Z ${shape}" fill-rule="evenodd" fill="${wine}"/>
  <path d="${shape}" fill="none" stroke="#ffced2" stroke-width="5"/>
  <path d="${shape}" transform="translate(200 136) scale(1.044) translate(-200 -136)" stroke="#F9AABC" stroke-width="1.7" stroke-dasharray="2 6" stroke-linecap="round" fill="none"/>
