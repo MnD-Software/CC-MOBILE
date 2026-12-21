@@ -63,13 +63,41 @@ test("the seasonal palette follows the display mode", () => {
 
 test("only one featured occasion takes over and a story or draft never does", () => {
   const festive = {
-    ...stories[0], id: "xmas-1", occasion:"christmas", variation:1,
-    placement:"carousel", creative:{name:"Christmas",label:"Gift a cake",ink:"#103F35",accent:"#FFE2AB"},
+    ...stories[0],
+    id: "xmas-1",
+    occasion: "christmas",
+    variation: 1,
+    placement: "carousel",
+    creative: {
+      name: "Christmas",
+      label: "Gift a cake",
+      ink: "#103F35",
+      accent: "#FFE2AB",
+    },
   };
-  const start={...festive,id:"xmas-0",variation:0,placement:"invitation"};
-  const other={...festive,id:"another",occasion:"weekend"};
-  assert.deepEqual(valentinesFor([festive,start,other,{...start,id:"older"}],now).map(s=>s.id),["xmas-0","xmas-1"]);
-  assert.deepEqual(valentinesFor([{...festive,placement:"story"},{...start,published:false}],now),[]);
-  assert.equal(seasonalPalette(false,festive.creative).action,"#103F35");
-  assert.equal(seasonalPalette(true,festive.creative).brandStrong,"#FFE2AB");
+  const start = {
+    ...festive,
+    id: "xmas-0",
+    variation: 0,
+    placement: "invitation",
+  };
+  const other = { ...festive, id: "another", occasion: "weekend" };
+  assert.deepEqual(
+    valentinesFor([festive, start, other, { ...start, id: "older" }], now).map(
+      (s) => s.id,
+    ),
+    ["xmas-0", "xmas-1"],
+  );
+  assert.deepEqual(
+    valentinesFor(
+      [
+        { ...festive, placement: "story" },
+        { ...start, published: false },
+      ],
+      now,
+    ),
+    [],
+  );
+  assert.equal(seasonalPalette(false, festive.creative).action, "#103F35");
+  assert.equal(seasonalPalette(true, festive.creative).brandStrong, "#FFE2AB");
 });

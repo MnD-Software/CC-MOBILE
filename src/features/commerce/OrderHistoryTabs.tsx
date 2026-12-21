@@ -1,7 +1,7 @@
-import { CompactTabs } from "@/components/ui/CompactTabs";
+import { CompactTabs, swipeSurfaceStyle } from "@/components/ui/CompactTabs";
 import { selectionFeedback } from "@/native/haptics";
 import type { ReactNode } from "react";
-import { PanResponder, Platform, View } from "react-native";
+import { PanResponder, View } from "react-native";
 
 type Scope = "active" | "past";
 
@@ -37,10 +37,7 @@ export function OrderHistorySwipe({
     },
   });
   return (
-    <View
-      {...swipe.panHandlers}
-      style={Platform.OS === "web" ? { touchAction: "pan-y" } : undefined}
-    >
+    <View {...swipe.panHandlers} style={swipeSurfaceStyle}>
       {children}
     </View>
   );

@@ -15,11 +15,17 @@ import {
   StyleSheet,
   View,
   type ViewProps,
+  type ViewStyle,
 } from "react-native";
 import { useMotionAccessibilityPreference } from "@/design/useReducedMotion";
 import { useTheme } from "@/theme/ThemeProvider";
 import { searchHeight } from "./search-styles";
 import { Text } from "./Typography";
+
+// Web keeps vertical scrolling native while the tabs handle horizontal drags.
+// React Native's generated ViewStyle omits this browser-only CSS property.
+const panY: ViewStyle & { touchAction: "pan-y" } = { touchAction: "pan-y" };
+export const swipeSurfaceStyle = Platform.OS === "web" ? panY : undefined;
 
 /** Page swipes bubble up after nested horizontal controls have had first choice. */
 export function TabSwipeArea({
@@ -142,7 +148,7 @@ export function TabRail({
           backgroundColor: onSlide ? colors.brandLight : colors.surfaceRaised,
           borderColor: onSlide ? colors.brandStrong + "38" : colors.border,
         },
-        onSlide && Platform.OS === "web" && { touchAction: "pan-y" },
+        onSlide && swipeSurfaceStyle,
         style,
       ]}
     >

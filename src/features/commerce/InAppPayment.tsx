@@ -15,8 +15,7 @@ export function paymentNavigation(url: string) {
       parsed.pathname === "/v1/payments/pesapal/return"
     )
       return "complete";
-    if (parsed.protocol !== "https:")
-      return "block";
+    if (parsed.protocol !== "https:") return "block";
     if (["cakecity.co.ke", "www.cakecity.co.ke"].includes(parsed.hostname))
       return "block";
     // Bank 3DS authentication may use a different HTTPS domain. It remains inside this WebView.
