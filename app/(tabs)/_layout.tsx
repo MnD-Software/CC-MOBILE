@@ -1,4 +1,5 @@
-import { Redirect, Tabs } from "expo-router";
+import { Tabs } from "expo-router";
+import { Redirect } from "expo-router";
 import { useAuth } from "@/auth/AuthProvider";
 import { useTheme } from "@/theme/ThemeProvider";
 
