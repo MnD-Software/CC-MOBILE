@@ -20,6 +20,40 @@ export function icedVariants<T extends { attributes?: unknown }>(
   );
 }
 
+/** Exclude Mud Cake only from new DIY selections, including search results. */
+export function diyFlavours<
+  T extends {
+    name: string;
+    slug: string;
+    attributes?: unknown;
+    variants: T[];
+  },
+>(items: T[]) {
+  return items.flatMap((item) => {
+    if (
+      /(?:^|[^a-z])mud[\s_-]*cake(?:s)?(?:$|[^a-z])/i.test(
+        `${item.name} ${item.slug}`,
+      )
+    )
+      return [];
+    const variants = icedVariants(item.variants ?? []);
+    if (
+      (item.variants?.length && !variants.length) ||
+      !icedVariants([item]).length
+    )
+      return [];
+    return [{ ...item, variants }];
+  });
+}
+
+export function flavourPrice(item: {
+  price_minor: number;
+  variants?: { price_minor: number }[];
+}) {
+  if (!item.variants?.length) return item.price_minor;
+  return Math.min(...item.variants.map((variant) => variant.price_minor));
+}
+
 /** A generic candle SKU supplies each digit; a product photo is not stock data. */
 export function numberCandleChoices<
   T extends { name: string; image: string | null },

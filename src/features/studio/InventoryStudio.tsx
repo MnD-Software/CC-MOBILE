@@ -83,7 +83,12 @@ import {
 import { appMedia } from "@/features/commerce/app-media";
 import { SavedCakePreview } from "./SavedCakePreview";
 import { useStudioKeyboard } from "./useStudioKeyboard";
-import { icedVariants, numberCandleChoices } from "./studio-choices";
+import {
+  diyFlavours,
+  flavourPrice,
+  icedVariants,
+  numberCandleChoices,
+} from "./studio-choices";
 
 type Item = {
   id: number;
@@ -418,14 +423,7 @@ export function InventoryEditor({
       ),
     staleTime: 60000,
     placeholderData: (previous: Item[] | undefined) => previous,
-    select: (items: Item[]) =>
-      items.flatMap((item) => {
-        const variants = icedVariants(item.variants ?? []);
-        return (item.variants?.length && !variants.length) ||
-          !icedVariants([item]).length
-          ? []
-          : [{ ...item, variants }];
-      }),
+    select: diyFlavours<Item>,
   });
   const decor = useQuery({
     queryKey: ["diy-decor"],
@@ -1530,147 +1528,198 @@ export function InventoryEditor({
                           No cakes match yet. Try another flavour.
                         </Text>
                       ) : null}
-                      {cakes.data.map((item) => (
-                        <Pressable
-                          key={item.id}
-                          disabled={
-                            cakes.isPlaceholderData ||
-                            (search.trim() !== submitted && !!cakes.isFetching)
-                          }
-                          accessibilityRole="radio"
-                          accessibilityState={{ checked: cake?.id === item.id }}
-                          onPress={() => {
-                            closeSearch();
-                            const start = item.canvas_colour || "#FFF8EE";
-                            if (cake?.id === item.id) {
-                              setStep(1);
-                              return;
+                      {cakes.data.map((item) => {
+                        const selected = cake?.id === item.id;
+                        const price = cash(flavourPrice(item));
+                        const from = (item.variants?.length ?? 0) > 1;
+                        const small = tileWidth < 148 && !searching;
+                        return (
+                          <Pressable
+                            key={item.id}
+                            disabled={
+                              cakes.isPlaceholderData ||
+                              (search.trim() !== submitted &&
+                                !!cakes.isFetching)
                             }
-                            setCake(item);
-                            setCompletedSteps([0]);
-                            setTierColours([start, start, start]);
-                            setLinked(true);
-                            setVariant(item.variants?.[0] || null);
-                            setStep(1);
-                          }}
-                          style={({ pressed }) => ({
-                            opacity: pressed ? 0.78 : 1,
-                            width: searching ? "100%" : tileWidth,
-                            maxWidth: "100%",
-                            flexDirection: searching ? "row" : "column",
-                            alignItems: searching ? "center" : undefined,
-                            borderRadius: 16,
-                            padding: 0,
-                            gap: 0,
-                            overflow: "hidden",
-                            borderWidth: 1,
-                            borderColor:
-                              cake?.id === item.id
+                            accessibilityRole="radio"
+                            accessibilityLabel={`${item.name}, ${from ? "from " : ""}${price}`}
+                            accessibilityState={{ checked: selected }}
+                            onPress={() => {
+                              closeSearch();
+                              const start = item.canvas_colour || "#FFF8EE";
+                              if (cake?.id === item.id) {
+                                setStep(1);
+                                return;
+                              }
+                              setCake(item);
+                              setCompletedSteps([0]);
+                              setTierColours([start, start, start]);
+                              setLinked(true);
+                              setVariant(item.variants?.[0] || null);
+                              setStep(1);
+                            }}
+                            style={({ pressed }) => ({
+                              opacity: pressed ? 0.83 : 1,
+                              width: searching ? "100%" : tileWidth,
+                              maxWidth: "100%",
+                              flexDirection: searching ? "row" : "column",
+                              alignItems: searching ? "center" : undefined,
+                              borderRadius: searching ? 14 : 16,
+                              overflow: "hidden",
+                              borderWidth: 1,
+                              borderColor: selected
                                 ? colors.brandStrong
                                 : colors.border,
-                            backgroundColor:
-                              cake?.id === item.id
+                              backgroundColor: selected
                                 ? colors.brandLight
                                 : colors.surface,
-                          })}
-                        >
-                          <LoadingImage
-                            transition={0}
-                            source={
-                              item.image
-                                ? { uri: appMedia(item.image) }
-                                : undefined
-                            }
-                            contentFit="cover"
-                            contentPosition="center"
-                            style={
-                              searching
-                                ? {
-                                    width: 48,
-                                    height: 48,
-                                    margin: 8,
-                                    borderRadius: 14,
-                                  }
-                                : {
-                                    width: "100%",
-                                    aspectRatio:
-                                      columns === 1
-                                        ? 2.15
-                                        : compact
-                                          ? 1.64
-                                          : 1.48,
-                                    backgroundColor: colors.surfaceRaised,
-                                  }
-                            }
-                          />
-                          <View
-                            style={
-                              searching
-                                ? { flex: 1, minWidth: 0, padding: 6 }
-                                : {
-                                    padding: compact || columns === 3 ? 7 : 8,
-                                    gap: 3,
-                                    flexGrow: 1,
-                                    justifyContent: "space-between",
-                                  }
-                            }
+                            })}
                           >
-                            <Text
-                              numberOfLines={2}
-                              style={{
-                                color: colors.ink,
-                                fontSize: compact || columns === 3 ? 12 : 13,
-                                lineHeight: compact || columns === 3 ? 15 : 17,
-                                fontWeight: "700",
-                              }}
+                            <View
+                              style={
+                                searching
+                                  ? {
+                                      width: 48,
+                                      height: 48,
+                                      margin: 6,
+                                      borderRadius: 10,
+                                      overflow: "hidden",
+                                      backgroundColor: colors.surfaceRaised,
+                                    }
+                                  : {
+                                      width: "100%",
+                                      aspectRatio:
+                                        columns === 1
+                                          ? 2.2
+                                          : small
+                                            ? 1.38
+                                            : 1.52,
+                                      backgroundColor: colors.surfaceRaised,
+                                    }
+                              }
                             >
-                              {item.name}
-                            </Text>
+                              <LoadingImage
+                                transition={0}
+                                source={
+                                  item.image
+                                    ? { uri: appMedia(item.image) }
+                                    : undefined
+                                }
+                                contentFit="cover"
+                                contentPosition="center"
+                                style={{
+                                  width: "100%",
+                                  height: searching ? 48 : "100%",
+                                }}
+                              />
+                              {selected && !searching ? (
+                                <View
+                                  style={{
+                                    position: "absolute",
+                                    top: 7,
+                                    right: 7,
+                                    width: 23,
+                                    height: 23,
+                                    borderRadius: 12,
+                                    alignItems: "center",
+                                    justifyContent: "center",
+                                    backgroundColor: colors.action,
+                                    borderWidth: 1,
+                                    borderColor: colors.onAction,
+                                  }}
+                                >
+                                  <Ionicons
+                                    name="checkmark"
+                                    size={16}
+                                    color={colors.onAction}
+                                  />
+                                </View>
+                              ) : null}
+                            </View>
                             <View
                               style={{
-                                flexDirection: "row",
-                                alignItems: "center",
-                                gap: 4,
+                                flexGrow: 1,
+                                flexShrink: 1,
+                                minWidth: 0,
+                                paddingVertical: searching ? 5 : 8,
+                                paddingHorizontal: searching
+                                  ? 4
+                                  : small
+                                    ? 8
+                                    : 10,
+                                justifyContent: searching
+                                  ? "center"
+                                  : "space-between",
+                                gap: searching ? 2 : 5,
                               }}
                             >
                               <Text
+                                numberOfLines={2}
                                 style={{
-                                  flex: 1,
-                                  color: colors.brandStrong,
-                                  fontWeight: "600",
-                                  fontSize: 12,
+                                  color: colors.ink,
+                                  fontSize: small ? 12 : 13,
+                                  lineHeight: small ? 15 : 17,
+                                  fontWeight: "700",
                                 }}
                               >
-                                From{" "}
-                                {cash(
-                                  item.variants?.[0]?.price_minor ||
-                                    item.price_minor,
-                                )}
+                                {item.name}
                               </Text>
                               <View
                                 style={{
-                                  backgroundColor: colors.brandLight,
-                                  width: 22,
-                                  height: 22,
-                                  borderRadius: 11,
+                                  flexDirection: "row",
                                   alignItems: "center",
-                                  justifyContent: "center",
+                                  gap: 3,
                                 }}
                               >
-                                <Ionicons
-                                  name={
-                                    cake?.id === item.id
-                                      ? "checkmark"
-                                      : "arrow-forward"
-                                  }
-                                  size={15}
-                                  color={colors.brandStrong}
-                                />
+                                <Text
+                                  style={{
+                                    flex: 1,
+                                    color: colors.brandStrong,
+                                    fontSize: small ? 11 : 12,
+                                    fontWeight: "700",
+                                    fontVariant: ["tabular-nums"],
+                                  }}
+                                >
+                                  {from ? (
+                                    <Text
+                                      style={{
+                                        color: colors.muted,
+                                        fontSize: 10,
+                                        fontWeight: "500",
+                                      }}
+                                    >
+                                      From{" "}
+                                    </Text>
+                                  ) : null}
+                                  {price}
+                                </Text>
+                                {!searching && !selected && !small ? (
+                                  <Ionicons
+                                    name="arrow-forward"
+                                    size={15}
+                                    color={colors.brandStrong}
+                                  />
+                                ) : null}
                               </View>
                             </View>
-                          </View>
-                        </Pressable>
-                      ))}
+                            {searching ? (
+                              <View style={{ paddingHorizontal: 10 }}>
+                                <Ionicons
+                                  name={
+                                    selected
+                                      ? "checkmark-circle"
+                                      : "chevron-forward"
+                                  }
+                                  size={18}
+                                  color={
+                                    selected ? colors.brandStrong : colors.muted
+                                  }
+                                />
+                              </View>
+                            ) : null}
+                          </Pressable>
+                        );
+                      })}
                     </View>
                   )}
                 </>

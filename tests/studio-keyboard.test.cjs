@@ -572,6 +572,44 @@ test("Inspiration fields share typing mode and offer Done without showing DIY pu
   );
 });
 
+test("DIY flavours omit Mud Cake by name or slug and price the lowest iced option", () => {
+  const {
+    diyFlavours,
+    flavourPrice,
+  } = require("../src/features/studio/studio-choices.ts");
+  const base = {
+    name: "Vanilla Cake",
+    slug: "vanilla",
+    price_minor: 420000,
+    variants: [],
+  };
+  const iced = {
+    ...base,
+    variants: [
+      { ...base, price_minor: 450000 },
+      {
+        ...base,
+        price_minor: 180000,
+        attributes: [{ name: "Icing", value: "Uniced" }],
+      },
+      { ...base, price_minor: 300000 },
+    ],
+  };
+  const inventory = [
+    { ...base, name: "Choc Mud Cake" },
+    { ...base, slug: "chocolate-mud-cake-1" },
+    { ...base, name: "Chocolate MudCake", slug: "chocolate-mudcake" },
+    iced,
+  ];
+  const results = diyFlavours(inventory);
+  assert.equal(results.length, 1);
+  assert.equal(results[0].name, "Vanilla Cake");
+  assert.equal(flavourPrice(results[0]), 300000);
+  assert.equal(flavourPrice(base), 420000);
+  assert.equal(inventory.length, 4);
+  assert.equal(iced.variants.length, 3);
+});
+
 test("flavour search shows compact results above the keyboard and a cake selection starts with Colours", () => {
   const s = editor(320, 568);
   let tree = s.render();
