@@ -1,3 +1,4 @@
+import { contactPhone, validContactPhone } from "@/auth/contact-phone";
 import { z } from "zod";
 import {
   getStorageItem,
@@ -42,9 +43,11 @@ export function validateBillingProfile(
   const value = parsed.data;
   if (!value.firstName || !value.lastName)
     throw new Error("Enter your first and last name.");
-  const phone = value.phone.replace(/[\s()-]/g, "");
-  if (!/^(?:\+?254|0)[17]\d{8}$/.test(phone))
-    throw new Error("Enter a Kenyan phone number, for example 0712345678.");
+  const phone = contactPhone(value.phone);
+  if (!validContactPhone(phone))
+    throw new Error(
+      "Enter a valid phone number with its country code outside Kenya.",
+    );
   const address = requirements.address ?? "full";
   if (address === "full" && (!value.address || !value.area || !value.city))
     throw new Error("Enter your billing address, area and city.");

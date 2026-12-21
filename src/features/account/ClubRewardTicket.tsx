@@ -4,11 +4,13 @@ import { useTheme } from "@/theme/ThemeProvider";
 import { money } from "@/features/commerce/contracts";
 
 export function ClubRewardTicket({
+  compact = false,
   remaining,
   value,
   onPress,
   paused,
 }: {
+  compact?: boolean;
   remaining: number;
   value: number;
   onPress: () => void;
@@ -29,7 +31,7 @@ export function ClubRewardTicket({
       accessibilityLabel={`${money(value)} off. ${subtitle}. ${action}`}
       onPress={onPress}
       style={({ pressed }) => ({
-        borderRadius: 20,
+        borderRadius: compact ? 15 : 20,
         shadowColor: isDark ? "#000000" : "#670536",
         shadowOpacity: isDark ? 0.4 : 0.21,
         shadowRadius: 11,
@@ -39,6 +41,7 @@ export function ClubRewardTicket({
       })}
     >
       <RewardTicket
+        compact={compact}
         title={ready ? "Your Club reward" : "Next reward"}
         value={money(value) + " off"}
         detail={subtitle}

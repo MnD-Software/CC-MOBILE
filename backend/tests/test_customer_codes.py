@@ -20,13 +20,47 @@ SEND = "/v1/auth/mobile/code"
 def buyer():
     with TestClient(app) as client:
         yield client, {"email": f"{uuid4().hex}@example.com", "password": "local-test-password",
-                       "first_name": "Cake", "last_name": "Customer"}
+                       "first_name": "Cake", "last_name": "Customer", "phone": "0712345678"}
 
 
-def test_signup_and_login_require_separate_single_use_codes(buyer):
+def test_direct_signup_requires_phone_and_does_not_send_a_code(buyer, monkeypatch):
+    c, data = buyer
+    monkeypatch.setattr(access_codes, "deliver_email", lambda _: pytest.fail("Unrequested email"))
+    without_phone = {k: v for k, v in data.items() if k != "phone"}
+    assert c.post(REGISTER, json=without_phone).status_code == 422
+    for invalid in ("", "0700", "07123456789", "invalid"):
+        assert c.post(REGISTER, json={**data, "phone": invalid}).status_code == 422
+    created = c.post(REGISTER, json={**data, "role": "admin"})
+    assert created.status_code == 201
+    assert created.json()["customer"]["role"] == "customer"
+    assert created.json()["customer"]["phone"] == data["phone"]
+    assert created.json()["access_token"]
+    assert c.post(REGISTER, json=data).status_code == 409
+    login = c.post("/v1/auth/mobile/login", json={"email": data["email"], "password": data["password"]})
+    assert login.status_code == 200
+    assert login.json()["customer"]["id"] == created.json()["customer"]["id"]
+
+
+@pytest.mark.parametrize("raw, expected", [
+    ("+1 (202) 555-0142", "+12025550142"), ("0044 7700 900123", "+447700900123"),
+    ("+91 98765 43210", "+919876543210"), ("0712 345 678", "0712345678"),
+])
+def test_international_phone_consistent_through_checkout(buyer, raw, expected):
+    from app.app_commerce import Billing
+    from app.routes_addresses import AddressInput
+
+    client, data = buyer
+    created = client.post(REGISTER, json={**data, "phone": raw})
+    assert created.status_code == 201
+    assert created.json()["customer"]["phone"] == expected
+    assert Billing(first_name="A", last_name="B", email=data["email"], phone=raw).phone == expected
+    assert AddressInput(label="Home", recipient_name="Buyer", phone=raw, line1="Park Road",
+                        area="Westlands", city="Nairobi").phone == expected
+
+
+def test_legacy_signup_and_login_codes_remain_separate_and_single_use(buyer):
     c, data = buyer
     email = data["email"]
-    assert c.post(REGISTER, json=data).status_code == 422
     code = request_email(c, email.upper())
     assert c.post(REGISTER, json={**data, "email": "other@example.com", "code": code}).status_code == 400
     assert c.post(LOGIN, json={"email": email, "code": code}).status_code == 400

@@ -1,3 +1,4 @@
+import { validContactPhone } from "@/auth/contact-phone";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { View } from "react-native";
@@ -63,10 +64,10 @@ function AddressList() {
         form.line1.trim().length < 3 ||
         form.area.trim().length < 2 ||
         form.city.trim().length < 2 ||
-        !/^(?:\+?254|0)[17]\d{8}$/.test(form.phone.replace(/\s/g, ""))
+        !validContactPhone(form.phone)
       )
         throw new Error(
-          "Check your name, full address and Kenyan phone number.",
+          "Check your name, address and phone number. Include the country code outside Kenya.",
         );
       await customerApi.saveAddress(form, editing?.id);
       await cache.invalidateQueries({ queryKey: ["addresses"] });

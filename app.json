@@ -14,6 +14,7 @@
       "bundleIdentifier": "ke.co.cakecity.mobile",
       "buildNumber": "20",
       "infoPlist": {
+        "NSMotionUsageDescription": "When you turn on Walking Simba, Cake City uses your phone’s tilt to move Simba along the navigation bar.",
         "ITSAppUsesNonExemptEncryption": false
       }
     },
@@ -70,9 +71,9 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#EC008C",
+          "backgroundColor": "#3E0012",
           "dark": {
-            "backgroundColor": "#EC008C"
+            "backgroundColor": "#3E0012"
           }
         }
       ],

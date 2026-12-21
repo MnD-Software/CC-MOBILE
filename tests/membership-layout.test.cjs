@@ -3,6 +3,83 @@ const ts = require("typescript");
 const vm = require("node:vm");
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
+require("./register.cjs");
+const {
+  clubLayout,
+  membershipCardPalette,
+  memberBarcode,
+  barcodeModules,
+  barcodeBars,
+} = require("../src/features/account/member-card.ts");
+
+test("compact Gold cards keep the logo centred and use less vertical space", () => {
+  const render = cardComponent("MembershipCard", "ClubCardHeader", {
+    PixelRatio: { get: () => 2 },
+    logo: "logo",
+  });
+  const sizes = [
+    [320, 568],
+    [360, 640],
+    [375, 812],
+    [390, 844],
+    [412, 915],
+    [430, 932],
+  ];
+  let previous = 0;
+  for (const [width, height] of sizes) {
+    const layout = clubLayout(width, height);
+    const header = render({
+      tier: "Gold",
+      ink: "#49330D",
+      rewards: 2,
+      logoWidth: layout.logoWidth,
+      countOnly: layout.tight,
+    });
+    const [left, mark, right] = header.children;
+    assert.deepEqual(left.props.style[0], right.props.style[0]);
+    assert.equal(mark.props.style.width, layout.logoWidth);
+    assert.equal(
+      right.children[0].children.at(-1).children.join(""),
+      layout.tight ? "2" : "2 rewards",
+    );
+    assert.ok(layout.minHeight >= previous && layout.minHeight < 200);
+    assert.ok(layout.barcodeHeight >= 58);
+    assert.ok(layout.points >= 18 && layout.points <= 22);
+    assert.ok(layout.logoWidth >= 42 && layout.logoWidth <= 58);
+    assert.ok(layout.medal >= 21 && layout.medal <= 24);
+    if (width < 390) assert.ok(layout.points <= 22 && layout.logoWidth <= 54);
+    previous = layout.minHeight;
+  }
+});
+
+test("Android resets stop positions every time the member changes card colour", () => {
+  let positions = null;
+  for (const tier of [
+    "Gold",
+    "Silver",
+    "Gold",
+    "Diamond",
+    "Platinum",
+    "Gold",
+  ]) {
+    const palette = membershipCardPalette(tier, "android", false);
+    // The native gradient retains the previous locations when omitted.
+    positions = palette.locations ?? positions;
+    assert.equal(positions.length, palette.gradient.length);
+    assert.equal(positions.length, tier === "Gold" ? 9 : 3);
+  }
+});
+test("grouped barcode bars preserve every module and both quiet zones", () => {
+  const modules = barcodeModules(
+    memberBarcode("01234567-89ab-cdef-0123-456789abcdef"),
+  );
+  const bars = barcodeBars(modules);
+  const restored = Array(modules.length).fill("0");
+  for (const { start, length } of bars)
+    restored.fill("1", start, start + length);
+  assert.equal(restored.join(""), modules);
+  assert.ok(bars.length < modules.length / 2);
+});
 
 function cardComponent(file, name, mocks) {
   const source = fs.readFileSync(

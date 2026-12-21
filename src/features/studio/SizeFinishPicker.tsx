@@ -28,11 +28,13 @@ export function SizeFinishPicker<T extends Choice>({
   selected,
   onSelect,
   hideIncludedCream = false,
+  compact = false,
 }: {
   variants: T[];
   selected: T;
   onSelect: (v: T) => void;
   hideIncludedCream?: boolean;
+  compact?: boolean;
 }) {
   const { colors } = useTheme();
   const groups = [
@@ -57,7 +59,7 @@ export function SizeFinishPicker<T extends Choice>({
       </Text>
     );
   return (
-    <View style={{ gap: 14 }}>
+    <View style={{ gap: compact ? 8 : 14 }}>
       {groups.map((group) => {
         const values = [
           ...new Set(
@@ -118,8 +120,10 @@ export function SizeFinishPicker<T extends Choice>({
                     accessibilityState={{ checked: current === value }}
                     onPress={() => onSelect(next)}
                     style={{
-                      paddingVertical: 12,
-                      paddingHorizontal: 15,
+                      paddingVertical: compact ? 8 : 12,
+                      paddingHorizontal: compact ? 11 : 15,
+                      minHeight: 44,
+                      justifyContent: "center",
                       borderRadius: 17,
                       borderWidth: 1,
                       borderColor:
@@ -144,14 +148,17 @@ export function SizeFinishPicker<T extends Choice>({
           </View>
         );
       })}
-      <Text
-        style={{ color: colors.brandStrong, fontWeight: "800", fontSize: 20 }}
-      >
-        KES {(selected.price_minor / 100).toLocaleString("en-KE")}
-      </Text>
+      {!compact && (
+        <Text
+          style={{ color: colors.brandStrong, fontWeight: "800", fontSize: 20 }}
+        >
+          KES {(selected.price_minor / 100).toLocaleString("en-KE")}
+        </Text>
+      )}
       <Text style={{ color: colors.muted, fontSize: 12, lineHeight: 18 }}>
-        Only published combinations are selectable. Changing one option may
-        update another to an available recipe.
+        {compact
+          ? "Sizes and finishes depend on the recipe."
+          : "Only published combinations are selectable. Changing one option may update another to an available recipe."}
       </Text>
     </View>
   );

@@ -7,6 +7,7 @@ import {
   type PropsWithChildren,
 } from "react";
 import { AccessibilityInfo, Platform } from "react-native";
+import { useDeviceTier } from "./device-tier";
 import type { BlurViewProps } from "expo-blur";
 
 type Target = Pick<BlurViewProps, "blurTarget">;
@@ -47,7 +48,15 @@ export function GlassProvider({
   children,
 }: PropsWithChildren<Target>) {
   const solid = useReducedTransparency();
-  const settings = useMemo(() => ({ solid, blurTarget }), [solid, blurTarget]);
+  const tier = useDeviceTier();
+  // Fall back to the same translucent surface without recapturing a scrolling
+  // screen for blur on Android devices with a low measured frame rate.
+  const target =
+    Platform.OS === "android" && tier === "lite" ? undefined : blurTarget;
+  const settings = useMemo(
+    () => ({ solid, blurTarget: target }),
+    [solid, target],
+  );
   return (
     <GlassContext.Provider value={settings}>{children}</GlassContext.Provider>
   );

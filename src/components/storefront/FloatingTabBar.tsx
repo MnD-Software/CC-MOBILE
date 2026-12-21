@@ -1,5 +1,6 @@
 import { LinearGradient } from "expo-linear-gradient";
-import { PixelSimba } from "@/features/account/PixelSimba";
+import { NavbarSimba } from "@/features/account/NavbarSimba";
+import { selectWalkingSimba, usePreferences } from "@/features/commerce/store";
 import { BlurView, type BlurViewProps } from "expo-blur";
 import {
   GlassView,
@@ -117,6 +118,11 @@ function BarGlass({
       <View style={[StyleSheet.absoluteFill, { backgroundColor: tint }]} />
     </View>
   );
+}
+
+function NavbarCompanion() {
+  const enabled = usePreferences(selectWalkingSimba);
+  return enabled ? <NavbarSimba /> : null;
 }
 
 export function FloatingTabBar() {
@@ -399,9 +405,9 @@ export function FloatingTabBar() {
           },
         ]}
       >
-        {!reduceMotion &&
-          page !== "account" &&
-          !isStaffRole(customer?.role) && <PixelSimba animate royal />}
+        {!reduceMotion && page !== "account" && !!customer && (
+          <NavbarCompanion />
+        )}
         <View
           style={[
             styles.dock,

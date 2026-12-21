@@ -111,12 +111,14 @@ export function MedalSeal({
 }
 
 export function CardMilestones({
+  size = 25,
   levels,
   tier,
   ink,
   muted,
   surface,
 }: {
+  size?: number;
   levels: Medal[];
   tier: string;
   ink: string;
@@ -161,7 +163,13 @@ export function CardMilestones({
               },
             ]}
           >
-            <View style={[badgeStyles.rim, current && { borderColor: ink }]}>
+            <View
+              style={[
+                badgeStyles.rim,
+                { width: size, height: size },
+                current && { borderColor: ink },
+              ]}
+            >
               {earned || current ? (
                 <LinearGradient
                   colors={[
@@ -173,27 +181,47 @@ export function CardMilestones({
                   locations={[0, 0.32, 0.58, 1]}
                   start={{ x: 0.12, y: 0 }}
                   end={{ x: 0.88, y: 1 }}
-                  style={[badgeStyles.coin, { borderColor: palette.accent }]}
+                  style={[
+                    badgeStyles.coin,
+                    {
+                      width: size - 4,
+                      height: size - 4,
+                      borderColor: palette.accent,
+                    },
+                  ]}
                 >
                   <View
                     style={[
                       badgeStyles.stamp,
-                      { borderColor: palette.ink + "52" },
+                      {
+                        width: size - 7,
+                        height: size - 7,
+                        borderColor: palette.ink + "52",
+                      },
                     ]}
                   >
-                    <Ionicons name={symbol} size={12} color={palette.ink} />
+                    <Ionicons
+                      name={symbol}
+                      size={Math.round(size * 0.48)}
+                      color={palette.ink}
+                    />
                   </View>
                 </LinearGradient>
               ) : (
                 <View
                   style={[
                     badgeStyles.coin,
-                    { borderColor: muted + "60", backgroundColor: ink + "0A" },
+                    {
+                      width: size - 4,
+                      height: size - 4,
+                      borderColor: muted + "60",
+                      backgroundColor: ink + "0A",
+                    },
                   ]}
                 >
                   <Ionicons
                     name={symbol}
-                    size={12}
+                    size={Math.round(size * 0.48)}
                     color={muted}
                     style={{ opacity: 0.68 }}
                   />
@@ -242,8 +270,6 @@ const badgeStyles = StyleSheet.create({
     gap: 2,
   },
   rim: {
-    width: 25,
-    height: 25,
     borderRadius: 13,
     borderWidth: 1,
     borderColor: "transparent",
@@ -251,16 +277,12 @@ const badgeStyles = StyleSheet.create({
     justifyContent: "center",
   },
   coin: {
-    width: 21,
-    height: 21,
     borderRadius: 11,
     borderWidth: StyleSheet.hairlineWidth,
     alignItems: "center",
     justifyContent: "center",
   },
   stamp: {
-    width: 18,
-    height: 18,
     borderRadius: 9,
     borderWidth: StyleSheet.hairlineWidth,
     alignItems: "center",
@@ -279,8 +301,9 @@ const badgeStyles = StyleSheet.create({
   label: {
     alignSelf: "stretch",
     paddingHorizontal: 1,
-    fontSize: 10.5,
-    lineHeight: 15,
+    fontSize: 10,
+    includeFontPadding: false,
+    lineHeight: 14,
     textAlign: "center",
   },
 });

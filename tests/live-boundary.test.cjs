@@ -141,7 +141,10 @@ test("account hub uses authenticated and device-local data without invented acco
   assert.match(account, /tel:\+254141248648/);
   assert.match(account, /Cake City Club/);
   assert.match(account, /clubApi.overview/);
-  assert.match(account, /membershipPalette\(membership.data.tier\)/);
+  assert.match(
+    account,
+    /membershipCardPalette\(\s*membership\.data\.tier,\s*Platform\.OS,\s*highContrast/,
+  );
   assert.match(account, /customerApi.addresses/);
   assert.match(account, /My addresses/);
   assert.doesNotMatch(account, /accountCommerceApi|points_balance|redeem/);

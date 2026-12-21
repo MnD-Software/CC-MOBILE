@@ -38,6 +38,44 @@ export function barcodeModules(value: string) {
   );
 }
 
+// Keep the quiet zones and edge positions while drawing one view per black bar.
+export function barcodeBars(modules: string) {
+  return Array.from(modules.matchAll(/1+/g), (match) => ({
+    start: match.index!,
+    length: match[0].length,
+  }));
+}
+
+export function clubLayout(width: number, height: number) {
+  const tight = width < 360 || height < 640;
+  const compact = tight || width < 390 || height < 760;
+  // Scale the artwork between phone widths while keeping text readable at
+  // both ends. Short screens use the next smaller set of proportions.
+  const span = Math.max(
+    0,
+    Math.min(
+      1,
+      (Math.min(width, height < 640 ? 350 : height < 740 ? 382 : 440) - 320) /
+        110,
+    ),
+  );
+  const size = (small: number, large: number) =>
+    Math.round(small + (large - small) * span);
+  return {
+    compact,
+    tight,
+    logoWidth: size(42, 58),
+    detail: size(11, 12),
+    medal: size(21, 24),
+    gutter: tight ? 9 : compact ? 11 : 14,
+    vertical: size(6, 8),
+    points: size(18, 22),
+    minHeight: size(154, 180),
+    barcodeHeight: size(58, 70),
+    welcomeSize: tight ? 72 : compact ? 82 : 96,
+  };
+}
+
 export const membershipPalettes = {
   Bronze: {
     gradient: ["#F5D9BF", "#CE9B71", "#F1D1AF"],
@@ -52,7 +90,7 @@ export const membershipPalettes = {
     accent: "#52657D",
   },
   Gold: {
-    gradient: ["#FFF1BC", "#E4BC57", "#F9E6A1"],
+    gradient: ["#FFF2BE", "#E9C36B", "#FFEDB5"],
     ink: "#49330D",
     muted: "#604B24",
     accent: "#75500F",
@@ -77,6 +115,41 @@ export function membershipPalette(tier: string) {
       ([name]) => name.toLowerCase() === tier.toLowerCase(),
     )?.[1] ?? membershipPalettes.Silver
   );
+}
+
+// Keep the reflective stops on the card itself. Page tints and medals use
+// the regular three-colour palette, including in high contrast mode.
+const androidGold = {
+  gradient: [
+    "#FFF0BB",
+    "#E9BD5E",
+    "#F9D981",
+    "#E3AF4C",
+    "#F6D479",
+    "#FFF1BE",
+    "#FFEA9F",
+    "#E8B955",
+    "#F6D678",
+  ],
+  locations: [0, 0.15, 0.29, 0.47, 0.59, 0.67, 0.71, 0.86, 1],
+  ink: "#392306",
+  muted: "#4B300A",
+  accent: "#653D06",
+} as const;
+
+export function membershipCardPalette(
+  tier: string,
+  platform: string,
+  highContrast: boolean,
+) {
+  const base = membershipPalette(tier);
+  return platform === "android" &&
+    !highContrast &&
+    base === membershipPalettes.Gold
+    ? androidGold
+    : // Android retains old stop positions when locations is omitted. Its
+      // shader skips redraws when the position and colour counts differ.
+      { ...base, locations: [0, 0.5, 1] as const };
 }
 
 export function membershipPagePalette(tier: string, dark: boolean) {

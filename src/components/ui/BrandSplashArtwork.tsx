@@ -3,9 +3,8 @@ import { LinearGradient } from "expo-linear-gradient";
 import { Image } from "expo-image";
 import { StatusBar } from "expo-status-bar";
 import { StyleSheet, View, useWindowDimensions } from "react-native";
-import { tokens } from "../../theme/tokens";
-
-const pink = tokens.color.brand;
+const red = "#660017";
+const clearRed = "#66001700";
 
 // A single continuous icing line.
 const flourish = {
@@ -18,10 +17,8 @@ const flourish = {
 // The heart cake is the year-round splash, independent of promotions.
 export function BrandSplash() {
   const { width, height } = useWindowDimensions();
-  // Keep the original contact shadows and crop around the right-hand subject.
-  // Anchor the tabletop at the bottom so the ribbon runs off the screen.
-  const size = Math.min(width * 1.075, height * 0.61);
-  const top = height - size;
+  const size = Math.min(width * 1.075, height * 0.64);
+  const top = (height - size) * 0.86;
   const left = width / 2 - size * 1.025;
   const logo = Math.min(214, width * 0.48, top * 0.78);
   return (
@@ -31,11 +28,11 @@ export function BrandSplash() {
       accessibilityLabel="Cake City. Celebrate with love."
     >
       <StatusBar style="light" />
-      <Image
-        source={require("../../../assets/cake-city-pink-heart.jpg")}
-        contentFit="contain"
-        transition={0}
-        accessible={false}
+      <LinearGradient
+        colors={["#3E0012", red]}
+        style={[styles.blend, { top: 0, height: top + 1 }]}
+      />
+      <View
         style={{
           position: "absolute",
           top,
@@ -43,33 +40,32 @@ export function BrandSplash() {
           height: size,
           left,
         }}
-      />
-      <LinearGradient
-        pointerEvents="none"
-        colors={[pink, pink + "00"]}
-        style={{
-          position: "absolute",
-          top: top - 1,
-          width,
-          height: size * 0.085,
-        }}
-      />
-      {width > size * 0.95 ? (
-        <LinearGradient
-          pointerEvents="none"
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 0 }}
-          colors={[pink, pink + "00", pink + "00", pink]}
-          locations={[0, 0.12, 0.955, 1]}
-          style={{
-            position: "absolute",
-            top: top - 1,
-            left: left - 1,
-            width: size * 1.5 + 2,
-            height: size + 1,
-          }}
+      >
+        <Image
+          source={require("../../../assets/valentine-heart.jpg")}
+          contentFit="contain"
+          transition={0}
+          accessible={false}
+          style={StyleSheet.absoluteFill}
         />
-      ) : null}
+        <LinearGradient
+          colors={[red, clearRed]}
+          style={[styles.blend, { top: 0, height: "12%" }]}
+        />
+        <LinearGradient
+          colors={[clearRed, red]}
+          style={[styles.blend, { bottom: 0, height: "15%" }]}
+        />
+        {width > size * 0.95 ? (
+          <LinearGradient
+            colors={[red, clearRed, clearRed, red]}
+            start={{ x: 0, y: 0.5 }}
+            end={{ x: 1, y: 0.5 }}
+            locations={[0, 0.24, 0.945, 1]}
+            style={StyleSheet.absoluteFill}
+          />
+        ) : null}
+      </View>
       <Image
         source={require("../../../assets/cake-city-logo.png")}
         tintColor="#FFF3E6"
@@ -100,9 +96,10 @@ export function BrandSplash() {
 }
 
 const styles = StyleSheet.create({
+  blend: { position: "absolute", left: 0, right: 0 },
   page: {
     flex: 1,
-    backgroundColor: pink,
+    backgroundColor: red,
     alignItems: "center",
     overflow: "hidden",
   },

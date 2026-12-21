@@ -15,6 +15,7 @@ type Props = TextInputProps & {
   label?: string;
   error?: string;
   hint?: string;
+  leading?: React.ReactNode;
 };
 
 export const Input = forwardRef<TextInputInstance, Props>(function Input(
@@ -22,6 +23,7 @@ export const Input = forwardRef<TextInputInstance, Props>(function Input(
     label,
     error,
     hint,
+    leading,
     style,
     multiline,
     onFocus,
@@ -71,6 +73,11 @@ export const Input = forwardRef<TextInputInstance, Props>(function Input(
           },
         ]}
       >
+        {leading ? (
+          <View pointerEvents="none" accessible={false} style={styles.leading}>
+            {leading}
+          </View>
+        ) : null}
         <TextInput
           disableFullscreenUI
           {...rest}
@@ -94,6 +101,7 @@ export const Input = forwardRef<TextInputInstance, Props>(function Input(
           }}
           style={[
             styles.input,
+            leading ? { paddingLeft: 42 } : null,
             multiline && styles.inputMultiline,
             { borderRadius: radius },
             disabled && { color: colors.muted },
@@ -124,6 +132,13 @@ const baseStyles = StyleSheet.create({
     lineHeight: 17,
     fontWeight: "600",
     color: tokens.color.ink,
+  },
+  leading: {
+    position: "absolute",
+    left: 14,
+    top: 0,
+    bottom: 0,
+    justifyContent: "center",
   },
   input: {
     width: "100%",

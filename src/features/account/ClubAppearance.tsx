@@ -5,7 +5,7 @@ import {
   useState,
   type PropsWithChildren,
 } from "react";
-import { Pressable, View, useWindowDimensions } from "react-native";
+import { Platform, Pressable, View, useWindowDimensions } from "react-native";
 import { PinkSimbaArtist } from "./PinkSimba";
 import { LinearGradient } from "expo-linear-gradient";
 import Ionicons from "@expo/vector-icons/Ionicons";
@@ -19,7 +19,7 @@ import { clubApi } from "./club-api";
 import {
   membershipSurface,
   membershipPagePalette,
-  membershipPalette,
+  membershipCardPalette,
 } from "./member-card";
 import {
   cardColours,
@@ -189,7 +189,7 @@ const destinations = [{ id: "club", label: "Club" }, ...cardPages] as const;
 
 export function ClubAppearanceControl() {
   const { customer } = useAuth();
-  const { colors } = useTheme();
+  const { colors, highContrast } = useTheme();
   const { enabled, setEnabled, error } = useClubAppearance();
   const pages = useCardPages();
   const query = useQuery({
@@ -201,7 +201,9 @@ export function ClubAppearanceControl() {
   const colour = useCardColour(query.data?.tier);
   const { fontScale } = useWindowDimensions();
   const tileWidth = Math.ceil(132 * Math.max(1, fontScale));
-  const palette = colour.tier ? membershipPalette(colour.tier) : undefined;
+  const palette = colour.tier
+    ? membershipCardPalette(colour.tier, Platform.OS, highContrast)
+    : undefined;
   const selectedCount =
     Number(enabled) +
     cardPages.filter((page) => pages.values?.[page.id]).length;
@@ -224,7 +226,11 @@ export function ClubAppearanceControl() {
             style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}
           >
             {cardColours.map((value) => {
-              const swatch = membershipPalette(value);
+              const swatch = membershipCardPalette(
+                value,
+                Platform.OS,
+                highContrast,
+              );
               const selected = colour.tier === value;
               return (
                 <Pressable
@@ -247,6 +253,7 @@ export function ClubAppearanceControl() {
                 >
                   <LinearGradient
                     colors={swatch.gradient}
+                    locations={swatch.locations}
                     start={{ x: 0, y: 0 }}
                     end={{ x: 1, y: 0.9 }}
                     style={{
@@ -296,6 +303,7 @@ export function ClubAppearanceControl() {
           colors={
             palette?.gradient ?? [colors.brandLight, colors.surfaceRaised]
           }
+          locations={palette?.locations}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 0.8 }}
           style={{

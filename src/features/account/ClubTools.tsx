@@ -24,13 +24,22 @@ export function ClubTools({
   reward?: { body: ReactNode; footer: ReactNode; onClose: () => void };
 }) {
   const { colors, isDark } = useTheme();
-  const { fontScale } = useWindowDimensions();
+  const { fontScale, width, height } = useWindowDimensions();
+  const compact = width < 390 || height < 760;
   const [active, setActive] = useState<(typeof tools)[number] | null>(null);
-  const minimumWidth = Math.ceil(150 * Math.max(1, fontScale));
+  const minimumWidth = Math.ceil(
+    (compact ? 134 : 150) * Math.max(1, fontScale),
+  );
   return (
-    <View style={{ gap: 14, paddingBottom: 6 }}>
+    <View style={{ gap: compact ? 10 : 14, paddingBottom: 6 }}>
       {couponWallet}
-      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 12 }}>
+      <View
+        style={{
+          flexDirection: "row",
+          flexWrap: "wrap",
+          gap: compact ? 8 : 12,
+        }}
+      >
         {tools.map((tool) => {
           if (tool.key === "points" && !children) return null;
           return (
@@ -44,9 +53,9 @@ export function ClubTools({
                 flexBasis: minimumWidth,
                 flexGrow: 1,
                 maxWidth: "100%",
-                paddingHorizontal: 12,
-                paddingVertical: 11,
-                gap: 5,
+                paddingHorizontal: compact ? 9 : 12,
+                paddingVertical: compact ? 7 : 10,
+                gap: compact ? 3 : 5,
                 borderRadius: 19,
                 shadowColor: isDark
                   ? "#000000"
@@ -98,8 +107,8 @@ export function ClubTools({
               </View>
               <Text
                 style={{
-                  fontSize: 15,
-                  lineHeight: 20,
+                  fontSize: compact ? 12.5 : 14,
+                  lineHeight: compact ? 16 : 19,
                   fontWeight: "700",
                   color: colors.ink,
                 }}

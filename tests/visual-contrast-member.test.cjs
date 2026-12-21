@@ -7,6 +7,7 @@ const {
   memberBarcode,
   barcodeModules,
   membershipPalette,
+  membershipCardPalette,
 } = require("../src/features/account/member-card.ts");
 function luminance(hex) {
   const c = hex
@@ -39,6 +40,26 @@ test("small text and feedback remain readable on light and dark surfaces", () =>
           `${fg}/${bg}: ${contrast(colors[fg], colors[bg])}`,
         );
   assert.ok(contrast("#FFFFFF", tokens.color.brandStrong) >= 4.5);
+});
+test("Android Gold has distinct metallic stops and readable ink across the face", () => {
+  const card = membershipCardPalette("gold", "android", false);
+  assert.equal(card.gradient.length, card.locations.length);
+  assert.ok(card.gradient.length > 3);
+  assert.equal(card.locations[0], 0);
+  assert.equal(card.locations.at(-1), 1);
+  card.gradient.forEach((colour, i) => {
+    if (i) assert.ok(card.locations[i] > card.locations[i - 1]);
+    for (const text of [card.ink, card.muted])
+      assert.ok(contrast(colour, text) >= 4.5);
+  });
+  assert.deepEqual(
+    membershipCardPalette("Gold", "ios", false).gradient,
+    membershipPalette("Gold").gradient,
+  );
+  assert.deepEqual(
+    membershipCardPalette("Gold", "android", true).gradient,
+    membershipPalette("Gold").gradient,
+  );
 });
 test("branch barcode preserves exact UUID identity and includes quiet zones", () => {
   const id = "123e4567-e89b-12d3-a456-426614174000";

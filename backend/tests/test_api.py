@@ -59,7 +59,7 @@ def test_duplicate_registration_is_rejected(client):
         json={
             "email": TEST_EMAIL,
             "password": "correct-horse-battery-staple",
-            "first_name": "Duplicate", "code": "000000",
+            "first_name": "Duplicate", "phone": "0712345678",
             "last_name": "Buyer",
         },
     )

@@ -28,9 +28,10 @@ export function stageHeight(
   windowWidth = 430,
 ) {
   if (expanded) return Math.round(Math.min(420, windowHeight * 0.5));
-  if (windowHeight < 640) return 112;
-  if (windowWidth <= 380) return 132;
-  return windowHeight < 700 ? 144 : 180;
+  // Scale smoothly between a short phone and a Plus-size portrait viewport.
+  const byWidth = Math.round(windowWidth * 0.42);
+  const byHeight = Math.round(windowHeight * 0.25) - 30;
+  return Math.max(112, Math.min(180, byWidth, byHeight));
 }
 
 /** Shape, tiers, icing and extras the studio passes through to the 3D cake. */
@@ -62,6 +63,7 @@ export function CakeStage({
   paused = false,
   writing = false,
   reviewHeight,
+  previewLimit,
   focusTarget,
   messageEditor,
   onFinishWriting,
@@ -84,6 +86,8 @@ export function CakeStage({
   writing?: boolean;
   /** Match the build sheet snapshot while the scene is still being captured. */
   reviewHeight?: number;
+  /** Reserve space for a scrollable list of choices on short phones. */
+  previewLimit?: number;
   focusTarget?: "message" | "decor";
   messageEditor?: Pick<
     TextInputProps,
@@ -104,6 +108,7 @@ export function CakeStage({
   const [guide, setGuide] = useState(false);
   const [topView, setTopView] = useState(false);
   const tier = useDeviceTier();
+  const compact = width < 390 || height < 740;
   const messageInput = useRef<TextInputInstance | null>(null);
   const [attempt, setAttempt] = useState(0);
   const capture = useRef<{ key: string; uri: string } | null>(null);
@@ -183,14 +188,19 @@ export function CakeStage({
   const still =
     capture.current?.key === fingerprint ? capture.current.uri : null;
   const editor = (large: boolean) => {
-    const h = reviewHeight ?? stageHeight(height, large, width);
+    const h =
+      reviewHeight ??
+      Math.min(
+        stageHeight(height, large, width),
+        large ? Infinity : (previewLimit ?? Infinity),
+      );
     const fitEditor = !large && (writing || !!messageEditor);
     const horizontalTools = h < (large ? 196 : 150) || writing;
     return (
       <GlassSurface
         style={{
-          marginTop: reviewHeight ? 0 : 8,
-          borderRadius: 21,
+          marginTop: reviewHeight ? 0 : compact ? 5 : 7,
+          borderRadius: compact ? 16 : 19,
           overflow: "hidden",
           borderWidth: 1,
           borderColor: colors.border,
@@ -357,11 +367,11 @@ export function CakeStage({
           style={{
             flexDirection: "row",
             alignItems: "center",
-            paddingHorizontal: 10,
+            paddingHorizontal: compact ? 7 : 10,
             display: writing || reviewHeight ? "none" : "flex",
-            paddingVertical: 6,
+            paddingVertical: compact ? 3 : 5,
             backgroundColor: colors.surface,
-            gap: 8,
+            gap: compact ? 5 : 8,
           }}
         >
           {config.slice && !fallback ? (
@@ -445,7 +455,8 @@ export function CakeStage({
               style={{
                 color: colors.brandStrong,
                 fontWeight: "800",
-                fontSize: 14,
+                fontSize: compact ? 12 : 13,
+                maxWidth: "50%",
                 fontVariant: ["tabular-nums"],
               }}
             >
@@ -529,7 +540,15 @@ export function CakeStage({
         }
       >
         {expanded ? (
-          <View style={{ height: stageHeight(height, false) + 38 }} />
+          <View
+            style={{
+              height:
+                Math.min(
+                  stageHeight(height, false, width),
+                  previewLimit ?? Infinity,
+                ) + 38,
+            }}
+          />
         ) : (
           editor(false)
         )}

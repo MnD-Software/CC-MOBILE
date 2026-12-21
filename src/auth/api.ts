@@ -68,11 +68,10 @@ export const authApi = {
     session("/v1/auth/mobile/code-login", { email, code }),
   register: (input: {
     email: string;
-    code: string;
     password: string;
     first_name: string;
     last_name: string;
-    phone?: string;
+    phone: string;
   }) => session("/v1/auth/mobile/register", input),
   google: (idToken: string) =>
     session("/v1/auth/mobile/google", { id_token: idToken }),

@@ -66,7 +66,7 @@ REQUIRED_ROUTES = {
 }
 # Newer requests can be incompatible even when all route names are present.
 REQUIRED_FIELDS = {
-    "RegisterRequest": {"code"},
+    "RegisterRequest": {"code", "phone"},
     "Design": {"numbers", "spec"},
     "Selection": {"design_spec"},
 }
@@ -104,6 +104,9 @@ def verify(base, payment_environment="live"):
                for field in sorted(fields) if field not in schemas.get(name, {}).get("properties", {})]
     if missing:
         raise RuntimeError("Old/incomplete backend deployed; missing request fields: " + ", ".join(missing))
+    registration = schemas["RegisterRequest"].get("required", [])
+    if "phone" not in registration or "code" in registration:
+        raise RuntimeError("Registration must require a phone number and accept sign-up without an email code.")
     readiness = read_json(base, "/ready/db")
     if readiness.get("status") != "ready" or readiness.get("database") != "ok":
         raise RuntimeError("The app database is not ready.")

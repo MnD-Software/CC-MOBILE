@@ -5,7 +5,7 @@ const fs = require("node:fs");
 const vm = require("node:vm");
 const ts = require("typescript");
 
-test("the year-round splash uses the pink heart cake and Cake City pink", () => {
+test("the year-round splash restores the original red heart cake and burgundy blend", () => {
   const artwork = ts.transpileModule(
     fs.readFileSync("src/components/ui/BrandSplashArtwork.tsx", "utf8"),
     {
@@ -17,7 +17,7 @@ test("the year-round splash uses the pink heart cake and Cake City pink", () => 
     },
   ).outputText;
   const images = [];
-  const pink = "#EC008C";
+  const red = "#660017";
   const context = {
     exports: {},
     require: (name) => {
@@ -26,9 +26,6 @@ test("the year-round splash uses the pink heart cake and Cake City pink", () => 
         "react/jsx-runtime": {
           jsx: (_, props) => props,
           jsxs: (_, props) => props,
-        },
-        "../../theme/tokens": {
-          tokens: { color: { brand: pink, brandStrong: "#B80068" } },
         },
         "react-native": {
           StyleSheet: { create: (styles) => styles },
@@ -43,18 +40,20 @@ test("the year-round splash uses the pink heart cake and Cake City pink", () => 
   };
   vm.runInNewContext(artwork, context);
   const view = context.exports.BrandSplash();
-  assert.equal(view.style.backgroundColor, pink);
-  const [, cake, blend] = view.children;
-  assert.equal(cake.style.top + cake.style.height, 844);
-  assert.equal(blend.colors[0], pink);
-  assert.equal(blend.colors[1], pink + "00");
+  assert.equal(view.style.backgroundColor, red);
+  const [, backdrop, cake] = view.children;
+  assert.equal(backdrop.colors.join(), "#3E0012,#660017");
+  assert.equal(cake.style.top, (844 - 390 * 1.075) * 0.86);
+  const [, top, bottom] = cake.children;
+  assert.equal(top.colors.join(), "#660017,#66001700");
+  assert.equal(bottom.colors.join(), "#66001700,#660017");
   const nativeSplash = require("../app.json").expo.plugins.find(
     (plugin) => plugin[0] === "expo-splash-screen",
   )[1];
-  assert.equal(nativeSplash.backgroundColor, pink);
-  assert.equal(nativeSplash.dark.backgroundColor, pink);
+  assert.equal(nativeSplash.backgroundColor, backdrop.colors[0]);
+  assert.equal(nativeSplash.dark.backgroundColor, backdrop.colors[0]);
   assert.deepEqual(images, [
-    "../../../assets/cake-city-pink-heart.jpg",
+    "../../../assets/valentine-heart.jpg",
     "../../../assets/cake-city-logo.png",
   ]);
 });

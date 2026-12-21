@@ -378,8 +378,38 @@ function editor(width, height, extras = []) {
 for (const [width, height] of [
   [320, 568],
   [360, 640],
+  [375, 812],
+  [390, 844],
+  [412, 915],
   [430, 932],
 ]) {
+  test(`Android ${width}x${height}: the live cake stays above scrolling options`, () => {
+    const s = editor(width, height);
+    const first = s.render();
+    find(
+      first,
+      (n) => n.props?.accessibilityRole === "radio",
+    )[0].props.onPress();
+    for (const step of ["2: Colours", "3: Build", "4: Extras", "1: Flavour"]) {
+      find(
+        s.render(),
+        (n) => n.props?.accessibilityLabel === "Step " + step,
+      )[0].props.onPress();
+      const tree = s.render();
+      const fixed = find(tree, (n) => n.props?.testID === "diy-fixed-tabs")[0];
+      const options = find(tree, (n) => n.type === "TypingScrollView")[0];
+      const cake = find(fixed, (n) => n.type === "CakeStage");
+      assert.equal(cake.length, 1);
+      assert.equal(find(options, (n) => n.type === "CakeStage").length, 0);
+      assert.equal(cake[0].props.paused, false);
+      assert.equal(cake[0].props.name, "Vanilla Cake");
+      if (height <= 640)
+        assert.ok(
+          cake[0].props.previewLimit >= 88 && cake[0].props.previewLimit <= 128,
+        );
+      assert.equal(options.props.scrollEnabled, true);
+    }
+  });
   test(`${width}x${height}: typing keeps the live cake visible, preserves the message and restores Save/Next`, () => {
     const s = editor(width, height);
     let tree = s.render();
@@ -476,7 +506,10 @@ for (const [width, height] of [
       find(sheets[0], (n) => n.type === "CakeStage")[0],
       previews[0],
     );
-    assert.equal(previews[0].props.reviewHeight, height < 690 ? 112 : 156);
+    assert.equal(
+      previews[0].props.reviewHeight,
+      height <= 640 ? 112 : width < 390 ? 124 : 144,
+    );
     assert.equal(previews[0].props.messageEditor, undefined);
     assert.equal(
       find(tree, (n) => n.props?.label === "Get quote now").length,

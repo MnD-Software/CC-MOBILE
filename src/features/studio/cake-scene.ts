@@ -548,7 +548,15 @@ var snapshotKey=null;window.cakeSnapshot=function(key){if(typeof key==='string'&
 window.cakeUpdate=apply;window.addEventListener('message',function(e){var d=e&&e.data;if(d&&d.type==='cake-config')apply(d.config);else if(d&&d.type==='cake-snapshot-request')window.cakeSnapshot(d.key)});
 
 // ---------- render loop ----------
-var frame=null,last=0,time=0;
+var frame=null,last=0,time=0,framing=null;
+// Flames and decorations animate independently of the camera. Only refit
+// after a design update, viewport resize or rotation.
+function cameraTarget(w,h){
+ if(!framing||framing.design!==cur||framing.w!==w||framing.h!==h||framing.yaw!==cam.yaw||framing.pitch!==cam.pitch){
+  framing={design:cur,w:w,h:h,yaw:cam.yaw,pitch:cam.pitch,target:fitTarget(w/h,controlInset(w,h))};
+ }
+ return framing.target;
+}
 function wake(){if(!frame&&!document.hidden){last=performance.now();frame=requestAnimationFrame(draw)}}
 function ease(t){t=Math.min(1,Math.max(0,t));return 1-Math.pow(1-t,3)}
 function easeBack(t){t=Math.min(1,Math.max(0,t));var c=1.4;return 1+(c+1)*Math.pow(t-1,3)+c*Math.pow(t-1,2)}
@@ -561,7 +569,7 @@ var dpr=Math.min(window.devicePixelRatio||1,lite?1.25:2),w=canvas.clientWidth,h=
 gl.viewport(0,0,canvas.width,canvas.height);
 // Motion state
 if(!Object.keys(pointers).length){if(cam.ty!=null){cam.yaw+=(cam.ty-cam.yaw)*(reduce?1:1-Math.exp(-dt*6));cam.pitch+=(cam.tp-cam.pitch)*(reduce?1:1-Math.exp(-dt*6));if(Math.abs(cam.ty-cam.yaw)<.002&&Math.abs(cam.tp-cam.pitch)<.002){cam.ty=null}busy=true}}
-var inset=controlInset(w,h),target=fitTarget(w/h,inset);if(!cam.fit||reduce||Object.keys(pointers).length||cur.view==='message'||cur.view==='front')cam.fit=target;else{var kf=1-Math.exp(-dt*(cur.slice?7:2.4)),moving=false;['d','y','off'].forEach(function(k){var dv=target[k]-cam.fit[k];cam.fit[k]+=dv*kf;if(Math.abs(dv)>.002)moving=true});if(moving)busy=true}
+var inset=controlInset(w,h),target=cameraTarget(w,h);if(!cam.fit||reduce||Object.keys(pointers).length||cur.view==='message'||cur.view==='front')cam.fit={d:target.d,y:target.y,off:target.off};else{var kf=1-Math.exp(-dt*(cur.slice?7:2.4)),moving=false;['d','y','off'].forEach(function(k){var dv=target[k]-cam.fit[k];cam.fit[k]+=dv*kf;if(Math.abs(dv)>.002)moving=true});if(moving)busy=true}
 if(tintTarget){var k=reduce?1:1-Math.exp(-dt*8),diff=0;for(var ti=0;ti<3;ti++)for(var i=0;i<3;i++){tints.t[ti][i]+=(tintTarget.t[ti][i]-tints.t[ti][i])*k;diff+=Math.abs(tintTarget.t[ti][i]-tints.t[ti][i])}for(i=0;i<3;i++){tints.acc[i]+=(tintTarget.acc[i]-tints.acc[i])*k;diff+=Math.abs(tintTarget.acc[i]-tints.acc[i])}if(diff>.004)busy=true}
 ['candle','sprinkle','fruit','drip','flames','deco'].forEach(function(key){if(anim[key]<1){anim[key]=Math.min(1,anim[key]+dt*(key==='drip'?.7:key==='flames'?1.2:1.4));busy=true}});
 if(anim.grow<1){anim.grow=reduce?1:Math.min(1,anim.grow+dt/.7);busy=true}

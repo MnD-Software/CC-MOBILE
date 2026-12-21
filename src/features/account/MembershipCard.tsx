@@ -3,10 +3,13 @@ import { LinearGradient } from "expo-linear-gradient";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Animated,
+  Easing,
   Image,
   Pressable,
+  Platform,
   View,
   PixelRatio,
+  useWindowDimensions,
   StyleSheet,
   type LayoutChangeEvent,
 } from "react-native";
@@ -19,7 +22,9 @@ import { money } from "@/features/commerce/contracts";
 import {
   memberBarcode,
   barcodeModules,
-  membershipPalette,
+  barcodeBars,
+  clubLayout,
+  membershipCardPalette,
 } from "./member-card";
 import type { MilestoneProgress, clubMilestones } from "./milestones";
 import { CardMilestones } from "./ClubJourney";
@@ -31,12 +36,18 @@ function ClubCardHeader({
   ink,
   tier,
   rewards,
+  logoWidth = 68,
+  countOnly = false,
 }: {
+  logoWidth?: number;
+  countOnly?: boolean;
   ink: string;
   tier: string;
   rewards: number;
 }) {
   // Equal side columns keep the engraving on the card's centre line for every tier.
+  const compact = logoWidth < 52;
+  const logoHeight = Math.round((logoWidth * 49) / 68);
   const edge = 1 / PixelRatio.get();
   const side = { flex: 1, minWidth: 0 };
   return (
@@ -44,9 +55,15 @@ function ClubCardHeader({
       <View
         style={[side, { flexDirection: "row", alignItems: "center", gap: 4 }]}
       >
-        <Ionicons name="ribbon" size={16} color={ink} />
+        <Ionicons name="ribbon" size={compact ? 14 : 16} color={ink} />
         <Text
-          style={{ color: ink, fontWeight: "700", fontSize: 13, flexShrink: 1 }}
+          style={{
+            includeFontPadding: false,
+            color: ink,
+            fontWeight: "700",
+            fontSize: compact ? 11 : 12,
+            flexShrink: 1,
+          }}
         >
           {tier}
         </Text>
@@ -55,7 +72,7 @@ function ClubCardHeader({
         accessible
         accessibilityLabel="Cake City"
         pointerEvents="none"
-        style={{ width: 68, height: 49 }}
+        style={{ width: logoWidth, height: logoHeight }}
       >
         {[
           { tintColor: "#FFFFFF", opacity: 0.8, offset: edge },
@@ -70,8 +87,8 @@ function ClubCardHeader({
             fadeDuration={0}
             style={{
               position: "absolute",
-              width: 68,
-              height: 49,
+              width: logoWidth,
+              height: logoHeight,
               top: offset,
               tintColor,
               opacity,
@@ -82,16 +99,22 @@ function ClubCardHeader({
       <View style={[side, { alignItems: "flex-end" }]}>
         {rewards > 0 && (
           <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
-            <Ionicons name="gift-outline" size={16} color={ink} />
+            <Ionicons
+              name="gift-outline"
+              size={compact ? 14 : 16}
+              color={ink}
+            />
             <Text
               style={{
+                includeFontPadding: false,
                 color: ink,
-                fontSize: 12,
+                fontSize: compact ? 11 : 12,
                 fontWeight: "600",
                 flexShrink: 1,
               }}
             >
-              {rewards} {rewards === 1 ? "reward" : "rewards"}
+              {rewards}
+              {countOnly ? "" : rewards === 1 ? " reward" : " rewards"}
             </Text>
           </View>
         )}
@@ -129,25 +152,76 @@ export function MembershipCard({
 }) {
   const { highContrast, isDark } = useTheme();
   const [faceHeights, setFaceHeights] = useState({ front: 0, back: 0 });
-  const faceHeight = Math.max(200, faceHeights.front, faceHeights.back);
-  const verticalPadding = 9;
+  const { width, height, fontScale } = useWindowDimensions();
+  const layout = clubLayout(width, height);
+  const { compact, vertical: verticalPadding } = layout;
+  const faceHeight = Math.max(
+    layout.minHeight,
+    faceHeights.front,
+    faceHeights.back,
+  );
   const [back, setBack] = useState(false);
   const [barcodeWidth, setBarcodeWidth] = useState(0);
   const turn = useRef(new Animated.Value(0)).current;
   const reduced = useReducedMotion();
+  const android = Platform.OS === "android";
+  const [turning, setTurning] = useState(false);
+  // Keep both native interpolation graphs attached across palette, layout
+  // and flip state changes. Only the visible half of each turn is painted.
+  const rotation = useMemo(
+    () => ({
+      front: {
+        opacity: turn.interpolate({
+          inputRange: [0, 0.499, 0.5, 1],
+          outputRange: [1, 1, 0, 0],
+        }),
+        transform: [
+          { perspective: 1200 },
+          {
+            rotateY: turn.interpolate({
+              inputRange: [0, 1],
+              outputRange: ["0deg", "180deg"],
+            }),
+          },
+        ],
+      },
+      back: {
+        opacity: turn.interpolate({
+          inputRange: [0, 0.5, 0.501, 1],
+          outputRange: [0, 0, 1, 1],
+        }),
+        transform: [
+          { perspective: 1200 },
+          {
+            rotateY: turn.interpolate({
+              inputRange: [0, 1],
+              outputRange: ["-180deg", "0deg"],
+            }),
+          },
+        ],
+      },
+    }),
+    [turn],
+  );
   useEffect(() => {
     if (!revealToken) return;
     setBack(false);
+    setTurning(false);
     turn.stopAnimation();
     turn.setValue(0);
   }, [revealToken, turn]);
-  const palette = membershipPalette(colourTier || tier);
+  const palette = membershipCardPalette(
+    colourTier || tier,
+    Platform.OS,
+    highContrast,
+  );
   const memberLabel =
     memberNumber && /^\d{8}$/.test(memberNumber)
       ? memberNumber.slice(0, 4) + " " + memberNumber.slice(4)
       : null;
   const code = useMemo(() => memberBarcode(id), [id]);
   const modules = useMemo(() => barcodeModules(code), [code]);
+  const bars = useMemo(() => barcodeBars(modules), [modules]);
   const scale = PixelRatio.get();
   const modulePixels = Math.max(
     1,
@@ -171,18 +245,24 @@ export function MembershipCard({
       );
     };
   const flip = () => {
+    // Both faces stay measured through the turn.
     const next = !back;
-    setBack(next);
     turn.stopAnimation();
+    setBack(next);
+    if (android && !reduced) setTurning(true);
     Animated.timing(turn, {
       toValue: next ? 1 : 0,
-      duration: reduced ? 0 : 480,
+      duration: reduced ? 0 : android ? 380 : 340,
+      easing: Easing.inOut(Easing.quad),
+      isInteraction: false,
       useNativeDriver: true,
-    }).start();
+    }).start(({ finished }) => {
+      if (android && finished) setTurning(false);
+    });
   };
   const face = {
-    borderRadius: 21,
-    paddingHorizontal: 14,
+    borderRadius: compact ? 17 : 21,
+    paddingHorizontal: layout.gutter,
     paddingVertical: verticalPadding,
     gap: 8,
     minHeight: faceHeight,
@@ -190,11 +270,17 @@ export function MembershipCard({
     overflow: "hidden",
     borderWidth: 1,
     borderColor: palette.gradient[1],
-    borderTopColor: "#FFFFFF90",
-    borderBottomColor: palette.ink + "44",
+    borderTopColor: "#FFFFFFC2",
+    borderBottomColor: palette.ink + "62",
   } as const;
   return (
-    <View style={{ alignSelf: "center", width: "95%", maxWidth: 404 }}>
+    <View
+      style={{
+        alignSelf: "center",
+        width: compact ? "98%" : "95%",
+        maxWidth: 396,
+      }}
+    >
       <Pressable
         onPress={flip}
         accessibilityRole="button"
@@ -231,56 +317,69 @@ export function MembershipCard({
         }
         style={{
           minHeight: faceHeight,
-          borderRadius: 21,
-          shadowColor: isDark ? "#000000" : "#301721",
-          shadowOpacity: isDark ? 0.46 : 0.21,
-          shadowRadius: 12,
-          shadowOffset: { width: 0, height: 8 },
-          elevation: 7,
+          borderRadius: face.borderRadius,
+          ...(!android && {
+            shadowColor: isDark ? "#000000" : "#301721",
+            shadowOpacity: isDark ? 0.46 : 0.21,
+            shadowRadius: 12,
+            shadowOffset: { width: 0, height: 8 },
+          }),
         }}
       >
         <Animated.View
-          renderToHardwareTextureAndroid
-          needsOffscreenAlphaCompositing
+          renderToHardwareTextureAndroid={turning}
           accessibilityElementsHidden={back}
           importantForAccessibility={back ? "no-hide-descendants" : "auto"}
           style={{
+            borderRadius: face.borderRadius,
+            backgroundColor: palette.gradient[1],
             backfaceVisibility: "hidden",
             // Explicitly hide the reverse face on every platform. Android's
             // backfaceVisibility alone can leave native gradient children visible.
-            opacity: turn.interpolate({
-              inputRange: [0, 0.499, 0.5, 1],
-              outputRange: [1, 1, 0, 0],
-            }),
-            transform: [
-              { perspective: 1200 },
-              {
-                rotateY: turn.interpolate({
-                  inputRange: [0, 1],
-                  outputRange: ["0deg", "180deg"],
-                }),
-              },
-            ],
+            ...rotation.front,
           }}
         >
           <LinearGradient
             colors={palette.gradient}
+            locations={palette.locations}
+            dither
             start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
+            end={{ x: 1, y: palette.locations.length > 3 ? 0.72 : 1 }}
             style={face}
           >
             {!highContrast && <CardFiligree />}
-            <CardReflection active={!back} />
+            <CardReflection active={!back && !turning} />
+            {!highContrast && (
+              <LinearGradient
+                pointerEvents="none"
+                colors={["#FFFFFF00", "#FFFFFF50", "#FFFFFF00"]}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 0 }}
+                style={{
+                  position: "absolute",
+                  left: 12,
+                  right: 12,
+                  top: 1,
+                  height: 1,
+                }}
+              />
+            )}
             <View
               testID="membership-front-content"
               onLayout={measureFace("front")}
               style={{
-                gap: milestones.length ? 5 : 9,
+                gap: milestones.length ? (compact ? 3 : 5) : 8,
                 flexShrink: 0,
                 width: "100%",
               }}
             >
-              <ClubCardHeader ink={palette.ink} tier={tier} rewards={rewards} />
+              <ClubCardHeader
+                ink={palette.ink}
+                tier={tier}
+                rewards={rewards}
+                logoWidth={layout.logoWidth}
+                countOnly={compact || fontScale > 1.15 || rewards > 99}
+              />
               <View
                 style={{
                   flexDirection: "row",
@@ -292,19 +391,21 @@ export function MembershipCard({
               >
                 <Text
                   style={{
+                    includeFontPadding: false,
                     color: palette.ink,
-                    fontSize: 26,
+                    fontSize: layout.points,
                     maxWidth: "100%",
                     flexShrink: 1,
                     letterSpacing: -0.7,
-                    lineHeight: 31,
+                    lineHeight: layout.points + 5,
                     fontWeight: "700",
                   }}
                 >
                   {points.toLocaleString()}{" "}
                   <Text
                     style={{
-                      fontSize: 15,
+                      includeFontPadding: false,
+                      fontSize: layout.detail,
                       letterSpacing: 0,
                       fontWeight: "600",
                     }}
@@ -314,11 +415,12 @@ export function MembershipCard({
                 </Text>
                 <Text
                   style={{
+                    includeFontPadding: false,
                     color: palette.muted,
-                    fontSize: 12,
+                    fontSize: layout.detail,
                     lineHeight: 17,
                     flexGrow: 1,
-                    flexBasis: 112,
+                    flexBasis: compact ? 84 : 104,
                     flexShrink: 1,
                     maxWidth: "100%",
                     textAlign: "right",
@@ -327,11 +429,12 @@ export function MembershipCard({
                   {money(points * pointValue)}
                 </Text>
               </View>
-              <View style={{ gap: 4 }}>
+              <View style={{ gap: compact ? 3 : 4 }}>
                 <Text
                   style={{
+                    includeFontPadding: false,
                     color: palette.ink,
-                    fontSize: 13,
+                    fontSize: layout.detail,
                     fontWeight: "600",
                   }}
                 >
@@ -361,6 +464,7 @@ export function MembershipCard({
                   }
                 />
                 <CardMilestones
+                  size={layout.medal}
                   levels={milestones}
                   tier={tier}
                   ink={palette.ink}
@@ -376,18 +480,19 @@ export function MembershipCard({
                   flexWrap: "wrap",
                   borderTopWidth: StyleSheet.hairlineWidth,
                   borderColor: palette.muted + "52",
-                  paddingTop: 6,
+                  paddingTop: compact ? 4 : 6,
                 }}
               >
                 <Text
                   style={{
+                    includeFontPadding: false,
                     color: palette.ink,
                     fontWeight: "600",
-                    fontSize: 14,
-                    lineHeight: 20,
+                    fontSize: layout.detail,
+                    lineHeight: layout.detail + 4,
                     flexGrow: 1,
                     flexShrink: 1,
-                    flexBasis: 120,
+                    flexBasis: compact ? 98 : 120,
                     maxWidth: "100%",
                   }}
                 >
@@ -405,9 +510,10 @@ export function MembershipCard({
                   <Ionicons name="sync-outline" size={17} color={palette.ink} />
                   <Text
                     style={{
+                      includeFontPadding: false,
                       color: palette.ink,
                       fontWeight: "600",
-                      fontSize: 12,
+                      fontSize: layout.detail,
                       flexShrink: 1,
                     }}
                   >
@@ -419,8 +525,7 @@ export function MembershipCard({
           </LinearGradient>
         </Animated.View>
         <Animated.View
-          renderToHardwareTextureAndroid
-          needsOffscreenAlphaCompositing
+          renderToHardwareTextureAndroid={turning}
           accessibilityElementsHidden={!back}
           importantForAccessibility={!back ? "no-hide-descendants" : "auto"}
           style={{
@@ -428,24 +533,16 @@ export function MembershipCard({
             top: 0,
             left: 0,
             right: 0,
+            borderRadius: face.borderRadius,
+            backgroundColor: palette.gradient[1],
             backfaceVisibility: "hidden",
-            opacity: turn.interpolate({
-              inputRange: [0, 0.5, 0.501, 1],
-              outputRange: [0, 0, 1, 1],
-            }),
-            transform: [
-              { perspective: 1200 },
-              {
-                rotateY: turn.interpolate({
-                  inputRange: [0, 1],
-                  outputRange: ["180deg", "360deg"],
-                }),
-              },
-            ],
+            ...rotation.back,
           }}
         >
           <LinearGradient
             colors={palette.gradient}
+            locations={palette.locations}
+            dither
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 0.85 }}
             style={face}
@@ -454,7 +551,7 @@ export function MembershipCard({
             <View
               testID="membership-back-content"
               onLayout={measureFace("back")}
-              style={{ gap: 6, flexShrink: 0, width: "100%" }}
+              style={{ gap: compact ? 3 : 5, flexShrink: 0, width: "100%" }}
             >
               <View
                 style={{
@@ -476,9 +573,10 @@ export function MembershipCard({
                   <Text
                     numberOfLines={1}
                     style={{
+                      includeFontPadding: false,
                       color: palette.ink,
                       fontWeight: "700",
-                      fontSize: 15,
+                      fontSize: layout.detail + 1,
                       flexShrink: 1,
                     }}
                   >
@@ -491,8 +589,9 @@ export function MembershipCard({
                   <Ionicons name="scan-outline" size={16} color={palette.ink} />
                   <Text
                     style={{
+                      includeFontPadding: false,
                       color: palette.ink,
-                      fontSize: 12,
+                      fontSize: layout.detail,
                       fontWeight: "600",
                     }}
                   >
@@ -507,25 +606,30 @@ export function MembershipCard({
                 }
                 style={{
                   backgroundColor: "#FFFFFF",
-                  paddingVertical: 9,
+                  paddingVertical: compact ? 5 : 7,
                   alignItems: "center",
                   borderRadius: 12,
-                  marginVertical: 4,
+                  marginVertical: compact ? 1 : 2,
                 }}
               >
                 <View
                   accessible={false}
-                  style={{ flexDirection: "row", height: 78 }}
+                  style={{
+                    width: moduleWidth * modules.length,
+                    height: layout.barcodeHeight,
+                  }}
                 >
                   {moduleWidth > 0
-                    ? Array.from(modules, (bit, index) => (
+                    ? bars.map((bar) => (
                         <View
-                          key={index}
+                          key={bar.start}
                           style={{
-                            width: moduleWidth,
-                            height: 78,
-                            backgroundColor:
-                              bit === "1" ? "#000000" : "#FFFFFF",
+                            position: "absolute",
+                            top: 0,
+                            bottom: 0,
+                            left: bar.start * moduleWidth,
+                            width: bar.length * moduleWidth,
+                            backgroundColor: "#000000",
                           }}
                         />
                       ))
@@ -537,11 +641,12 @@ export function MembershipCard({
                       flexDirection: "row",
                       alignItems: "center",
                       gap: 9,
-                      marginTop: 8,
+                      marginTop: compact ? 3 : 5,
                     }}
                   >
                     <Text
                       style={{
+                        includeFontPadding: false,
                         color: "#5D5057",
                         fontSize: 11,
                         fontWeight: "600",
@@ -551,8 +656,9 @@ export function MembershipCard({
                     </Text>
                     <Text
                       style={{
+                        includeFontPadding: false,
                         color: "#25191F",
-                        fontSize: 14,
+                        fontSize: layout.detail + 1,
                         fontWeight: "700",
                         fontVariant: ["tabular-nums"],
                         letterSpacing: 1.4,
@@ -574,10 +680,11 @@ export function MembershipCard({
                 <Text
                   numberOfLines={1}
                   style={{
+                    includeFontPadding: false,
                     flex: 1,
                     color: palette.ink,
                     fontWeight: "700",
-                    fontSize: 14,
+                    fontSize: layout.detail + 1,
                   }}
                 >
                   {name}
@@ -585,9 +692,10 @@ export function MembershipCard({
                 <Ionicons name="sync-outline" size={16} color={palette.ink} />
                 <Text
                   style={{
+                    includeFontPadding: false,
                     color: palette.ink,
                     fontWeight: "700",
-                    fontSize: 12,
+                    fontSize: layout.detail,
                   }}
                 >
                   Flip card

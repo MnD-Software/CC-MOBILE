@@ -1,12 +1,12 @@
-import re
 from uuid import uuid4
 
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from .db import get_db
+from .contact_phone import ContactPhone
 from .models import Address, Customer
 from .routes_club import member
 
@@ -17,21 +17,13 @@ class AddressInput(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True)
     label: str = Field(min_length=1, max_length=80)
     recipient_name: str = Field(min_length=2, max_length=160)
-    phone: str = Field(min_length=9, max_length=40)
+    phone: ContactPhone = Field(max_length=40)
     line1: str = Field(min_length=3, max_length=200)
     line2: str | None = Field(default="", max_length=200)
     area: str = Field(min_length=2, max_length=100)
     city: str = Field(min_length=2, max_length=100)
     delivery_notes: str | None = Field(default="", max_length=500)
     is_default: bool = False
-
-    @field_validator("phone")
-    @classmethod
-    def phone_format(cls, value):
-        value = re.sub(r"\s", "", value)
-        if not re.fullmatch(r"(?:\+?254|0)[17]\d{8}", value):
-            raise ValueError("Enter a valid Kenyan phone number")
-        return value
 
 
 def output(record):

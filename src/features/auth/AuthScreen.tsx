@@ -1,12 +1,12 @@
 import { CompactTabs } from "@/components/ui/CompactTabs";
 import { searchHeight } from "@/components/ui/search-styles";
+import { contactPhone, validContactPhone } from "@/auth/contact-phone";
 import { unifiedLogin } from "@/auth/unified-login";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { PixelSimba } from "@/features/account/PixelSimba";
 import { PinkSimba, SignupSimba } from "@/features/account/PinkSimba";
 import { LinearGradient } from "expo-linear-gradient";
 import { BrandLogo } from "@/components/BrandLogo";
-import { Disclosure } from "@/components/ui/Disclosure";
 import { accountDestination } from "@/auth/route-access";
 import { takeCustomerRoute } from "@/auth/post-login";
 import { useEffect, useRef, useState } from "react";
@@ -80,6 +80,7 @@ export function AuthScreen({
   const submitting = useRef(false);
   const scroll = useRef<ScrollViewInstance>(null);
   const lastField = useRef<TextInputInstance>(null);
+  const phoneField = useRef<TextInputInstance>(null);
   const emailField = useRef<TextInputInstance>(null);
   const passwordField = useRef<TextInputInstance>(null);
   const form = useRef<HTMLFormElement>(null);
@@ -100,9 +101,9 @@ export function AuthScreen({
   const [sentTo, setSentTo] = useState("");
   const [resendAt, setResendAt] = useState(0);
   const [resendSeconds, setResendSeconds] = useState(0);
-  const verifying = !!sentTo;
+  const byCode = mode === "login" && codeLogin;
+  const verifying = byCode && !!sentTo;
   const collage = (mode === "login" || mode === "register") && !verifying;
-  const byCode = mode === "register" || codeLogin;
   useEffect(() => {
     if (!resendAt) return;
     function update() {
@@ -126,7 +127,7 @@ export function AuthScreen({
     .replace(/[\u200B-\u200D\uFEFF]/g, "")
     .trim()
     .toLowerCase();
-  const contactNumber = phone.replace(/[\s()-]/g, "");
+  const contactNumber = contactPhone(phone);
   const remaining =
     mode === "login" && !codeLogin
       ? Math.max(
@@ -208,14 +209,17 @@ export function AuthScreen({
     setBusy(true);
     try {
       if (byCode && (!verifying || resend)) {
-        if (/^(?:\+?254|0)[17]\d{8}$/.test(loginKey.replace(/[\s()-]/g, "")))
+        if (validContactPhone(loginKey))
           throw new Error(
             "SMS codes aren’t available yet. Use your email address.",
           );
         if (!z.email().safeParse(loginKey).success)
           throw new Error("Enter a valid email address.");
       }
-      if (mode === "forgot" && !z.email().safeParse(loginKey).success)
+      if (
+        (mode === "register" || mode === "forgot") &&
+        !z.email().safeParse(loginKey).success
+      )
         throw new Error("Enter a valid email address.");
       if (
         ["register", "reset"].includes(mode) &&
@@ -241,15 +245,23 @@ export function AuthScreen({
       if (mode === "register") {
         if (!name.trim()) throw new Error("Enter your first name.");
         if (!last.trim()) throw new Error("Enter your last name.");
-        if (phone.trim() && !/^(?:\+?254|0)[17]\d{8}$/.test(contactNumber))
-          throw new Error("Enter a valid Kenyan phone number.");
+        if (!validContactPhone(contactNumber))
+          throw new Error(
+            "Enter a valid phone number. Include + and your country code outside Kenya.",
+          );
+        await auth.register({
+          email: loginKey,
+          password,
+          first_name: name.trim(),
+          last_name: last.trim(),
+          phone: contactNumber,
+        });
+        await finishPasswordEntry(loginKey, password);
+        return;
       }
       if (byCode) {
         if (!verifying || resend) {
-          const result = await authApi.requestAccessCode(
-            loginKey,
-            mode === "register" ? "register" : "login",
-          );
+          const result = await authApi.requestAccessCode(loginKey, "login");
           setSentTo(loginKey);
           setCode("");
           setResendAt(Date.now() + result.resend_after * 1000);
@@ -257,20 +269,8 @@ export function AuthScreen({
         }
         if (!/^\d{6}$/.test(code))
           throw new Error("Enter the six-digit code from your email.");
-        if (codeLogin) {
-          await auth.loginWithCode(sentTo, code);
-          return;
-        }
-        await auth.register({
-          email: sentTo,
-          code,
-          password,
-          first_name: name.trim(),
-          last_name: last.trim(),
-          phone: contactNumber || undefined,
-        });
-        await finishPasswordEntry(sentTo, password);
-        // One account effect owns navigation for both sign-in and sign-up.
+        await auth.loginWithCode(sentTo, code);
+        return;
       }
       if (mode === "forgot") {
         await authApi.forgotPassword(loginKey);
@@ -469,25 +469,34 @@ export function AuthScreen({
                       autoCapitalize="words"
                       autoCorrect={false}
                       returnKeyType="next"
-                      onSubmitEditing={() => emailField.current?.focus()}
+                      onSubmitEditing={() => phoneField.current?.focus()}
                       autoComplete="family-name"
                       maxLength={80}
                     />
                   </View>
                 </View>
-                <Disclosure title="Add a phone number (optional)">
-                  <Input
-                    label="Phone (optional)"
-                    value={phone}
-                    onChangeText={setPhone}
-                    editable={!busy}
-                    returnKeyType="next"
-                    onSubmitEditing={() => emailField.current?.focus()}
-                    keyboardType="phone-pad"
-                    autoComplete="tel"
-                    maxLength={40}
-                  />
-                </Disclosure>
+                <Input
+                  label="Phone number"
+                  ref={phoneField}
+                  leading={
+                    <Ionicons
+                      name="call-outline"
+                      size={18}
+                      color={colors.muted}
+                    />
+                  }
+                  placeholder="+44 7700 900123"
+                  value={phone}
+                  onChangeText={setPhone}
+                  editable={!busy}
+                  returnKeyType="next"
+                  onSubmitEditing={() => emailField.current?.focus()}
+                  keyboardType="phone-pad"
+                  autoComplete="tel"
+                  importantForAutofill="yes"
+                  textContentType="telephoneNumber"
+                  maxLength={40}
+                />
               </>
             ) : null}
             {!verifying && mode !== "reset" ? (
@@ -549,9 +558,7 @@ export function AuthScreen({
                 <Text
                   style={{ color: colors.cocoa, fontSize: 14, lineHeight: 20 }}
                 >
-                  {codeLogin
-                    ? "If this email belongs to a customer account, check "
-                    : "Enter the code we sent to "}
+                  If this email belongs to a customer account, check{" "}
                   <Text style={{ color: colors.ink, fontWeight: "700" }}>
                     {sentTo}
                   </Text>
@@ -629,7 +636,7 @@ export function AuthScreen({
               </View>
             ) : null}
             {!verifying &&
-            !codeLogin &&
+            !byCode &&
             mode !== "forgot" &&
             !(mode === "reset" && success) ? (
               <>
@@ -737,9 +744,7 @@ export function AuthScreen({
                         ? "Verify and sign in"
                         : "Send email code"
                       : "Sign in",
-                    register: verifying
-                      ? "Verify and create account"
-                      : "Verify email",
+                    register: "Create account",
                     forgot: "Send reset link",
                     reset: "Update password",
                   }[mode]

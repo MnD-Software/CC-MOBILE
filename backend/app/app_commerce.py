@@ -10,6 +10,7 @@ from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
 
 from .commerce_models import AppCoupon, AppOrder, AppOrderEvent, AppPolicy, AppProduct, AppQuote, CommerceIssue, SalesRecord
+from .contact_phone import ContactPhone, contact_phone
 from .diy_spec import DiySpec, check_spec
 from .preparation import check_time, custom_cake
 
@@ -61,7 +62,7 @@ class Billing(BaseModel):
     first_name: str = Field(min_length=1, max_length=80)
     last_name: str = Field(min_length=1, max_length=80)
     email: EmailStr
-    phone: str = Field(pattern=r"^(?:\+?254|0)[17][0-9]{8}$")
+    phone: ContactPhone = Field(max_length=40)
     address: str = Field(default="", max_length=240)
     area: str = Field(default="", max_length=160)
     city: str = Field(default="", max_length=120)
@@ -100,8 +101,11 @@ def calculate(db, customer_id, data):
         raise HTTPException(422, "Choose a published window or a requested time, not both.")
     fulfilment_window = validate_slot(db, data)
     if data.gift_message or data.hide_gift_prices:
-        import re
-        if not data.recipient_name.strip() or not re.fullmatch(r'(?:\+?254|0)[17][0-9]{8}',data.recipient_phone.strip()):
+        try:
+            data.recipient_phone = contact_phone(data.recipient_phone)
+        except ValueError:
+            raise HTTPException(422, 'Add a valid recipient phone number with country code.') from None
+        if not data.recipient_name.strip():
             raise HTTPException(422,'Add the gift recipient name and valid phone number.')
     from .payment_test import PRODUCT_ID, require_tester
     from .models import Customer

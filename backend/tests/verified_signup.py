@@ -24,4 +24,4 @@ def request_email(client, email, purpose="register"):
 
 def verified_signup(client, json):
     code = request_email(client, json["email"])
-    return client.post("/v1/auth/mobile/register", json={**json, "code": code})
+    return client.post("/v1/auth/mobile/register", json={"phone": "0700000001", **json, "code": code})

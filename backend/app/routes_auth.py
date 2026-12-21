@@ -72,7 +72,8 @@ def register(payload: RegisterRequest, db: Session = Depends(get_db)):
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Email already registered")
     if not payload.first_name.strip() or not payload.last_name.strip():
         raise HTTPException(422, "Enter your first and last name.")
-    consume_code(db, "register", email, payload.code)
+    if payload.code is not None:
+        consume_code(db, "register", email, payload.code)
     customer = Customer(
         id=str(uuid4()),
         email=email,

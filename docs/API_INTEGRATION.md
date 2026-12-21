@@ -4,29 +4,31 @@ The mobile API is `https://cc-mobile-1.onrender.com`. The native app treats it
 as the authoritative boundary for account identity and catalogue visibility; it
 does not fall back to bundled display products when that service is unavailable.
 
-## Customer email codes (local update, pending deployment)
+## Customer registration and email sign-in
 
-Deploy the API and app together. Earlier clients omit the required registration code.
-Enable `PASSWORD_RECOVERY_ENABLED=true` and configure a verified `SMTP_SENDER_EMAIL`
-with `RESEND_API_KEY` or the existing SMTP transport before enabling registration.
-Verify delivery with a test mailbox before rollout. SMS is disabled.
+Send `email`, `first_name`, `last_name`, `phone` and `password` directly to
+`POST /v1/auth/mobile/register`. Use an international number with its country code,
+for example `+44 7700 900123`. `00` also works as an international prefix.
+Kenyan mobile numbers such as `0712345678` can use local format.
+Registration creates a customer session without sending a code. Neither
+contact field proves ownership. Earlier clients that supply a registration
+code must still provide a valid one and a phone number.
 
-1. Request a six-digit email code with `POST /v1/auth/mobile/code`, passing
-   `destination` and `purpose` (`register` or `login`). An accepted request
-   does not confirm that a customer account exists.
-2. For registration, include the code as a string in `code` with the existing
-   `POST /v1/auth/mobile/register` fields. For customer code sign-in, send
-   `email` and `code` to `POST /v1/auth/mobile/code-login`.
-3. Use the returned session as for password sign-in. Codes expire in ten minutes,
-   can only be used once and allow five attempts. Wait a minute before resending.
-   Staff and riders continue using their existing sign-in flows.
+For optional code sign-in, send `destination` and `purpose: "login"` to
+`POST /v1/auth/mobile/code`. Submit the six-digit code with `email` to
+`POST /v1/auth/mobile/code-login`. Codes expire in ten minutes, allow five
+attempts and work once. Wait a minute before resending. Staff and riders
+continue using their separate sign-in flows. SMS remains disabled.
+
+Email code sign-in and password recovery require `PASSWORD_RECOVERY_ENABLED=true`,
+a verified `SMTP_SENDER_EMAIL` and either `RESEND_API_KEY` or SMTP transport.
 
 ## Verified live capabilities (2026-09-19)
 
 | Feature | Request | Mobile behavior |
 | --- | --- | --- |
 | Catalogue | `GET /v1/catalogue/products?page=&per_page=&search=` | Raw current WooCommerce product records. The proxy supports pagination and search; it does not currently forward totals, categories, price/sale filters or sort metadata. |
-| Email registration | `POST /v1/auth/mobile/register` | Requires valid email, 8-128 character password, first name and last name (1-80 characters), optional phone. Returns a bearer/refresh session. |
+| Email registration | `POST /v1/auth/mobile/register` | Requires valid email, 8-128 character password, first name and last name (1-80 characters), and a phone number. Returns a bearer/refresh session. |
 | Email sign-in | `POST /v1/auth/mobile/login` | Returns the same session shape; refresh token remains in native Keychain/Keystore. |
 | Session | `POST /v1/auth/mobile/refresh`, `/logout` | Refresh rotates the native session; logout returns HTTP 204. |
 | Mobile config | `GET /v1/mobile/config` | Available, but current capabilities do not enable checkout, rewards, delivery or studio ordering. |

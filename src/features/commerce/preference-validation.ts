@@ -36,6 +36,7 @@ export function validatedPreferences(value: unknown) {
     recentSearchesByOwner: validEntries(saved.recentSearchesByOwner, strings),
     recentSlugsByOwner: validEntries(saved.recentSlugsByOwner, strings),
     hiddenTrackingByOwner: validEntries(saved.hiddenTrackingByOwner, strings),
+    walkingSimbaByOwner: validEntries(saved.walkingSimbaByOwner, z.boolean()),
     profileAvatars: validEntries(
       saved.profileAvatars,
       z.object({ kind: z.enum(["photo", "preset"]), value: z.string() }),

@@ -4,7 +4,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import { router, type Href } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
 import { clubApi } from "./club-api";
-import { membershipPalette } from "./member-card";
+import { membershipCardPalette } from "./member-card";
 import { customerApi } from "@/features/commerce/api";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -21,7 +21,6 @@ import { Text } from "@/components/ui/Typography";
 import { useAuth } from "@/auth/AuthProvider";
 import { BrandLogo } from "@/components/BrandLogo";
 import { BottomSheet } from "@/components/ui/BottomSheet";
-import { Disclosure } from "@/components/ui/Disclosure";
 import { BakeryScene } from "./BakeryScene";
 import { PinkSimbaPortrait } from "./PinkSimba";
 import { PixelSimba } from "./PixelSimba";
@@ -37,7 +36,13 @@ import {
 import { Button } from "@/components/ui/Button";
 import { ProfileDetailsForm } from "./ProfileDetailsForm";
 import { StorageSettings } from "./StorageSettings";
-import { selectSavedSlugs, usePreferences } from "@/features/commerce/store";
+import { SquashSwitch } from "@/components/ui/InteractionMotion";
+import { useReducedMotion } from "@/design/useReducedMotion";
+import {
+  selectWalkingSimba,
+  selectSavedSlugs,
+  usePreferences,
+} from "@/features/commerce/store";
 import { tokens } from "@/theme/tokens";
 import { useTheme, useThemedStyles } from "@/theme/ThemeProvider";
 
@@ -267,7 +272,58 @@ function ServiceTile({
   );
 }
 
-function AppearanceSelector() {
+function WalkingSimbaSetting() {
+  const { colors } = useTheme();
+  const hasOwner = usePreferences((s) => !!s.owner);
+  const enabled = usePreferences(selectWalkingSimba);
+  const setEnabled = usePreferences((s) => s.setWalkingSimba);
+  const paused = useReducedMotion();
+  const hint = !hasOwner
+    ? "Sign in to enable Simba on your navigation bar."
+    : enabled && paused
+      ? "Paused by your device’s motion or power settings."
+      : Platform.OS === "web"
+        ? "Let Simba stroll along the bottom navigation bar."
+        : "Tilt your phone on Home, Shop, Club or Orders.";
+  return (
+    <View
+      style={{
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 12,
+        minHeight: 48,
+        paddingTop: 10,
+        borderTopWidth: StyleSheet.hairlineWidth,
+        borderTopColor: colors.border,
+      }}
+    >
+      <Ionicons
+        name="paw-outline"
+        size={20}
+        color={enabled ? colors.brandStrong : colors.muted}
+      />
+      <View style={{ flex: 1, gap: 3 }}>
+        <Text style={{ fontSize: 14, fontWeight: "600", color: colors.ink }}>
+          Walking Simba
+        </Text>
+        <Text style={{ fontSize: 12, lineHeight: 16, color: colors.muted }}>
+          {hint}
+        </Text>
+      </View>
+      <SquashSwitch
+        testID="walking-simba-switch"
+        disabled={!hasOwner}
+        accessibilityLabel="Walking Simba on the bottom navigation bar"
+        accessibilityHint={hint}
+        value={enabled}
+        onValueChange={setEnabled}
+        trackColor={{ true: colors.action, false: colors.borderStrong }}
+      />
+    </View>
+  );
+}
+
+function AppearanceSelector({ children }: { children?: React.ReactNode }) {
   const { colors, preference, setPreference, persistenceError } = useTheme();
   const styles = useThemedStyles(baseStyles);
   return (
@@ -327,6 +383,7 @@ function AppearanceSelector() {
           </Pressable>
         ))}
       </View>
+      {children}
       {persistenceError ? (
         <Text accessibilityRole="alert" style={styles.profileDetailsCopy}>
           Your look changed, but this device could not save it. Choose it again
@@ -339,7 +396,7 @@ function AppearanceSelector() {
 
 export function AccountScreen() {
   const styles = useThemedStyles(baseStyles);
-  const { colors, isDark } = useTheme();
+  const { colors, isDark, highContrast } = useTheme();
   const [editingProfile, setEditingProfile] = useState(false);
   const insets = useSafeAreaInsets();
   const { width, fontScale } = useWindowDimensions();
@@ -377,7 +434,7 @@ export function AccountScreen() {
     retry: false,
   });
   const clubPalette = membership.data
-    ? membershipPalette(membership.data.tier)
+    ? membershipCardPalette(membership.data.tier, Platform.OS, highContrast)
     : null;
   const addresses = useQuery({
     queryKey: ["addresses", customer?.id],
@@ -529,7 +586,9 @@ export function AccountScreen() {
             onPress={() => router.push("/help")}
           />
         </View>
-        <AppearanceSelector />
+        <AppearanceSelector>
+          <WalkingSimbaSetting />
+        </AppearanceSelector>
         <StorageSettings />
         <Section title="Your essentials" />
         <View
@@ -682,6 +741,7 @@ export function AccountScreen() {
             style={({ pressed }) => pressed && styles.pressed}
           >
             <LinearGradient
+              locations={clubPalette?.locations}
               colors={
                 clubPalette?.gradient ?? [colors.brandLight, colors.brandLight]
               }
@@ -950,9 +1010,9 @@ export function AccountScreen() {
             />
           </View>
 
-          <Disclosure title="Appearance">
-            <AppearanceSelector />
-          </Disclosure>
+          <AppearanceSelector>
+            <WalkingSimbaSetting />
+          </AppearanceSelector>
           <StorageSettings />
           <AccountRow
             link={{
@@ -1162,6 +1222,7 @@ export function AccountScreen() {
                 ]}
               >
                 <LinearGradient
+                  locations={clubPalette?.locations}
                   colors={
                     clubPalette?.gradient ?? [
                       colors.brandLight,

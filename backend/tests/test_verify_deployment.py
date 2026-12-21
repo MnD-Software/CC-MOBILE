@@ -82,6 +82,14 @@ def test_incompatible_request_schema_is_rejected(responses, schema, field):
         checker.verify("https://api.example.com")
 
 
+@pytest.mark.parametrize("required", [["email", "password"], ["phone", "code"]])
+def test_registration_contract_is_current(responses, required):
+    payloads, _ = responses
+    payloads["/openapi.json"]["components"]["schemas"]["RegisterRequest"]["required"] = required
+    with pytest.raises(RuntimeError, match="Registration must require a phone"):
+        checker.verify("https://api.example.com")
+
+
 def test_checkout_that_collects_nothing_is_reported_although_it_is_available(responses):
     payloads, _ = responses
     payloads["/v1/payments/pesapal/config"]["test_checkout"] = True

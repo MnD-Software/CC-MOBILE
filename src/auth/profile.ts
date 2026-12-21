@@ -1,3 +1,4 @@
+import { contactPhone, validContactPhone } from "./contact-phone";
 import { z } from "zod";
 
 const name = z
@@ -17,10 +18,10 @@ export const profileInputSchema = z
       .string()
       .trim()
       .nullable()
-      .transform((value) => value?.replace(/\s/g, "") || null)
+      .transform((value) => (value ? contactPhone(value) : null))
       .refine(
-        (value) => value === null || /^(?:\+?254|0)[17][0-9]{8}$/.test(value),
-        "Enter a Kenyan phone number such as 0712345678, or leave it blank.",
+        (value) => value === null || validContactPhone(value),
+        "Include the country code for numbers outside Kenya, or leave it blank.",
       ),
   })
   .strict();

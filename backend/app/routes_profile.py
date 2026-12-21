@@ -1,6 +1,5 @@
 """Customer profile and verified sign-in email changes."""
 import hmac
-import re
 import secrets
 import smtplib
 import unicodedata
@@ -21,6 +20,7 @@ from .password_recovery import deliver_email
 from .permissions import audit
 from .routes_club import member
 from .schemas import CustomerResponse
+from .contact_phone import contact_phone
 from .security import customer_payload, verify_password
 
 router = APIRouter(prefix="/v1/account", tags=["customer-profile"])
@@ -117,10 +117,7 @@ class ProfileInput(BaseModel):
     def contact_phone(cls, value):
         if not value:
             return None
-        value = re.sub(r"\s", "", value)
-        if not re.fullmatch(r"(?:\+?254|0)[17][0-9]{8}", value):
-            raise ValueError("Enter a valid Kenyan phone number, or leave it blank")
-        return value
+        return contact_phone(value)
 
 
 @router.get("/profile", response_model=CustomerResponse)

@@ -137,6 +137,8 @@ type Preferences = {
   savedSlugsByOwner: Record<string, string[]>;
   /** Saves for the current account; a no-op while signed out. */
   toggleSavedProduct: (slug: string) => void;
+  walkingSimbaByOwner: Record<string, boolean>;
+  setWalkingSimba: (enabled: boolean) => void;
   profileAvatars: Record<string, { kind: "photo" | "preset"; value: string }>;
   setProfileAvatar: (
     owner: string,
@@ -176,6 +178,18 @@ export const usePreferences = create<Preferences>()(
             },
           };
         }),
+      walkingSimbaByOwner: {},
+      setWalkingSimba: (enabled) =>
+        set((state) =>
+          state.owner
+            ? {
+                walkingSimbaByOwner: {
+                  ...state.walkingSimbaByOwner,
+                  [state.owner]: enabled,
+                },
+              }
+            : state,
+        ),
       profileAvatars: {},
       setProfileAvatar: (owner, avatar) =>
         set((state) => ({
@@ -277,6 +291,8 @@ export const usePreferences = create<Preferences>()(
     },
   ),
 );
+export const selectWalkingSimba = (state: Preferences) =>
+  !!state.owner && state.walkingSimbaByOwner[state.owner] === true;
 export const selectSavedSlugs = (s: Preferences) =>
   (s.owner && s.savedSlugsByOwner?.[s.owner]) || EMPTY;
 export const selectRecentSearches = (s: Preferences) =>

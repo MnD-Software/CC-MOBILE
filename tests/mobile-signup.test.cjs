@@ -80,6 +80,7 @@ function openForm(OS, result = { channel: "email", resend_after: 60 }) {
     vm.runInNewContext(script, ctx);
     return ctx.exports;
   }
+  modules["@/auth/contact-phone"] = run(compile("src/auth/contact-phone.ts"));
   modules["@/auth/api"] = run(api);
   const { AuthScreen } = run(screen);
   function render(mode = "register") {
@@ -103,7 +104,7 @@ function openForm(OS, result = { channel: "email", resend_after: 60 }) {
     field("First name").onChangeText(" Amina ");
     field("Last name").onChangeText(" Test ");
     field("Email address").onChangeText(" Amina@example.com\u200b ");
-    field("Phone (optional)").onChangeText("+254 (712) 345-678");
+    field("Phone number").onChangeText("+254 (712) 345-678");
     field("Password").onChangeText(" example password ");
   }
   return {
@@ -119,7 +120,7 @@ function openForm(OS, result = { channel: "email", resend_after: 60 }) {
 for (const platform of ["android", "ios"]) {
   test(
     platform +
-      " shows both welcome mascots and submits once at each verification step",
+      " shows the inline phone field and creates one account without a code",
     async () => {
       const f = openForm(platform);
       for (const [mode, portrait] of [
@@ -131,23 +132,15 @@ for (const platform of ["android", "ios"]) {
         assert.ok(nodes.some((n) => n.type === "walker" && n.props.welcome));
       }
       f.fill();
-      const verify = f.field("Verify email");
-      assert.equal(verify.disabled, false);
+      const create = f.field("Create account");
+      assert.equal(create.disabled, false);
+      assert.equal(f.field("Phone number").keyboardType, "phone-pad");
+      assert.equal(f.field("Phone number").leading.props.name, "call-outline");
       if (platform === "android") f.field("Password").onSubmitEditing();
-      verify.onPress();
+      create.onPress();
       await settle();
-      assert.deepEqual(f.calls, [
-        {
-          path: "/v1/auth/mobile/code",
-          destination: "amina@example.com",
-          purpose: "register",
-        },
-      ]);
-      assert.equal(f.registrations.length, 0);
-      f.field("Verification code").onChangeText("123 456");
-      f.field("Verify and create account").onPress();
-      await settle();
-      assert.equal(f.dismissals(), 2);
+      assert.deepEqual(f.calls, []);
+      assert.equal(f.dismissals(), 1);
       assert.equal(f.registrations.length, 1);
       assert.deepEqual(
         { ...f.registrations[0] },
@@ -156,35 +149,45 @@ for (const platform of ["android", "ios"]) {
           last_name: "Test",
           phone: "+254712345678",
           email: "amina@example.com",
-          code: "123456",
           password: " example password ",
         },
       );
     },
   );
 }
-test("unavailable or incompatible email service keeps the form editable without bypassing verification", async () => {
-  for (const response of [
-    404,
-    405,
-    503,
-    {},
-    { channel: "sms", resend_after: 60 },
+test("sign-up accepts local and international contact numbers", async () => {
+  for (const [raw, expected] of [
+    ["0712 345 678", "0712345678"],
+    ["+1 (202) 555-0142", "+12025550142"],
+    ["0044 7700 900123", "+447700900123"],
+    ["+91 98765 43210", "+919876543210"],
   ]) {
-    const f = openForm("android", response);
+    const f = openForm("android");
     f.fill();
-    f.field("Verify email").onPress();
+    f.field("Phone number").onChangeText(raw);
+    f.field("Create account").onPress();
+    await settle();
+    assert.equal(f.registrations[0].phone, expected);
+  }
+});
+test("required phone and valid email are checked before creating an account", async () => {
+  for (const [label, value] of [
+    ["Phone number", ""],
+    ["Phone number", "0712"],
+    ["Phone number", "+1234567890123456"],
+    ["Phone number", "+012345678"],
+    ["Email address", "wrong"],
+  ]) {
+    const f = openForm("android");
+    f.fill();
+    f.field(label).onChangeText(value);
+    f.field("Create account").onPress();
     await settle();
     assert.ok(
-      f
-        .render()
-        .some(
-          (n) =>
-            n.props.error && /verification|code request/.test(n.props.message),
-        ),
+      f.render().some((n) => n.props.error && /valid/.test(n.props.message)),
     );
     assert.equal(f.field("First name").value.trim(), "Amina");
-    assert.equal(f.field("Verify email").disabled, false);
+    assert.equal(f.field("Create account").disabled, false);
     assert.equal(f.registrations.length, 0);
   }
 });

@@ -1,3 +1,4 @@
+require("./register.cjs");
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -7,6 +8,8 @@ function profileClient(storage = new Map(), failure) {
   const context = {
     exports: {},
     require(name) {
+      if (name === "@/auth/contact-phone")
+        return require("../src/auth/contact-phone.ts");
       if (name === "zod") return require("zod");
       if (name === "@/auth/secure-storage")
         return {
@@ -45,6 +48,14 @@ const fields = {
   city: " Nairobi ",
   postcode: " 00100 ",
 };
+test("billing accepts international contact numbers", () => {
+  const client = profileClient();
+  assert.equal(
+    client.validateBillingProfile({ ...fields, phone: "+44 7700 900123" })
+      .phone,
+    "+447700900123",
+  );
+});
 test("account deletion clears only that customer's private billing cache", async () => {
   const client = profileClient();
   await client.saveBillingProfile("buyer-1", fields);

@@ -6,7 +6,12 @@ import { PromotionsShelf } from "@/features/commerce/PromotionsShelf";
 import { ClubWelcome } from "./ClubWelcome";
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useRef, useState } from "react";
-import { View, type ScrollViewInstance } from "react-native";
+import { clubLayout } from "./member-card";
+import {
+  View,
+  useWindowDimensions,
+  type ScrollViewInstance,
+} from "react-native";
 import { useAuth } from "@/auth/AuthProvider";
 import { Screen, CommerceBrowseHeader } from "@/components/ui/Commerce";
 import { Button } from "@/components/ui/Button";
@@ -23,6 +28,8 @@ export function RewardsScreen() {
   );
 }
 function RewardsContent() {
+  const { width, height } = useWindowDimensions();
+  const { compact } = clubLayout(width, height);
   const { milestone } = useLocalSearchParams<{ milestone?: string }>();
   const scrollRef = useRef<ScrollViewInstance>(null);
   const focused = useScreenActive();
@@ -52,7 +59,12 @@ function RewardsContent() {
   return (
     <Screen
       backgroundColor={colors.background}
-      contentStyle={{ gap: 10, paddingTop: 6, maxWidth: 560 }}
+      contentStyle={{
+        gap: compact ? 8 : 10,
+        paddingTop: compact ? 2 : 5,
+        maxWidth: 500,
+        paddingHorizontal: compact ? 12 : 16,
+      }}
       scrollRef={scrollRef}
       header={
         <CommerceBrowseHeader
@@ -65,6 +77,7 @@ function RewardsContent() {
       <ClubWelcome name={customer?.first_name} />
       <View onLayout={(event) => setMemberY(event.nativeEvent.layout.y)}>
         <ClubMembership
+          compact={compact}
           key={wallet.scope}
           walletScope={wallet.scope}
           couponWallet={<PromotionsShelf />}

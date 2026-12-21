@@ -148,10 +148,10 @@ function ChoiceCard({
       style={{
         flex: 1,
         minWidth: 0,
-        minHeight: 64,
-        padding: 12,
-        gap: 6,
-        borderRadius: 18,
+        minHeight: 52,
+        padding: 8,
+        gap: 4,
+        borderRadius: 14,
         borderWidth: 1,
         borderColor: selected ? colors.brandStrong : colors.border,
         backgroundColor: selected ? colors.brandLight : colors.surface,
@@ -175,7 +175,7 @@ function ChoiceCard({
           />
         )}
       </View>
-      <Text style={{ color: colors.ink, fontWeight: "800", fontSize: 14 }}>
+      <Text style={{ color: colors.ink, fontWeight: "700", fontSize: 13 }}>
         {title}
       </Text>
       {detail ? (
@@ -213,7 +213,7 @@ function TierGlyph({ count, shape }: { count: number; shape: CakeShape }) {
 function SectionTitle({ children }: { children: string }) {
   const { colors } = useTheme();
   return (
-    <Text style={{ color: colors.ink, fontWeight: "800", fontSize: 15 }}>
+    <Text style={{ color: colors.ink, fontWeight: "700", fontSize: 14 }}>
       {children}
     </Text>
   );
@@ -231,7 +231,7 @@ function SwatchGrid({
 }) {
   const { colors } = useTheme();
   return (
-    <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
+    <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 5 }}>
       {SWATCHES.map((swatch) => {
         const chosen = swatch.hex.toLowerCase() === value.toLowerCase();
         return (
@@ -254,8 +254,8 @@ function SwatchGrid({
           >
             <View
               style={{
-                width: chosen ? 34 : 40,
-                height: chosen ? 34 : 40,
+                width: chosen ? 32 : 36,
+                height: chosen ? 32 : 36,
                 borderRadius: 20,
                 backgroundColor: swatch.hex,
                 alignItems: "center",
@@ -289,9 +289,17 @@ export function InventoryEditor({
   savedRequest,
 }: { savedRequest?: string } = {}) {
   const viewport = useWindowDimensions();
-  const compact =
-    viewport.width <= 380 ||
-    (viewport.width > viewport.height && viewport.height < 420);
+  const compact = viewport.width < 390 || viewport.height < 740;
+  const narrow = viewport.width < 360;
+  const gutter = narrow ? 10 : compact ? 12 : 16;
+  const columns =
+    viewport.fontScale > 1.5
+      ? 1
+      : viewport.width >= 410 && viewport.fontScale <= 1.1
+        ? 3
+        : 2;
+  const tileGap = compact ? 7 : 8;
+
   const keyboard = useStudioKeyboard(true);
   const [finishBurst, setFinishBurst] = useState(0);
   const celebrated = useRef(false);
@@ -301,6 +309,14 @@ export function InventoryEditor({
     setFinishBurst((value) => value + 1);
   }
   const insets = useSafeAreaInsets();
+  const tileWidth = Math.floor(
+    (viewport.width -
+      (insets.left || 0) -
+      (insets.right || 0) -
+      2 * gutter -
+      tileGap * (columns - 1)) /
+      columns,
+  );
   const { colors } = useTheme();
   const { customer } = useAuth();
   const toast = useToast();
@@ -389,7 +405,7 @@ export function InventoryEditor({
     setSubmitted("");
   }
   useEffect(() => {
-    if (mode === "diy" && step === 0)
+    if (mode === "diy")
       keyboard.scrollRef.current?.scrollTo({ y: 0, animated: false });
   }, [submitted, mode, step, keyboard.scrollRef]);
   const cakes = useQuery({
@@ -797,14 +813,18 @@ export function InventoryEditor({
       setError("Your bag is full. Make some room before adding this design.");
   }
 
-  // Keep the design visible while choosing options when there is room.
-  // Message owns a fixed viewport. Review can scroll through long build sheets.
-  const shortScreen = viewport.height - (insets.top || 0) - insets.bottom < 690;
-  const scrollDesign =
-    mode === "diy" &&
-    !searching &&
-    (reviewing || (shortScreen && !keyboard.editing));
-  const reviewHeight = shortScreen ? 112 : 156;
+  // Keep the live stage outside the options list, even on short phones.
+  // Only the finished build sheet scrolls with its preview.
+  const usableHeight = viewport.height - (insets.top || 0) - insets.bottom;
+  // Keep a usable options pane below the preview, even with larger system text.
+  const shortScreen =
+    usableHeight < 650 || (viewport.fontScale > 1.25 && usableHeight < 740);
+  const compactPreview =
+    shortScreen && !reviewing && !writingMessage && !keyboard.editing;
+  const previewLimit = compactPreview
+    ? Math.max(88, Math.min(128, Math.round(usableHeight - 430)))
+    : undefined;
+  const reviewHeight = shortScreen ? 112 : compact ? 124 : 144;
   const cakePreview =
     mode === "diy" && !searching ? (
       <View
@@ -826,6 +846,7 @@ export function InventoryEditor({
           key={cake?.id || "new"}
           onInteracting={setRotating}
           reviewHeight={reviewing ? reviewHeight : undefined}
+          previewLimit={previewLimit}
           onSearch={() => {
             setSearchFrom(step);
             setStep(0);
@@ -937,11 +958,13 @@ export function InventoryEditor({
                   gap: 1,
                 })}
               >
-                <Ionicons
-                  name={done && !current ? "checkmark-circle" : icon}
-                  color={ink}
-                  size={16}
-                />
+                {!compactPreview && (
+                  <Ionicons
+                    name={done && !current ? "checkmark-circle" : icon}
+                    color={ink}
+                    size={16}
+                  />
+                )}
                 <Text
                   numberOfLines={1}
                   adjustsFontSizeToFit
@@ -989,7 +1012,7 @@ export function InventoryEditor({
             style={{
               flexDirection: "row",
               alignItems: "center",
-              paddingHorizontal: viewport.width < 360 ? 8 : 16,
+              paddingHorizontal: narrow ? 8 : gutter,
               paddingVertical: 4,
               gap: 4,
             }}
@@ -1010,7 +1033,7 @@ export function InventoryEditor({
                   router.canGoBack() ? router.back() : router.replace("/home")
                 }
               />
-              {viewport.width >= 360 && <BrandLogo header width={46} />}
+              {viewport.width >= 380 && <BrandLogo header width={46} />}
             </View>
             <Text
               accessibilityRole="header"
@@ -1019,8 +1042,8 @@ export function InventoryEditor({
               minimumFontScale={0.8}
               style={{
                 fontWeight: "700",
-                fontSize: 16,
-                maxWidth: "34%",
+                fontSize: compact ? 15 : 16,
+                maxWidth: narrow ? "30%" : "34%",
                 color: colors.ink,
               }}
             >
@@ -1036,7 +1059,15 @@ export function InventoryEditor({
                 gap: 6,
               }}
             >
-              {cake ? (
+              {cake && narrow ? (
+                <IconButton
+                  name="add"
+                  label="Start a new sketch"
+                  onPress={() => {
+                    if (!busy) newSketch();
+                  }}
+                />
+              ) : cake ? (
                 <Button
                   label="New"
                   accessibilityLabel="Start a new sketch"
@@ -1071,12 +1102,11 @@ export function InventoryEditor({
       <View
         testID="diy-fixed-tabs"
         style={{
-          paddingHorizontal: 16,
-          flex:
-            onCakeTyping && !writingMessage && !scrollDesign ? 0.55 : undefined,
+          paddingHorizontal: gutter,
+          flex: onCakeTyping && !writingMessage ? 0.55 : undefined,
           minHeight: 0,
           paddingBottom:
-            scrollDesign || writingMessage
+            reviewing || writingMessage
               ? 0
               : keyboard.editing
                 ? 4
@@ -1130,7 +1160,7 @@ export function InventoryEditor({
                 <Text
                   style={{
                     color: mode === value ? colors.onAction : colors.ink,
-                    fontSize: 13,
+                    fontSize: compact ? 12 : 13,
                     fontWeight: mode === value ? "700" : "500",
                     flexShrink: 1,
                   }}
@@ -1210,7 +1240,7 @@ export function InventoryEditor({
         (cakes.isFetching || search.trim() !== submitted) ? (
           <LoadingBar label="Finding flavours" />
         ) : null}
-        {!scrollDesign && !writingMessage ? designControls : null}
+        {!reviewing && !writingMessage ? designControls : null}
       </View>
       {writingMessage ? (
         <View
@@ -1218,7 +1248,7 @@ export function InventoryEditor({
           style={{
             flex: 1,
             minHeight: 0,
-            paddingHorizontal: 16,
+            paddingHorizontal: gutter,
             paddingBottom: keyboard.editing ? 0 : 8,
           }}
         >
@@ -1228,26 +1258,26 @@ export function InventoryEditor({
         <TypingScrollView
           scrollEnabled={!rotating}
           ref={keyboard.scrollRef}
-          key={`${mode}-${step}`}
+          key={mode}
           style={{ flex: 1, minHeight: 0 }}
           onLayout={keyboard.reveal}
           onContentSizeChange={keyboard.reveal}
           contentContainerStyle={{
-            paddingHorizontal: 16,
-            paddingTop: scrollDesign ? 0 : 8,
+            paddingHorizontal: gutter,
+            paddingTop: reviewing ? 0 : compact ? 5 : 8,
             paddingBottom: keyboard.editing
               ? 40
               : mode === "diy" && (step > 0 || !!cake)
                 ? 12
-                : insets.bottom + 108,
-            gap: 12,
+                : insets.bottom + 96,
+            gap: compact ? 8 : 10,
           }}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="none"
           removeClippedSubviews={false}
           showsVerticalScrollIndicator={false}
         >
-          {scrollDesign ? designControls : null}
+          {reviewing ? designControls : null}
           {mode === "saved" ? (
             <>
               <View
@@ -1372,6 +1402,7 @@ export function InventoryEditor({
             />
           ) : (
             <TabSwipeArea
+              gap={compact ? 8 : 10}
               index={step}
               count={STEPS.length}
               enabled={
@@ -1440,15 +1471,15 @@ export function InventoryEditor({
                         gap: 10,
                       }}
                     >
-                      <SimbaBadge kind="diy" size={cake ? 34 : 42} />
+                      <SimbaBadge kind="diy" size={compact ? 28 : 34} />
                       <Text
                         accessibilityRole="header"
                         style={{
                           flex: 1,
                           color: colors.ink,
                           fontWeight: "700",
-                          fontSize: 18,
-                          letterSpacing: -0.5,
+                          fontSize: compact ? 15 : 17,
+                          letterSpacing: -0.3,
                         }}
                       >
                         Choose your flavour
@@ -1469,7 +1500,7 @@ export function InventoryEditor({
                   {cakes.isPending ? (
                     <View style={{ flexDirection: "row", gap: 12 }}>
                       <Skeleton
-                        height={searching ? 60 : 174}
+                        height={searching ? 60 : compact ? 142 : 158}
                         radius={16}
                         width={searching ? "100%" : "48%"}
                       />
@@ -1487,7 +1518,8 @@ export function InventoryEditor({
                       style={{
                         flexDirection: searching ? "column" : "row",
                         flexWrap: searching ? "nowrap" : "wrap",
-                        gap: searching ? 7 : 10,
+                        gap: searching ? 7 : tileGap,
+                        justifyContent: "flex-start",
                       }}
                     >
                       {searching && !cakes.data.length ? (
@@ -1523,9 +1555,8 @@ export function InventoryEditor({
                           }}
                           style={({ pressed }) => ({
                             opacity: pressed ? 0.78 : 1,
-                            width: searching ? "100%" : "47.5%",
-                            flexGrow: searching ? 0 : 1,
-                            maxWidth: searching ? "100%" : "49%",
+                            width: searching ? "100%" : tileWidth,
+                            maxWidth: "100%",
                             flexDirection: searching ? "row" : "column",
                             alignItems: searching ? "center" : undefined,
                             borderRadius: 16,
@@ -1544,9 +1575,12 @@ export function InventoryEditor({
                           })}
                         >
                           <LoadingImage
-                            source={{
-                              uri: item.image ? appMedia(item.image) : "",
-                            }}
+                            transition={0}
+                            source={
+                              item.image
+                                ? { uri: appMedia(item.image) }
+                                : undefined
+                            }
                             contentFit="cover"
                             contentPosition="center"
                             style={
@@ -1559,7 +1593,12 @@ export function InventoryEditor({
                                   }
                                 : {
                                     width: "100%",
-                                    aspectRatio: 1.42,
+                                    aspectRatio:
+                                      columns === 1
+                                        ? 2.15
+                                        : compact
+                                          ? 1.64
+                                          : 1.48,
                                     backgroundColor: colors.surfaceRaised,
                                   }
                             }
@@ -1569,9 +1608,9 @@ export function InventoryEditor({
                               searching
                                 ? { flex: 1, minWidth: 0, padding: 6 }
                                 : {
-                                    padding: 9,
-                                    gap: 4,
-                                    flex: 1,
+                                    padding: compact || columns === 3 ? 7 : 8,
+                                    gap: 3,
+                                    flexGrow: 1,
                                     justifyContent: "space-between",
                                   }
                             }
@@ -1580,8 +1619,8 @@ export function InventoryEditor({
                               numberOfLines={2}
                               style={{
                                 color: colors.ink,
-                                fontSize: 13,
-                                lineHeight: 17,
+                                fontSize: compact || columns === 3 ? 12 : 13,
+                                lineHeight: compact || columns === 3 ? 15 : 17,
                                 fontWeight: "700",
                               }}
                             >
@@ -1642,7 +1681,7 @@ export function InventoryEditor({
                     style={{
                       color: colors.ink,
                       fontWeight: "800",
-                      fontSize: 22,
+                      fontSize: compact ? 17 : 19,
                     }}
                   >
                     Build your cake
@@ -1651,8 +1690,8 @@ export function InventoryEditor({
                     <Notice message="Choose a cake first to see its sizes, then pick the shape, tiers and icing." />
                   ) : (
                     <>
-                      <SectionTitle>Size</SectionTitle>
                       <SizeFinishPicker
+                        compact
                         hideIncludedCream
                         variants={
                           cake.variants?.length ? cake.variants : [cake]
@@ -1690,9 +1729,9 @@ export function InventoryEditor({
                           >
                             <View
                               style={{
-                                width: 30,
-                                height: 30,
-                                borderRadius: value === "round" ? 15 : 6,
+                                width: 24,
+                                height: 24,
+                                borderRadius: value === "round" ? 12 : 5,
                                 backgroundColor: colors.brandStrong,
                                 opacity: 0.85,
                               }}
@@ -1823,7 +1862,7 @@ export function InventoryEditor({
                     style={{
                       color: colors.ink,
                       fontWeight: "800",
-                      fontSize: 22,
+                      fontSize: compact ? 17 : 19,
                     }}
                   >
                     Colour it in
@@ -1860,9 +1899,9 @@ export function InventoryEditor({
                                 setAccent(palette.accent);
                               }}
                               style={{
-                                paddingVertical: 10,
-                                paddingHorizontal: 12,
-                                borderRadius: 16,
+                                paddingVertical: 7,
+                                paddingHorizontal: 10,
+                                borderRadius: 14,
                                 borderWidth: 1,
                                 borderColor: selected
                                   ? colors.brandStrong
@@ -2030,7 +2069,7 @@ export function InventoryEditor({
                     style={{
                       color: colors.ink,
                       fontWeight: "800",
-                      fontSize: 22,
+                      fontSize: compact ? 17 : 19,
                     }}
                   >
                     A little extra magic
@@ -2178,14 +2217,17 @@ export function InventoryEditor({
                                 }}
                               >
                                 <LoadingImage
-                                  source={{
-                                    uri: item.image ? appMedia(item.image) : "",
-                                  }}
+                                  transition={0}
+                                  source={
+                                    item.image
+                                      ? { uri: appMedia(item.image) }
+                                      : undefined
+                                  }
                                   contentFit="cover"
                                   contentPosition="center"
                                   style={{
-                                    width: 82,
-                                    minHeight: 82,
+                                    width: compact ? 58 : 68,
+                                    minHeight: compact ? 58 : 68,
                                     alignSelf: "stretch",
                                     backgroundColor: colors.surfaceRaised,
                                   }}
@@ -2193,8 +2235,8 @@ export function InventoryEditor({
                                 <View
                                   style={{
                                     flex: 1,
-                                    gap: 5,
-                                    paddingVertical: 12,
+                                    gap: 3,
+                                    paddingVertical: compact ? 7 : 9,
                                   }}
                                 >
                                   <Text
@@ -2415,17 +2457,18 @@ export function InventoryEditor({
         <View
           testID="diy-fixed-actions"
           style={{
-            paddingHorizontal: 16,
-            paddingTop: 8,
+            paddingHorizontal: gutter,
+            alignItems: "center",
+            paddingTop: compact ? 4 : 6,
             paddingBottom:
               Platform.OS === "ios"
                 ? Math.max(10, Math.round(insets.bottom * 0.65)) + 74
-                : insets.bottom + 88,
+                : insets.bottom + (insets.bottom >= 40 ? 70 : 80),
             borderTopWidth: 1,
             borderTopColor: colors.border,
             backgroundColor: colors.surface,
             flexDirection: "row",
-            gap: 10,
+            gap: compact ? 5 : 8,
           }}
         >
           {step > 0 ? (

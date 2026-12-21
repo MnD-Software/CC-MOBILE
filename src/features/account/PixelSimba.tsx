@@ -1,3 +1,4 @@
+import { fallDuration, hiddenAt, rimFall } from "./simba-balance";
 import { svgUri } from "../../components/ui/svg-uri";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Animated, Easing, View } from "react-native";
@@ -78,6 +79,7 @@ const running = walking + walk.length;
 const grab = running + run.length;
 const scramble = grab + 1;
 const frameCount = scramble + 1;
+const fallFrames = { slip: walking + 4, grab, scramble, blink, crouch, still };
 
 function sheet(royal = false) {
   const paths = new Map<string, string>();
@@ -196,6 +198,25 @@ function sheet(royal = false) {
 export const sprites = sheet();
 const royalSprites = sheet(true);
 
+// Both native tilt and the web walk share the same sprites and timed routine.
+export const navbarPet = {
+  source: royalSprites,
+  width: W,
+  height: H,
+  frameCount,
+  still,
+  blink,
+  crouch,
+  walking,
+  running,
+  runFrames: run.length,
+  grab,
+  fallFrames,
+};
+export function navbarRoutine(distance: number) {
+  return choreography(distance, true, false);
+}
+
 // One native clock drives position, direction and sprite. Mirroring happens
 // only at a complete stop, while the paws are together.
 function choreography(distance: number, royal: boolean, welcome: boolean) {
@@ -206,6 +227,7 @@ function choreography(distance: number, royal: boolean, welcome: boolean) {
   let time = 0,
     x = 0,
     direction = 1;
+  let returnStart = 0;
   function pose(frame: number, duration: number) {
     if (-frame * W !== frames.outputRange[frames.outputRange.length - 1]) {
       frames.inputRange.push(time - 0.01, time);
@@ -277,35 +299,22 @@ function choreography(distance: number, royal: boolean, welcome: boolean) {
       if (end === distance && distance > 0) {
         // Slide around the rounded rim, catch it twice, then lose the grip.
         pose(still, 380);
-        const beat = (
-          frame: number,
-          duration: number,
-          dx: number,
-          dy: number,
-        ) => {
-          if (tumble.inputRange.at(-1) !== time) {
-            tumble.inputRange.push(time);
-            tumble.outputRange.push(0);
-            travel.inputRange.push(time);
-            travel.outputRange.push(x);
-          }
-          pose(frame, duration);
+        // Sample just the moving part of the arc. The hidden interval needs
+        // two endpoints, with no extra animation work while out of sight.
+        tumble.inputRange.push(time);
+        tumble.outputRange.push(0);
+        travel.inputRange.push(time);
+        travel.outputRange.push(x);
+        for (let ms = 0; ms < fallDuration; ) {
+          const duration = ms === hiddenAt ? 1000 : 20;
+          pose(fallFrames[rimFall(ms).pose], duration);
+          ms += duration;
+          const slip = rimFall(ms);
           tumble.inputRange.push(time);
-          tumble.outputRange.push(dy);
+          tumble.outputRange.push(slip.y);
           travel.inputRange.push(time);
-          travel.outputRange.push(end + dx);
-        };
-        beat(crouch, 160, 9, 1);
-        beat(walking + 4, 170, 20, 6);
-        beat(grab, 145, 25, 13);
-        beat(scramble, 150, 21, 9);
-        beat(grab, 155, 26, 15);
-        beat(scramble, 125, 23, 11);
-        beat(grab, 145, 28, 20);
-        beat(blink, 220, 30, 50);
-        beat(still, 1000, 0, 50);
-        beat(crouch, 180, 0, -4);
-        beat(still, 145, 0, 0);
+          travel.outputRange.push(end + slip.x);
+        }
       }
     } else {
       move(end);
@@ -317,6 +326,7 @@ function choreography(distance: number, royal: boolean, welcome: boolean) {
       nap();
     }
     turn();
+    if (end === distance) returnStart = time;
   }
   travel.inputRange.push(time);
   travel.outputRange.push(0);
@@ -324,7 +334,7 @@ function choreography(distance: number, royal: boolean, welcome: boolean) {
   facing.outputRange.push(direction);
   tumble.inputRange.push(time);
   tumble.outputRange.push(0);
-  return { duration: time, travel, frames, facing, tumble };
+  return { duration: time, travel, frames, facing, tumble, returnStart };
 }
 
 export function PixelSimba({
@@ -383,7 +393,7 @@ export function PixelSimba({
           height: H,
           overflow: "hidden",
           opacity: slip?.interpolate({
-            inputRange: [0, 23, 45],
+            inputRange: [0, 59, 84],
             outputRange: [1, 1, 0],
             extrapolate: "clamp",
           }),
@@ -393,8 +403,15 @@ export function PixelSimba({
             {
               rotate:
                 slip?.interpolate({
-                  inputRange: [-4, 0, 12, 20, 50],
-                  outputRange: ["-8deg", "0deg", "20deg", "36deg", "86deg"],
+                  inputRange: [-5, 0, 12, 20, 50, 84],
+                  outputRange: [
+                    "-8deg",
+                    "0deg",
+                    "20deg",
+                    "36deg",
+                    "76deg",
+                    "76deg",
+                  ],
                 }) ?? "0deg",
             },
             { scaleX: clock.interpolate(motion.facing) },

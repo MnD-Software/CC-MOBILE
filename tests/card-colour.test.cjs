@@ -35,6 +35,7 @@ function appearance() {
     },
     "react/jsx-runtime": { jsx, jsxs: jsx },
     "react-native": {
+      Platform: { OS: "android" },
       Pressable: "Pressable",
       View: "View",
       useWindowDimensions: () => ({ fontScale: 1 }),

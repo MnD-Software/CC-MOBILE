@@ -68,10 +68,12 @@ function PointRule({
 
 export function ClubMembership({
   walletScope,
+  compact = false,
   couponWallet,
   revealToken,
 }: {
   walletScope: string;
+  compact?: boolean;
   couponWallet?: import("react").ReactNode;
   revealToken?: string;
 }) {
@@ -184,7 +186,7 @@ export function ClubMembership({
       <Notice message="Sign in to see your Club membership and save celebrations across devices." />
     );
   return (
-    <View testID="club-membership" style={{ gap: 12 }}>
+    <View testID="club-membership" style={{ gap: compact ? 9 : 12 }}>
       {!data ? <ClubTools couponWallet={couponWallet} /> : null}
       {query.isPending ? <LoadingBar label="Loading membership" /> : null}
       {query.isError ? (
@@ -231,13 +233,13 @@ export function ClubMembership({
             style={{
               flexDirection: "row",
               alignItems: "flex-start",
-              paddingVertical: 10,
+              paddingVertical: compact ? 7 : 9,
               marginTop: 2,
               marginBottom: 6,
               backgroundColor: colors.surface,
               borderColor: colors.border,
               borderWidth: 1,
-              borderRadius: 22,
+              borderRadius: compact ? 17 : 20,
               borderTopColor: isDark ? "#FFFFFF30" : "#FFFFFF",
               borderBottomWidth: 2,
               shadowColor: isDark ? "#000000" : "#432035",
@@ -286,16 +288,17 @@ export function ClubMembership({
                 }
                 style={({ pressed }) => ({
                   flex: 1,
-                  gap: 5,
+                  gap: compact ? 3 : 5,
+                  minHeight: 48,
                   alignItems: "center",
                   transform: [{ scale: pressed ? 0.94 : 1 }],
                 })}
               >
                 <View
                   style={{
-                    width: 46,
-                    height: 42,
-                    borderRadius: 16,
+                    width: compact ? 36 : 42,
+                    height: compact ? 32 : 38,
+                    borderRadius: compact ? 12 : 14,
                     borderTopWidth: 1,
                     borderTopColor: isDark ? "#FFFFFF29" : "#FFFFFFB5",
                     borderBottomWidth: 2,
@@ -320,7 +323,7 @@ export function ClubMembership({
                 >
                   <Ionicons
                     name={item.icon}
-                    size={22}
+                    size={compact ? 17 : 20}
                     color={
                       item.id === "history"
                         ? colors.accentStrong
@@ -332,7 +335,7 @@ export function ClubMembership({
                 </View>
                 <Text
                   style={{
-                    fontSize: 13,
+                    fontSize: compact ? 11.5 : 12.5,
                     fontWeight: "600",
                     color: colors.ink,
                     textAlign: "center",
@@ -344,6 +347,7 @@ export function ClubMembership({
             ))}
           </View>
           <ClubRewardTicket
+            compact={compact}
             remaining={Math.max(0, minimumPoints - data.points)}
             value={
               (data.points >= minimumPoints ? maximumPoints : minimumPoints) *

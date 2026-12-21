@@ -128,7 +128,19 @@ export function TypingScrollView({ ref, children, ...props }: Props) {
       directionalLockEnabled
       {...props}
       ref={attach}
-      scrollEventThrottle={16}
+      // Only screens driving an effect need frame-by-frame JS events. Save
+      // the exact resting position for keyboard avoidance after a fling.
+      scrollEventThrottle={
+        props.scrollEventThrottle ?? (props.onScroll ? 16 : 80)
+      }
+      onScrollEndDrag={(e) => {
+        position.current = e.nativeEvent.contentOffset.y;
+        props.onScrollEndDrag?.(e);
+      }}
+      onMomentumScrollEnd={(e) => {
+        position.current = e.nativeEvent.contentOffset.y;
+        props.onMomentumScrollEnd?.(e);
+      }}
       onScroll={(e) => {
         position.current = e.nativeEvent.contentOffset.y;
         props.onScroll?.(e);

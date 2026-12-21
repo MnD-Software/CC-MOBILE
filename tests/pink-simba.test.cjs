@@ -5,6 +5,31 @@ const fs = require("node:fs");
 const ts = require("typescript");
 const vm = require("node:vm");
 
+test("gravity sends Simba downhill and ignores small tremors while balancing", () => {
+  const { downhill } = require("../src/features/account/simba-balance.ts");
+  let side = 0;
+  const readings = [
+    0,
+    0.3,
+    -0.4,
+    0.7,
+    0.9,
+    0.65,
+    0.45,
+    0.35,
+    0,
+    -0.9,
+    -0.6,
+    3.5,
+    0,
+    NaN,
+  ];
+  assert.deepEqual(
+    readings.map((x) => (side = downhill(x, side))),
+    [0, 0, 0, 0, 1, 1, 1, 0, 0, -1, -1, 1, 0, 0],
+  );
+});
+
 test("Pink Simba greets every five seconds and pauses for focus, press, sheet and reduced motion", () => {
   let active = true,
     reduced = false,
@@ -114,6 +139,7 @@ test("the profile pet walks, runs and sleeps without resizing the Club card", ()
     cleanup;
   const interpolations = [];
   const modules = {
+    "./simba-balance": require("../src/features/account/simba-balance.ts"),
     react: {
       useMemo: (fn) => fn(),
       useRef: (current) => ({ current }),
@@ -168,7 +194,124 @@ test("the profile pet walks, runs and sleeps without resizing the Club card", ()
     ).outputText,
     context,
   );
-  const { PixelSimba } = context.exports;
+  const { PixelSimba, navbarRoutine } = context.exports;
+  const {
+    sampleTrack,
+    resumeStride,
+    initialBalance,
+    advanceBalance,
+    rimFall,
+    hiddenAt,
+    fallDuration,
+    slideSpeed,
+  } = require("../src/features/account/simba-balance.ts");
+  for (const width of [320, 360, 375, 390, 412, 430]) {
+    const distance = width - 24 - 2 * 28 - 26;
+    const routine = navbarRoutine(distance);
+    for (const facing of [-1, 1]) {
+      for (const x of [
+        0,
+        1,
+        distance * 0.24,
+        distance / 2,
+        distance - 1,
+        distance,
+      ]) {
+        const t = resumeStride(routine.travel, routine.returnStart, x, facing);
+        assert.ok(
+          Math.abs(sampleTrack(routine.travel, t) - x) < 0.01,
+          "no teleport after a tilt",
+        );
+        assert.equal(sampleTrack(routine.tumble, t), 0);
+        assert.equal(sampleTrack(routine.facing, t), facing);
+      }
+    }
+  }
+  assert.equal(slideSpeed(9.8), slideSpeed(7));
+  assert.ok(slideSpeed(9.8) < 0.7);
+  assert.ok(rimFall(800).y > rimFall(400).y);
+  assert.ok(
+    rimFall(1040).x >= 54 && rimFall(1040).y < 24,
+    "clears the rim before dropping past the icons",
+  );
+  assert.ok(rimFall(470).y < rimFall(320).y);
+  assert.ok(rimFall(750).y < rimFall(630).y);
+  assert.ok(rimFall(750).y > rimFall(470).y);
+  assert.ok(
+    rimFall(1280).y - rimFall(1180).y > rimFall(1000).y - rimFall(900).y,
+  );
+  for (let ms = hiddenAt; ms <= hiddenAt + 1000; ms += 20)
+    assert.equal(rimFall(ms).opacity, 0);
+  assert.ok(rimFall(fallDuration - 140).y < 0);
+  assert.equal(rimFall(fallDuration).y, 0);
+  assert.equal(rimFall(fallDuration).opacity, 1);
+  for (const fps of [30, 60, 120]) {
+    const distance = 288;
+    const routine = navbarRoutine(distance);
+    for (const facing of [-1, 1]) {
+      // Nap positions are rounded to whole pixels. Start mid-stride.
+      const x = distance / 2 + facing * 0.1;
+      let state = {
+        ...initialBalance,
+        x,
+        facing,
+        time: resumeStride(routine.travel, routine.returnStart, x, facing),
+      };
+      function tilt(gravity, seconds) {
+        for (let i = 0; i < Math.round(seconds * fps); i++) {
+          state = advanceBalance(state, gravity, 1000 / fps, distance, routine);
+          assert.equal(
+            state.facing,
+            facing,
+            "tilting never turns Simba around",
+          );
+        }
+      }
+      const start = state;
+      tilt(facing * 3, 0.15);
+      assert.equal(state.mode, "slide", "downhill movement has no resistance");
+      state = start;
+      tilt(-facing, 0.35);
+      assert.equal(state.mode, "struggle");
+      assert.ok((state.x - x) * facing > 2, "Simba initially gains ground");
+      const gained = state.x;
+      tilt(0, 0.45);
+      assert.equal(state.mode, "walk", "leveling saves Simba from sliding");
+      assert.ok((state.x - gained) * facing > 0);
+      state = start;
+      tilt(-facing, 0.25);
+      tilt(facing * 3, 0.2);
+      assert.equal(state.mode, "slide");
+      assert.ok(state.velocity * facing > 0);
+      state = start;
+      tilt(-facing * 9, 1.1);
+      assert.equal(state.mode, "slide", "a steep tilt wins sooner");
+      state = start;
+      tilt(-facing, 1.1);
+      assert.equal(state.mode, "struggle");
+      assert.ok((state.x - gained) * facing < 0, "the paws start slipping");
+      tilt(-facing, 0.65);
+      assert.equal(state.mode, "slide");
+      assert.ok((x - state.x) * facing > 0, "tail first on a backwards slope");
+      const gentle = Math.abs(state.velocity);
+      tilt(-6 * facing, 0.3);
+      assert.ok(Math.abs(state.velocity) > gentle * 4);
+      tilt(facing * 3, 0.4);
+      assert.ok(state.velocity * facing > 0);
+      const landing = state.x;
+      tilt(0, 0.4);
+      assert.equal(state.mode, "walk");
+      assert.ok(Math.abs(state.x - landing) < 3);
+      tilt(-facing * 9, 2.1);
+      assert.equal(state.mode, "fall");
+      assert.equal(state.x, facing === 1 ? 0 : distance);
+      tilt(-facing * 9, 3);
+      assert.equal(state.mode, "recover");
+      assert.ok(state.x > 0 && state.x < distance);
+      tilt(0, 0.45);
+      assert.equal(state.mode, "walk");
+    }
+  }
   const tree = PixelSimba({ animate: true });
   const uri =
     tree.props.children.props.children.props.children.props.source.uri;
@@ -230,7 +373,7 @@ test("the profile pet walks, runs and sleeps without resizing the Club card", ()
   const royal = PixelSimba({ animate: true, royal: true });
   assert.equal(royal.props.pointerEvents, "none");
   const [tumble, stroll, , poses] = interpolations;
-  const hidden = tumble.outputRange.findIndex((y) => y >= 50);
+  const hidden = tumble.outputRange.findIndex((y) => y === 84);
   assert.ok(hidden > 0 && tumble.outputRange[hidden + 1] >= 18);
   assert.equal(
     Math.round(tumble.inputRange[hidden + 1] - tumble.inputRange[hidden]),
@@ -256,7 +399,7 @@ test("the profile pet walks, runs and sleeps without resizing the Club card", ()
     poses.outputRange.includes(-19 * 26) &&
       poses.outputRange.includes(-20 * 26),
   );
-  assert.ok(Math.max(...stroll.outputRange) === 290);
+  assert.ok(Math.max(...stroll.outputRange) >= 260 + 28 + 26);
   assert.ok(stroll.inputRange.every((n, i, arr) => !i || n > arr[i - 1]));
   assert.ok(poses.outputRange.includes(-3 * 26));
   cleanup();
