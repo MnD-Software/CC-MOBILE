@@ -18,7 +18,21 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: npm test
+      - name: Run mobile tests
+        shell: bash
+        run: |
+          set -o pipefail
+          npm test 2>&1 | tee "$RUNNER_TEMP/mobile-tests.log"
+      - name: Identify failing mobile tests
+        if: failure()
+        shell: bash
+        run: |
+          if [[ -f "$RUNNER_TEMP/mobile-tests.log" ]]; then
+            grep -E '^(not ok |✖ |test at )' "$RUNNER_TEMP/mobile-tests.log" | sort -u | head -n 10 |
+              while IFS= read -r test; do
+                echo "::error title=Mobile test::${test//%/%25}"
+              done || true
+          fi
       - run: npm run typecheck
       - run: npm run format:check
       - run: npm run release:check
