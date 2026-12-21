@@ -54,11 +54,44 @@ test("search advertises distinct orderable cakes without accessories or draft pa
     { ...cake(5, [206]), name: "Pink Simba" },
     { ...cake(6, [229]), name: "Black Forest" },
   ];
-  assert.deepEqual(cakeSearchIdeas(products), [
-    "Lotus Biscoff",
-    "Black Forest",
-  ]);
+  assert.deepEqual(
+    cakeSearchIdeas(products).map((idea) => idea.name),
+    ["Lotus Biscoff", "Black Forest"],
+  );
   assert.ok(cakeSearchIdeas([]).length > 1);
+});
+
+test("search photos, prices and navigation use the same available product", () => {
+  const lotus = { ...cake(1, [229]), name: "Lotus Biscoff", images: [] };
+  const pictured = {
+    ...lotus,
+    id: 2,
+    name: "Lotus Biscoff - Offer",
+    images: [{ src: "" }, { src: "lotus.jpg" }],
+  };
+  const forest = {
+    ...cake(3, [229]),
+    name: "Black Forest",
+    images: [{ src: "forest.jpg" }],
+  };
+  const products = [
+    lotus,
+    pictured,
+    forest,
+    { ...forest, id: 4, name: "Berry", is_in_stock: false },
+  ];
+  const ideas = cakeSearchIdeas(products);
+  assert.deepEqual(
+    ideas.map(({ name, image, product }) => [name, image, product.id]),
+    [
+      ["Lotus Biscoff", "lotus.jpg", 2],
+      ["Black Forest", "forest.jpg", 3],
+    ],
+  );
+  assert.deepEqual(cakeSearchIdeas(products, " F "), [ideas[1]]);
+  assert.deepEqual(cakeSearchIdeas(products, "z"), []);
+  assert.equal(cakeSearchIdeas([lotus])[0].product, lotus);
+  assert.equal(cakeSearchIdeas([])[0].product, undefined);
 });
 
 test("carousel shows Deals & Steals only, with no Signature or generic offer substitution", () => {

@@ -128,6 +128,12 @@ for (const platform of ["android", "ios"]) {
         ["login", "wave"],
       ]) {
         const nodes = f.render(mode);
+        const tabs = nodes.find(
+          (node) => node.props.label === "Account access",
+        ).props;
+        assert.equal(tabs.value, mode);
+        assert.equal(tabs.vivid, true);
+        tabs.onChange(mode); // Tapping the active tab must not reset the form or restart Simba.
         assert.ok(nodes.some((n) => n.type === portrait));
         assert.ok(nodes.some((n) => n.type === "walker" && n.props.welcome));
       }

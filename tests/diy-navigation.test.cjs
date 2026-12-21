@@ -53,7 +53,7 @@ function declarations() {
     },
   );
   const tree = layout.default();
-  const options = tree.props.screenOptions({ route: { name: "custom" } });
+  const options = tree.props.screenOptions;
   assert.equal(options.sceneStyle.backgroundColor, "#121214");
   assert.equal(options.animation, "none");
   assert.equal(options.transitionSpec, undefined);

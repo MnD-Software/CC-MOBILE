@@ -134,6 +134,10 @@ export function FloatingTabBar() {
   const { solid, blurTarget } = useGlassSettings();
   const translucent = !solid && !highContrast;
   const ios = Platform.OS === "ios";
+  const android = Platform.OS === "android";
+  // Give the moving chip its own colour so the page underneath the glass
+  // cannot wash out the selected tab, even with Android blur turned off.
+  const androidPill = isDark ? "#511432" : "#FFD5E9";
   const contrast =
     translucent && !ios
       ? {
@@ -504,19 +508,30 @@ export function FloatingTabBar() {
                 ) : (
                   <LinearGradient
                     colors={
-                      translucent
+                      android
                         ? isDark
-                          ? ["rgba(255,160,210,0.26)", "rgba(241,32,144,0.15)"]
-                          : ["rgba(255,195,225,0.47)", "rgba(241,36,141,0.14)"]
-                        : isDark
-                          ? ["#381F2C", "#381F2C"]
-                          : ["#FFEDF6", "#FFEDF6"]
+                          ? ["#61193E", androidPill]
+                          : ["#FFE2EF", androidPill]
+                        : translucent
+                          ? isDark
+                            ? [
+                                "rgba(255,160,210,0.26)",
+                                "rgba(241,32,144,0.15)",
+                              ]
+                            : [
+                                "rgba(255,195,225,0.47)",
+                                "rgba(241,36,141,0.14)",
+                              ]
+                          : isDark
+                            ? ["#381F2C", "#381F2C"]
+                            : ["#FFEDF6", "#FFEDF6"]
                     }
                     start={{ x: 0.35, y: 0 }}
                     end={{ x: 0.65, y: 1 }}
                     style={{
                       flex: 1,
                       borderRadius: 28,
+                      backgroundColor: android ? androidPill : undefined,
                       overflow: "hidden",
                       borderWidth: translucent ? StyleSheet.hairlineWidth : 1,
                       borderColor: translucent
@@ -552,6 +567,9 @@ export function FloatingTabBar() {
                   style={({ pressed }) => [
                     styles.tab,
                     ios && { minHeight: 53 },
+                    android &&
+                      focused &&
+                      !railWidth && { backgroundColor: androidPill },
                     pressed && !reduceMotion && styles.pressed,
                   ]}
                 >
@@ -592,6 +610,7 @@ export function FloatingTabBar() {
                         contrast,
                         focused && styles.activeLabel,
                         isClub && styles.clubIdleLabel,
+                        android && focused && { color: colors.brandStrong },
                         ios && { fontWeight: focused ? "700" : "600" },
                       ]}
                     >

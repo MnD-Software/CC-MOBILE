@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Animated, Easing, Platform, StyleSheet } from "react-native";
+import { Animated, Easing, Platform, StyleSheet, View } from "react-native";
+import { CakeArtwork } from "@/components/ui/ReferenceArtwork";
 import { Text } from "@/components/ui/Typography";
 import { useReducedMotion } from "@/design/useReducedMotion";
 import { useScreenActive } from "@/design/useScreenActive";
@@ -42,6 +43,7 @@ export function CakeSearchHint({
       phase.stopAnimation();
     };
   }, [active, reduce, ideas.length, phase]);
+  const idea = ideas[index % ideas.length];
   return (
     <Animated.View
       pointerEvents="none"
@@ -55,6 +57,9 @@ export function CakeSearchHint({
     >
       <Animated.View
         style={{
+          flexDirection: "row",
+          alignItems: "center",
+          gap: 6,
           opacity: phase.interpolate({
             inputRange: [-1, 0, 1],
             outputRange: [0, 1, 0],
@@ -67,6 +72,7 @@ export function CakeSearchHint({
           adjustsFontSizeToFit
           minimumFontScale={0.88}
           style={{
+            flex: 1,
             color: colors.muted,
             fontSize: 14,
             lineHeight: 20,
@@ -76,9 +82,23 @@ export function CakeSearchHint({
         >
           Search{" "}
           <Text style={{ fontWeight: "600", color: colors.ink }}>
-            {ideas[index % ideas.length]}
+            {idea.name}
           </Text>
         </Text>
+        {idea.image ? (
+          <View
+            key={idea.image}
+            style={{
+              width: 30,
+              height: 30,
+              borderRadius: 10,
+              overflow: "hidden",
+              backgroundColor: colors.surfaceRaised,
+            }}
+          >
+            <CakeArtwork source={idea.image} fillFrame />
+          </View>
+        ) : null}
       </Animated.View>
     </Animated.View>
   );

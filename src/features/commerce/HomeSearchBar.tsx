@@ -6,6 +6,7 @@ import { router } from "expo-router";
 import { useRef, useState } from "react";
 import {
   Keyboard,
+  Platform,
   Pressable,
   StyleSheet,
   TextInput,
@@ -64,7 +65,7 @@ export function HomeSearchBar({
             }}
             onFocus={() => setFocused(true)}
             onBlur={() => {
-              if (!query) setFocused(false);
+              if (!query && Platform.OS !== "web") setFocused(false);
             }}
             onSubmitEditing={() => submit()}
             placeholder={focused ? "Search cakes" : ""}
@@ -118,7 +119,16 @@ export function HomeSearchBar({
           </View>
         </Pressable>
       </View>
-      <SearchPredictions query={query} active={focused} onSearch={submit} />
+      <SearchPredictions
+        products={products}
+        query={query}
+        active={focused}
+        onSearch={submit}
+        onSelect={() => {
+          setFocused(false);
+          input.current?.blur();
+        }}
+      />
     </SearchSurface>
   );
 }

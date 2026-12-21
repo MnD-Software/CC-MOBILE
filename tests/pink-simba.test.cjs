@@ -36,7 +36,7 @@ test("Pink Simba greets every five seconds and pauses for focus, press, sheet an
     cleanup,
     starts = 0,
     stops = 0;
-  const jsx = () => null;
+  const jsx = (type, props) => ({ type, props });
   const modules = {
     react: {
       useRef: (current) => ({ current }),
@@ -125,7 +125,17 @@ test("Pink Simba greets every five seconds and pauses for focus, press, sheet an
   context.exports.SignupSimba({ size: 108 });
   assert.equal(starts, 2);
   reduced = false;
-  context.exports.SignupSimba({ size: 108 });
+  const greeting = context.exports.SignupSimba({ size: 108 });
+  const [portrait, wink] = greeting.props.children;
+  assert.equal(portrait.type, "Image");
+  assert.equal(portrait.props.style.opacity, undefined);
+  assert.equal(wink.props.style.position, "absolute");
+  const overlay = Buffer.from(
+    wink.props.children.props.source.uri.split(",")[1],
+    "base64",
+  ).toString("utf8");
+  assert.match(overlay, /M106 96Q115 84 126 94/);
+  assert.doesNotMatch(overlay, /#FFCB39|#08A8DA/);
   assert.equal(starts, 3);
   cleanup();
   assert.equal(stops, 3);

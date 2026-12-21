@@ -6,7 +6,8 @@ const ts = require("typescript");
 const web = require("react-native-web");
 
 // Drive the real navbar's tap and route handlers without waiting for device frames.
-function navbar() {
+function navbar(os = "web", isDark = false, bottom = 20) {
+  const gradients = [];
   const refs = [],
     effects = [],
     glides = [],
@@ -16,6 +17,7 @@ function navbar() {
     reduced = false,
     width = 358;
   const jsx = (type, props) => {
+    if (type === "Gradient") gradients.push(props);
     if (props.accessibilityRole === "tab")
       tabs[props.accessibilityLabel] = props;
     return { type, props };
@@ -43,6 +45,7 @@ function navbar() {
     },
     "react-native": {
       ...web,
+      Platform: { OS: os },
       PanResponder: { create: () => ({ panHandlers: {} }) },
       Keyboard: { addListener: () => ({ remove() {} }) },
       Animated: {
@@ -57,15 +60,16 @@ function navbar() {
       },
       useWindowDimensions: () => ({ width: 390 }),
     },
+    "expo-linear-gradient": { LinearGradient: "Gradient" },
     "expo-router": {
       usePathname: () => path,
       useRouter: () => ({ navigate() {} }),
     },
     "react-native-safe-area-context": {
-      useSafeAreaInsets: () => ({ left: 0, right: 0, bottom: 20 }),
+      useSafeAreaInsets: () => ({ left: 0, right: 0, bottom }),
     },
     "@/theme/ThemeProvider": {
-      useTheme: () => ({ colors: {} }),
+      useTheme: () => ({ colors: {}, isDark }),
       useThemedStyles: (styles) => styles,
     },
     "@/theme/tokens": { tokens: { color: {} } },
@@ -86,8 +90,28 @@ function navbar() {
     context.exports.FloatingTabBar({});
     for (const effect of effects) effect();
   }
-  return { render, tabs, glides };
+  return { render, tabs, glides, gradients };
 }
+
+test("Android selection stays coloured over glass with gesture or button navigation", () => {
+  for (const dark of [false, true])
+    for (const inset of [16, 48]) {
+      const { render, tabs, gradients } = navbar("android", dark, inset);
+      render("/orders", false, 0);
+      const base = dark ? "#511432" : "#FFD5E9";
+      assert.ok(
+        tabs.Orders.style({ pressed: false }).some(
+          (s) => s?.backgroundColor === base,
+        ),
+      );
+      render("/orders");
+      assert.ok(
+        gradients.some(
+          (g) => g.style.backgroundColor === base && g.colors.includes(base),
+        ),
+      );
+    }
+});
 
 test("rapid taps glide immediately, route confirmation does not restart, and back follows the route", () => {
   const { render, tabs, glides } = navbar();

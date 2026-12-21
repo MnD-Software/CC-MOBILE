@@ -107,7 +107,8 @@ export function TabRail({
     settle(index);
     return () => position.stopAnimation();
   }, [position, index, settle]);
-  const cell = width / count;
+  const cell = count > 0 ? width / count : 0;
+  const tinted = vivid || !!onSlide;
   const bound = (value: number) => Math.max(0, Math.min(count - 1, value));
   // Capture horizontal drags only, leaving taps and vertical page scrolls alone.
   const drag =
@@ -145,8 +146,8 @@ export function TabRail({
       style={[
         styles.rail,
         {
-          backgroundColor: onSlide ? colors.brandLight : colors.surfaceRaised,
-          borderColor: onSlide ? colors.brandStrong + "38" : colors.border,
+          backgroundColor: tinted ? colors.brandLight : colors.surfaceRaised,
+          borderColor: tinted ? colors.brandStrong + "38" : colors.border,
         },
         onSlide && swipeSurfaceStyle,
         style,
@@ -155,18 +156,19 @@ export function TabRail({
       {count > 0 && index >= 0 && index < count && (
         <View
           pointerEvents="none"
+          collapsable={false}
           style={StyleSheet.absoluteFill}
           onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
         >
           <Animated.View
             style={{
               width: `${100 / count}%`,
-              flex: 1,
-              padding: 3,
-              transform: [
-                { translateX: Animated.multiply(position, width / count) },
-              ],
-              opacity: width ? 1 : 0,
+              position: "absolute",
+              top: 0,
+              bottom: 0,
+              // The selected tab needs its colour before Android reports layout.
+              left: width ? 0 : `${(100 * index) / count}%`,
+              transform: [{ translateX: Animated.multiply(position, cell) }],
             }}
           >
             <View
@@ -182,7 +184,7 @@ export function TabRail({
                       : isDark
                         ? "rgba(0,0,0,0.48)"
                         : colors.surface,
-                  borderColor: onSlide
+                  borderColor: tinted
                     ? colors.brandStrong + "63"
                     : isDark
                       ? "rgba(255,255,255,0.09)"
@@ -212,7 +214,7 @@ export function CompactTabs<T extends string>({
   value,
   onChange,
   slide = false,
-  vivid = false,
+  vivid = Platform.OS === "android",
   disabled = false,
 }: {
   label: string;
@@ -285,7 +287,11 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
   },
   pill: {
-    flex: 1,
+    position: "absolute",
+    top: 3,
+    bottom: 3,
+    left: 3,
+    right: 3,
     borderRadius: 30,
     borderWidth: StyleSheet.hairlineWidth,
     shadowColor: "#210E18",

@@ -28,6 +28,8 @@ const coat = drawing(`
 `);
 const openEye =
   '<ellipse cx="116" cy="93" rx="8" ry="10" fill="#422536"/><circle cx="119" cy="89" r="3.2" fill="white"/>';
+const closedEye =
+  '<path d="M106 96Q115 84 126 94" fill="none" stroke="#422536" stroke-width="6" stroke-linecap="round"/>';
 const face = (wink = false) => `
   <path d="M34 81Q16 60 37 49Q47 36 69 46Q88 33 106 43Q130 34 144 53Q171 58 159 86Q184 110 155 118Q161 143 132 139Q133 158 104 149L95 159L82 148Q62 161 54 139Q26 143 32 120Q7 112 26 91Z" fill="#753532"/>
   <path d="M28 75C22 55 51 39 69 55Q96 37 119 53Q160 36 162 76Q159 91 142 90Q172 123 133 130Q127 153 96 146Q51 158 51 125Q20 123 37 98Z" fill="#A95234"/>
@@ -38,11 +40,7 @@ const face = (wink = false) => `
   <path d="M63 80Q68 73 79 77M109 77Q120 72 126 80" fill="none" stroke="#68352A" stroke-width="4" stroke-linecap="round"/>
   <ellipse cx="73" cy="93" rx="8" ry="10" fill="#422536"/>
   <circle cx="76" cy="89" r="3.2" fill="white"/>
-  ${
-    wink
-      ? '<path d="M106 96Q115 84 126 94" fill="none" stroke="#422536" stroke-width="6" stroke-linecap="round"/>'
-      : openEye
-  }
+  ${wink ? closedEye : openEye}
   <ellipse cx="57" cy="105" rx="9" ry="5" fill="#F79064"/><ellipse cx="133" cy="105" rx="9" ry="5" fill="#F79064"/>
   <path d="M73 114Q92 124 117 113Q112 136 94 136Q80 137 73 114" fill="#672535"/>
   <path d="M83 130Q93 122 107 130Q94 140 83 130" fill="#FA6A83"/>
@@ -175,7 +173,14 @@ const giftPortrait = (wink: boolean) =>
 `);
 const gifts = giftPortrait(true);
 const awake = giftPortrait(false);
-export const welcomePortraits = [head, awake, gifts, stars, coat, paw];
+// Keep the portrait opaque. Only the eyelid changes during the wink.
+const eyelid = drawing(`
+  <g transform="translate(0 14) rotate(-9 93 90)">
+    <ellipse cx="116" cy="93" rx="10" ry="11" fill="#FFD561"/>
+    ${closedEye}
+  </g>
+`);
+export const welcomePortraits = [head, awake, eyelid, stars, coat, paw];
 
 export function SignupSimba({ size }: { size: number }) {
   const active = useScreenActive();
@@ -187,17 +192,17 @@ export function SignupSimba({ size }: { size: number }) {
     const frame = (toValue: number) =>
       Animated.timing(wink, {
         toValue,
-        duration: 65,
+        duration: toValue ? 75 : 105,
         useNativeDriver: true,
         isInteraction: false,
       });
     const loop = Animated.loop(
       Animated.sequence([
-        Animated.delay(1450),
+        Animated.delay(1550),
         frame(1),
-        Animated.delay(320),
+        Animated.delay(155),
         frame(0),
-        Animated.delay(3100),
+        Animated.delay(3115),
       ]),
     );
     loop.start();
@@ -205,26 +210,28 @@ export function SignupSimba({ size }: { size: number }) {
   }, [active, reduced, wink]);
   const style = { width: size, height: size };
   return (
-    <View pointerEvents="none" style={style}>
+    <View
+      pointerEvents="none"
+      style={style}
+      importantForAccessibility="no-hide-descendants"
+    >
+      <Image
+        accessible={false}
+        source={authArtwork(awake)}
+        contentFit="contain"
+        transition={0}
+        style={style}
+      />
       <Animated.View
-        style={{
-          position: "absolute",
-          opacity: wink.interpolate({
-            inputRange: [0, 1],
-            outputRange: [1, 0],
-          }),
-        }}
+        style={{ position: "absolute", top: 0, left: 0, opacity: wink }}
       >
         <Image
           accessible={false}
-          source={authArtwork(awake)}
+          source={authArtwork(eyelid)}
           contentFit="contain"
           transition={0}
           style={style}
         />
-      </Animated.View>
-      <Animated.View style={{ opacity: wink }}>
-        <SimbaBadge kind="rewards" size={size} />
       </Animated.View>
     </View>
   );

@@ -4,18 +4,27 @@ const fs = require("node:fs");
 const vm = require("node:vm");
 const ts = require("typescript");
 
-function loadTabs(file, reduceMotion = false) {
+require("./register.cjs");
+const { tokens } = require("../src/theme/tokens.ts");
+const { darkColors } = require("../src/theme/appearance.ts");
+
+function loadTabs(
+  file,
+  reduceMotion = false,
+  { os = "ios", width = 300, dark = false } = {},
+) {
   const jsx = (type, props) => ({ type, props });
   const modules = {
     "react/jsx-runtime": { jsx, jsxs: jsx },
     react: {
       useRef: (current) => ({ current }),
-      useState: () => [300, () => {}],
+      useState: () => [width, () => {}],
       useCallback: (fn) => fn,
       useEffect: (fn) => fn(),
     },
     "react-native": {
-      Platform: { OS: "ios" },
+      Platform: { OS: os },
+      Pressable: "Pressable",
       View: "View",
       PanResponder: { create: (panHandlers) => ({ panHandlers }) },
       StyleSheet: { create: (x) => x },
@@ -38,7 +47,10 @@ function loadTabs(file, reduceMotion = false) {
     },
     "@/native/haptics": { selectionFeedback() {} },
     "@/theme/ThemeProvider": {
-      useTheme: () => ({ colors: { brandStrong: "#A30059" } }),
+      useTheme: () => ({
+        colors: dark ? darkColors : tokens.color,
+        isDark: dark,
+      }),
     },
     "@/design/useReducedMotion": {
       useMotionAccessibilityPreference: () => ({
@@ -61,6 +73,48 @@ function loadTabs(file, reduceMotion = false) {
   );
   return context.exports;
 }
+
+test("Android tabs show a pink selection and contrasting text before and after layout", () => {
+  for (const dark of [false, true]) {
+    const colors = dark ? darkColors : tokens.color;
+    for (const width of [0, 280, 420]) {
+      const { CompactTabs, TabRail } = loadTabs(
+        "src/components/ui/CompactTabs.tsx",
+        false,
+        { os: "android", width, dark },
+      );
+      for (const slide of [true, false]) {
+        const tabs = CompactTabs({
+          label: "Example",
+          value: "b",
+          items: [
+            { id: "a", label: "A" },
+            { id: "b", label: "B" },
+          ],
+          onChange() {},
+          slide,
+        });
+        const rail = TabRail(tabs.props);
+        const indicator = rail.props.children[0].props.children;
+        assert.equal(rail.props.style[1].backgroundColor, colors.brandLight);
+        assert.equal(indicator.props.style.left, width ? 0 : "50%");
+        assert.notEqual(indicator.props.style.opacity, 0);
+        assert.equal(
+          indicator.props.children.props.style[1].backgroundColor,
+          colors.action,
+        );
+        assert.equal(
+          tabs.props.children[1].props.children[1].props.style.color,
+          colors.onAction,
+        );
+        assert.equal(
+          tabs.props.children[0].props.children[1].props.style.color,
+          colors.ink,
+        );
+      }
+    }
+  }
+});
 
 test("celebration and studio pages accept intentional one-finger swipes and preserve vertical scrolling", () => {
   const { TabSwipeArea } = loadTabs("src/components/ui/CompactTabs.tsx");

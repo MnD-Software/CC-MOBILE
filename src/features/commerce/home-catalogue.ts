@@ -2,8 +2,18 @@ import { plainText, productPrice, type StoreProduct } from "./contracts";
 import { catalogueKind, isPinkSimbaPackage } from "./catalogue-kind";
 import { browseSearchIdeas } from "./search-intelligence";
 
-export function cakeSearchIdeas(products: readonly StoreProduct[]) {
-  const names = new Map<string, string>();
+export function searchPhoto(product: StoreProduct) {
+  return product.images?.find((image) => image.src.trim())?.src;
+}
+
+type SearchIdea = { name: string; product?: StoreProduct; image?: string };
+
+export function cakeSearchIdeas(
+  products: readonly StoreProduct[],
+  query = "",
+): SearchIdea[] {
+  const names = new Map<string, SearchIdea>();
+  const prefix = query.trim().toLowerCase();
   for (const product of products) {
     if (
       !product.is_in_stock ||
@@ -17,10 +27,19 @@ export function cakeSearchIdeas(products: readonly StoreProduct[]) {
       .trim();
     if (!name || name.length > 42 || /\b(package|bundle|combo)\b/i.test(name))
       continue;
-    names.set(name.toLowerCase(), name);
+    const key = name.toLowerCase();
+    if (prefix && !key.split(/\s+/).some((word) => word.startsWith(prefix)))
+      continue;
+    const image = searchPhoto(product);
+    if (!names.has(key) || (!names.get(key)?.image && image))
+      names.set(key, { name, product, image });
     if (names.size === 8) break;
   }
-  return names.size ? [...names.values()] : browseSearchIdeas;
+  if (!names.size && !prefix)
+    return browseSearchIdeas.map((name) => ({ name }));
+  const ideas = [...names.values()];
+  const illustrated = ideas.filter((idea) => idea.image);
+  return illustrated.length ? illustrated : ideas;
 }
 
 // One extra page on either side allows a single forward/backward swipe at the seam.

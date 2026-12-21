@@ -1,23 +1,6 @@
-import Ionicons from "@expo/vector-icons/Ionicons";
-import { Tabs } from "expo-router";
-import { Redirect } from "expo-router";
+import { Redirect, Tabs } from "expo-router";
 import { useAuth } from "@/auth/AuthProvider";
-import { Platform, StyleSheet } from "react-native";
 import { useTheme } from "@/theme/ThemeProvider";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { tokens } from "@/theme/tokens";
-
-const tabIcons = {
-  index: ["home-outline", "home"],
-  shop: ["grid-outline", "grid"],
-  loyalty: ["ribbon", "ribbon"],
-  orders: ["receipt-outline", "receipt"],
-  search: ["search-outline", "search"],
-  account: ["person-circle-outline", "person-circle"],
-} as const satisfies Record<
-  string,
-  readonly [keyof typeof Ionicons.glyphMap, keyof typeof Ionicons.glyphMap]
->;
 
 /**
  * The stable Expo Router tab navigator deliberately backs the primary mobile
@@ -26,12 +9,6 @@ const tabIcons = {
 export default function TabLayout() {
   const { customer, restoring } = useAuth();
   const { colors } = useTheme();
-  const insets = useSafeAreaInsets();
-  const bottomInset = Math.max(
-    insets.bottom,
-    Platform.OS === "android" ? 7 : 8,
-  );
-
   if (restoring) return null;
   if (!customer) return <Redirect href="/sign-in" />;
   if (customer.role === "corporate_client")
@@ -41,36 +18,10 @@ export default function TabLayout() {
     <Tabs
       tabBar={() => null}
       backBehavior="history"
-      screenOptions={({ route }) => {
-        const icons =
-          tabIcons[route.name as keyof typeof tabIcons] ?? tabIcons.index;
-
-        return {
-          headerShown: false,
-          sceneStyle: { backgroundColor: colors.background },
-          animation: "none",
-          tabBarActiveTintColor: tokens.color.brandStrong,
-          tabBarInactiveTintColor: tokens.color.mutedSoft,
-          tabBarHideOnKeyboard: true,
-          tabBarLabelStyle: styles.label,
-          tabBarStyle: [
-            styles.tabBar,
-            {
-              height: 54 + bottomInset,
-              paddingBottom: bottomInset,
-              backgroundColor: tokens.color.surface,
-            },
-          ],
-          tabBarIcon: ({ focused, size }) => (
-            <Ionicons
-              color={
-                focused ? tokens.color.brandStrong : tokens.color.mutedSoft
-              }
-              name={icons[focused ? 1 : 0]}
-              size={Math.max(21, Math.min(size, 24))}
-            />
-          ),
-        };
+      screenOptions={{
+        headerShown: false,
+        sceneStyle: { backgroundColor: colors.background },
+        animation: "none",
       }}
     >
       <Tabs.Screen name="index" options={{ title: "Home" }} />
@@ -86,21 +37,3 @@ export default function TabLayout() {
     </Tabs>
   );
 }
-
-const styles = StyleSheet.create({
-  label: {
-    fontSize: 10,
-    fontWeight: "700",
-    marginTop: 1,
-  },
-  tabBar: {
-    borderTopColor: "rgba(81,56,45,0.10)",
-    borderTopWidth: StyleSheet.hairlineWidth,
-    elevation: 12,
-    paddingTop: 6,
-    shadowColor: "#51382D",
-    shadowOffset: { width: 0, height: -3 },
-    shadowOpacity: 0.08,
-    shadowRadius: 14,
-  },
-});

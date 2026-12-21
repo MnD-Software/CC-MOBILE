@@ -265,6 +265,11 @@ function ShopContent({ searchOnly }: { searchOnly: boolean }) {
             <SearchPredictions
               query={search}
               active={predicting}
+              products={catalogue}
+              onSelect={() => {
+                setPredicting(false);
+                searchInputRef.current?.blur();
+              }}
               onSearch={(value) => {
                 changeSearch(value);
                 setDebounced(value);
@@ -328,7 +333,7 @@ function ShopContent({ searchOnly }: { searchOnly: boolean }) {
                   }}
                   onFocus={() => setPredicting(true)}
                   onBlur={() => {
-                    if (!search) setPredicting(false);
+                    if (!search && Platform.OS !== "web") setPredicting(false);
                   }}
                   placeholder={predicting ? "Search cakes" : ""}
                   placeholderTextColor={colors.muted}
@@ -344,12 +349,18 @@ function ShopContent({ searchOnly }: { searchOnly: boolean }) {
                   <CakeSearchHint products={catalogue} />
                 ) : null}
               </View>
-              {search ? (
+              {search || predicting ? (
                 <IconButton
                   name="close-circle"
-                  label="Clear search"
+                  label={search ? "Clear search" : "Close suggestions"}
                   plain
-                  onPress={() => changeSearch("")}
+                  onPress={() => {
+                    if (search) changeSearch("");
+                    else {
+                      setPredicting(false);
+                      searchInputRef.current?.blur();
+                    }
+                  }}
                 />
               ) : null}
             </View>

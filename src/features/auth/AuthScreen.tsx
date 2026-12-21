@@ -430,15 +430,17 @@ export function AuthScreen({
           {!verifying && (mode === "login" || mode === "register") ? (
             <CompactTabs
               label="Account access"
+              vivid
               value={mode}
               disabled={busy}
               items={[
                 { id: "login", label: "Sign in" },
                 { id: "register", label: "Sign up" },
               ]}
-              onChange={(value) =>
-                router.replace(value === "login" ? "/sign-in" : "/register")
-              }
+              onChange={(value) => {
+                if (value !== mode)
+                  router.replace(value === "login" ? "/sign-in" : "/register");
+              }}
             />
           ) : null}
           <CredentialForm formRef={form} onSubmit={() => void submit()}>
