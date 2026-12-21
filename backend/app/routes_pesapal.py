@@ -97,9 +97,15 @@ def orders(before: int | None = Query(default=None, gt=0), limit: int = Query(de
            to_date: date | None = None, cake: str | None = Query(default=None, max_length=100),
            awaiting_receipt: bool = False,
            customer: Customer = Depends(member), db: Session = Depends(get_db)):
-    query = select(AppOrder).where(AppOrder.customer_id == customer.id)
+    from .order_home import OrderAcknowledgement
+    from .notification_models import OrderReview
+
+    # Both joins are one-to-one, keeping the customer cursor and limit intact.
+    query = (select(AppOrder, OrderAcknowledgement.received_at, OrderReview.order_id)
+             .outerjoin(OrderAcknowledgement, OrderAcknowledgement.order_id == AppOrder.id)
+             .outerjoin(OrderReview, OrderReview.order_id == AppOrder.id)
+             .where(AppOrder.customer_id == customer.id))
     if awaiting_receipt:
-        from .order_home import OrderAcknowledgement
         query = query.where(AppOrder.state == "completed", AppOrder.payment_state == "completed",
                             AppOrder.id.notin_(select(OrderAcknowledgement.order_id)))
     terminal = or_(AppOrder.state.in_(["completed", "cancelled", "payment_failed", "failed", "reversed"]),
@@ -121,15 +127,23 @@ def orders(before: int | None = Query(default=None, gt=0), limit: int = Query(de
     if before:
         query = query.where(AppOrder.id < before)
     rows = []
-    for row in db.scalars(query.order_by(AppOrder.id.desc()).execution_options(yield_per=100)):
+    last_id = None
+    for row, received, reviewed in db.execute(query.order_by(AppOrder.id.desc()).execution_options(yield_per=100)):
         # Search recorded product names, never billing, addresses or gift messages.
         if term and not any(term in str(line.get("name", "")).casefold() for line in row.snapshot.get("lines", [])):
             continue
-        rows.append(row)
-        if len(rows) > limit:
-            break
-    return {"data": [commerce.order_view(r, private=False) for r in rows[:limit]],
-            "next_cursor": rows[limit-1].id if len(rows) > limit else None}
+        if len(rows) == limit:
+            return {"data": rows, "next_cursor": last_id}
+        last_id = row.id
+        item = commerce.order_view(row, private=False)
+        fulfilment = (row.snapshot.get("checkout") or {}).get("fulfilment")
+        if fulfilment in ("pickup", "delivery"):
+            item["fulfilment"] = fulfilment
+        item["received_at"] = commerce.utc(received).isoformat() if received else None
+        item["can_rate"] = bool(received and reviewed is None and row.paid_at
+                                and row.state == "completed" and row.payment_state == "completed")
+        rows.append(item)
+    return {"data": rows, "next_cursor": None}
 
 
 @router.get("/v1/app-checkout/recovery")

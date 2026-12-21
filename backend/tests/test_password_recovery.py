@@ -1,3 +1,4 @@
+from verified_signup import verified_signup
 import smtplib
 from datetime import UTC, datetime, timedelta
 from uuid import uuid4
@@ -34,9 +35,7 @@ def enable_recovery(monkeypatch, **overrides):
 
 
 def register(client):
-    response = client.post(
-        "/v1/auth/mobile/register",
-        json={
+    response = verified_signup(client, json={
             "email": f"{uuid4().hex}@example.com",
             "password": "original-password-123",
             "first_name": "Cake",

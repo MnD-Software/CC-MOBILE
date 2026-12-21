@@ -9,6 +9,7 @@ export function StageControl({
   icon,
   label,
   active = false,
+  grouped = false,
   role = "switch",
   onPress,
   onPressIn,
@@ -17,6 +18,7 @@ export function StageControl({
   icon: keyof typeof Ionicons.glyphMap;
   label: string;
   active?: boolean;
+  grouped?: boolean;
   role?: "switch" | "button";
   onPress?: () => void;
   onPressIn?: () => void;
@@ -40,7 +42,7 @@ export function StageControl({
       }
       onPressIn={onPressIn}
       onPressOut={onPressOut}
-      hitSlop={4}
+      hitSlop={grouped ? 0 : 4}
       style={{
         width: 44,
         height: 44,
@@ -50,20 +52,31 @@ export function StageControl({
     >
       <GlassSurface
         style={{
-          width: 36,
-          height: 36,
-          borderRadius: 18,
+          width: grouped ? 29 : 36,
+          height: grouped ? 29 : 36,
+          borderRadius: grouped ? 15 : 18,
           alignItems: "center",
           justifyContent: "center",
-          borderWidth: active ? 1.5 : 1,
+          borderWidth: grouped ? 0 : active ? 1.5 : 1,
+          backgroundColor: grouped
+            ? active
+              ? colors.action
+              : "transparent"
+            : colors.surface,
           borderColor: active ? colors.brandStrong : colors.border,
           overflow: "hidden",
         }}
       >
         <Ionicons
           name={icon}
-          size={18}
-          color={active ? colors.brandStrong : colors.ink}
+          size={grouped ? 16 : 18}
+          color={
+            active
+              ? grouped
+                ? colors.onAction
+                : colors.brandStrong
+              : colors.ink
+          }
         />
       </GlassSurface>
     </Pressable>

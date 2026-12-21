@@ -292,7 +292,7 @@ async function main() {
   await ready(`http://127.0.0.1:${metroPort}/status`, async (response) =>
     (await response.text()).includes("packager-status:running"),
   );
-  const expoUrl = `exp://${host}:${metroPort}/--/checkout`;
+  const expoUrl = `exp://${host}:${metroPort}/--/checkout?__expo_disable_fab=1&__expo_disable_auto_launch=1`;
   fs.writeFileSync(path.join(directory, "iphone-qr.png"), qrImage(expoUrl));
   fs.writeFileSync(
     path.join(directory, "RUNNING.json"),

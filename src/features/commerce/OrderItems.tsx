@@ -29,9 +29,11 @@ function options(selection: Record<string, unknown>) {
 export function OrderItems({
   order,
   summaryOnly = false,
+  showRequestedTime = true,
 }: {
   order: AppOrder;
   summaryOnly?: boolean;
+  showRequestedTime?: boolean;
 }) {
   const { colors } = useTheme();
   const [expanded, setExpanded] = useState(false);
@@ -71,7 +73,8 @@ export function OrderItems({
           </Text>
         )}
       </View>
-      {typeof requested === "string" &&
+      {showRequestedTime &&
+      typeof requested === "string" &&
       Number.isFinite(Date.parse(requested)) &&
       !snapshot?.fulfilment_window ? (
         <Text style={{ color: colors.muted, fontSize: 13, marginBottom: 8 }}>

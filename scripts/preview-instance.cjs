@@ -82,6 +82,6 @@ async function existingPreview(port) {
     throw new Error(
       `Port ${port} belongs to another project or is not ready. No second preview was started.`,
     );
-  return "exp://" + client.hostUri;
+  return "exp://" + client.hostUri + "?__expo_disable_fab=1&__expo_disable_auto_launch=1";
 }
 module.exports = { claimPreview, existingPreview };

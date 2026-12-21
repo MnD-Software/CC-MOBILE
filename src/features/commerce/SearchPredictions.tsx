@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { LoadingImage as Image } from "@/components/ui/LoadingImage";
+import { CakeArtwork } from "@/components/ui/ReferenceArtwork";
 import { router } from "expo-router";
 import { Pressable, ScrollView, View } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
@@ -85,17 +85,31 @@ export function SearchPredictions({
                   minHeight: 52,
                 }}
               >
-                <Image
-                  source={product.images[0]?.src}
-                  style={{ width: 38, height: 38, borderRadius: 8 }}
-                  contentFit="cover"
-                />
-                <View style={{ flex: 1, gap: 3 }}>
+                <View
+                  style={{
+                    width: 36,
+                    height: 36,
+                    borderRadius: 9,
+                    overflow: "hidden",
+                    backgroundColor: colors.surfaceRaised,
+                    alignItems: "center",
+                    justifyContent: "center",
+                  }}
+                >
+                  {product.images[0]?.src ? (
+                    <CakeArtwork fillFrame source={product.images[0].src} />
+                  ) : (
+                    <Ionicons name="search" size={16} color={colors.muted} />
+                  )}
+                </View>
+                <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
                   <Text
-                    numberOfLines={1}
+                    numberOfLines={2}
                     style={{
                       color: colors.ink,
                       fontSize: 13,
+                      lineHeight: 17,
+                      textAlign: "left",
                       fontWeight: "600",
                     }}
                   >
@@ -121,16 +135,26 @@ export function SearchPredictions({
         accessibilityRole="button"
         onPress={() => onSearch(searchTerm)}
         style={{
-          padding: 10,
+          paddingHorizontal: 7,
+          paddingVertical: 6,
           minHeight: 44,
           flexDirection: "row",
           alignItems: "center",
-          gap: 8,
+          gap: 10,
         }}
       >
-        <Ionicons name="search" size={16} color={colors.brandStrong} />
+        <View style={{ width: 36, alignItems: "center" }}>
+          <Ionicons name="search" size={17} color={colors.brandStrong} />
+        </View>
         <Text
-          style={{ color: colors.brandStrong, fontSize: 13, fontWeight: "700" }}
+          numberOfLines={1}
+          style={{
+            flex: 1,
+            minWidth: 0,
+            color: colors.brandStrong,
+            fontSize: 13,
+            fontWeight: "700",
+          }}
         >
           Search “{searchTerm}”
         </Text>

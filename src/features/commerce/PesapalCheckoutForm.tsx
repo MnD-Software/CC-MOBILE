@@ -12,7 +12,11 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { LoadingImage as Image } from "@/components/ui/LoadingImage";
 import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
-import { randomUUID } from "expo-crypto";
+import {
+  randomUUID,
+  CryptoDigestAlgorithm,
+  digestStringAsync,
+} from "expo-crypto";
 import { useQuery } from "@tanstack/react-query";
 import { z } from "zod";
 import { api, ApiError } from "@/api/client";
@@ -140,8 +144,8 @@ function AppCheckout({
     city: "Nairobi",
     postcode: "",
   });
-  const [fulfilment, setFulfilment] = useState<"pickup" | "delivery">(
-    "delivery",
+  const [fulfilment, setFulfilment] = useState<"pickup" | "delivery" | null>(
+    null,
   );
   const [zone, setZone] = useState("");
   const [pickupLocation, setPickupLocation] = useState("");
@@ -159,10 +163,6 @@ function AppCheckout({
   const [requestedAt, setRequestedAt] = useState("");
   const [giftMessage, setGiftMessage] = useState("");
   const [hideGiftPrices, setHideGiftPrices] = useState(false);
-  useEffect(() => {
-    setDeliverySlot("");
-    setRequestedAt("");
-  }, [fulfilment]);
   const [quote, setQuote] = useState<z.infer<typeof quoteSchema> | null>(null);
   const [order, setOrder] = useState<AppOrder | null>(null);
   const [previousOrder, setPreviousOrder] = useState<AppOrder | null>(null);
@@ -204,6 +204,15 @@ function AppCheckout({
     const timer = setInterval(save, 60000);
     return () => clearInterval(timer);
   }, [screenActive, checkoutItems, owner, order?.payment_state]);
+  // Keep addresses and gift details in memory. Only a bag digest and the
+  // recovery identifiers are needed on disk after an interrupted payment.
+  const bagDigest = async () =>
+    "bag:" +
+    (await digestStringAsync(
+      CryptoDigestAlgorithm.SHA256,
+      JSON.stringify(lines),
+    ));
+  const quotedDetails = useRef<string | null>(null);
   const fingerprint = JSON.stringify({
     lines,
     billing,
@@ -252,6 +261,9 @@ function AppCheckout({
   const autoAddress = useRef("");
   function chooseFulfilment(next: "pickup" | "delivery") {
     if (fulfilment !== next) {
+      setDeliverySlot("");
+      setRequestedAt("");
+      setError("");
       setDeliveryQuote(null);
       setFulfilment(next);
     }
@@ -264,20 +276,40 @@ function AppCheckout({
   useEffect(() => {
     if (options.data?.delivery_zones.length === 1)
       setZone(options.data.delivery_zones[0].id);
-    if (options.data) {
-      setFulfilment((previous) =>
-        previous === "delivery" &&
-        !deliveryAvailable &&
-        options.data.pickup_enabled
-          ? "pickup"
-          : previous === "pickup" &&
-              !options.data.pickup_enabled &&
-              deliveryAvailable
-            ? "delivery"
-            : previous,
-      );
+    if (
+      options.data &&
+      ((fulfilment === "delivery" && !deliveryAvailable) ||
+        (fulfilment === "pickup" && !options.data.pickup_enabled))
+    ) {
+      setFulfilment(null);
+      setDeliveryQuote(null);
+      setDeliverySlot("");
+      setRequestedAt("");
     }
-  }, [options.data]);
+  }, [options.data, deliveryAvailable, fulfilment]);
+  function missingDetails() {
+    if (!fulfilment) return "Choose pickup or delivery.";
+    if (useRoute && !deliveryQuote)
+      return fulfilment === "pickup"
+        ? "Choose your pickup branch above and wait for its transport fee to be confirmed."
+        : "Choose your delivery destination above and confirm its delivery fee to continue.";
+    if (fulfilment === "pickup" && !useRoute && !pickupLocation)
+      return "Choose your pickup branch above to continue.";
+    if (fulfilment === "delivery") {
+      if (!useRoute && !options.data?.delivery_zones.some((z) => z.id === zone))
+        return "Choose a delivery zone.";
+      if (
+        !billing.address.trim() ||
+        (!useRoute && (!billing.area.trim() || !billing.city.trim()))
+      )
+        return "Complete your delivery address.";
+    }
+    if (!deliverySlot && !validRequestTime(requestedAt, custom))
+      return custom
+        ? "Choose a date and time at least 24 hours ahead."
+        : "Choose a future pickup or delivery date and time.";
+    return "";
+  }
   useEffect(() => {
     if (!order || !isVerifiedPayment(order)) return;
     setPayment(null);
@@ -349,12 +381,15 @@ function AppCheckout({
             prior.status === "cancelled";
           let matchesBag = false;
           try {
-            matchesBag =
-              JSON.stringify(JSON.parse(value.attempt.fingerprint).lines) ===
-              JSON.stringify(lines);
+            const savedFingerprint = value.attempt.fingerprint;
+            matchesBag = savedFingerprint.startsWith("bag:")
+              ? savedFingerprint === (await bagDigest())
+              : JSON.stringify(JSON.parse(savedFingerprint).lines) ===
+                JSON.stringify(lines);
           } catch {
             /* Older checkout records may not have a line snapshot. */
           }
+          if (!alive.current) return;
           if (paid && matchesBag && !settled?.includes(prior.reference)) {
             // We left for the bank before confirmation. Finish this first purchase once.
             setOrder(prior);
@@ -469,6 +504,9 @@ function AppCheckout({
     setBusy(true);
     setError("");
     try {
+      const required = missingDetails();
+      if (required || !fulfilment)
+        throw new Error(required || "Choose pickup or delivery.");
       const requirements = {
         address:
           fulfilment === "pickup"
@@ -478,22 +516,6 @@ function AppCheckout({
               : ("full" as const),
         postcode: false,
       };
-      if (
-        fulfilment === "pickup" &&
-        !options.data?.distance_delivery?.enabled &&
-        !pickupLocation
-      )
-        throw new Error("Choose a pickup branch before reviewing your total.");
-      if (
-        !deliverySlot &&
-        (custom || requestedAt) &&
-        !validRequestTime(requestedAt, custom)
-      )
-        throw new Error(
-          custom
-            ? "Choose a date and time at least 24 hours ahead."
-            : "Please choose a future time.",
-        );
       const valid = validateBillingProfile(billing, requirements);
       if (lines.some((l) => !l.product_id || l.selection.studio_quote_id))
         throw new Error(
@@ -540,10 +562,16 @@ function AppCheckout({
           { auth: true },
         ),
       );
+      const bagFingerprint = await bagDigest();
       if (!alive.current || latestFingerprint.current !== fingerprint) return;
       setQuote(result);
       void saveBillingProfile(owner, valid, requirements).catch(() => {});
-      attempt.current = { quote_id: result.id, key: randomUUID(), fingerprint };
+      quotedDetails.current = fingerprint;
+      attempt.current = {
+        quote_id: result.id,
+        key: randomUUID(),
+        fingerprint: bagFingerprint,
+      };
     } catch (e) {
       if (alive.current)
         setError(
@@ -630,11 +658,9 @@ function AppCheckout({
     try {
       let current = order;
       if (!current) {
-        if (
-          !quote ||
-          !attempt.current ||
-          attempt.current.fingerprint !== fingerprint
-        )
+        const required = missingDetails();
+        if (required) throw new Error(required);
+        if (!quote || !attempt.current || quotedDetails.current !== fingerprint)
           throw new Error("Review the final price before paying.");
         // Recovery is persisted before the first non-idempotent order request.
         await setStorageItem(
@@ -870,21 +896,7 @@ function AppCheckout({
         ? "Pickup and delivery options could not be loaded. Retry below."
         : !(options.data?.pickup_enabled || deliveryAvailable)
           ? "Ordering is waiting for pickup or delivery to be configured. Your bag is saved."
-          : useRoute && !deliveryQuote
-            ? fulfilment === "pickup"
-              ? "Choose your pickup branch above and wait for its transport fee to be confirmed."
-              : "Choose your delivery destination above and confirm its delivery fee to continue."
-            : fulfilment === "pickup" &&
-                !options.data?.distance_delivery?.enabled &&
-                !pickupLocation
-              ? "Choose your pickup branch above to continue."
-              : !deliverySlot &&
-                  (custom || requestedAt) &&
-                  !validRequestTime(requestedAt, custom)
-                ? custom
-                  ? "Choose a date and time at least 24 hours ahead."
-                  : "Please choose a future time."
-                : "";
+          : missingDetails();
   return (
     <View style={{ gap: 10 }}>
       <CheckoutProgress current={quote ? 2 : 1} />
@@ -906,7 +918,7 @@ function AppCheckout({
             <View style={checkoutStyles.heroImageFrame}>
               <Image
                 source={{ uri: lines[0].image }}
-                contentFit="contain"
+                contentFit="cover"
                 style={checkoutStyles.heroImage}
               />
             </View>
@@ -1014,7 +1026,7 @@ function AppCheckout({
                   ? deliveryAvailable
                     ? 0
                     : -1
-                  : options.data?.pickup_enabled
+                  : fulfilment === "pickup" && options.data?.pickup_enabled
                     ? 1
                     : -1
               }
@@ -1102,7 +1114,7 @@ function AppCheckout({
                 }
               />
             ) : null}
-            {useRoute && distance ? (
+            {fulfilment && useRoute && distance ? (
               <HqDeliveryPicker
                 options={distance}
                 fulfilment={fulfilment}
@@ -1209,14 +1221,16 @@ function AppCheckout({
               <Notice message="Pickup and delivery are not configured yet. Your bag is saved; payment will be available once Cake City confirms these options." />
             ) : null}
           </CheckoutSection>
-          <FulfilmentSlots
-            fulfilment={fulfilment}
-            value={deliverySlot}
-            onChange={setDeliverySlot}
-            custom={custom}
-            requestedAt={requestedAt}
-            onRequest={setRequestedAt}
-          />
+          {fulfilment ? (
+            <FulfilmentSlots
+              fulfilment={fulfilment}
+              value={deliverySlot}
+              onChange={setDeliverySlot}
+              custom={custom}
+              requestedAt={requestedAt}
+              onRequest={setRequestedAt}
+            />
+          ) : null}
           <Disclosure title="Sending a gift? Make it personal">
             <Input
               label="Recipient name (for a gift)"
@@ -1299,9 +1313,21 @@ function AppCheckout({
                   />
                 ) : null}
                 {quote.staff_benefit ? (
-                  <Text>
-                    {quote.staff_benefit.cakes_25} cakes at 25% off ?{" "}
-                    {quote.staff_benefit.cakes_10} cakes at 10% off
+                  <Text style={{ fontSize: 12, color: colors.muted }}>
+                    {[
+                      [quote.staff_benefit.cakes_25, 25],
+                      [quote.staff_benefit.cakes_10, 10],
+                    ]
+                      .filter(([count]) => count > 0)
+                      .map(
+                        ([count, rate]) =>
+                          count +
+                          (count === 1 ? " cake" : " cakes") +
+                          " at " +
+                          rate +
+                          "% off",
+                      )
+                      .join(" · ")}
                   </Text>
                 ) : null}
                 {quote.tax_minor > 0 ? (
@@ -1358,14 +1384,28 @@ function AppCheckout({
                     lineHeight: 20,
                   }}
                 >
-                  Your final total will appear here after we confirm your
-                  details and{" "}
-                  {fulfilment === "pickup" ? "pickup fee" : "delivery fee"}.
+                  Your final total will appear after we confirm your details,
+                  date and{" "}
+                  {fulfilment === "pickup"
+                    ? "pickup fee"
+                    : fulfilment === "delivery"
+                      ? "delivery fee"
+                      : "fulfilment method"}
+                  .
                 </Text>
               </View>
             )}
             {checkoutBlockedReason ? (
-              <Notice message={checkoutBlockedReason} />
+              <Notice
+                icon={
+                  /date|time/.test(checkoutBlockedReason)
+                    ? "calendar-outline"
+                    : /pickup|delivery|branch/i.test(checkoutBlockedReason)
+                      ? "location-outline"
+                      : "create-outline"
+                }
+                message={checkoutBlockedReason}
+              />
             ) : null}
             <Button
               size="lg"
@@ -1558,7 +1598,7 @@ function CheckoutItem({ line, divider }: { line: BagLine; divider: boolean }) {
         {line.image ? (
           <Image
             source={{ uri: line.image }}
-            contentFit="contain"
+            contentFit="cover"
             style={checkoutStyles.bagImage}
           />
         ) : (

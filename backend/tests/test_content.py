@@ -1,3 +1,4 @@
+from verified_signup import verified_signup
 import base64
 from datetime import UTC, datetime, timedelta
 from uuid import uuid4
@@ -16,7 +17,7 @@ def client():
 
 
 def session(client, staff=False):
-    response = client.post("/v1/auth/mobile/register", json={"email": f"{uuid4().hex}@example.com", "password": "test-password-long", "first_name": "Content", "last_name": "Editor"})
+    response = verified_signup(client, json={"email": f"{uuid4().hex}@example.com", "password": "test-password-long", "first_name": "Content", "last_name": "Editor"})
     assert response.status_code == 201
     result = response.json()
     if staff:
@@ -29,6 +30,40 @@ def session(client, staff=False):
 def campaign(**overrides):
     now = datetime.now(UTC)
     return {"title": "Cake spotlight", "description": "Real cake photography", "image_url": "https://cakecity.co.ke/photo.jpg", "starts_at": (now - timedelta(hours=1)).isoformat(), "ends_at": (now + timedelta(hours=1)).isoformat(), "product_slugs": ["lotus-cake"], "published": True, **overrides}
+
+
+def test_marketing_templates_allow_incomplete_drafts_but_require_art_and_products_before_launch(client):
+    editor = session(client, staff=True)
+    templates = client.get("/v1/content/templates").json()
+    assert len({t['id'] for t in templates}) == len(templates) >= 26
+    for t in templates:
+        assert len(set(t["variations"])) == 3
+        assert client.get(f"/admin/assets/{t['photo']}.avif").headers["content-type"] == "image/avif"
+    route = "/v1/admin/content/campaigns"
+    body = campaign(occasion="christmas", variation=1, placement="invitation")
+    draft = client.post(route, json={**body, "image_url":"", "product_slugs":[], "published":False}, headers=editor)
+    assert draft.status_code == 201
+    record = draft.json()
+    assert record["creative"]["label"] == "Gift a cake"
+    assert all(c["id"] != record["id"] for c in client.get("/v1/content").json()["campaigns"])
+    for invalid in [{"image_url":""},{"product_slugs":[]},{"occasion":"bogus"},{"variation":3},{"member_only":True}]:
+        assert client.post(route, json={**body,**invalid}, headers=editor).status_code == 422
+    url = f"{route}/{record['id']}"
+    assert client.put(url, json={**body,"revision":1}, headers=editor).status_code==200
+    live = next(c for c in client.get("/v1/content").json()["campaigns"] if c["id"]==record["id"])
+    assert live["placement"]=="invitation" and live["creative"]["ink"]=="#103F35"
+    assert client.put(url,json={**body,"revision":2,"published":False}, headers=editor).status_code==200
+
+
+def test_delivery_presets_only_cover_the_fee():
+    from app.promotions import saving
+    from types import SimpleNamespace
+    rule = dict(scope="delivery", discount_type="percentage", percentage_bps=10000)
+    coupon = SimpleNamespace(amount_minor=1)
+    assert saving(rule, coupon, 740000, 26500) == 26500
+    assert saving(rule, coupon, 740000, 0) == 0
+    assert saving({**rule,"percentage_bps":5000}, coupon, 740000, 26500)==13250
+    assert saving({**rule,"maximum_minor":10000}, coupon, 740000, 26500)==10000
 
 
 def test_home_slide_is_an_unpublished_draft_until_an_editor_publishes(client):

@@ -23,8 +23,6 @@ import { trackingTime } from "./order-tracking";
 import { InAppPayment } from "./InAppPayment";
 import { money } from "./contracts";
 import { OrderItems } from "./OrderItems";
-import { api } from "@/api/client";
-import { appOrderSchema } from "./app-orders";
 import { downloadReceipt, receiptWindow } from "./receipt-export";
 import { DeliveryComplete } from "./DeliveryComplete";
 import { OrderDesign } from "@/features/experience/OrderDesign";
@@ -117,12 +115,7 @@ export function AppOrderScreen() {
     setBusy(true);
     setError("");
     try {
-      const receipt = appOrderSchema.parse(
-        await api.get(
-          `/v1/app-orders/${encodeURIComponent(reference)}/receipt`,
-          { auth: true },
-        ),
-      );
+      const receipt = await appOrders.receipt(reference);
       const message = await downloadReceipt(receipt, page);
       setReceiptMessage(message);
     } catch (e) {
@@ -138,6 +131,7 @@ export function AppOrderScreen() {
     <Screen
       title={value && isPastOrder(value) ? "Order details" : "Track order"}
       back
+      contentStyle={{ gap: 12, maxWidth: 640, paddingTop: 10 }}
     >
       {!customer ? (
         <Button label="Sign in" onPress={() => router.push("/sign-in")} />
@@ -161,6 +155,23 @@ export function AppOrderScreen() {
               delivery.
             </Text>
           ) : null}
+          {error ? <Notice error message={error} /> : null}
+          {!value.payment_test &&
+          ["not_started", "pending"].includes(value.payment_state) ? (
+            <Button
+              label="Pay inside the app"
+              disabled={busy}
+              onPress={() => void pay()}
+            />
+          ) : null}
+          {!value.paid_at && !(value.payment_test && !value.review_checkout) ? (
+            <Button
+              variant="outline"
+              label="Check payment status"
+              disabled={busy}
+              onPress={() => void verify()}
+            />
+          ) : null}
           {isPastOrder(value) ? (
             <>
               <OrderItems key={value.reference} order={value} />
@@ -183,11 +194,12 @@ export function AppOrderScreen() {
           )}
           <OrderDesign reference={reference} />
           <DeliveryComplete key={value.reference} order={value} />
-          {value.paid_at || value.snapshot?.fulfilment_window ? (
+          {value.paid_at ||
+          (isPastOrder(value) && value.snapshot?.fulfilment_window) ? (
             <Disclosure
               title={value.paid_at ? "Receipt & options" : "Scheduled time"}
             >
-              {value.snapshot?.fulfilment_window ? (
+              {isPastOrder(value) && value.snapshot?.fulfilment_window ? (
                 <Notice
                   message={`${value.snapshot.fulfilment_window.label} · ${trackingTime(value.snapshot.fulfilment_window.starts_at)} – ${trackingTime(value.snapshot.fulfilment_window.ends_at, false)} EAT`}
                 />
@@ -316,23 +328,6 @@ export function AppOrderScreen() {
               size="sm"
               label="Customer-care updates"
               onPress={() => router.push("/for-you")}
-            />
-          ) : null}
-          {error ? <Notice error message={error} /> : null}
-          {!value.payment_test &&
-          ["not_started", "pending"].includes(value.payment_state) ? (
-            <Button
-              label="Pay inside the app"
-              disabled={busy}
-              onPress={() => void pay()}
-            />
-          ) : null}
-          {!value.paid_at && !(value.payment_test && !value.review_checkout) ? (
-            <Button
-              variant="outline"
-              label="Check payment status"
-              disabled={busy}
-              onPress={() => void verify()}
             />
           ) : null}
           <Button

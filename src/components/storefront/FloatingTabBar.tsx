@@ -1,4 +1,5 @@
 import { LinearGradient } from "expo-linear-gradient";
+import { PixelSimba } from "@/features/account/PixelSimba";
 import { BlurView, type BlurViewProps } from "expo-blur";
 import {
   GlassView,
@@ -398,6 +399,9 @@ export function FloatingTabBar() {
           },
         ]}
       >
+        {!reduceMotion &&
+          page !== "account" &&
+          !isStaffRole(customer?.role) && <PixelSimba animate royal />}
         <View
           style={[
             styles.dock,

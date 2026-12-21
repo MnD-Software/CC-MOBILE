@@ -157,7 +157,7 @@ async function main() {
         /^[a-zA-Z0-9._:-]+$/.test(host) &&
         !/^(?:127\.|localhost|\[?::1)/.test(host)
       ) {
-        const link = "exp://" + host + "/--/sign-in";
+        const link = "exp://" + host + "/--/sign-in?__expo_disable_fab=1&__expo_disable_auto_launch=1";
         fs.writeFileSync(path.join(output, "EXPO-GO-URL.txt"), link + "\n");
         console.log("Phone rider preview: " + link);
         clearInterval(savePhoneLink);

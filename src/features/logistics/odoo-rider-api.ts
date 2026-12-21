@@ -37,13 +37,30 @@ const sessionSchema = z.object({
 });
 export type RiderSession = z.infer<typeof sessionSchema>;
 const choice = z.object({ code: z.string(), label: z.string() });
+// Odoo can return false for unset Char fields and null for optional relations.
+// Keep identifiers, credentials, choices and workflow states strictly validated.
+const empty = z.union([z.literal(false), z.null()]);
+const optionalText = z
+  .union([z.string(), empty])
+  .transform((v) => (typeof v === "string" ? v : ""))
+  .default("");
+const phoneText = z
+  .union([optionalText, z.number().int().nonnegative()])
+  .transform(String)
+  .default("");
+const optionalNumber = z
+  .union([z.number(), empty])
+  .transform((v) => (typeof v === "number" ? v : undefined))
+  .optional();
+
 export const profileSchema = z.object({
   rider: z
     .object({
       name: z.string(),
       type: z.string(),
-      phone: z.string().optional(),
-      vehicle: z.string().optional(),
+      phone: phoneText,
+      vehicle: optionalText,
+      paid_per_trip: z.boolean().nullish(),
     })
     .passthrough(),
   choices: z.object({
@@ -57,41 +74,41 @@ export const stopSchema = z.object({
   name: z.string(),
   kind_label: z.string(),
   state: z.enum(["planned", "en_route", "done", "failed"]),
-  destination: z.string(),
-  items: z.string().optional(),
-  lat: z.number().optional(),
-  lng: z.number().optional(),
+  destination: optionalText,
+  items: optionalText,
+  lat: optionalNumber,
+  lng: optionalNumber,
   contacts: z
     .array(
       z.object({
-        role: z.string(),
-        name: z.string(),
-        phone: z.string(),
-        tel: z.union([z.string(), z.boolean()]).optional(),
+        role: optionalText,
+        name: optionalText,
+        phone: phoneText,
+        tel: z.union([z.string(), z.boolean()]).nullish(),
       }),
     )
-    .optional(),
-  note: z.union([z.string(), z.boolean()]).optional(),
-  cash_to_collect: z.number().optional(),
-  pay_amount: z.number(),
+    .nullish(),
+  note: optionalText,
+  cash_to_collect: optionalNumber,
+  pay_amount: optionalNumber,
   quoted_km: z.number(),
   actual_km: z.number(),
   claim_km: z.number(),
-  review_state: z.string(),
+  review_state: optionalText,
 });
 export const tripSchema = z.object({
   id: z.number().int(),
   name: z.string(),
   state: z.enum(["sent", "started", "done"]),
   date: z.string(),
-  origin: z.string().nullable(),
-  slot: z.string().nullable(),
+  origin: optionalText,
+  slot: optionalText,
   accepted: z.boolean(),
   stop_count: z.number(),
   done_count: z.number(),
   km_travelled: z.number(),
-  pay_total: z.number(),
-  directions_url: z.string().nullable(),
+  pay_total: optionalNumber,
+  directions_url: optionalText,
   gps_interval_seconds: z.number().default(30),
   proof_of_delivery: z.enum(["none", "signature", "photo", "either", "both"]),
   stops: z.array(stopSchema).optional(),
@@ -102,8 +119,8 @@ export const tripSchema = z.object({
         id: z.number(),
         kind_label: z.string(),
         state_label: z.string(),
-        note: z.string(),
-        resolution: z.string(),
+        note: optionalText,
+        resolution: optionalText,
       }),
     )
     .default([]),
@@ -112,6 +129,14 @@ export type OdooTrip = z.infer<typeof tripSchema>;
 export type OdooStop = z.infer<typeof stopSchema>;
 export type RiderProfile = z.infer<typeof profileSchema>;
 
+// "own" can be a paid Cake City rider too. Never infer eligibility from a fare.
+export function showsTripPay(profile?: RiderProfile) {
+  const rider = profile?.rider;
+  return (
+    rider?.paid_per_trip === true && /^(own|courier)$/i.test(rider.type.trim())
+  );
+}
+
 export class RiderApiError extends Error {
   constructor(
     public status: number,
@@ -119,6 +144,25 @@ export class RiderApiError extends Error {
   ) {
     super(message);
   }
+}
+
+function readResponse<T extends z.ZodType>(
+  schema: T,
+  data: unknown,
+): z.output<T> {
+  const result = schema.safeParse(data);
+  if (!result.success) {
+    if (__DEV__)
+      console.info(
+        "Unexpected rider fields",
+        result.error.issues.map((issue) => issue.path.join(".")),
+      );
+    throw new RiderApiError(
+      502,
+      "Some dispatch details could not be read. Refresh and try again. If this continues, contact dispatch.",
+    );
+  }
+  return result.data;
 }
 
 export async function riderSession(): Promise<RiderSession | null> {
@@ -182,10 +226,10 @@ export async function riderRequest(
     });
     const data = await response.json().catch(() => ({}));
     if ([401, 403].includes(response.status)) await clearRiderSession();
-    if (!response.ok || data.ok !== true)
+    if (!response.ok || data?.ok !== true)
       throw new RiderApiError(
         response.status,
-        typeof data.error === "string"
+        typeof data?.error === "string"
           ? data.error
           : `Rider service returned ${response.status}. Please retry.`,
       );
@@ -196,22 +240,21 @@ export async function riderRequest(
 }
 
 export async function signInRider(login: string, password: string) {
-  const data = z
-    .object({
+  const data = readResponse(
+    z.object({
       api_key: z.string(),
       expires_at: z.string(),
       rider: z.object({
         name: z.string(),
         id: z.union([z.string(), z.number()]).nullish(),
       }),
-    })
-    .parse(
-      await riderRequest(
-        "/login",
-        { login: login.trim(), password, device: Platform.OS + " Cake City" },
-        true,
-      ),
-    );
+    }),
+    await riderRequest(
+      "/login",
+      { login: login.trim(), password, device: Platform.OS + " Cake City" },
+      true,
+    ),
+  );
   const session = {
     api_key: data.api_key,
     expires_at: data.expires_at,
@@ -231,11 +274,12 @@ export async function signInRider(login: string, password: string) {
   return session;
 }
 export const riderApi = {
-  me: async () => profileSchema.parse(await riderRequest("/me")),
+  me: async () => readResponse(profileSchema, await riderRequest("/me")),
   trips: async (scope = "live") => {
-    const trips = z
-      .object({ trips: z.array(tripSchema) })
-      .parse(await riderRequest("/trips?scope=" + scope)).trips;
+    const trips = readResponse(
+      z.object({ trips: z.array(tripSchema) }),
+      await riderRequest("/trips?scope=" + scope),
+    ).trips;
     // The documented list omits stops; dispatch quotes exist only in trip detail.
     // Limit concurrent reads and retain the list if an individual detail fails.
     let cursor = 0;
@@ -245,9 +289,10 @@ export const riderApi = {
           const index = cursor++;
           if (trips[index].stops?.length === trips[index].stop_count) continue;
           try {
-            trips[index] = z
-              .object({ trip: tripSchema })
-              .parse(await riderRequest(`/trips/${trips[index].id}`)).trip;
+            trips[index] = readResponse(
+              z.object({ trip: tripSchema }),
+              await riderRequest(`/trips/${trips[index].id}`),
+            ).trip;
           } catch (error) {
             if (
               error instanceof RiderApiError &&
@@ -261,15 +306,18 @@ export const riderApi = {
     return trips;
   },
   trip: async (id: number) =>
-    z.object({ trip: tripSchema }).parse(await riderRequest(`/trips/${id}`))
-      .trip,
+    readResponse(
+      z.object({ trip: tripSchema }),
+      await riderRequest(`/trips/${id}`),
+    ).trip,
   action: async (path: string, body: unknown = {}) =>
-    z
-      .object({ trip: tripSchema, message: z.string().optional() })
-      .parse(await riderRequest(path, body)),
+    readResponse(
+      z.object({ trip: tripSchema, message: optionalText }),
+      await riderRequest(path, body),
+    ),
   earnings: async (from: string, to: string) =>
-    z
-      .object({
+    readResponse(
+      z.object({
         total: z.number(),
         paid: z.number(),
         pending: z.number(),
@@ -278,17 +326,16 @@ export const riderApi = {
           z.object({
             date: z.string(),
             trip: z.string(),
-            area: z.string(),
+            area: optionalText,
             km_paid: z.number(),
             pay: z.number(),
             paid: z.boolean(),
-            review_state: z.string(),
+            review_state: optionalText,
           }),
         ),
-      })
-      .parse(
-        await riderRequest(
-          `/earnings?date_from=${encodeURIComponent(from)}&date_to=${encodeURIComponent(to)}`,
-        ),
+      }),
+      await riderRequest(
+        `/earnings?date_from=${encodeURIComponent(from)}&date_to=${encodeURIComponent(to)}`,
       ),
+    ),
 };

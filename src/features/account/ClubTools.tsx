@@ -28,7 +28,7 @@ export function ClubTools({
   const [active, setActive] = useState<(typeof tools)[number] | null>(null);
   const minimumWidth = Math.ceil(150 * Math.max(1, fontScale));
   return (
-    <View style={{ gap: 10 }}>
+    <View style={{ gap: 14, paddingBottom: 6 }}>
       {couponWallet}
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 12 }}>
         {tools.map((tool) => {
@@ -45,19 +45,38 @@ export function ClubTools({
                 flexGrow: 1,
                 maxWidth: "100%",
                 paddingHorizontal: 12,
-                paddingVertical: 9,
+                paddingVertical: 11,
                 gap: 5,
-                borderRadius: 17,
-                shadowColor: isDark ? "#000000" : "#321123",
-                shadowOffset: { width: 0, height: pressed ? 1 : 4 },
-                shadowOpacity: isDark ? 0.26 : 0.09,
-                shadowRadius: 7,
-                elevation: pressed ? 1 : 3,
-                transform: [{ translateY: pressed ? 1 : 0 }],
+                borderRadius: 19,
+                shadowColor: isDark
+                  ? "#000000"
+                  : tool.key === "points"
+                    ? "#224C65"
+                    : "#602442",
+                shadowOffset: { width: 0, height: pressed ? 1 : 6 },
+                shadowOpacity: isDark ? 0.36 : 0.12,
+                shadowRadius: 9,
+                elevation: pressed ? 1 : 4,
+                transform: [{ translateY: pressed ? 2 : 0 }],
                 backgroundColor: pressed
                   ? colors.surfaceRaised
-                  : colors.surface,
-                borderColor: pressed ? colors.brandStrong : colors.border,
+                  : tool.key === "points"
+                    ? isDark
+                      ? "#192934"
+                      : "#F0F9FF"
+                    : isDark
+                      ? "#34202F"
+                      : "#FFF3F8",
+                borderColor: pressed
+                  ? colors.brandStrong
+                  : tool.key === "points"
+                    ? isDark
+                      ? "#304552"
+                      : "#D2E6F2"
+                    : isDark
+                      ? "#54344A"
+                      : "#F3D7E6",
+                borderTopColor: isDark ? "#FFFFFF26" : "#FFFFFF",
                 borderWidth: 1,
                 borderBottomWidth: 2,
                 justifyContent: "space-between",

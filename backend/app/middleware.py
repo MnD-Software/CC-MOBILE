@@ -21,6 +21,8 @@ _AUTH_LIMITS = {
     "/v1/auth/mobile/refresh": ("refresh", 180),
     "/v1/auth/mobile/logout": ("logout", 180),
     "/v1/auth/mobile/register": ("register", 20),
+    "/v1/auth/mobile/code": ("request-code", 12),
+    "/v1/auth/mobile/code-login": ("verify-code", 40),
     "/v1/auth/forgot-password": ("forgot", 20),
     "/v1/auth/reset-password": ("reset", 20),
 }

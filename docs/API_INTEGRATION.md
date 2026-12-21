@@ -4,6 +4,23 @@ The mobile API is `https://cc-mobile-1.onrender.com`. The native app treats it
 as the authoritative boundary for account identity and catalogue visibility; it
 does not fall back to bundled display products when that service is unavailable.
 
+## Customer email codes (local update, pending deployment)
+
+Deploy the API and app together. Earlier clients omit the required registration code.
+Enable `PASSWORD_RECOVERY_ENABLED=true` and configure a verified `SMTP_SENDER_EMAIL`
+with `RESEND_API_KEY` or the existing SMTP transport before enabling registration.
+Verify delivery with a test mailbox before rollout. SMS is disabled.
+
+1. Request a six-digit email code with `POST /v1/auth/mobile/code`, passing
+   `destination` and `purpose` (`register` or `login`). An accepted request
+   does not confirm that a customer account exists.
+2. For registration, include the code as a string in `code` with the existing
+   `POST /v1/auth/mobile/register` fields. For customer code sign-in, send
+   `email` and `code` to `POST /v1/auth/mobile/code-login`.
+3. Use the returned session as for password sign-in. Codes expire in ten minutes,
+   can only be used once and allow five attempts. Wait a minute before resending.
+   Staff and riders continue using their existing sign-in flows.
+
 ## Verified live capabilities (2026-09-19)
 
 | Feature | Request | Mobile behavior |

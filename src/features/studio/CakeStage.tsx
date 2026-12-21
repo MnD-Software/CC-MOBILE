@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState } from "react";
 import {
+  Pressable,
   TextInput,
   View,
   useWindowDimensions,
@@ -66,6 +67,7 @@ export function CakeStage({
   onFinishWriting,
   onSearch,
   onPreviewImage,
+  onInteracting,
 }: {
   name: string;
   colour: string;
@@ -90,12 +92,14 @@ export function CakeStage({
   onSearch?: () => void;
   onFinishWriting?: () => void;
   onPreviewImage?: (uri: string) => void;
+  onInteracting?: (active: boolean) => void;
 }) {
-  const { colors } = useTheme(),
+  const { colors, isDark } = useTheme(),
     { height, width } = useWindowDimensions();
   const { reduceMotion } = useMotionAccessibilityPreference();
   const active = useScreenActive();
   const [slice, setSlice] = useState(false);
+  const [served, setServed] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const [guide, setGuide] = useState(false);
   const [topView, setTopView] = useState(false);
@@ -115,19 +119,20 @@ export function CakeStage({
         sprinkles,
         flavour: name,
         sizeKg,
-        slice: focusTarget ? false : slice,
-        // The guide and top view belong to the enlarged preview only.
-        guide: guide && expanded,
+        slice: !focusTarget && !reviewHeight && slice,
+        served: served && slice && !focusTarget && !reviewHeight,
+        // The size guide needs the extra space in the enlarged preview.
+        guide: guide && expanded && !served,
         view:
           focusTarget === "message"
             ? "message"
             : focusTarget === "decor"
               ? "front"
-              : topView && expanded
+              : topView && !reviewHeight && (expanded || !messageEditor)
                 ? "top"
                 : "orbit",
         reduceMotion: reduceMotion || !active || paused,
-        backdrop: [colors.surface, colors.surfaceRaised],
+        backdrop: isDark ? ["#493641", "#211E28"] : ["#FFFDF9", "#F4E3EB"],
         quality: attempt ? "lite" : tier,
       }),
     [
@@ -139,15 +144,17 @@ export function CakeStage({
       name,
       sizeKg,
       slice,
+      served,
       guide,
       topView,
+      !!messageEditor,
       expanded,
       reduceMotion,
       active,
       paused,
       focusTarget,
-      colors.surface,
-      colors.surfaceRaised,
+      isDark,
+      reviewHeight,
       tier,
       attempt,
     ],
@@ -178,15 +185,16 @@ export function CakeStage({
   const editor = (large: boolean) => {
     const h = reviewHeight ?? stageHeight(height, large, width);
     const fitEditor = !large && (writing || !!messageEditor);
+    const horizontalTools = h < (large ? 196 : 150) || writing;
     return (
       <GlassSurface
         style={{
           marginTop: reviewHeight ? 0 : 8,
-          borderRadius: 24,
+          borderRadius: 21,
           overflow: "hidden",
           borderWidth: 1,
           borderColor: colors.border,
-          backgroundColor: colors.surfaceRaised,
+          backgroundColor: config.backdrop[1],
           flex: fitEditor ? 1 : undefined,
           minHeight: 0,
         }}
@@ -208,6 +216,11 @@ export function CakeStage({
           </View>
         ) : null}
         <View
+          onTouchStart={() => onInteracting?.(true)}
+          onTouchEnd={(event) => {
+            if (!event.nativeEvent.touches.length) onInteracting?.(false);
+          }}
+          onTouchCancel={() => onInteracting?.(false)}
           style={
             fitEditor
               ? { flex: 1, minHeight: 0, overflow: "hidden" }
@@ -251,52 +264,85 @@ export function CakeStage({
             style={{
               position: "absolute",
               display: reviewHeight ? "none" : "flex",
-              top: 4,
-              right: 4,
-              gap: 2,
-              flexDirection: h < 160 || writing ? "row" : "column",
+              top: 3,
+              right: 3,
+              flexDirection: horizontalTools ? "row" : "column",
             }}
           >
+            <View
+              pointerEvents="none"
+              style={{
+                position: "absolute",
+                top: 5,
+                bottom: 5,
+                left: 5,
+                right: 5,
+                borderRadius: 18,
+                backgroundColor: colors.surface,
+                borderWidth: 1,
+                borderColor: colors.border,
+                shadowColor: "#3C172B",
+                shadowOffset: { width: 0, height: 2 },
+                shadowRadius: 4,
+                shadowOpacity: 0.07,
+              }}
+            />
             {!fallback ? (
               <StageControl
+                grouped
                 icon="cut-outline"
                 label="Show inside layers"
                 active={slice && !focusTarget}
                 onPress={() => {
                   onFinishWriting?.();
+                  setTopView(false);
+                  setServed(false);
                   setSlice((v) => !v);
                 }}
               />
             ) : null}
             {messageEditor && !large ? (
               <StageControl
+                grouped
                 icon="pencil"
                 label="Write on your cake"
                 active={writing}
                 role="button"
                 onPress={() => {
                   setSlice(false);
+                  setServed(false);
                   messageInput.current?.focus();
                 }}
               />
             ) : null}
             {!fallback && large ? (
-              <>
-                <StageControl
-                  icon="resize-outline"
-                  label="Show real size guide"
-                  active={guide}
-                  onPress={() => setGuide((v) => !v)}
-                />
-                <StageControl
-                  icon="eye-outline"
-                  label="View from the top"
-                  active={topView}
-                  onPress={() => setTopView((v) => !v)}
-                />
-              </>
+              <StageControl
+                grouped
+                icon="resize-outline"
+                label="Show real size guide"
+                active={guide}
+                onPress={() => {
+                  setServed(false);
+                  setGuide((v) => !v);
+                }}
+              />
+            ) : null}
+            {!fallback &&
+            (large || (!messageEditor && (!horizontalTools || topView))) ? (
+              <StageControl
+                grouped
+                icon={topView ? "cube-outline" : "eye-outline"}
+                label="View from the top"
+                active={topView}
+                onPress={() => {
+                  setSlice(false);
+                  setServed(false);
+                  setTopView((v) => !v);
+                }}
+              />
             ) : null}
             <StageControl
+              grouped
               icon={large ? "contract-outline" : "expand-outline"}
               label={large ? "Shrink preview" : "Enlarge preview"}
               active={large}
@@ -311,34 +357,96 @@ export function CakeStage({
           style={{
             flexDirection: "row",
             alignItems: "center",
-            paddingHorizontal: 12,
+            paddingHorizontal: 10,
             display: writing || reviewHeight ? "none" : "flex",
-            paddingVertical: 8,
+            paddingVertical: 6,
             backgroundColor: colors.surface,
             gap: 8,
           }}
         >
+          {config.slice && !fallback ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={
+                served ? "Return slice to cake" : "Serve slice on plate"
+              }
+              onPress={() => {
+                setGuide(false);
+                setServed((v) => !v);
+              }}
+              hitSlop={6}
+              style={({ pressed }) => ({
+                backgroundColor: colors.brandLight,
+                borderRadius: 17,
+                paddingHorizontal: 12,
+                minHeight: 32,
+                justifyContent: "center",
+                opacity: pressed ? 0.7 : 1,
+              })}
+            >
+              <Text
+                style={{
+                  color: colors.brandStrong,
+                  fontSize: 12,
+                  fontWeight: "700",
+                }}
+              >
+                {served ? "Return slice" : "Serve slice"}
+              </Text>
+            </Pressable>
+          ) : (
+            !fallback && (
+              <View
+                style={{
+                  borderRadius: 12,
+                  paddingHorizontal: 7,
+                  paddingVertical: 4,
+                  backgroundColor: colors.brandLight,
+                }}
+              >
+                <Text
+                  style={{
+                    fontSize: 10,
+                    lineHeight: 13,
+                    color: colors.brandStrong,
+                    fontWeight: "800",
+                  }}
+                >
+                  {config.view === "top" ? "Top" : "360°"}
+                </Text>
+              </View>
+            )
+          )}
           <Text
-            numberOfLines={1}
-            style={{ color: colors.muted, fontSize: 11, flex: 1 }}
+            numberOfLines={2}
+            style={{
+              color: colors.cocoa,
+              fontSize: 11,
+              lineHeight: 14,
+              fontWeight: "500",
+              flex: 1,
+              minWidth: 0,
+            }}
           >
             {fallback
               ? "Design preview · Tap refresh for 3D"
-              : messageEditor
-                ? "Drag to rotate"
-                : slice
-                  ? "Illustrative layers · drag to turn, pinch to zoom"
-                  : caption
-                    ? `${caption} · drag to turn`
-                    : "Drag to rotate · Pinch to zoom"}
+              : config.served
+                ? "Drag slice to turn"
+                : config.slice
+                  ? ""
+                  : messageEditor
+                    ? "Drag to rotate"
+                    : caption
+                      ? caption
+                      : "Drag to rotate · Pinch to zoom"}
           </Text>
           {!writing ? (
             <Text
               style={{
                 color: colors.brandStrong,
                 fontWeight: "800",
-                fontSize: 13,
-                flexShrink: 1,
+                fontSize: 14,
+                fontVariant: ["tabular-nums"],
               }}
             >
               {price}
@@ -375,6 +483,7 @@ export function CakeStage({
                 placeholderTextColor={colors.muted}
                 onFocus={(event) => {
                   setSlice(false);
+                  setServed(false);
                   messageEditor.onFocus?.(event);
                 }}
                 maxLength={32}
@@ -427,8 +536,12 @@ export function CakeStage({
       </View>
       <BottomSheet
         visible={expanded}
+        scrollable={false}
         title="Your cake preview"
-        onClose={() => setExpanded(false)}
+        onClose={() => {
+          onInteracting?.(false);
+          setExpanded(false);
+        }}
       >
         {expanded ? editor(true) : null}
       </BottomSheet>

@@ -1,3 +1,4 @@
+from verified_signup import verified_signup
 from uuid import uuid4
 
 import pytest
@@ -41,7 +42,7 @@ def test_register_login_refresh_logout(client):
         "first_name": "Cake",
         "last_name": "Buyer",
     }
-    registered = client.post("/v1/auth/mobile/register", json=payload)
+    registered = verified_signup(client, json=payload)
     assert registered.status_code == 201
     session = registered.json()
     assert session["token_type"] == "bearer"
@@ -58,7 +59,7 @@ def test_duplicate_registration_is_rejected(client):
         json={
             "email": TEST_EMAIL,
             "password": "correct-horse-battery-staple",
-            "first_name": "Duplicate",
+            "first_name": "Duplicate", "code": "000000",
             "last_name": "Buyer",
         },
     )

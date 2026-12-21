@@ -1,0 +1,541 @@
+/* The same six departments and signature photographs as the mobile workspace. */
+#workspace {
+  --accent: #804326;
+  --wash: #fff0d9;
+  --line: #e4e6eb;
+  --muted: #5d6674;
+}
+#workspace[data-area="growth"] {
+  --accent: #96244e;
+  --wash: #ffebf3;
+}
+#workspace[data-area="finance"] {
+  --accent: #334f8a;
+  --wash: #e8efff;
+}
+#workspace[data-area="team"] {
+  --accent: #18604b;
+  --wash: #e0f6eb;
+}
+#workspace[data-area="delivery"] {
+  --accent: #155468;
+  --wash: #dff5fc;
+}
+#workspace[data-area="service"] {
+  --accent: #673d80;
+  --wash: #f0e5fa;
+}
+.login-story {
+  background:
+    linear-gradient(15deg, #1f1115ed 1%, #341820b5 43%, #35251b1c),
+    url("/admin/assets/cone-truffle.avif") center/cover;
+  color: white;
+}
+.login-story .eyebrow,
+.login-story p,
+.login-story small,
+.login-story .brand {
+  color: white;
+}
+.login-story h1,
+.workspace-hero h2 {
+  font:
+    600 clamp(36px, 4.4vw, 72px) / 1.03 Georgia,
+    serif;
+  letter-spacing: -1.2px;
+  color: white;
+}
+.login-story .brand img,
+aside .brand img {
+  width: 97px;
+  height: 68px;
+  padding: 5px;
+  border-radius: 14px;
+}
+.login-form form {
+  max-width: 380px;
+}
+aside {
+  background: #192333;
+  color: #fff;
+  padding: 22px 16px;
+}
+aside .brand span,
+aside .nav-label,
+.sidebar-bottom {
+  color: #b8c6d7;
+}
+aside .brand {
+  margin-bottom: 18px;
+}
+aside .nav-label {
+  margin: 4px 10px 6px;
+}
+nav button:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+nav button span {
+  width: 18px;
+  flex-shrink: 0;
+  text-align: center;
+}
+.stat > span,
+.stat > b {
+  display: block;
+  margin-top: 4px;
+}
+.personal-benefit meter::-webkit-meter-optimum-value {
+  background: #24815e;
+}
+nav {
+  gap: 3px;
+}
+nav button {
+  color: #e5eaf2;
+  border-radius: 10px;
+  min-height: 38px;
+  padding: 9px 11px;
+}
+nav button span {
+  color: #a3b8cf;
+}
+nav button:hover {
+  background: #263449;
+}
+nav button.active {
+  background: #f5f7fc;
+  color: #142132;
+  box-shadow: none;
+  font-weight: 750;
+}
+nav button.active span {
+  color: var(--accent);
+}
+#tool-filter {
+  color: white;
+  background: #243246;
+  border: 1px solid #3e5066;
+  padding: 10px 13px;
+  border-radius: 11px;
+  width: 100%;
+  margin: 8px 0 12px;
+}
+#tool-filter::placeholder {
+  color: #bfccdc;
+}
+.main {
+  background: #f6f7f9;
+  color: #202939;
+}
+header {
+  background: #fff;
+  border-color: #e9ebee;
+}
+.page-heading {
+  background: #fff;
+  border-radius: 20px;
+  padding: 20px 24px;
+  border: 1px solid var(--line);
+  overflow: hidden;
+  position: relative;
+}
+.page-heading > div {
+  flex: 1;
+  min-width: 0;
+}
+.page-heading .eyebrow,
+.queue-pulse .queue-step {
+  color: var(--accent);
+}
+.page-heading h1 {
+  font-size: clamp(23px, 2.25vw, 32px);
+  margin: 6px 0;
+  letter-spacing: -0.85px;
+}
+.page-heading p {
+  font-size: 13px;
+  line-height: 1.55;
+  max-width: 54ch;
+  color: var(--muted);
+}
+#department-art {
+  order: 3;
+  align-self: stretch;
+  object-fit: cover;
+  width: 27%;
+  max-height: 166px;
+  margin: -20px -24px -20px 0;
+  border-radius: 50% 0 0 50% / 100% 0 0 100%;
+}
+#workspace[data-page="overview"] .page-heading {
+  display: none;
+}
+.workspace-hero {
+  isolation: isolate;
+  background: #37271f;
+  color: white;
+  border-radius: 22px;
+  padding: 28px 32px;
+  box-shadow: none;
+}
+.workspace-hero > div {
+  max-width: 68%;
+}
+.workspace-hero .eyebrow,
+.workspace-hero p,
+.freshness {
+  color: #fff3e2;
+}
+.workspace-hero h2 {
+  font-size: clamp(27px, 3vw, 45px);
+  overflow-wrap: anywhere;
+}
+.counter-photo,
+.workspace-hero::before {
+  position: absolute;
+  right: 0;
+  top: 0;
+  height: 100%;
+  width: 53%;
+  z-index: -2;
+  object-fit: cover;
+  object-position: 50% 55%;
+}
+.workspace-hero::before {
+  content: "";
+  z-index: -1;
+  background: linear-gradient(90deg, #37271f, transparent 88%);
+}
+.personal-benefit,
+.team-summary,
+.benefit-row,
+.person > div,
+.marketing-switch {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.personal-benefit,
+.team-summary {
+  padding: 16px 20px;
+  border-radius: 17px;
+  background: #e2f3eb;
+  color: #174932;
+  flex-wrap: wrap;
+  margin: 14px 0;
+}
+.personal-benefit small,
+.personal-benefit strong {
+  display: block;
+  color: inherit;
+}
+.personal-benefit small {
+  letter-spacing: 1px;
+  font-weight: 800;
+  font-size: 10px;
+  margin-bottom: 4px;
+}
+.personal-benefit span {
+  font-size: 12px;
+}
+.personal-benefit button,
+.team-summary label {
+  margin-left: auto;
+}
+.personal-benefit meter {
+  width: 110px;
+  accent-color: #137652;
+}
+.team-summary > div {
+  flex: 1;
+  min-width: min(240px, 100%);
+}
+.team-summary h2,
+.person h3 {
+  margin: 0;
+  font-size: 17px;
+}
+.team-summary p {
+  margin: 5px 0 0;
+  line-height: 1.55;
+  color: #28543e;
+}
+.team-summary label {
+  display: grid;
+  gap: 4px;
+  font-size: 12px;
+  max-width: 100%;
+}
+.team-summary input {
+  padding: 11px;
+  border-radius: 10px;
+  background: white;
+  width: 260px;
+  max-width: 100%;
+}
+.people-grid,
+.campaign-activity {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 292px), 1fr));
+  gap: 14px;
+}
+.people-grid .panel,
+.campaign-activity .panel {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.person:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.person h3 {
+  font-size: 15px;
+  margin-bottom: 4px;
+}
+.person p {
+  margin: 0;
+  text-transform: capitalize;
+  font-size: 13px;
+}
+.person small {
+  color: var(--muted);
+}
+.initials {
+  display: grid;
+  place-items: center;
+  flex: 0 0 40px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  font-weight: 750;
+  background: var(--wash);
+  color: var(--accent);
+}
+.benefit-row {
+  margin-top: auto;
+  padding-top: 12px;
+  justify-content: space-between;
+  border-top: 1px solid var(--line);
+  flex-wrap: wrap;
+}
+.benefit-row button,
+.personal-benefit button {
+  color: #15543c;
+  border-color: #c3dfcf;
+  padding: 9px 12px;
+  background: white;
+}
+.panel,
+.stat,
+.ecosystem-stats .stat,
+.queue-pulse > div,
+.period-toolbar {
+  border: 1px solid var(--line);
+  border-radius: 17px;
+  background: white;
+  box-shadow: 0 3px 10px #182a4505;
+  padding: 18px;
+}
+.stat strong,
+.ecosystem-stats .stat strong {
+  letter-spacing: -0.8px;
+  font-variant-numeric: tabular-nums;
+}
+.ecosystem-stats .stat::before {
+  background: var(--accent);
+}
+.ecosystem-stats .stat:nth-child(2)::before {
+  background: #427a64;
+}
+.ecosystem-stats .stat:nth-child(3)::before {
+  background: #5570bc;
+}
+.ecosystem-stats .stat:nth-child(4)::before {
+  background: #d37a51;
+}
+.tool-grid button {
+  min-height: 68px;
+  padding: 12px;
+  gap: 10px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+}
+.tool-thumb {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  object-fit: cover;
+}
+.tool-grid button:hover,
+.panel button:hover {
+  border-color: var(--accent);
+}
+.marketing-switch {
+  padding: 4px;
+  gap: 4px;
+  width: fit-content;
+  border: 1px solid #dce1ea;
+  background: #eef1f6;
+  border-radius: 18px;
+  margin-bottom: 18px;
+}
+.marketing-switch button {
+  color: #505a6c;
+  background: transparent;
+  border: none;
+  padding: 10px 16px;
+  border-radius: 14px;
+}
+.marketing-switch [aria-pressed="true"] {
+  background: white;
+  color: #233044;
+  box-shadow: 0 2px 6px #18253b19;
+  font-weight: 750;
+}
+.benefit-grid button {
+  background: white;
+  color: #242939;
+  border-color: var(--line);
+  overflow: hidden;
+  padding: 0 0 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+}
+.benefit-grid img,
+.campaign-activity img {
+  width: 100%;
+  height: 108px;
+  object-fit: cover;
+  margin-bottom: 12px;
+}
+.benefit-grid button strong,
+.benefit-grid button span {
+  margin-inline: 14px;
+}
+.benefit-grid button span {
+  font-size: 12px;
+  color: var(--muted);
+}
+.campaign-activity img {
+  border-radius: 11px;
+  height: 150px;
+}
+.campaign-activity h3 {
+  margin: 0 0 10px;
+}
+#workspace button:focus-visible,
+#workspace input:focus-visible {
+  outline: 3px solid #7b9fde;
+  outline-offset: 2px;
+}
+@media (max-width: 700px) {
+  aside .brand {
+    flex-direction: row;
+    align-items: center;
+    gap: 12px;
+    margin: 0;
+  }
+  aside .brand img {
+    width: 62px;
+    height: 44px;
+    padding: 3px;
+    border-radius: 9px;
+  }
+  aside nav {
+    margin-top: 9px;
+    padding: 0;
+    scrollbar-width: none;
+  }
+  aside .sidebar-bottom {
+    padding: 0;
+  }
+  aside .sidebar-bottom button {
+    top: 12px;
+  }
+  .main header {
+    display: none;
+  }
+  .team-summary > strong {
+    white-space: nowrap;
+  }
+  .team-summary > div {
+    flex-basis: 100%;
+  }
+  .marketing-switch {
+    flex-wrap: wrap;
+    gap: 1px;
+  }
+  .marketing-switch button {
+    font-size: 12px;
+    padding: 9px;
+  }
+  aside {
+    padding: 9px 12px;
+  }
+  #tool-filter {
+    display: none;
+  }
+  .page-heading {
+    padding: 14px;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .page-heading > div {
+    flex-basis: 65%;
+  }
+  .page-heading #create {
+    order: 4;
+  }
+  #department-art {
+    width: 27%;
+    height: 86px;
+    margin: 0;
+    border-radius: 13px;
+    align-self: center;
+  }
+  .page-heading .eyebrow {
+    display: none;
+  }
+  .page-heading p {
+    font-size: 12px;
+  }
+  .workspace-hero {
+    padding: 18px;
+  }
+  .workspace-hero > div {
+    max-width: 78%;
+  }
+  .workspace-hero::before {
+    background: linear-gradient(90deg, #37271f, #37271fd6 38%, #37271f30);
+  }
+  .personal-benefit,
+  .team-summary {
+    padding: 13px;
+    gap: 10px;
+  }
+  .team-summary label,
+  .personal-benefit button {
+    margin-left: 0;
+  }
+  .tool-grid button {
+    flex-wrap: wrap;
+    min-height: 0;
+  }
+  .tool-grid button b {
+    min-width: 85px;
+  }
+  .benefit-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+  .benefit-grid img {
+    height: 80px;
+  }
+  .login-story h1 {
+    font-size: 32px;
+  }
+}

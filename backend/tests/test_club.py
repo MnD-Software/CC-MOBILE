@@ -1,3 +1,4 @@
+from verified_signup import verified_signup
 import hashlib
 import hmac
 import json
@@ -21,7 +22,7 @@ def client():
 
 
 def register(client):
-    response = client.post("/v1/auth/mobile/register", json={"email": f"{uuid4().hex}@example.com", "password": "test-password-long", "first_name": "Club", "last_name": "Member"})
+    response = verified_signup(client, json={"email": f"{uuid4().hex}@example.com", "password": "test-password-long", "first_name": "Club", "last_name": "Member"})
     assert response.status_code == 201
     session = response.json()
     return session["customer"]["id"], {"Authorization": f"Bearer {session['access_token']}"}

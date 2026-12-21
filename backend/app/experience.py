@@ -168,6 +168,43 @@ def recent_orders(db, identity):
         AppOrder.payment_state == 'completed', AppOrder.state.notin_(['cancelled','payment_failed']))
         .order_by(AppOrder.created_at.desc()).limit(30)))
 
+def usual_photos(lines, products):
+    """Keep each thumbnail tied to the ordered cake, even for older mixed orders."""
+    from .app_catalogue import own_media
+    from .catalogue_source import safe_image
+    from .product_rules import image_available, whole_cake
+
+    fallback = []
+    for line in lines:
+        parent = products.get(line.get("product_id"))
+        sku = products.get(line.get("sku_id"))
+        if parent and parent.parent_id:
+            sku, parent = parent, products.get(parent.parent_id)
+        photos = []
+        def add(photo):
+            if isinstance(photo, str):
+                photo = {"src": photo}
+            if not image_available(photo):
+                return
+            src = photo["src"]
+            url = src if parent and parent.payload.get("woo_preview") and safe_image(src) else own_media(src)
+            if url not in photos:
+                photos.append(url)
+
+        if parent and sku and sku.parent_id == parent.id:
+            for photo in sku.payload.get("images") or []:
+                add(photo)
+            add(sku.payload.get("image"))
+        if parent:
+            for photo in parent.payload.get("images") or []:
+                add(photo)
+        add(line.get("image"))
+        if photos and parent and whole_cake(parent):
+            return photos[:3]
+        if photos and not fallback:
+            fallback = photos[:3]
+    return fallback
+
 @router.get('/home')
 def home(response: Response, actor=Depends(member), db: Session = Depends(get_db)):
     response.headers['Cache-Control'] = 'private, no-store'
@@ -176,7 +213,8 @@ def home(response: Response, actor=Depends(member), db: Session = Depends(get_db
     from .product_rules import whole_cake, has_image
     from .category_visibility import product_visible, visibility_policies
     policies = visibility_policies(db)
-    rows = list(db.scalars(select(AppProduct).where(AppProduct.parent_id.is_(None), AppProduct.enabled.is_(True)).order_by(AppProduct.price_minor, AppProduct.id).limit(500)))
+    from .catalogue_source import active_query
+    rows = list(db.scalars(active_query(db).where(AppProduct.parent_id.is_(None), AppProduct.enabled.is_(True)).order_by(AppProduct.price_minor, AppProduct.id).limit(500)))
     rows = [p for p in rows if product_visible(db, p, policies) and whole_cake(p) and has_image(p) and p.price_minor and (p.payload.get('order_mode') == 'made_to_order' or p.payload.get('type') == 'variable' or p.allocation-p.reserved-p.sold > 0)]
     if prefs['personalised']:
         if prefs['budget_minor']:
@@ -184,8 +222,24 @@ def home(response: Response, actor=Depends(member), db: Session = Depends(get_db
         if prefs['flavours']:
             import re
             rows = [p for p in rows if any(re.search(r'\b'+re.escape(f)+r'\b', str(p.payload.get('name','')), re.I) for f in prefs['flavours'])]
-    orders = recent_orders(db, actor.id)
-    summaries = [{'reference': o.reference, 'created_at': o.created_at, 'title': ', '.join(l.get('name','Cake') for l in o.snapshot.get('lines',[])[:2]), 'items': len(o.snapshot.get('lines',[]))} for o in orders[:3]]
+    orders = recent_orders(db, actor.id)[:3]
+    ids = {line[key] for order in orders for line in order.snapshot.get('lines', [])
+           for key in ('product_id', 'sku_id') if line.get(key)}
+    products = {p.id: p for p in db.scalars(select(AppProduct).where(AppProduct.id.in_(ids)))} if ids else {}
+    missing = {p.parent_id for p in products.values() if p.parent_id and p.parent_id not in products}
+    if missing:
+        products.update((p.id, p) for p in db.scalars(select(AppProduct).where(AppProduct.id.in_(missing))))
+    summaries = []
+    for order in orders:
+        lines = order.snapshot.get('lines', [])
+        photos = usual_photos(lines, products)
+        summaries.append({
+            'reference': order.reference, 'created_at': order.created_at,
+            'title': ', '.join(line.get('name', 'Cake') for line in lines[:2]),
+            'items': len(lines),
+            'image': photos[0] if photos else None,
+            'alternate_images': photos[1:],
+        })
     return {'preferences': prefs, 'usual': summaries, 'products': [product_view(p) for p in rows[:6]], 'reason': 'Your selected flavours and budget' if prefs['personalised'] and (prefs['flavours'] or prefs['budget_minor']) else 'Whole cakes, starting with lower prices'}
 
 @router.get('/purchased-products')
@@ -198,8 +252,12 @@ def purchased_products(response: Response, product_ids: str = Query(max_length=5
     if not requested or len(requested) > 30 or min(requested) < 1:
         raise HTTPException(422, 'Choose between one and thirty products.')
     matches = {}
+    from .config import get_settings
+    channel = AppOrder.channel == 'app'
+    if get_settings().hosted_test_checkout_enabled:
+        channel |= (AppOrder.channel == 'app_test') & AppOrder.snapshot["review_checkout"].as_boolean().is_(True)
     orders = db.execute(select(AppOrder.reference, AppOrder.snapshot).where(
-        AppOrder.customer_id == actor.id, AppOrder.channel == 'app',
+        AppOrder.customer_id == actor.id, channel,
         AppOrder.payment_state == 'completed',
         AppOrder.state.notin_(['cancelled', 'payment_failed', 'refunded'])
     ).order_by(AppOrder.created_at.desc(), AppOrder.id.desc()).execution_options(yield_per=50))
@@ -218,14 +276,15 @@ def reorder(reference: str, product_id: int | None = Query(default=None, gt=0), 
     from .diy import kind
     order = owned(db, actor, reference)
     from .product_rules import has_image
-    from .app_catalogue import own_media
+    from .app_catalogue import product_view
+    from .category_visibility import product_visible
     proposal = []
     quantities = {}
     for line in order.snapshot.get('lines', []):
         if product_id is not None and line.get('product_id') != product_id:
             continue
         product = db.get(AppProduct, line.get('product_id'))
-        if not product or not has_image(product):
+        if not product or not product_visible(db, product) or not has_image(product):
             raise HTTPException(409, 'An item is no longer published. Choose a new cake from Shop.')
         sku = db.get(AppProduct,line.get('sku_id',line['product_id']))
         if not product.enabled or not sku or not sku.enabled or sku.price_minor is None or (sku.id!=product.id and sku.parent_id!=product.id) or (sku.id==product.id and product.payload.get('type')=='variable'):
@@ -235,7 +294,7 @@ def reorder(reference: str, product_id: int | None = Query(default=None, gt=0), 
             raise HTTPException(409,'There is not enough stock to repeat this order.')
         if product.payload.get('payment_test') or sku.payload.get('payment_test'):
             raise HTTPException(409,'Choose a current shop product.')
-        images=own_media(product.payload.get('images',[]))
+        images = product_view(product).get('images', [])
         selection={**{k:v for k,v in line.get('selection',{}).items() if v is not None},'message':'','add_ons':[]}
         selection.pop('studio_quote_id',None)
         # Tier sizes are recalculated at checkout; topper wording is personal like the message.

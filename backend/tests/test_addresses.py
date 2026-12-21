@@ -1,3 +1,4 @@
+from verified_signup import verified_signup
 from uuid import uuid4
 
 import pytest
@@ -10,7 +11,7 @@ def client():
         yield value
 
 def register(client):
-    session = client.post("/v1/auth/mobile/register", json={"email": f"{uuid4().hex}@example.com", "password": "test-password-long", "first_name": "Address", "last_name": "Owner"}).json()
+    session = verified_signup(client, json={"email": f"{uuid4().hex}@example.com", "password": "test-password-long", "first_name": "Address", "last_name": "Owner"}).json()
     return {"Authorization": f"Bearer {session['access_token']}"}
 
 def address(label="Home", **changes):

@@ -24,6 +24,7 @@ function entry(query, floating = true, selected, changes = []) {
     "@/components/ui/Commerce": { useToast: () => () => {} },
     "./PromotionPreview": { WalletCouponTicket: "WalletCouponTicket" },
     "@/components/ui/ClubArtwork": { ClubArtwork: "ClubArtwork" },
+    "@/features/account/PinkSimba": { SimbaBadge: "SimbaBadge" },
     "@/components/ui/Typography": { Text: "Text" },
     "./coupon-wallet": {
       saveCouponCode: async (...args) => changes.push(args),
@@ -86,6 +87,18 @@ test("wallet tickets apply and remove the selected code from both Club and Home"
   }
 });
 
+test("Home uses the gift mascot and keeps offer counts separate from Club", () => {
+  const { nodes } = entry({ data: [{ code: "A" }, { code: "B" }] });
+  assert.ok(
+    nodes.some((n) => n.type === "SimbaBadge" && n.props.kind === "rewards"),
+  );
+  assert.ok(nodes.some((n) => n.type === "Text" && n.props.children === 2));
+  assert.ok(
+    !entry({ data: [{ code: "A" }] }, false).nodes.some(
+      (n) => n.type === "SimbaBadge",
+    ),
+  );
+});
 test("floating rewards stay reachable while offers load, fail or are empty", () => {
   for (const query of [{ isPending: true }, { isError: true }, { data: [] }]) {
     const r = entry(query);
@@ -103,14 +116,18 @@ test("empty floating rewards open Club while the empty inline coupon shelf stays
   assert.equal(entry({ data: [] }, false).tree, null);
 });
 
-test("Home retains the original floating rewards capsule independently of Club coupons", () => {
+test("Home shows a compact Simba rewards capsule independently of Club coupons", () => {
   const offers = { data: [{ code: "SAMPLE" }] };
   const home = entry(offers);
   const gradient = home.nodes.find((n) => n.type === "Gradient");
-  assert.deepEqual(Array.from(gradient.props.colors), ["#5A1743", "#AC0066"]);
-  assert.equal(gradient.props.style.minHeight, 44);
+  assert.deepEqual(Array.from(gradient.props.colors), [
+    "#84084E",
+    "#BD0569",
+    "#D81677",
+  ]);
+  assert.equal(gradient.props.style.minHeight, 46);
   const action = home.nodes.find((n) => n.type === "Pressable");
-  assert.equal(action.props.style({ pressed: false }).borderRadius, 28);
+  assert.equal(action.props.style({ pressed: false }).borderRadius, 26);
   assert.ok(!entry(offers, false).nodes.some((n) => n.type === "Gradient"));
 });
 

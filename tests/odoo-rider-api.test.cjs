@@ -256,3 +256,87 @@ test("read-only rider mode permits login but blocks trip writes and GPS before f
   await review.clearRiderSession();
   delete process.env.EXPO_PUBLIC_ODOO_RIDER_READ_ONLY;
 });
+
+test("Odoo blank fields and numeric contacts are safe while workflow fields remain strict", () => {
+  const choices = { fail_kinds: [], ask_kinds: [], cash_methods: [] };
+  const profile = api.profileSchema.parse({
+    rider: {
+      name: "Synthetic",
+      type: "own",
+      phone: null,
+      vehicle: false,
+      paid_per_trip: false,
+    },
+    choices,
+  });
+  assert.equal(profile.rider.phone, "");
+  assert.equal(profile.rider.vehicle, "");
+  assert.equal(api.showsTripPay(profile), false);
+  assert.equal(api.showsTripPay(undefined), false);
+  for (const type of [
+    "own",
+    "courier",
+    "internal",
+    "employee",
+    "internal_transport",
+    "unknown",
+  ]) {
+    const rider = { ...profile.rider, type, paid_per_trip: true };
+    assert.equal(
+      api.showsTripPay({ rider, choices }),
+      ["own", "courier"].includes(type),
+    );
+    assert.equal(
+      api.showsTripPay({
+        rider: { ...rider, paid_per_trip: undefined },
+        choices,
+      }),
+      false,
+    );
+  }
+  const stop = api.stopSchema.parse({
+    id: 1,
+    state: "planned",
+    name: "Test",
+    kind_label: "Customer",
+    destination: false,
+    items: false,
+    contacts: [{ role: "Client", name: false, phone: 712345678, tel: false }],
+    note: null,
+    actual_km: 0,
+    quoted_km: 4,
+    claim_km: 0,
+    review_state: false,
+    pay_amount: false,
+  });
+  assert.equal(stop.contacts[0].phone, "712345678");
+  assert.equal(stop.destination, "");
+  assert.equal(stop.pay_amount, undefined);
+  assert.throws(() => api.stopSchema.parse({ ...stop, state: "unknown" }));
+});
+
+test("bad dispatch responses use a readable retry message without raw validation data", async () => {
+  status = 200;
+  reply = {
+    ok: true,
+    api_key: "synthetic-only",
+    expires_at: "2099-01-01 00:00:00",
+    rider: { name: "Synthetic" },
+  };
+  await api.signInRider("254700000000", "synthetic-password");
+  try {
+    reply = { ok: true, trips: [{ id: 2 }] };
+    await assert.rejects(
+      api.riderApi.trips(),
+      (err) =>
+        err instanceof api.RiderApiError &&
+        err.status === 502 &&
+        /Refresh/.test(err.message) &&
+        !/expected string/i.test(err.message),
+    );
+    reply = null;
+    await assert.rejects(api.riderApi.me(), api.RiderApiError);
+  } finally {
+    await api.clearRiderSession();
+  }
+});

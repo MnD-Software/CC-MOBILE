@@ -9,12 +9,13 @@ import { useState } from "react";
 export function paymentNavigation(url: string) {
   try {
     const parsed = new URL(url);
+    if (parsed.username || parsed.password) return "block";
     if (
       parsed.origin === new URL(env.apiUrl).origin &&
       parsed.pathname === "/v1/payments/pesapal/return"
     )
       return "complete";
-    if (parsed.protocol !== "https:" || parsed.username || parsed.password)
+    if (parsed.protocol !== "https:")
       return "block";
     if (["cakecity.co.ke", "www.cakecity.co.ke"].includes(parsed.hostname))
       return "block";
@@ -38,6 +39,7 @@ export function InAppPayment({
       const u = new URL(url);
       return (
         u.protocol === "https:" &&
+        !u.port &&
         !u.username &&
         !u.password &&
         ["pay.pesapal.com", "cybqa.pesapal.com"].includes(u.hostname)
@@ -91,6 +93,10 @@ export function InAppPayment({
             mixedContentMode="never"
             setSupportMultipleWindows={false}
             allowFileAccess={false}
+            allowFileAccessFromFileURLs={false}
+            allowUniversalAccessFromFileURLs={false}
+            javaScriptCanOpenWindowsAutomatically={false}
+            geolocationEnabled={false}
             sharedCookiesEnabled={false}
             incognito
             onShouldStartLoadWithRequest={(request) => {

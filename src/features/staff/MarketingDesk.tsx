@@ -1,3 +1,5 @@
+import { Image } from "expo-image";
+import { mediaSource } from "../editorial/content";
 import { MarketingSegments } from "./MarketingSegments";
 import { useState } from "react";
 import { CompactTabs } from "@/components/ui/CompactTabs";
@@ -16,6 +18,7 @@ type Campaign = {
   id: string;
   kind: string;
   title: string;
+  image_url?: string;
   published: boolean;
   starts_at: string;
   ends_at: string;
@@ -31,6 +34,7 @@ type Offer = {
 export function MarketingDesk() {
   const { customer } = useAuth();
   const { colors } = useTheme();
+  const [filter, setFilter] = useState("All");
   const [tab, setTab] = useState("overview");
   const query = useQuery({
     queryKey: ["marketing-desk", customer?.id],
@@ -50,6 +54,17 @@ export function MarketingDesk() {
     refetchInterval: 30000,
   });
   const now = Date.now();
+  const state = (c: Campaign) =>
+    !c.published
+      ? "Draft"
+      : Date.parse(c.ends_at) <= now
+        ? "Ended"
+        : Date.parse(c.starts_at) > now
+          ? "Scheduled"
+          : "Live";
+  const campaigns = query.data?.campaigns.filter(
+    (c) => filter === "All" || state(c) === filter,
+  );
   const live =
     query.data?.campaigns.filter(
       (c) =>
@@ -121,21 +136,28 @@ export function MarketingDesk() {
               </View>
             ))}
           </View>
-          <Text style={{ color: colors.muted, fontSize: 12, lineHeight: 19 }}>
-            Publish product stories on a schedule. Create offers in Discount
-            studio and enable discovery so clients see them on Home, Club and
-            checkout. Redemption counts include local review use; they are not
-            sales revenue.
-          </Text>
           <Button
-            label="Create or manage campaigns"
+            label="Open campaign studio"
             onPress={() => router.push("/campaign-studio")}
           />
-          {query.data?.campaigns.map((c) => (
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 5 }}>
+            {["All", "Live", "Scheduled", "Draft", "Ended"].map((name) => (
+              <Button
+                key={name}
+                size="sm"
+                variant={filter === name ? "secondary" : "ghost"}
+                label={name}
+                onPress={() => setFilter(name)}
+              />
+            ))}
+          </View>
+          {campaigns?.map((c) => (
             <View
               key={c.id}
               style={{
-                padding: 17,
+                padding: 12,
+                flexDirection: "row",
+                alignItems: "center",
                 borderRadius: 19,
                 backgroundColor: colors.surface,
                 borderWidth: 1,
@@ -143,28 +165,35 @@ export function MarketingDesk() {
                 gap: 6,
               }}
             >
-              <Text style={{ color: colors.ink, fontWeight: "800" }}>
-                {c.title}
-              </Text>
-              <Text style={{ color: colors.brandStrong, fontSize: 12 }}>
-                {!c.published
-                  ? "Draft"
-                  : Date.parse(c.ends_at) <= now
-                    ? "Ended"
-                    : Date.parse(c.starts_at) > now
-                      ? "Scheduled"
-                      : "Live"}
-              </Text>
-              <Text style={{ color: colors.muted, fontSize: 12 }}>
-                {new Date(c.starts_at).toLocaleString()} →{" "}
-                {new Date(c.ends_at).toLocaleString()}
-              </Text>
+              <Image
+                accessible={false}
+                source={
+                  c.image_url
+                    ? { uri: mediaSource(c.image_url) }
+                    : require("../../../assets/signature/strawberry-gateau.avif")
+                }
+                contentFit="cover"
+                style={{ width: 72, height: 82, borderRadius: 12 }}
+              />
+              <View style={{ flex: 1, gap: 4 }}>
+                <Text style={{ color: colors.ink, fontWeight: "800" }}>
+                  {c.title}
+                </Text>
+                <Text style={{ color: colors.brandStrong, fontSize: 12 }}>
+                  {state(c)}
+                </Text>
+                <Text style={{ color: colors.muted, fontSize: 12 }}>
+                  {new Date(c.starts_at).toLocaleDateString("en-KE")} →{" "}
+                  {new Date(c.ends_at).toLocaleDateString("en-KE")}
+                </Text>
+              </View>
             </View>
           ))}
-          {!query.data?.campaigns.length ? (
+          {!campaigns?.length ? (
             <Text style={{ color: colors.muted }}>
-              Your first campaign starts here. No campaigns have been created
-              yet.
+              {filter === "All"
+                ? "Create a first story in Campaign Studio."
+                : "No campaigns in this view."}
             </Text>
           ) : null}
         </>

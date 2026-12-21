@@ -124,7 +124,7 @@ export function JourneyDesk() {
               {image ? (
                 <LoadingImage
                   source={{ uri: image }}
-                  contentFit="contain"
+                  contentFit="cover"
                   style={{ height: 180, width: "100%", borderRadius: 16 }}
                 />
               ) : null}

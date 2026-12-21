@@ -365,7 +365,12 @@ test("product tiles are one continuous fitted card surface", () => {
   assert.doesNotMatch(tile, /margin: 8,/);
   assert.doesNotMatch(tile, /marginBottom: 0,/);
   assert.doesNotMatch(tile, /backgroundColor: "rgba\(255,245,250,0\.74\)"/);
-  assert.match(artwork, /contentFit="contain"/);
+  assert.match(artwork, /contentFit=\{fillFrame \? "cover" : "contain"\}/);
+  assert.equal(
+    (tile.match(/<CakeArtwork\b[^>]*\bfillFrame\b/g) ?? []).length,
+    2,
+  );
+  assert.match(card, /contentFit="cover"/);
   assert.match(artwork, /contentPosition="center"/);
   assert.match(artwork, /cachePolicy="memory-disk"/);
   assert.match(artwork, /recyclingKey=\{recyclingKey \?\? source\}/);

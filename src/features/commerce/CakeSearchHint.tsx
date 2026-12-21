@@ -50,7 +50,7 @@ export function CakeSearchHint({
       importantForAccessibility="no-hide-descendants"
       style={[
         StyleSheet.absoluteFill,
-        { justifyContent: "center", overflow: "hidden" },
+        { justifyContent: "center", overflow: "hidden", paddingRight: 6 },
       ]}
     >
       <Animated.View
@@ -62,7 +62,18 @@ export function CakeSearchHint({
           transform: [{ translateY: Animated.multiply(phase, 7) }],
         }}
       >
-        <Text numberOfLines={1} style={{ color: colors.muted, fontSize: 13.5 }}>
+        <Text
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          minimumFontScale={0.88}
+          style={{
+            color: colors.muted,
+            fontSize: 14,
+            lineHeight: 20,
+            includeFontPadding: false,
+            textAlign: "left",
+          }}
+        >
           Search{" "}
           <Text style={{ fontWeight: "600", color: colors.ink }}>
             {ideas[index % ideas.length]}

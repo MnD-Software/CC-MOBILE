@@ -19,7 +19,7 @@ The PDF dated 11 December and OpenAPI dated 10 December describe the external ri
 
 ## Staff rules implemented
 
-Eligibility is an explicit administrator-maintained employee/account link; a self-selected role does not award a discount. Stable employee IDs are unique and enrollment changes are audited. Automatic Odoo HR synchronization is not implemented because the supplied API exposes rider operations only.
+Internal staff accounts receive the allowance through their current server-assigned role. Removing the role removes automatic eligibility. Riders, drivers and customers require a verified employee ID. A separate verified employee link remains effective until paused. Administrators can review remaining cakes, pause or resume a benefit and link an employee ID in Team directory on mobile and web. Stable employee IDs are unique and enrollment changes are audited. Automatic Odoo HR synchronization is not implemented because the supplied API exposes rider operations only.
 
 The allowance resets on 1 January in Kenya time. A mixed order allocates the remaining 25% allowances to its highest-priced eligible cakes, then applies 10% to its other cakes. Delivery, candles and other non-cake products are excluded. The whole-cake catalogue classification is used; staff should review cake categorization before enabling benefits. Discounts do not stack with coupons or corporate quotes: selecting either uses that offer instead of the automatic staff benefit.
 

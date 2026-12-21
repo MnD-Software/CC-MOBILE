@@ -20,6 +20,7 @@ from .permissions import audit
 from .routes_app_admin import operator
 from .routes_club import member
 from .promotions import PromotionRule, rules as promotion_rules
+from .campaign_themes import PREVIEW_PHOTOS
 
 
 def marketer(customer: Customer = Depends(member)):
@@ -41,7 +42,9 @@ def dashboard():
 
 @router.get("/admin/assets/{name}", include_in_schema=False)
 def dashboard_asset(name: str):
-    if name not in ("dashboard.js", "dashboard.css", "workspace.js", "ecosystem.js", "ecosystem.css", "queue-position.js", "journey.js", "cake-city-logo.png", "pink-simba.svg"):
+    if name in PREVIEW_PHOTOS:
+        return FileResponse(STATIC / name, media_type="image/avif", headers={"X-Content-Type-Options": "nosniff"})
+    if name not in ("marketing.css", "marketing.js", "dashboard.js", "dashboard.css", "workspace.js", "workspace.css", "ecosystem.js", "ecosystem.css", "queue-position.js", "journey.js", "cake-city-logo.png", "pink-simba.svg"):
         raise HTTPException(404)
     return FileResponse(STATIC / name, headers={"Cache-Control": "no-cache", "X-Content-Type-Options": "nosniff"})
 
@@ -57,7 +60,8 @@ def product_view(row):
 def products(search: str = Query(default="", max_length=160), page: int = Query(default=1, ge=1),
              per_page: int = Query(default=30, ge=1, le=100), state: str = "all",
              _: Customer = Depends(operator), db: Session = Depends(get_db)):
-    query = select(AppProduct)
+    from .catalogue_source import active_query
+    query = active_query(db)
     if search.strip():
         term = "%" + search.strip().lower().replace("%", "\\%").replace("_", "\\_") + "%"
         query = query.where(or_(func.lower(AppProduct.slug).like(term, escape="\\"),
@@ -110,6 +114,8 @@ class ProductInput(BaseModel):
 
 def save_product(identity, data, actor, db):
     row = db.get(AppProduct, identity) if identity else None
+    if row and row.payload.get("woo_preview"):
+        raise HTTPException(409, "WooCommerce products are read-only.")
     if row and row.payload.get("odoo_source"):
         raise HTTPException(409, "Odoo manages this product. Change it in Odoo and synchronize the app.")
     if identity and not row:
@@ -202,6 +208,8 @@ class PromotionInput(BaseModel):
         if self.starts_at and not self.starts_at.tzinfo: raise ValueError('Start time needs a timezone')
         if self.starts_at and self.expires_at and self.starts_at >= self.expires_at: raise ValueError('Expiry must follow start')
         if self.discount_type == 'percentage' and self.percentage_bps < 1: raise ValueError('Choose a percentage greater than zero')
+        if self.scope == 'delivery' and self.product_ids:
+            raise ValueError('Delivery offers cannot be limited to selected products')
         if any(p < 1 for p in self.product_ids) or len(set(self.product_ids)) != len(self.product_ids): raise ValueError('Choose unique product IDs')
         return self
 

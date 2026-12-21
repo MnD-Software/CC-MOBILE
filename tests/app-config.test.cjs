@@ -54,6 +54,8 @@ test("Android builds ship phone processors only, replacing Expo's emulator defau
     [
       ["hermesEnabled", "true"],
       ["reactNativeArchitectures", "armeabi-v7a,arm64-v8a"],
+      ["android.enableMinifyInReleaseBuilds", "true"],
+      ["android.enableShrinkResourcesInReleaseBuilds", "true"],
     ],
   );
 });

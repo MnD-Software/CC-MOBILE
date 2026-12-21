@@ -46,6 +46,8 @@ def attributes(product):
 
 def product_view(db, product, copied=None):
     p=product.payload
+    if p.get("woo_preview"):
+        copied = None
     return {'id':product.id,'parent_id':product.parent_id,'name':p.get('name',product.slug),'slug':product.slug,
             'price_minor':product.price_minor,'image':next((image.get('src') for image in (p.get('images') or []) if image_available(image, copied)), None),
             'attributes':attributes(product),'type':p.get('type','simple'),'kind':kind(product), 'canvas_colour':cake_colour(product)}
@@ -56,7 +58,8 @@ def inventory(search: str = '', group: str = 'cake', db: Session = Depends(get_d
     from .category_visibility import product_visible, visibility_policies
     policies=visibility_policies(db)
     if group not in {'cake','decor'} or len(search)>100: raise HTTPException(422,'Choose a valid inventory search.')
-    query=select(AppProduct).where(AppProduct.parent_id.is_(None),AppProduct.enabled.is_(True))
+    from .catalogue_source import active_query
+    query=active_query(db, policies).where(AppProduct.parent_id.is_(None),AppProduct.enabled.is_(True))
     if search.strip(): query=query.where(AppProduct.payload['name'].as_string().icontains(search.strip(),autoescape=True))
     copied=media_index(db)
     result=[]

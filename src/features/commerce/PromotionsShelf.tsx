@@ -1,5 +1,6 @@
 import { LinearGradient } from "expo-linear-gradient";
 import { ClubArtwork } from "@/components/ui/ClubArtwork";
+import { SimbaBadge } from "@/features/account/PinkSimba";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { Button } from "@/components/ui/Button";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -133,19 +134,24 @@ export function PromotionsShelf({ floating = false }: { floating?: boolean }) {
           style={({ pressed }) =>
             floating
               ? {
-                  borderRadius: 28,
-                  overflow: "hidden",
-                  opacity: pressed ? 0.9 : 1,
+                  borderRadius: 26,
+                  backgroundColor: "#A50962",
+                  transform: [{ scale: pressed ? 0.97 : 1 }],
                   ...tokens.shadow.floating,
                 }
               : {
                   flexDirection: "row",
                   alignItems: "center",
                   ...tokens.shadow.subtle,
+                  shadowOffset: { width: 0, height: pressed ? 1 : 5 },
+                  shadowRadius: 9,
+                  elevation: pressed ? 1 : 4,
+                  transform: [{ translateY: pressed ? 2 : 0 }],
+                  borderBottomWidth: 2,
                   gap: 10,
                   paddingHorizontal: 13,
-                  paddingVertical: 7,
-                  borderRadius: 17,
+                  paddingVertical: 10,
+                  borderRadius: 19,
                   backgroundColor: pressed
                     ? colors.surfaceRaised
                     : colors.surface,
@@ -156,42 +162,62 @@ export function PromotionsShelf({ floating = false }: { floating?: boolean }) {
         >
           {floating ? (
             <LinearGradient
-              colors={["#5A1743", "#AC0066"]}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
+              colors={["#84084E", "#BD0569", "#D81677"]}
+              start={{ x: 0, y: 0.35 }}
+              end={{ x: 1, y: 0.85 }}
               style={{
                 flexDirection: "row",
                 alignItems: "center",
-                gap: 7,
-                minHeight: 44,
-                paddingHorizontal: 12,
-                paddingVertical: 6,
+                minHeight: 46,
+                paddingLeft: 2,
+                paddingRight: 10,
+                gap: 5,
+                borderRadius: 26,
+                borderColor: "#FFFFFF4D",
+                borderWidth: 1,
               }}
             >
-              <View
+              <SimbaBadge kind="rewards" size={44} />
+              <Text
                 style={{
-                  width: 28,
-                  height: 28,
-                  borderRadius: 16,
-                  backgroundColor: "#FFFFFF20",
-                  alignItems: "center",
-                  justifyContent: "center",
+                  color: "#FFFFFF",
+                  fontWeight: "700",
+                  fontSize: 13,
+                  flexShrink: 1,
+                  paddingVertical: 5,
                 }}
               >
-                <Ionicons
-                  name={selected ? "checkmark-circle" : "gift-outline"}
-                  color="#FFE1A8"
-                  size={18}
-                />
-              </View>
-              <View style={{ gap: 2 }}>
-                <Text
-                  style={{ color: "#FFFFFF", fontWeight: "800", fontSize: 13 }}
+                Your rewards
+              </Text>
+              {selected || offers.length ? (
+                <View
+                  style={{
+                    minWidth: 22,
+                    minHeight: 22,
+                    borderRadius: 14,
+                    paddingHorizontal: 4,
+                    alignItems: "center",
+                    justifyContent: "center",
+                    backgroundColor: "#FFF1CE",
+                  }}
                 >
-                  Your rewards
-                </Text>
-              </View>
-              <Ionicons name="chevron-forward" color="#FFFFFF" size={16} />
+                  {selected ? (
+                    <Ionicons name="checkmark" size={15} color="#821047" />
+                  ) : (
+                    <Text
+                      style={{
+                        fontSize: 12,
+                        fontWeight: "800",
+                        color: "#821047",
+                      }}
+                    >
+                      {offers.length > 99 ? "99+" : offers.length}
+                    </Text>
+                  )}
+                </View>
+              ) : (
+                <Ionicons name="chevron-forward" color="#FFFFFF" size={15} />
+              )}
             </LinearGradient>
           ) : (
             <>
@@ -277,7 +303,10 @@ export function PromotionsShelf({ floating = false }: { floating?: boolean }) {
               </Pressable>
             ))
           ) : (
-            <Text style={{ color: colors.muted }}>No coupons available.</Text>
+            <View style={{ alignItems: "center", gap: 8, paddingVertical: 16 }}>
+              <ClubArtwork motif="coupon" />
+              <Text style={{ color: colors.muted }}>No coupons available.</Text>
+            </View>
           )}
           {floating ? (
             <Button

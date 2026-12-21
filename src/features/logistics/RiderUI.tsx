@@ -525,7 +525,9 @@ export function RiderTripCard({
   trip,
   onPress,
   featured = false,
+  showPay,
 }: {
+  showPay: boolean;
   trip: OdooTrip;
   onPress: () => void;
   featured?: boolean;
@@ -616,8 +618,10 @@ export function RiderTripCard({
                   {stop.destination || stop.name}
                 </RiderText>
                 <RiderText style={[s.note, { color: c.secondary }]}>
-                  {stop.kind_label} · {distance(stop.quoted_km)} ·{" "}
-                  {riderMoney(stop.pay_amount)}
+                  {stop.kind_label} · {distance(stop.quoted_km)}
+                  {showPay && stop.pay_amount != null
+                    ? " · " + riderMoney(stop.pay_amount)
+                    : ""}
                 </RiderText>
                 <View style={{ alignSelf: "flex-start" }}>
                   <RiderStatus state={stop.state} />
@@ -662,12 +666,14 @@ export function RiderTripCard({
             />
           </View>
         </View>
-        <View style={{ alignItems: "flex-end", gap: 2 }}>
-          <RiderText style={[s.small, { color: c.secondary }]}>
-            TRIP PAY
-          </RiderText>
-          <RiderText style={s.pay}>{riderMoney(trip.pay_total)}</RiderText>
-        </View>
+        {showPay && trip.pay_total != null ? (
+          <View style={{ alignItems: "flex-end", gap: 2 }}>
+            <RiderText style={[s.small, { color: c.secondary }]}>
+              TRIP PAY
+            </RiderText>
+            <RiderText style={s.pay}>{riderMoney(trip.pay_total)}</RiderText>
+          </View>
+        ) : null}
       </View>
       <RiderButton
         label={trip.state === "done" ? "View summary" : "View trip"}
@@ -682,7 +688,9 @@ export function RiderTripList({
   trips,
   scope,
   onSelect,
+  showPay,
 }: {
+  showPay: boolean;
   trips: OdooTrip[];
   scope: string;
   onSelect: (id: number) => void;
@@ -709,6 +717,7 @@ export function RiderTripList({
       </View>
       {featured ? (
         <RiderTripCard
+          showPay={showPay}
           trip={featured}
           onPress={() => onSelect(featured.id)}
           featured
@@ -719,6 +728,7 @@ export function RiderTripList({
         .map((trip) => (
           <RiderTripCard
             key={trip.id}
+            showPay={showPay}
             trip={trip}
             onPress={() => onSelect(trip.id)}
           />
@@ -756,7 +766,13 @@ export function RiderEmpty({ scope }: { scope: string }) {
   );
 }
 
-export function RiderTripOverview({ trip }: { trip: OdooTrip }) {
+export function RiderTripOverview({
+  trip,
+  showPay,
+}: {
+  trip: OdooTrip;
+  showPay: boolean;
+}) {
   const c = useRiderColors();
   const quoted = dispatchDistance(trip);
   return (
@@ -780,7 +796,9 @@ export function RiderTripOverview({ trip }: { trip: OdooTrip }) {
             label: "DISPATCH KM",
             value: quoted !== null ? distance(quoted) : "Unavailable",
           },
-          { label: "TRIP PAY", value: riderMoney(trip.pay_total) },
+          ...(showPay && trip.pay_total != null
+            ? [{ label: "TRIP PAY", value: riderMoney(trip.pay_total) }]
+            : []),
         ].map((item) => (
           <View key={item.label} style={{ flex: 1, gap: 5 }}>
             <RiderText style={[s.small, { color: c.secondary }]}>
@@ -798,18 +816,22 @@ export function RiderTripOverview({ trip }: { trip: OdooTrip }) {
       <RiderText style={[s.note, { color: c.secondary }]}>
         Travelled: {distance(trip.km_travelled)}
       </RiderText>
-      <RiderText style={[s.note, { color: c.secondary }]}>
-        Trip pay calculated by Odoo
-      </RiderText>
+      {showPay && trip.pay_total != null ? (
+        <RiderText style={[s.note, { color: c.secondary }]}>
+          Trip pay calculated by Odoo
+        </RiderText>
+      ) : null}
     </View>
   );
 }
 
 export function RiderStopCard({
+  showPay,
   stop,
   index,
   children,
 }: {
+  showPay: boolean;
   stop: OdooStop;
   index: number;
   children: ReactNode;
@@ -850,8 +872,10 @@ export function RiderStopCard({
             {stop.kind_label} · {stop.name}
           </RiderText>
           <RiderText style={[s.note, { color: c.secondary }]}>
-            {`${distance(stop.quoted_km)} quoted`} ·{" "}
-            {riderMoney(stop.pay_amount)}
+            {`${distance(stop.quoted_km)} quoted`}
+            {showPay && stop.pay_amount != null
+              ? " · " + riderMoney(stop.pay_amount)
+              : ""}
           </RiderText>
           {stop.actual_km > 0 ? (
             <RiderText style={[s.note, { color: c.secondary }]}>
@@ -1077,10 +1101,10 @@ const s = StyleSheet.create({
   },
   button: {
     borderWidth: 1,
-    borderRadius: 10,
-    minHeight: 48,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
+    borderRadius: 13,
+    minHeight: 44,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
@@ -1114,9 +1138,15 @@ const s = StyleSheet.create({
   empty: {
     alignItems: "center",
     paddingHorizontal: 28,
-    paddingVertical: 42,
-    borderRadius: 16,
+    paddingVertical: 30,
+    borderRadius: 21,
     borderWidth: 1,
+    borderBottomWidth: 2,
+    shadowColor: "#111827",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.08,
+    shadowRadius: 9,
+    elevation: 2,
     gap: 12,
   },
   emptyIcon: {

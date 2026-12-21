@@ -1,4 +1,17 @@
 import { SimbaSlide } from "@/features/editorial/SimbaSlide";
+import {
+  ValentineSeason,
+  useValentines,
+  useHomeContent,
+} from "@/features/editorial/ValentineSeason";
+import {
+  ValentineSlide,
+  Invitation,
+  RecipientTabs,
+  useInvitation,
+} from "@/features/editorial/ValentineEdit";
+import { mediaSource } from "@/features/editorial/content";
+import type { Valentine } from "@/features/editorial/valentine-season";
 import { isPinkSimbaPackage } from "./catalogue-kind";
 import { useReducedMotion } from "@/design/useReducedMotion";
 import { useScreenActive } from "@/design/useScreenActive";
@@ -10,10 +23,7 @@ import { appMedia } from "./app-media";
 import { HeaderActions } from "@/components/storefront/HeaderActions";
 import { ActiveOrderCard } from "./ActiveOrderCard";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import {
-  CampaignStories,
-  useHomeContent,
-} from "@/features/editorial/CampaignStories";
+import { CampaignStories } from "@/features/editorial/CampaignStories";
 import { Image } from "expo-image";
 import { LoadingImage } from "@/components/ui/LoadingImage";
 import { LinearGradient } from "expo-linear-gradient";
@@ -21,6 +31,8 @@ import { useQuery } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
+  Animated,
+  Platform,
   FlatList,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
@@ -61,6 +73,7 @@ import {
 const EMPTY_RECENT_SLUGS: readonly string[] = [];
 
 type CarouselItem =
+  | { id: string; kind: "valentine"; entry: Valentine }
   | { id: string; kind: "deal"; product: StoreProduct }
   | { id: "pink-simba"; kind: "simba"; product?: StoreProduct };
 
@@ -168,9 +181,19 @@ function HomeSkeleton({
 }
 
 export function HomeScreen() {
+  return (
+    <ValentineSeason>
+      <HomeContent />
+    </ValentineSeason>
+  );
+}
+
+function HomeContent() {
+  const valentines = useValentines();
+  const seasonal = valentines.length > 0;
   const styles = useThemedStyles(baseStyles);
   const { colors } = useTheme();
-  const { customer } = useAuth();
+  const { customer, restoring } = useAuth();
   const homeOrders = useHomeOrders();
   const hasHomeOrders = !!homeOrders.data?.data.length;
   const ownerKey = customer?.id ? String(customer.id) : null;
@@ -189,6 +212,18 @@ export function HomeScreen() {
   );
   const screenActive = useScreenActive();
   const reduceMotion = useReducedMotion();
+  const [manual, setManual] = useState(false);
+  const [offscreen, setOffscreen] = useState(false);
+  const invitationIndex = valentines.findIndex(
+    ({ story }) => !story.occasion || story.placement === "invitation",
+  );
+  const invitation = useInvitation(
+    invitationIndex >= 0 && !restoring,
+    screenActive && seasonal,
+  );
+  const openStory = (id: string) =>
+    router.push({ pathname: "/offers/[id]", params: { id } });
+  const railOffset = useRef(new Animated.Value(0)).current;
   const availableWidth = Math.max(1, width - insets.left - insets.right);
   const contentWidth = Math.max(1, Math.min(availableWidth, 600) - 32);
   const collectionCardWidth = Math.min(
@@ -196,8 +231,8 @@ export function HomeScreen() {
     Math.max(134, contentWidth * 0.435),
   );
   const productCardWidth = Math.max(
-    158,
-    Math.min(184, (contentWidth - 24) / 2.2),
+    142,
+    Math.min(183, (contentWidth - 14) / 2.1),
   );
   const catalogue = useQuery({
     queryKey: ["catalogue", "home", "deals-and-steals", 206],
@@ -261,7 +296,7 @@ export function HomeScreen() {
   const showSimba =
     !homeContent.isError &&
     homeContent.data?.home_carousel.includes("pink-simba");
-  const carouselItems = useMemo<CarouselItem[]>(
+  const regularItems = useMemo<Exclude<CarouselItem, { kind: "valentine" }>[]>(
     () => [
       ...dealsAndSteals
         .filter((product) => !isPinkSimbaPackage(product))
@@ -276,9 +311,28 @@ export function HomeScreen() {
     ],
     [dealsAndSteals, simba, showSimba],
   );
+  const carouselItems = useMemo<CarouselItem[]>(
+    () =>
+      seasonal
+        ? valentines.map((entry) => ({
+            id: entry.id,
+            kind: "valentine",
+            entry,
+          }))
+        : regularItems,
+    [seasonal, valentines, regularItems],
+  );
   const pages = useMemo(() => loopPages(carouselItems), [carouselItems]);
   useEffect(() => {
-    if (!screenActive || reduceMotion || carouselItems.length < 2) return;
+    if (
+      !screenActive ||
+      reduceMotion ||
+      carouselItems.length < 2 ||
+      invitation.showing ||
+      offscreen ||
+      (seasonal && manual)
+    )
+      return;
     const timer = setInterval(() => {
       if (touchingCarousel.current || scrollEnd.current !== undefined) return;
       const next = activeSlide + 2;
@@ -290,6 +344,10 @@ export function HomeScreen() {
     return () => clearInterval(timer);
   }, [
     screenActive,
+    invitation.showing,
+    offscreen,
+    seasonal,
+    manual,
     reduceMotion,
     activeSlide,
     carouselItems.length,
@@ -356,6 +414,7 @@ export function HomeScreen() {
 
   useEffect(() => {
     setActiveSlide(0);
+    setManual(false);
     touchingCarousel.current = false;
     return () => {
       clearTimeout(scrollEnd.current);
@@ -389,264 +448,423 @@ export function HomeScreen() {
     scrollEnd.current = setTimeout(() => finishSlide(offset), 160);
   };
   return (
-    <Screen
-      scroll={false}
-      header={
-        <CommerceBrowseHeader
-          right={<HeaderActions />}
-          brand={
-            <View style={styles.brandBlock}>
-              <BrandLogo header />
-            </View>
-          }
-        >
-          <HomeSearchBar
-            products={signatureProducts.length ? signatureProducts : products}
-          />
-        </CommerceBrowseHeader>
-      }
-    >
-      <View style={styles.welcome}>
-        <HomeWelcome />
-        {hasHomeOrders ? (
-          <View style={{ marginTop: 8 }}>
-            <ActiveOrderCard compact />
-          </View>
-        ) : null}
-      </View>
-      <ScrollView
-        style={{ flex: 1 }}
-        directionalLockEnabled
-        contentContainerStyle={[
-          styles.content,
-          { paddingBottom: insets.bottom + 112 },
-        ]}
-        keyboardDismissMode="on-drag"
-        keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}
-      >
-        <SkeletonHandoff
-          pending={catalogue.isPending}
-          gap={20}
-          placeholder={
-            <HomeSkeleton
-              cardWidth={collectionCardWidth}
-              openSimba={openSimba}
+    <View style={{ flex: 1 }}>
+      <Screen
+        scroll={false}
+        header={
+          <CommerceBrowseHeader
+            right={<HeaderActions />}
+            brand={
+              <View style={styles.brandBlock}>
+                <BrandLogo header />
+              </View>
+            }
+          >
+            <HomeSearchBar
+              products={signatureProducts.length ? signatureProducts : products}
             />
+          </CommerceBrowseHeader>
+        }
+      >
+        <View style={styles.welcome}>
+          <HomeWelcome />
+          {hasHomeOrders ? (
+            <View style={{ marginTop: 8 }}>
+              <ActiveOrderCard compact />
+            </View>
+          ) : null}
+        </View>
+        <ScrollView
+          style={{ flex: 1 }}
+          onScrollEndDrag={(event) =>
+            setOffscreen(event.nativeEvent.contentOffset.y > 190)
           }
+          onMomentumScrollEnd={(event) =>
+            setOffscreen(event.nativeEvent.contentOffset.y > 190)
+          }
+          directionalLockEnabled
+          contentContainerStyle={[
+            styles.content,
+            { paddingBottom: insets.bottom + 112 },
+          ]}
+          keyboardDismissMode="on-drag"
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
         >
-          {catalogue.isError ? (
-            <>
-              <View style={styles.carouselSection}>
-                <EmptyDealSlide onPress={openShop} width={contentWidth} />
-              </View>
-              <OccasionRail openSimba={openSimba} />
-              <CollectionGrid cardWidth={collectionCardWidth} />
-              <Feedback
-                error={catalogue.error}
-                onRetry={() => void catalogue.refetch()}
+          <SkeletonHandoff
+            pending={catalogue.isPending}
+            gap={20}
+            placeholder={
+              <HomeSkeleton
+                cardWidth={collectionCardWidth}
+                openSimba={openSimba}
               />
-            </>
-          ) : (
-            <>
-              <View style={styles.carouselSection}>
-                {carouselItems.length === 0 ? (
+            }
+          >
+            {catalogue.isError && !seasonal ? (
+              <>
+                <View style={styles.carouselSection}>
                   <EmptyDealSlide onPress={openShop} width={contentWidth} />
-                ) : (
-                  <FlatList
-                    style={{ flexGrow: 0, minHeight: 260 }}
-                    initialNumToRender={3}
-                    initialScrollIndex={carouselItems.length > 1 ? 1 : 0}
-                    ref={carouselRef}
-                    onTouchStart={() => {
-                      touchingCarousel.current = true;
-                    }}
-                    onTouchEnd={() => {
-                      touchingCarousel.current = false;
-                    }}
-                    onTouchCancel={() => {
-                      touchingCarousel.current = false;
-                    }}
-                    key={carouselLayoutKey}
-                    data={pages}
-                    decelerationRate="fast"
-                    disableIntervalMomentum
-                    getItemLayout={(_, index) => ({
-                      index,
-                      length: contentWidth,
-                      offset: contentWidth * index,
-                    })}
-                    horizontal
-                    keyExtractor={(item, index) => item.id + "-" + index}
-                    onScroll={trackSlide}
-                    scrollEventThrottle={32}
-                    onScrollEndDrag={(event) => {
-                      touchingCarousel.current = false;
-                      trackSlide(event);
-                    }}
-                    onMomentumScrollEnd={(event) =>
-                      finishSlide(event.nativeEvent.contentOffset.x)
-                    }
-                    pagingEnabled
-                    renderItem={({ item, index }) => (
-                      <View
-                        style={{ width: contentWidth }}
-                        aria-hidden={
-                          carouselItems.length > 1 &&
-                          (index === 0 || index === pages.length - 1)
-                        }
-                      >
-                        {item.kind === "deal" ? (
-                          <DealSlide
-                            onPress={() => openProduct(item.product)}
-                            product={item.product}
-                          />
-                        ) : (
-                          <SimbaSlide
-                            active={
-                              carouselItems[activeSlide]?.kind === "simba" &&
-                              index ===
-                                (carouselItems.length > 1 ? activeSlide + 1 : 0)
-                            }
-                            available={
-                              !!(
-                                item.product?.is_in_stock &&
-                                item.product.is_purchasable
-                              )
-                            }
-                            onPress={openSimba}
-                          />
-                        )}
-                      </View>
-                    )}
-                    showsHorizontalScrollIndicator={false}
-                    snapToInterval={contentWidth}
-                  />
-                )}
-                {carouselItems.length > 1 ? (
-                  <View
-                    accessible
-                    accessibilityLabel={`Offer ${activeSlide + 1} of ${carouselItems.length}`}
-                    style={styles.carouselDots}
-                  >
-                    {carouselItems.length > 10 ? (
-                      <Text
-                        style={{
-                          color: colors.muted,
-                          fontSize: 12,
-                          fontVariant: ["tabular-nums"],
-                        }}
-                      >
-                        {activeSlide + 1} / {carouselItems.length}
-                      </Text>
-                    ) : (
-                      carouselItems.map((item, index) => (
-                        <View
-                          key={item.id}
-                          style={[
-                            styles.carouselDot,
-                            index === activeSlide && styles.carouselDotActive,
-                          ]}
-                        />
-                      ))
-                    )}
-                  </View>
-                ) : null}
-              </View>
-
-              <OccasionRail openSimba={openSimba} />
-              <CollectionGrid cardWidth={collectionCardWidth} />
-              <CampaignStories />
-
-              {continueShopping.length ? (
-                <View style={styles.continueShopping}>
-                  <View style={styles.sectionPadding}>
-                    <Section compact title="Recently viewed" />
-                  </View>
-                  <RecentlyViewedCakes
-                    contentContainerStyle={styles.productRail}
-                    products={continueShopping}
-                    width={productCardWidth}
-                  />
                 </View>
-              ) : null}
-
-              <View style={styles.featured}>
-                <View style={styles.sectionPadding}>
-                  <Section
-                    compact
-                    action="See all"
-                    onPress={() =>
-                      router.push({
-                        pathname: "/(tabs)/shop",
-                        params: {
-                          categoryName: "signature cakes",
-                          department: "Signature Cakes",
-                        },
-                      })
-                    }
-                    title="Signature Cakes"
-                  />
-                </View>
-                <SkeletonHandoff
-                  pending={signatures.isPending}
-                  placeholder={
-                    <View style={styles.signatureLoading}>
-                      <Skeleton
-                        height={205}
-                        radius={22}
-                        width={productCardWidth}
-                      />
-                      <Skeleton
-                        height={205}
-                        radius={22}
-                        width={productCardWidth}
-                      />
-                    </View>
-                  }
-                >
-                  {signatureProducts.length ? (
+                <OccasionRail openSimba={openSimba} />
+                <CollectionGrid cardWidth={collectionCardWidth} />
+                <Feedback
+                  error={catalogue.error}
+                  onRetry={() => void catalogue.refetch()}
+                />
+              </>
+            ) : (
+              <>
+                <View style={styles.carouselSection}>
+                  {carouselItems.length === 0 ? (
+                    <EmptyDealSlide onPress={openShop} width={contentWidth} />
+                  ) : (
                     <FlatList
-                      contentContainerStyle={styles.productRail}
-                      data={signatureProducts}
-                      horizontal
+                      style={{
+                        flexGrow: 0,
+                        minHeight: seasonal ? undefined : 260,
+                      }}
                       initialNumToRender={3}
-                      keyExtractor={(product) => String(product.id)}
-                      maxToRenderPerBatch={3}
-                      renderItem={({ item }) => (
-                        <ProductTile
-                          compact
-                          product={item}
-                          width={productCardWidth}
-                        />
+                      initialScrollIndex={carouselItems.length > 1 ? 1 : 0}
+                      ref={carouselRef}
+                      onTouchStart={() => {
+                        touchingCarousel.current = true;
+                        if (seasonal) setManual(true);
+                      }}
+                      onTouchEnd={() => {
+                        touchingCarousel.current = false;
+                      }}
+                      onTouchCancel={() => {
+                        touchingCarousel.current = false;
+                      }}
+                      key={carouselLayoutKey}
+                      data={pages}
+                      decelerationRate="fast"
+                      disableIntervalMomentum
+                      getItemLayout={(_, index) => ({
+                        index,
+                        length: contentWidth,
+                        offset: contentWidth * index,
+                      })}
+                      horizontal
+                      keyExtractor={(item, index) => item.id + "-" + index}
+                      onScroll={trackSlide}
+                      scrollEventThrottle={32}
+                      onScrollEndDrag={(event) => {
+                        touchingCarousel.current = false;
+                        trackSlide(event);
+                      }}
+                      onMomentumScrollEnd={(event) =>
+                        finishSlide(event.nativeEvent.contentOffset.x)
+                      }
+                      pagingEnabled
+                      renderItem={({ item, index }) => (
+                        <View
+                          style={{ width: contentWidth }}
+                          aria-hidden={
+                            carouselItems.length > 1 &&
+                            (index === 0 || index === pages.length - 1)
+                          }
+                        >
+                          {item.kind === "valentine" ? (
+                            <ValentineSlide
+                              entry={item.entry}
+                              photo={mediaSource(item.entry.story.image_url)}
+                              onOpen={() => openStory(item.id)}
+                            />
+                          ) : item.kind === "deal" ? (
+                            <DealSlide
+                              onPress={() => openProduct(item.product)}
+                              product={item.product}
+                            />
+                          ) : (
+                            <SimbaSlide
+                              active={
+                                carouselItems[activeSlide]?.kind === "simba" &&
+                                index ===
+                                  (carouselItems.length > 1
+                                    ? activeSlide + 1
+                                    : 0)
+                              }
+                              available={
+                                !!(
+                                  item.product?.is_in_stock &&
+                                  item.product.is_purchasable
+                                )
+                              }
+                              onPress={openSimba}
+                            />
+                          )}
+                        </View>
                       )}
                       showsHorizontalScrollIndicator={false}
-                      windowSize={3}
+                      snapToInterval={contentWidth}
                     />
-                  ) : (
-                    <Pressable
-                      accessibilityRole="button"
-                      onPress={openShop}
-                      style={styles.featuredEmpty}
-                    >
-                      <Text style={styles.featuredEmptyText}>
-                        Explore Signature Cakes
-                      </Text>
-                      <Ionicons
-                        color={colors.brandStrong}
-                        name="arrow-forward"
-                        size={17}
-                      />
-                    </Pressable>
                   )}
-                </SkeletonHandoff>
-              </View>
-            </>
-          )}
-        </SkeletonHandoff>
-      </ScrollView>
-      <PromotionsShelf floating />
-    </Screen>
+                  {seasonal && carouselItems.length > 1 ? (
+                    <RecipientTabs
+                      entries={valentines}
+                      index={activeSlide}
+                      onSelect={(index) => {
+                        setManual(true);
+                        setActiveSlide(index);
+                        carouselRef.current?.scrollToOffset({
+                          offset: (index + 1) * contentWidth,
+                          animated: !reduceMotion,
+                        });
+                      }}
+                    />
+                  ) : carouselItems.length > 1 ? (
+                    <View
+                      accessible
+                      accessibilityLabel={`Offer ${activeSlide + 1} of ${carouselItems.length}`}
+                      style={styles.carouselDots}
+                    >
+                      {carouselItems.length > 10 ? (
+                        <Text
+                          style={{
+                            color: colors.muted,
+                            fontSize: 12,
+                            fontVariant: ["tabular-nums"],
+                          }}
+                        >
+                          {activeSlide + 1} / {carouselItems.length}
+                        </Text>
+                      ) : (
+                        carouselItems.map((item, index) => (
+                          <View
+                            key={item.id}
+                            style={[
+                              styles.carouselDot,
+                              index === activeSlide && styles.carouselDotActive,
+                            ]}
+                          />
+                        ))
+                      )}
+                    </View>
+                  ) : null}
+                </View>
+
+                <OccasionRail openSimba={openSimba} />
+                {seasonal && regularItems.length ? (
+                  <View style={{ gap: 9 }}>
+                    <Section compact title="Deals & steals" />
+                    <ScrollView
+                      horizontal
+                      showsHorizontalScrollIndicator={false}
+                      contentContainerStyle={{ gap: 10 }}
+                    >
+                      {regularItems.map((item) => (
+                        <Pressable
+                          key={item.id}
+                          accessibilityRole="button"
+                          onPress={() =>
+                            item.kind === "simba"
+                              ? openSimba()
+                              : openProduct(item.product)
+                          }
+                          style={{
+                            flexDirection: "row",
+                            alignItems: "center",
+                            gap: 10,
+                            width: 211,
+                            borderRadius: 16,
+                            backgroundColor: colors.surface,
+                            borderColor: colors.border,
+                            borderWidth: 1,
+                            overflow: "hidden",
+                          }}
+                        >
+                          <Image
+                            accessible={false}
+                            source={
+                              item.kind === "simba"
+                                ? require("../../../assets/cake-city-simba.webp")
+                                : item.product.images[0]?.src
+                                  ? {
+                                      uri: appMedia(item.product.images[0].src),
+                                    }
+                                  : require("../../../assets/cake-city-symbol.png")
+                            }
+                            style={{ width: 76, height: 76 }}
+                            contentFit="cover"
+                          />
+                          <View style={{ flex: 1, gap: 4, paddingRight: 8 }}>
+                            <Text
+                              numberOfLines={2}
+                              style={{
+                                color: colors.ink,
+                                fontSize: 13,
+                                fontWeight: "700",
+                              }}
+                            >
+                              {item.kind === "simba"
+                                ? "Pink Simba"
+                                : carouselProductTitle(item.product)}
+                            </Text>
+                            <Text
+                              style={{
+                                fontSize: 12,
+                                fontWeight: "600",
+                                color: colors.brandStrong,
+                              }}
+                            >
+                              View offer →
+                            </Text>
+                          </View>
+                        </Pressable>
+                      ))}
+                    </ScrollView>
+                  </View>
+                ) : null}
+                {seasonal && catalogue.isError ? (
+                  <Feedback
+                    error={catalogue.error}
+                    onRetry={() => void catalogue.refetch()}
+                  />
+                ) : null}
+                <CollectionGrid cardWidth={collectionCardWidth} />
+                <CampaignStories />
+
+                {continueShopping.length ? (
+                  <View style={styles.continueShopping}>
+                    <View style={styles.sectionPadding}>
+                      <Section compact title="Recently viewed" />
+                    </View>
+                    <RecentlyViewedCakes
+                      contentContainerStyle={styles.productRail}
+                      products={continueShopping}
+                      width={productCardWidth}
+                    />
+                  </View>
+                ) : null}
+
+                <View style={styles.featured}>
+                  <View style={styles.sectionPadding}>
+                    <Section
+                      compact
+                      action="See all"
+                      onPress={() =>
+                        router.push({
+                          pathname: "/(tabs)/shop",
+                          params: {
+                            categoryName: "signature cakes",
+                            department: "Signature Cakes",
+                          },
+                        })
+                      }
+                      title="Signature Cakes"
+                    />
+                  </View>
+                  <SkeletonHandoff
+                    pending={signatures.isPending}
+                    placeholder={
+                      <View style={styles.signatureLoading}>
+                        <Skeleton
+                          height={205}
+                          radius={22}
+                          width={productCardWidth}
+                        />
+                        <Skeleton
+                          height={205}
+                          radius={22}
+                          width={productCardWidth}
+                        />
+                      </View>
+                    }
+                  >
+                    {signatureProducts.length ? (
+                      <Animated.FlatList
+                        directionalLockEnabled
+                        decelerationRate="fast"
+                        snapToInterval={productCardWidth + 13}
+                        scrollEventThrottle={16}
+                        onScroll={
+                          reduceMotion
+                            ? undefined
+                            : Animated.event(
+                                [
+                                  {
+                                    nativeEvent: {
+                                      contentOffset: { x: railOffset },
+                                    },
+                                  },
+                                ],
+                                { useNativeDriver: Platform.OS !== "web" },
+                              )
+                        }
+                        contentContainerStyle={styles.productRail}
+                        data={signatureProducts}
+                        horizontal
+                        initialNumToRender={3}
+                        keyExtractor={(product) => String(product.id)}
+                        maxToRenderPerBatch={3}
+                        renderItem={({ item, index }) => (
+                          <Animated.View
+                            style={{
+                              transform: reduceMotion
+                                ? []
+                                : [
+                                    {
+                                      scale: railOffset.interpolate({
+                                        inputRange: [
+                                          index - 2,
+                                          index - 1,
+                                          index,
+                                          index + 1,
+                                        ].map(
+                                          (i) => i * (productCardWidth + 13),
+                                        ),
+                                        outputRange: [0.974, 1, 1, 0.974],
+                                        extrapolate: "clamp",
+                                      }),
+                                    },
+                                  ],
+                            }}
+                          >
+                            <ProductTile
+                              compact
+                              product={item}
+                              width={productCardWidth}
+                            />
+                          </Animated.View>
+                        )}
+                        showsHorizontalScrollIndicator={false}
+                        windowSize={3}
+                      />
+                    ) : (
+                      <Pressable
+                        accessibilityRole="button"
+                        onPress={openShop}
+                        style={styles.featuredEmpty}
+                      >
+                        <Text style={styles.featuredEmptyText}>
+                          Explore Signature Cakes
+                        </Text>
+                        <Ionicons
+                          color={colors.brandStrong}
+                          name="arrow-forward"
+                          size={17}
+                        />
+                      </Pressable>
+                    )}
+                  </SkeletonHandoff>
+                </View>
+              </>
+            )}
+          </SkeletonHandoff>
+        </ScrollView>
+        <PromotionsShelf floating />
+      </Screen>
+      {invitation.showing ? (
+        <Invitation
+          entries={valentines}
+          initial={Math.max(0, invitationIndex)}
+          onClose={invitation.close}
+          onOpen={openStory}
+        />
+      ) : null}
+    </View>
   );
 }
 

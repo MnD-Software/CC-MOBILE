@@ -3,7 +3,8 @@ import { DurationField } from "@/components/ui/DurationField";
 import { useRef, useState } from "react";
 import { View } from "react-native";
 import { CameraView, useCameraPermissions } from "expo-camera";
-import { useQuery } from "@tanstack/react-query";
+import { WorkspaceArt } from "./WorkspaceArt";
+import { useQueryClient, useQuery } from "@tanstack/react-query";
 import { api } from "@/api/client";
 import { useAuth } from "@/auth/AuthProvider";
 import { Button } from "@/components/ui/Button";
@@ -51,6 +52,7 @@ export function LoyaltyTools() {
       subtitle="Member service and reward rules"
       back
     >
+      <WorkspaceArt id="club" />
       {counter ? <CounterTools /> : null}
       {manager ? <ProgramEditor /> : null}
       {["admin", "ecommerce_manager"].includes(customer?.role ?? "") ? (
@@ -386,6 +388,7 @@ function ProgramEditor() {
   );
 }
 function EmployeeEnrollment() {
+  const cache = useQueryClient();
   const [customerId, setCustomer] = useState("");
   const [employeeId, setEmployee] = useState("");
   const [active, setActive] = useState(true);
@@ -426,6 +429,11 @@ function EmployeeEnrollment() {
                 `/v1/admin/staff-benefits/${encodeURIComponent(customerId)}`,
                 { employee_id: employeeId, active },
                 { auth: true },
+              );
+              await Promise.all(
+                ["staff-overview", "staff-records", "club-extras"].map((key) =>
+                  cache.invalidateQueries({ queryKey: [key] }),
+                ),
               );
               setMessage("Employee eligibility saved.");
             } catch (e) {

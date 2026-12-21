@@ -169,11 +169,19 @@ def test_review_requires_completed_owned_order_and_is_idempotent(delivery):
     actor("buyer", "customer")
     assert s["client"].post(path, json={"rating": 6}).status_code == 422
     assert s["client"].post(path, json={"rating": 5}).status_code == 409
+    def history_row():
+        page = s["client"].get("/v1/app-orders?scope=past").json()
+        return next(row for row in page["data"] if row["reference"] == s["reference"])
+
+    assert history_row()["can_rate"] is False
     received_path = f"/v1/app-orders/{s['reference']}/received"
     assert s["client"].post(received_path).status_code == 200
     assert s["client"].post(received_path).status_code == 200
     detail = s["client"].get(f"/v1/app-orders/{s['reference']}").json()
     assert detail["received_at"]
+    assert history_row()["can_rate"] is True
+    assert history_row()["received_at"] == detail["received_at"]
+    assert "snapshot" not in history_row()
     inbox = s["client"].get("/v1/account/notifications").json()
     assert len([n for n in inbox if n["kind"] == "satisfaction_request"]) == 1
     for _ in range(2):
@@ -181,6 +189,7 @@ def test_review_requires_completed_owned_order_and_is_idempotent(delivery):
         assert result.status_code == 200, result.text
         assert result.json()["rating"] == 5 and result.json()["comment"] == "Lovely cake"
     assert s["client"].post(path, json={"rating": 1}).status_code == 409
+    assert history_row()["can_rate"] is False
     assert s["client"].get("/v1/admin/order-reviews").status_code == 403
     actor("buyer", "customer_service")
     assert s["client"].get("/v1/admin/order-reviews").json()[0]["rating"] == 5

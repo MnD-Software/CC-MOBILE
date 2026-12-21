@@ -215,7 +215,7 @@ views.marketing = async () => {
     "Coupon redemptions",
     offers.reduce((n, c) => n + c.uses, 0),
     "Includes local review redemptions; not sales revenue",
-  )}</div><section class="panel"><h2>Make the next celebration sweeter</h2><p>Create fixed KES, percentage or delivery discounts. Publish them for discovery, or keep codes private. Set minimum spend, maximum saving, selected products, first-order rules, start/expiry times and account limits.</p><div class="workflow-actions"><button data-nav="campaigns">Campaign studio</button><button data-nav="promotions">Discount studio</button></div></section>${campaigns.map((c) => `<article class="panel"><h3>${esc(c.title)}</h3>${pill(!c.published ? "Draft" : Date.parse(c.ends_at) <= now ? "Ended" : Date.parse(c.starts_at) > now ? "Scheduled" : "Live")}<p>${esc(date(c.starts_at))} → ${esc(date(c.ends_at))}</p></article>`).join("")}`;
+  )}</div><section class="panel"><h2>Plan a promotion</h2><p>Open Templates & offers to start with a seasonal design, or manage your existing campaigns and codes.</p><div class="workflow-actions"><button data-nav="campaigns">Campaign studio</button><button data-nav="promotions">Discount studio</button></div></section><div class="campaign-activity">${campaigns.map((c) => `<article class="panel"><img loading="lazy" src="${esc(c.image_url || deskArt("marketing"))}" alt=""><h3>${esc(c.title)}</h3>${pill(!c.published ? "Draft" : Date.parse(c.ends_at) <= now ? "Ended" : Date.parse(c.starts_at) > now ? "Scheduled" : "Live")}<p>${esc(date(c.starts_at))} → ${esc(date(c.ends_at))}</p></article>`).join("") || "<p>No campaigns yet. Choose a template to create your first draft.</p>"}</div>`;
 };
 
 sections["service-desk"] = [
@@ -793,9 +793,6 @@ document.addEventListener("click", async (e) => {
     notice(error.message, true);
   }
 });
-const marketingWithoutAudiences = views.marketing;
-views.marketing = async () =>
-  `${await marketingAudiences()}${await marketingWithoutAudiences()}`;
 const overviewWithoutFunnel = views.overview;
 views.overview = async () => {
   const base = await overviewWithoutFunnel();

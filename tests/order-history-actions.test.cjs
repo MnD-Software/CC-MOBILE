@@ -5,7 +5,7 @@ const { test } = require("node:test"),
   vm = require("node:vm"),
   ts = require("typescript");
 const pause = () => new Promise((resolve) => setImmediate(resolve));
-function history(status = "completed", order_number) {
+function history(status = "completed", order_number, overrides = {}) {
   let cursor = 0,
     tree,
     requests = 0,
@@ -23,6 +23,7 @@ function history(status = "completed", order_number) {
     created_at: "2026-11-27T10:00:00Z",
     total_minor: 300000,
     items: [],
+    ...overrides,
   };
   const react = {
     useState: (initial) => {
@@ -52,7 +53,11 @@ function history(status = "completed", order_number) {
     "@/components/storefront/GlassSurface": { GlassSurface: "GlassSurface" },
     react,
     "react/jsx-runtime": { jsx, jsxs: jsx },
-    "react-native": { View: "View", Pressable: "Pressable" },
+    "react-native": {
+      View: "View",
+      Pressable: "Pressable",
+      useWindowDimensions: () => ({ width: 320, fontScale: 1 }),
+    },
     "@expo/vector-icons/Ionicons": { __esModule: true, default: "Icon" },
     "@tanstack/react-query": {
       useInfiniteQuery: () => ({ data: { pages: [{ data: [order] }] } }),
@@ -67,6 +72,7 @@ function history(status = "completed", order_number) {
     "@/design/useScreenActive": { useScreenActive: () => true },
     "@/components/ui/Commerce": {
       Screen: "Screen",
+      useToast: () => (message) => routes.push(message),
       Feedback: "Feedback",
       Notice: "Notice",
       IconButton: "IconButton",
@@ -81,7 +87,22 @@ function history(status = "completed", order_number) {
       SkeletonHandoff: "Handoff",
     },
     "./app-media": { appMedia: (x) => x },
-    "./app-orders": { appOrders: {} },
+    "./app-orders": {
+      appOrders: {
+        receipt: async (ref) => {
+          assert.equal(ref, order.reference);
+          return order;
+        },
+      },
+    },
+    "./DeliveryComplete": { DeliveryComplete: "Review" },
+    "./receipt-export": {
+      receiptWindow: () => null,
+      downloadReceipt: async (receipt) => {
+        assert.equal(receipt, order);
+        return "Saved";
+      },
+    },
     "./ActiveOrderCard": { orderStageLabel: (x) => x },
     "./order-history": { orderHistoryAction: () => "View order" },
     "./OrderDateField": { OrderDateField: "Date" },
@@ -204,10 +225,8 @@ test("tabs stay outside the order scroll area and rows carry time and a short ro
   assert.ok(
     h
       .all()
-      .some(
-        (n) =>
-          typeof n.props?.children === "string" &&
-          /27 Nov 2026.*1:00/i.test(n.props.children),
+      .some((n) =>
+        /27 Nov 2026.*1:00/i.test(n.props?.accessibilityLabel ?? ""),
       ),
   );
   h.buttons()
@@ -236,4 +255,43 @@ test("swiping back to active orders shows only known fulfilment progress", () =>
     assert.equal(h.all().find((n) => n.type === "Tabs").props.tab, "active");
     assert.equal(h.stats().requests, 0);
   }
+});
+
+test("history tiles show Nairobi dates and only offer rating after receipt confirmation", async () => {
+  const paid = {
+    paid_at: "2026-11-27T22:31:00Z",
+    created_at: "2026-11-27T22:30:00Z",
+    fulfilment: "pickup",
+    items: [{ name: "Milky Caramel", image: "cake.jpg", quantity: 1 }],
+  };
+  const h = history("completed", "CC000023", paid);
+  const texts = h
+    .all()
+    .filter((n) => n.type === "Text")
+    .map((n) => n.props.children);
+  assert.ok(texts.includes("28") && texts.includes("Nov"));
+  assert.ok(texts.some((t) => /Pickup.*1:30/i.test(t)));
+  assert.equal(
+    h.all().find((n) => n.type === "Image").props.source.uri,
+    "cake.jpg",
+  );
+  assert.ok(!h.buttons().some((b) => b.props.label === "Rate"));
+  h.buttons()
+    .find((b) => b.props.label === "Receipt")
+    .props.onPress();
+  await pause();
+  assert.deepEqual(h.stats().routes, ["Saved"]);
+  const canRate = history("completed", "CC000023", {
+    ...paid,
+    received_at: paid.paid_at,
+    can_rate: true,
+  });
+  canRate
+    .buttons()
+    .find((b) => b.props.label === "Rate")
+    .props.onPress();
+  canRate.render();
+  const review = canRate.all().find((n) => n.type === "Review");
+  assert.equal(review.props.order.reference, "APP-TEST");
+  assert.equal(review.props.reviewOnly, true);
 });

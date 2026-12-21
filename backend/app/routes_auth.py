@@ -7,6 +7,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from .config import get_settings
+from .access_codes import CodeLogin, RequestCode, consume_code, destination, issue_code, send_code
 from .db import get_db
 from .middleware import limited_login
 from .models import Customer, PasswordResetToken, RefreshToken
@@ -40,11 +41,38 @@ def issue_session(db: Session, customer: Customer) -> SessionResponse:
     return SessionResponse.model_validate(create_session(db, customer))
 
 
+@router.post("/mobile/code", status_code=202)
+def request_code(payload: RequestCode, background: BackgroundTasks, db: Session = Depends(get_db)):
+    email = destination(payload.destination)
+    customer = get_by_email(db, email)
+    if payload.purpose == "register" and customer:
+        raise HTTPException(409, "Email already registered")
+    code, digest = issue_code(db, payload.purpose, email, customer)
+    if payload.purpose == "register":
+        if not send_code(email, payload.purpose, code, digest):
+            raise HTTPException(503, "We couldn't send a code. Please try again.")
+    elif customer and customer.role == "customer":
+        # Same response and cooldown for unknown addresses and staff.
+        background.add_task(send_code, email, payload.purpose, code, digest)
+    return {"channel": "email", "resend_after": 60}
+
+
+@router.post("/mobile/code-login", response_model=SessionResponse)
+def code_login(payload: CodeLogin, db: Session = Depends(get_db)):
+    email = str(payload.email).lower()
+    customer = db.scalar(select(Customer).where(Customer.email == email).with_for_update())
+    consume_code(db, "login", email, payload.code, customer)
+    return issue_session(db, customer)
+
+
 @router.post("/mobile/register", response_model=SessionResponse, status_code=status.HTTP_201_CREATED)
 def register(payload: RegisterRequest, db: Session = Depends(get_db)):
     email = str(payload.email).lower()
     if get_by_email(db, email):
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Email already registered")
+    if not payload.first_name.strip() or not payload.last_name.strip():
+        raise HTTPException(422, "Enter your first and last name.")
+    consume_code(db, "register", email, payload.code)
     customer = Customer(
         id=str(uuid4()),
         email=email,

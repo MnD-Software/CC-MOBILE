@@ -1,8 +1,13 @@
 import { TypingScrollView } from "./TypingScrollView";
+import { PinkSimbaPortrait } from "@/features/account/PinkSimba";
+import { useConnectivityState } from "@/platform/connectivity";
+import { BakeryArt } from "./BakeryArt";
+import { rememberTile } from "@/features/commerce/product-motion";
 import { ToastMessage } from "./ToastMessage";
 import { MessageSurface } from "./MessageSurface";
 import { LoadingBar } from "./LoadingBar";
 import { CakeCartIcon } from "./CakeCartIcon";
+import { CakeOptionsIcon } from "./CakeOptionsIcon";
 import { BrandLogo } from "@/components/BrandLogo";
 import { ProfileAvatarButton } from "@/components/ProfileAvatar";
 import { NeonDiyShortcut } from "@/components/storefront/NeonDiyShortcut";
@@ -386,6 +391,7 @@ export function Screen({
   contentStyle,
   scrollRef,
   backgroundColor,
+  backdrop,
 }: {
   title?: string;
   subtitle?: string;
@@ -397,6 +403,7 @@ export function Screen({
   scroll?: boolean;
   contentStyle?: StyleProp<ViewStyle>;
   backgroundColor?: string;
+  backdrop?: ReactNode;
   scrollRef?: import("react").Ref<import("react-native").ScrollViewInstance>;
 }) {
   const insets = useSafeAreaInsets();
@@ -409,6 +416,7 @@ export function Screen({
       edges={["top", "left", "right"]}
       style={[themed.page, backgroundColor ? { backgroundColor } : undefined]}
     >
+      {backdrop}
       <KeyboardAvoidingView
         style={{ flex: 1 }}
         behavior={Platform.OS === "ios" ? "padding" : undefined}
@@ -595,9 +603,11 @@ export function Chip({
 export function Notice({
   message,
   error = false,
+  icon,
 }: {
   message: string;
   error?: boolean;
+  icon?: React.ComponentProps<typeof Ionicons>["name"];
 }) {
   const { colors } = useTheme();
   return (
@@ -613,7 +623,10 @@ export function Notice({
       }}
     >
       <Ionicons
-        name={error ? "alert-circle-outline" : "information-circle-outline"}
+        name={
+          icon ??
+          (error ? "alert-circle-outline" : "information-circle-outline")
+        }
         size={20}
         color={error ? colors.error : colors.accentStrong}
       />
@@ -625,25 +638,35 @@ export function Feedback({
   loading,
   error,
   empty,
+  art = "search",
   onRetry,
 }: {
   loading?: boolean;
   error?: unknown;
   empty?: string;
+  art?: React.ComponentProps<typeof BakeryArt>["kind"];
   onRetry?: () => void;
 }) {
   const ui = useThemedStyles(baseUi);
-  const { colors } = useTheme();
+  const offline = useConnectivityState() === "offline";
   if (loading) return <LoadingBar label="Loading Cake City" />;
   if (error)
     return (
       <GlassSurface style={ui.panel}>
-        <Ionicons name="cloud-offline-outline" size={32} color={colors.cocoa} />
-        <Text style={ui.heading}>Unable to load</Text>
+        {offline ? (
+          <PinkSimbaPortrait variant="offline" size={76} />
+        ) : (
+          <BakeryArt kind="service" size={74} />
+        )}
+        <Text style={ui.heading}>
+          {offline ? "You’re offline" : "Unable to load"}
+        </Text>
         <Text style={ui.body}>
-          {error instanceof Error
-            ? error.message
-            : "This information could not be loaded."}
+          {offline
+            ? "Check your Wi-Fi or mobile data, then try again."
+            : error instanceof Error
+              ? error.message
+              : "This information could not be loaded."}
         </Text>
         {onRetry ? (
           <Button variant="outline" label="Try again" onPress={onRetry} />
@@ -652,14 +675,11 @@ export function Feedback({
     );
   if (empty)
     return (
-      <GlassSurface style={[ui.panel, { paddingVertical: 32 }]}>
-        <Ionicons
-          name="sparkles-outline"
-          size={34}
-          color={colors.brandStrong}
-        />
-        <Text style={ui.heading}>{empty}</Text>
-        <Text style={ui.body}>Your next celebration starts here.</Text>
+      <GlassSurface
+        style={[ui.panel, { alignItems: "center", paddingVertical: 20 }]}
+      >
+        <BakeryArt kind={art} size={90} />
+        <Text style={[ui.heading, { textAlign: "center" }]}>{empty}</Text>
       </GlassSurface>
     );
   return null;
@@ -788,7 +808,7 @@ export const ProductTile = memo(function ProductTile({
   width?: number;
   onPress?: () => void;
   compact?: boolean;
-  layout?: "card" | "row" | "shop";
+  layout?: "card" | "row" | "shop" | "recent";
   onReorder?: () => void;
   reordering?: boolean;
   reorderDisabled?: boolean;
@@ -796,8 +816,12 @@ export const ProductTile = memo(function ProductTile({
   const { colors, isDark } = useTheme();
   const tileStyles = useThemedStyles(productTileStyles);
   const horizontal = layout === "row";
+  const recent = layout === "recent";
+  const rail = compact && layout === "card";
+  const artworkRef = useRef<React.ComponentRef<typeof View>>(null);
   const shop = layout === "shop";
   const tight = shop && !!width && width < 146;
+  const narrowPrice = shop && !!width && width < 120;
   const price = productPrice(product);
   const addToBag = useBag((state) => state.add);
   const toast = useToast();
@@ -814,6 +838,10 @@ export const ProductTile = memo(function ProductTile({
     price !== null;
   const quickAddSize = catalogueSelectionSize(product);
   const openProduct = (chooseOptions = false) => {
+    if (!chooseOptions)
+      artworkRef.current?.measureInWindow((x, y, w) =>
+        rememberTile(product.id, x, y, w),
+      );
     trackCommerceEvent("product_viewed", {
       product_id: product.id,
       source: compact ? "product_rail" : "product_grid",
@@ -853,6 +881,143 @@ export const ProductTile = memo(function ProductTile({
     void performHaptic("addToCart");
     toast("Added to your bag.");
   };
+  // Recently viewed is an image rail. The action is a sibling of the detail
+  // link so pressing + cannot also trigger navigation on web or native.
+  if (recent) {
+    const name = plainText(product.name);
+    const available = product.is_in_stock && product.is_purchasable;
+    const disabled = !available || reorderDisabled;
+    const action = onReorder
+      ? "Reorder"
+      : quickAddAllowed
+        ? "Add to bag"
+        : "Choose options for";
+    const from = product.type === "variable" || product.variations.length > 0;
+    const priceLabel = !available
+      ? "Unavailable"
+      : price === null
+        ? "View details"
+        : (from ? "From " : "") + money(price);
+    return (
+      <View style={{ width, flexShrink: 0 }}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={name + ", " + priceLabel}
+          onPress={() => openProduct()}
+          style={({ pressed }) => ({ opacity: pressed ? 0.81 : 1 })}
+        >
+          <View
+            ref={artworkRef}
+            collapsable={false}
+            style={{
+              width: "100%",
+              aspectRatio: 1,
+              borderRadius: 15,
+              overflow: "hidden",
+              backgroundColor: colors.surfaceRaised,
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+          >
+            {product.images[0] ? (
+              <CakeArtwork
+                fillFrame
+                source={product.images[0].src}
+                recyclingKey={product.id + ":" + product.images[0].src}
+              />
+            ) : (
+              <Ionicons name="image-outline" size={28} color={colors.muted} />
+            )}
+          </View>
+          <Text
+            numberOfLines={2}
+            style={{
+              fontSize: 13,
+              lineHeight: 17,
+              fontWeight: "600",
+              marginTop: 7,
+              color: colors.ink,
+            }}
+          >
+            {name}
+          </Text>
+          <Text
+            style={{
+              fontSize: 12,
+              lineHeight: 17,
+              marginTop: 2,
+              color: colors.muted,
+              fontVariant: ["tabular-nums"],
+            }}
+          >
+            {priceLabel}
+          </Text>
+        </Pressable>
+        {available ? (
+          <View
+            pointerEvents="box-none"
+            style={{
+              position: "absolute",
+              top: 0,
+              left: 0,
+              width: "100%",
+              aspectRatio: 1,
+              alignItems: "flex-end",
+              justifyContent: "flex-end",
+            }}
+          >
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={
+                (reordering ? "Adding previous selection" : action) + " " + name
+              }
+              accessibilityState={{ busy: reordering, disabled }}
+              disabled={disabled}
+              onPress={
+                onReorder ??
+                (quickAddAllowed ? quickAdd : () => openProduct(true))
+              }
+              style={({ pressed }) => ({
+                width: 48,
+                height: 48,
+                alignItems: "center",
+                justifyContent: "center",
+                transform: [{ scale: pressed ? 0.93 : 1 }],
+              })}
+            >
+              <View
+                style={{
+                  width: 34,
+                  height: 34,
+                  borderRadius: 17,
+                  backgroundColor: "#FFFFFF",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  shadowColor: "#000000",
+                  shadowOffset: { width: 0, height: 2 },
+                  shadowOpacity: 0.21,
+                  shadowRadius: 4,
+                  elevation: 4,
+                }}
+              >
+                <Ionicons
+                  name={
+                    reordering
+                      ? "ellipsis-horizontal"
+                      : onReorder
+                        ? "repeat"
+                        : "add"
+                  }
+                  color={disabled ? "#767676" : "#19151A"}
+                  size={onReorder ? 21 : 24}
+                />
+              </View>
+            </Pressable>
+          </View>
+        ) : null}
+      </View>
+    );
+  }
   return (
     <GlassSurface
       style={{
@@ -863,7 +1028,7 @@ export const ProductTile = memo(function ProductTile({
         borderWidth: shop ? StyleSheet.hairlineWidth : 1,
         borderColor: colors.border,
         backgroundColor: colors.surface,
-        borderRadius: shop ? 19 : compact ? 16 : 26,
+        borderRadius: shop ? 16 : rail ? 19 : 26,
         ...(!shop && tokens.shadow.subtle),
       }}
     >
@@ -883,8 +1048,10 @@ export const ProductTile = memo(function ProductTile({
         })}
       >
         <View
+          ref={artworkRef}
+          collapsable={false}
           style={{
-            aspectRatio: 1,
+            aspectRatio: shop ? 1.16 : rail ? 1.04 : 1,
             width: horizontal ? 90 : undefined,
             marginLeft: horizontal ? 10 : 0,
             borderRadius: horizontal ? 23 : 0,
@@ -896,6 +1063,7 @@ export const ProductTile = memo(function ProductTile({
             <CakeArtwork
               source={product.images[0].src}
               compact={compact}
+              fillFrame
               recyclingKey={`${product.id}:${product.images[0].src}`}
             />
           ) : (
@@ -917,15 +1085,21 @@ export const ProductTile = memo(function ProductTile({
         <View
           style={{
             backgroundColor: "transparent",
-            paddingHorizontal: tight ? 8 : horizontal || compact ? 12 : 16,
-            paddingTop: shop ? 10 : compact ? 14 : 18,
-            paddingBottom: shop ? 64 : compact ? 62 : 14,
+            paddingHorizontal: tight
+              ? 8
+              : shop
+                ? 10
+                : horizontal || compact
+                  ? 12
+                  : 16,
+            paddingTop: shop ? 7 : rail ? 10 : 18,
+            paddingBottom: shop ? 55 : compact ? 62 : 14,
             flex: horizontal ? 1 : undefined,
             minWidth: 0,
-            gap: shop ? 4 : 8,
+            gap: shop ? 3 : rail ? 4 : 8,
           }}
         >
-          {(!shop || product.on_sale || partyPackage) && (
+          {((!shop && !rail) || product.on_sale || partyPackage) && (
             <Text
               numberOfLines={1}
               style={{
@@ -949,9 +1123,9 @@ export const ProductTile = memo(function ProductTile({
             style={{
               color: colors.ink,
               fontWeight: "700",
-              minHeight: shop || horizontal ? 40 : 44,
-              fontSize: tight ? 13 : horizontal ? 14 : 15,
-              lineHeight: shop || horizontal ? 20 : 22,
+              minHeight: tight ? 34 : shop || rail ? 36 : horizontal ? 40 : 44,
+              fontSize: tight ? 13 : shop || horizontal || rail ? 14 : 15,
+              lineHeight: tight ? 17 : shop || rail ? 18 : horizontal ? 20 : 22,
               letterSpacing: -0.15,
             }}
           >
@@ -964,13 +1138,22 @@ export const ProductTile = memo(function ProductTile({
           ) : null}
           <Text
             style={{
-              color: colors.ink,
+              color: rail ? colors.brandStrong : colors.ink,
               fontWeight: "800",
-              fontSize: tight ? 13 : shop ? 15 : 16,
-              lineHeight: 22,
+              fontSize: narrowPrice
+                ? 12
+                : tight
+                  ? 13
+                  : shop
+                    ? 14
+                    : rail
+                      ? 15
+                      : 16,
+              ...(narrowPrice && { letterSpacing: -0.2 }),
+              lineHeight: shop ? 19 : 22,
               minHeight: 18,
               paddingRight: compact ? 0 : 42,
-              marginTop: 3,
+              marginTop: shop || rail ? 0 : 3,
               minWidth: 0,
             }}
           >
@@ -994,11 +1177,13 @@ export const ProductTile = memo(function ProductTile({
               </>
             )}
           </Text>
-          {product.order_mode === "made_to_order" ||
-          !product.is_in_stock ||
+          {!product.is_in_stock ||
           !product.is_purchasable ||
           price === null ||
-          (quickAddAllowed && !shop) ? (
+          (quickAddAllowed &&
+            !shop &&
+            !rail &&
+            product.order_mode !== "made_to_order") ? (
             <Text
               style={{
                 fontSize: compact ? 11 : 9,
@@ -1013,9 +1198,7 @@ export const ProductTile = memo(function ProductTile({
                   : "Out of stock"
                 : !product.is_purchasable || price === null
                   ? "View details"
-                  : product.order_mode === "made_to_order"
-                    ? "Made to order"
-                    : "Ready to add"}
+                  : "Ready to add"}
             </Text>
           ) : null}
         </View>
@@ -1052,17 +1235,17 @@ export const ProductTile = memo(function ProductTile({
           compact && {
             left: 9,
             right: 9,
-            bottom: 10,
+            bottom: shop ? 7 : 10,
             width: "auto",
             height: 44,
             borderRadius: 22,
             flexDirection: "row",
             gap: 5,
           },
-          shop && {
+          (shop || rail) && {
             left: tight ? 6 : 9,
             right: tight ? 6 : 9,
-            borderRadius: 13,
+            borderRadius: shop ? 11 : 13,
             ...(product.is_in_stock &&
               !quickAddAllowed && { backgroundColor: colors.brandLight }),
           },
@@ -1070,14 +1253,19 @@ export const ProductTile = memo(function ProductTile({
           pressed && tileStyles.quickAddPressed,
         ]}
       >
-        {!(compact && width && width < 145) ? (
+        {product.is_in_stock &&
+        !onReorder &&
+        !quickAddAllowed &&
+        !partyPackage ? (
+          <CakeOptionsIcon images={product.images} size={tight ? 22 : 26} />
+        ) : shop || !(compact && width && width < 145) ? (
           <Ionicons
             name={
-              onReorder ? "repeat" : quickAddAllowed ? "add" : "options-outline"
+              onReorder ? "repeat" : quickAddAllowed ? "add" : "chevron-forward"
             }
-            size={20}
+            size={shop ? (tight ? 15 : 17) : 20}
             color={
-              shop && product.is_in_stock && !quickAddAllowed
+              (shop || rail) && product.is_in_stock && !quickAddAllowed
                 ? colors.brandStrong
                 : "#FFFFFF"
             }
@@ -1087,7 +1275,7 @@ export const ProductTile = memo(function ProductTile({
           <Text
             style={{
               color:
-                shop && product.is_in_stock && !quickAddAllowed
+                (shop || rail) && product.is_in_stock && !quickAddAllowed
                   ? colors.brandStrong
                   : "#FFFFFF",
               fontSize: shop && !tight ? 12 : 11,
@@ -1108,7 +1296,9 @@ export const ProductTile = memo(function ProductTile({
                   ? "View package"
                   : quickAddAllowed
                     ? "Add to bag"
-                    : "Choose options"}
+                    : tight
+                      ? "Options"
+                      : "Choose options"}
           </Text>
         ) : null}
       </Pressable>
@@ -1170,14 +1360,13 @@ export class AppErrorBoundary extends Component<
     return { failed: true };
   }
   componentDidCatch(error: Error, info: ErrorInfo) {
-    // Keep the customer-facing fallback calm, while preserving the actual
-    // stack in Logcat/Sentry-compatible console capture. Never send product,
-    // account, address, or payment data from this boundary.
-    console.error(
-      "[Cake City] Screen render failed",
-      error,
-      info.componentStack,
-    );
+    // Exception messages can contain customer input and payment URLs.
+    if (__DEV__)
+      console.error(
+        "[Cake City] Screen render failed",
+        error.name,
+        info.componentStack,
+      );
   }
   render() {
     return this.state.failed ? (

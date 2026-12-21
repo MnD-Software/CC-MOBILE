@@ -2,7 +2,8 @@ import { CompactTabs } from "@/components/ui/CompactTabs";
 import { searchHeight } from "@/components/ui/search-styles";
 import { unifiedLogin } from "@/auth/unified-login";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { Image } from "expo-image";
+import { PixelSimba } from "@/features/account/PixelSimba";
+import { PinkSimba, SignupSimba } from "@/features/account/PinkSimba";
 import { LinearGradient } from "expo-linear-gradient";
 import { BrandLogo } from "@/components/BrandLogo";
 import { Disclosure } from "@/components/ui/Disclosure";
@@ -18,10 +19,12 @@ import {
 import {
   Platform,
   Pressable,
+  useWindowDimensions,
   View,
   type TextInputInstance,
 } from "react-native";
 import { finishPasswordEntry } from "./password-manager";
+import { SignatureBackdrop } from "./SignatureBackdrop";
 import { Text } from "@/components/ui/Typography";
 import { z } from "zod";
 import { ApiError } from "@/api/client";
@@ -41,7 +44,7 @@ function CredentialForm({
   formRef: React.Ref<HTMLFormElement>;
   onSubmit: () => void;
 }) {
-  const fields = <View style={{ gap: 16 }}>{children}</View>;
+  const fields = <View style={{ gap: 12 }}>{children}</View>;
   if (Platform.OS !== "web") return fields;
   return (
     <form
@@ -69,6 +72,7 @@ export function AuthScreen({
 }) {
   const ui = useThemedStyles(baseUi);
   const { colors } = useTheme();
+  const { width, height } = useWindowDimensions();
   const auth = useAuth();
   const navigation = useRootNavigationState();
   const submitting = useRef(false);
@@ -86,10 +90,36 @@ export function AuthScreen({
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [visible, setVisible] = useState(false);
+  const [codeLogin, setCodeLogin] = useState(false);
+  const [code, setCode] = useState("");
+  const [sentTo, setSentTo] = useState("");
+  const [resendAt, setResendAt] = useState(0);
+  const [resendSeconds, setResendSeconds] = useState(0);
+  const verifying = !!sentTo;
+  const collage = (mode === "login" || mode === "register") && !verifying;
+  const byCode = mode === "register" || codeLogin;
+  useEffect(() => {
+    if (!resendAt) return;
+    function update() {
+      const left = Math.max(0, Math.ceil((resendAt - Date.now()) / 1000));
+      setResendSeconds(left);
+      if (!left) setResendAt(0);
+    }
+    update();
+    const timer = setInterval(update, 1000);
+    return () => clearInterval(timer);
+  }, [resendAt]);
+  function changeMethod(loginCode: boolean) {
+    setSentTo("");
+    setCode("");
+    setError("");
+    setCodeLogin(loginCode);
+    setVisible(false);
+  }
   const [cooldowns, setCooldowns] = useState(new Map<string, number>());
   const loginKey = email.trim().toLowerCase();
   const remaining =
-    mode === "login"
+    mode === "login" && !codeLogin
       ? Math.max(
           0,
           Math.ceil(((cooldowns.get(loginKey) ?? 0) - Date.now()) / 1000),
@@ -109,12 +139,14 @@ export function AuthScreen({
     if (form.current?.requestSubmit) form.current.requestSubmit();
     else void submit();
   }
-  const title = {
-    login: "Welcome back.",
-    register: "Join the sweet life.",
-    forgot: "Forgot your password?",
-    reset: "A fresh start.",
-  }[mode];
+  const title = verifying
+    ? "Check your email"
+    : {
+        login: codeLogin ? "Sign in by code" : "Welcome back",
+        register: "Join Cake City",
+        forgot: "Forgot your password?",
+        reset: "A fresh start.",
+      }[mode];
   useEffect(() => {
     if (mode !== "login" || auth.restoring || auth.customer) return;
     let active = true;
@@ -152,12 +184,20 @@ export function AuthScreen({
     auth.customer?.id,
     auth.customer?.role,
   ]);
-  async function submit() {
+  async function submit(resend = false) {
     if (submitting.current || auth.restoring || remaining > 0) return;
     submitting.current = true;
     setError("");
     setBusy(true);
     try {
+      if (byCode && (!verifying || resend)) {
+        if (/^(?:\+?254|0)[17]\d{8}$/.test(loginKey.replace(/[\s()-]/g, "")))
+          throw new Error(
+            "SMS codes aren’t available yet. Use your email address.",
+          );
+        if (!z.email().safeParse(loginKey).success)
+          throw new Error("Enter a valid email address.");
+      }
       if (
         mode !== "reset" &&
         mode !== "login" &&
@@ -169,7 +209,9 @@ export function AuthScreen({
         (password.length < 8 || password.length > 128)
       )
         throw new Error("Use a password between 8 and 128 characters.");
-      if (mode === "login") {
+      if (mode === "login" && !codeLogin) {
+        if (!email.trim())
+          throw new Error("Enter your email address or phone number.");
         if (!password) throw new Error("Enter your password.");
         const rider = await import("@/features/logistics/odoo-rider-api");
         const result = await unifiedLogin(email, password, {
@@ -191,14 +233,33 @@ export function AuthScreen({
           !/^(?:\+?254|0)[17]\d{8}$/.test(phone.replace(/\s/g, ""))
         )
           throw new Error("Enter a valid Kenyan phone number.");
+      }
+      if (byCode) {
+        if (!verifying || resend) {
+          const result = await authApi.requestAccessCode(
+            loginKey,
+            mode === "register" ? "register" : "login",
+          );
+          setSentTo(loginKey);
+          setCode("");
+          setResendAt(Date.now() + result.resend_after * 1000);
+          return;
+        }
+        if (!/^\d{6}$/.test(code))
+          throw new Error("Enter the six-digit code from your email.");
+        if (codeLogin) {
+          await auth.loginWithCode(sentTo, code);
+          return;
+        }
         await auth.register({
-          email: email.trim().toLowerCase(),
+          email: sentTo,
+          code,
           password,
           first_name: name.trim(),
           last_name: last.trim(),
           phone: phone.trim() || undefined,
         });
-        await finishPasswordEntry(email.trim().toLowerCase(), password);
+        await finishPasswordEntry(sentTo, password);
         // One account effect owns navigation for both sign-in and sign-up.
       }
       if (mode === "forgot") {
@@ -220,7 +281,10 @@ export function AuthScreen({
         setSuccess("Your password has been updated. You can sign in now.");
       }
     } catch (e) {
-      if (
+      if (byCode && e instanceof ApiError && e.status === 429) {
+        setResendAt(Date.now() + (e.retryAfterSeconds || 60) * 1000);
+        setError(e.message);
+      } else if (
         mode === "login" &&
         e instanceof ApiError &&
         e.status === 429 &&
@@ -244,6 +308,7 @@ export function AuthScreen({
   }
   return (
     <Screen
+      backdrop={collage ? <SignatureBackdrop mode={mode} /> : undefined}
       header={
         <View
           style={{
@@ -251,99 +316,89 @@ export function AuthScreen({
             maxWidth: 480,
             alignSelf: "center",
             paddingHorizontal: 20,
-            paddingTop: 12,
-            paddingBottom: 6,
+            paddingTop: collage ? (height < 700 ? 24 : 48) : 12,
+            paddingBottom: 4,
             flexDirection: "row",
             alignItems: "center",
-            justifyContent: "space-between",
-          }}
-        >
-          <BrandLogo width={102} />
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-            <Ionicons name="heart" size={13} color={colors.brandStrong} />
-            <Text style={{ color: colors.muted, fontSize: 11 }}>
-              Made for your moments
-            </Text>
-          </View>
-        </View>
-      }
-      contentStyle={{ paddingTop: 12 }}
-    >
-      <View
-        style={{ maxWidth: 480, width: "100%", alignSelf: "center", gap: 18 }}
-      >
-        <LinearGradient
-          colors={["#321328", "#780746", "#BC086A"]}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={{
-            borderRadius: 28,
-            minHeight: 174,
-            overflow: "hidden",
-            padding: 22,
             justifyContent: "center",
           }}
         >
           <View
-            pointerEvents="none"
             style={{
-              position: "absolute",
-              width: 190,
-              height: 190,
-              borderRadius: 95,
-              right: -25,
-              top: -45,
-              backgroundColor: "rgba(255,255,255,0.08)",
-              borderWidth: 1,
-              borderColor: "rgba(255,255,255,0.12)",
+              backgroundColor: "#FFFFFF",
+              borderRadius: 16,
+              paddingHorizontal: 15,
+              paddingVertical: 7,
             }}
-          />
-          <Image
-            source={require("../../../assets/cake-city-celebration-hero.webp")}
-            contentFit="contain"
-            accessibilityIgnoresInvertColors
-            accessible={false}
-            style={{
-              position: "absolute",
-              right: -12,
-              bottom: -42,
-              width: "48%",
-              height: 230,
-            }}
-          />
-          <View style={{ width: "62%", gap: 10 }}>
+          >
+            <BrandLogo width={100} />
+          </View>
+        </View>
+      }
+      contentStyle={{ paddingTop: collage ? 19 : 6, paddingBottom: 32 }}
+    >
+      <View
+        style={{ maxWidth: 480, width: "100%", alignSelf: "center", gap: 12 }}
+      >
+        {collage ? <PixelSimba key={mode} animate welcome /> : null}
+        <LinearGradient
+          colors={["#581037", "#980854", "#CB126E"]}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={{
+            borderRadius: 23,
+            overflow: "hidden",
+            paddingLeft: 18,
+            paddingRight: 6,
+            flexDirection: "row",
+            alignItems: "center",
+            gap: 4,
+          }}
+        >
+          <View style={{ flex: 1, minWidth: 0, gap: 5, paddingVertical: 18 }}>
             <Text
-              style={{
-                color: "#FFCAE4",
-                fontSize: 9,
-                fontWeight: "800",
-                letterSpacing: 1.8,
-              }}
-            >
-              A LITTLE MORE JOY
-            </Text>
-            <Text
+              accessibilityRole="header"
               style={{
                 color: "#FFFFFF",
-                fontSize: 28,
-                lineHeight: 32,
+                fontSize: width < 370 ? 21 : 25,
+                lineHeight: 29,
                 fontWeight: "800",
-                letterSpacing: -0.7,
+                letterSpacing: -0.5,
               }}
             >
-              Life tastes{"\n"}better together.
+              {title}
             </Text>
-            <Text style={{ color: "#FFE1EF", fontSize: 12, lineHeight: 18 }}>
-              Beautiful cakes. Sweet rewards.
+            <Text style={{ color: "#FFE8F3", fontSize: 13, lineHeight: 18 }}>
+              {verifying
+                ? "Your code expires in 10 minutes."
+                : mode === "register"
+                  ? "Save your designs and earn Club rewards."
+                  : mode === "forgot"
+                    ? "We'll email you a reset link."
+                    : mode === "reset"
+                      ? "Choose a new password."
+                      : codeLogin
+                        ? "Use your account email for a one-time code."
+                        : "Your cakes, orders and rewards await."}
             </Text>
+          </View>
+          <View
+            pointerEvents="none"
+            style={{ alignSelf: "flex-end", marginBottom: -4, paddingTop: 6 }}
+          >
+            {mode === "register" && !verifying ? (
+              <SignupSimba size={width < 370 ? 86 : 108} />
+            ) : (
+              <PinkSimba size={width < 370 ? 88 : 112} animate={!verifying} />
+            )}
           </View>
         </LinearGradient>
         <View
           style={{
             backgroundColor: colors.surface,
-            borderRadius: 28,
-            padding: 20,
-            gap: 20,
+            borderRadius: 22,
+            padding: width < 370 ? 13 : 16,
+            gap: 14,
             borderWidth: 1,
             borderColor: colors.border,
             shadowColor: "#702448",
@@ -353,7 +408,7 @@ export function AuthScreen({
             elevation: 2,
           }}
         >
-          {mode === "login" || mode === "register" ? (
+          {!verifying && (mode === "login" || mode === "register") ? (
             <CompactTabs
               label="Account access"
               value={mode}
@@ -367,22 +422,8 @@ export function AuthScreen({
               }
             />
           ) : null}
-          <View>
-            <Text style={[ui.title, { fontSize: 28, lineHeight: 34 }]}>
-              {title}
-            </Text>
-            <Text style={[ui.body, { marginTop: 6 }]}>
-              {mode === "register"
-                ? "A few details. A world of celebrations."
-                : mode === "forgot"
-                  ? "Enter your email and we'll send a reset link."
-                  : mode === "reset"
-                    ? "Choose a new password for your account."
-                    : "Your next happy moment starts here."}
-            </Text>
-          </View>
           <CredentialForm formRef={form} onSubmit={() => void submit()}>
-            {mode === "register" ? (
+            {!verifying && mode === "register" ? (
               <>
                 <View style={ui.row}>
                   <View style={{ flex: 1 }}>
@@ -416,10 +457,12 @@ export function AuthScreen({
                 </Disclosure>
               </>
             ) : null}
-            {mode !== "reset" ? (
+            {!verifying && mode !== "reset" ? (
               <Input
                 label={
-                  mode === "login" ? "Email or phone number" : "Email address"
+                  mode === "login" && !codeLogin
+                    ? "Email or phone number"
+                    : "Email address"
                 }
                 value={email}
                 nativeID={mode === "forgot" ? "email" : "username"}
@@ -442,9 +485,9 @@ export function AuthScreen({
                 textContentType={
                   mode === "forgot" ? "emailAddress" : "username"
                 }
-                returnKeyType={mode === "forgot" ? "send" : "next"}
+                returnKeyType={mode === "forgot" || codeLogin ? "send" : "next"}
                 onSubmitEditing={() =>
-                  mode === "forgot"
+                  mode === "forgot" || codeLogin
                     ? requestSubmit()
                     : passwordField.current?.focus()
                 }
@@ -467,7 +510,94 @@ export function AuthScreen({
                 editable={!busy}
               />
             ) : null}
-            {mode !== "forgot" && !(mode === "reset" && success) ? (
+            {verifying ? (
+              <View style={{ gap: 12 }}>
+                <Text
+                  style={{ color: colors.cocoa, fontSize: 14, lineHeight: 20 }}
+                >
+                  {codeLogin
+                    ? "If this email belongs to a customer account, check "
+                    : "Enter the code we sent to "}
+                  <Text style={{ color: colors.ink, fontWeight: "700" }}>
+                    {sentTo}
+                  </Text>
+                </Text>
+                <Input
+                  autoFocus
+                  label="Verification code"
+                  accessibilityLabel="Six-digit verification code"
+                  value={code}
+                  onChangeText={(value) => {
+                    setCode(value.replace(/[^0-9]/g, "").slice(0, 6));
+                    setError("");
+                  }}
+                  placeholder="000000"
+                  keyboardType="number-pad"
+                  autoComplete="one-time-code"
+                  textContentType="oneTimeCode"
+                  importantForAutofill="yes"
+                  autoCorrect={false}
+                  editable={!busy}
+                  returnKeyType="done"
+                  onSubmitEditing={requestSubmit}
+                  style={{
+                    fontSize: 21,
+                    fontWeight: "700",
+                    letterSpacing: 6,
+                    textAlign: "center",
+                    fontVariant: ["tabular-nums"],
+                  }}
+                />
+                <View
+                  style={{
+                    flexDirection: "row",
+                    justifyContent: "space-between",
+                    flexWrap: "wrap",
+                  }}
+                >
+                  <Pressable
+                    accessibilityRole="button"
+                    disabled={busy}
+                    onPress={() => changeMethod(codeLogin)}
+                    style={{ minHeight: 44, justifyContent: "center" }}
+                  >
+                    <Text
+                      style={{
+                        color: colors.brandStrong,
+                        fontWeight: "600",
+                        fontSize: 13,
+                      }}
+                    >
+                      Change email
+                    </Text>
+                  </Pressable>
+                  <Pressable
+                    accessibilityRole="button"
+                    disabled={busy || resendSeconds > 0}
+                    onPress={() => void submit(true)}
+                    style={{ minHeight: 44, justifyContent: "center" }}
+                  >
+                    <Text
+                      style={{
+                        color: resendSeconds
+                          ? colors.muted
+                          : colors.brandStrong,
+                        fontWeight: "600",
+                        fontSize: 13,
+                      }}
+                    >
+                      {resendSeconds
+                        ? `Resend in ${resendSeconds}s`
+                        : "Resend code"}
+                    </Text>
+                  </Pressable>
+                </View>
+              </View>
+            ) : null}
+            {!verifying &&
+            !codeLogin &&
+            mode !== "forgot" &&
+            !(mode === "reset" && success) ? (
               <>
                 <View style={{ position: "relative" }}>
                   <Input
@@ -530,10 +660,21 @@ export function AuthScreen({
             {remaining > 0 ? (
               <Notice
                 error
+                icon="time-outline"
                 message={`Too many sign-in attempts. Try again in ${remaining}s.`}
               />
             ) : error ? (
-              <Notice error message={error} />
+              <Notice
+                error
+                icon={
+                  /^enter |^choose |^add |^use a password/i.test(error)
+                    ? "create-outline"
+                    : mode === "login"
+                      ? "lock-closed-outline"
+                      : "alert-circle-outline"
+                }
+                message={error}
+              />
             ) : null}
             {success ? (
               <Notice message={success} />
@@ -543,8 +684,14 @@ export function AuthScreen({
                 disabled={busy || auth.restoring || remaining > 0}
                 label={
                   {
-                    login: "Sign in",
-                    register: "Create account",
+                    login: codeLogin
+                      ? verifying
+                        ? "Verify and sign in"
+                        : "Send email code"
+                      : "Sign in",
+                    register: verifying
+                      ? "Verify and create account"
+                      : "Verify email",
                     forgot: "Send reset link",
                     reset: "Update password",
                   }[mode]
@@ -584,6 +731,23 @@ export function AuthScreen({
               >
                 <Pressable
                   accessibilityRole="button"
+                  disabled={busy}
+                  onPress={() => changeMethod(!codeLogin)}
+                  style={{ minHeight: 44, justifyContent: "center" }}
+                >
+                  <Text
+                    style={{
+                      color: colors.brandStrong,
+                      fontWeight: "700",
+                      fontSize: 12,
+                    }}
+                  >
+                    {codeLogin ? "Use password" : "Use email code"}
+                  </Text>
+                </Pressable>
+                <Pressable
+                  accessibilityRole="button"
+                  disabled={busy}
                   onPress={() => router.push("/forgot-password")}
                   style={{ minHeight: 44, justifyContent: "center" }}
                 >
@@ -609,20 +773,6 @@ export function AuthScreen({
               </Text>
             ) : null}
           </CredentialForm>
-        </View>
-        <View
-          style={{
-            flexDirection: "row",
-            alignItems: "center",
-            justifyContent: "center",
-            gap: 6,
-            paddingBottom: 4,
-          }}
-        >
-          <Ionicons name="lock-closed-outline" size={13} color={colors.muted} />
-          <Text style={{ color: colors.muted, fontSize: 11 }}>
-            Your celebrations, safely in your account.
-          </Text>
         </View>
       </View>
     </Screen>

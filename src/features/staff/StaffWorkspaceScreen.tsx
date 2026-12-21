@@ -4,7 +4,9 @@ import { AdminFunnel } from "./MarketingSegments";
 import { useEffect, useState } from "react";
 import { BackHandler, Pressable, ScrollView, View } from "react-native";
 import { Redirect, router, useLocalSearchParams } from "expo-router";
-import { LinearGradient } from "expo-linear-gradient";
+import { WorkspaceArt, WorkspaceTool } from "./WorkspaceArt";
+import { Allowance } from "./StaffAllowance";
+import { Input } from "@/components/ui/Input";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/auth/AuthProvider";
@@ -29,21 +31,11 @@ import { MarketingDesk } from "./MarketingDesk";
 
 const cash = (minor: number) =>
   `KES ${(minor / 100).toLocaleString("en-KE", { maximumFractionDigits: 2 })}`;
-const icons: Record<string, keyof typeof Ionicons.glyphMap> = {
-  kitchen: "restaurant-outline",
-  dispatch: "navigate-outline",
-  rider: "bicycle-outline",
-  sales: "stats-chart-outline",
-  team: "people-outline",
-  audit: "shield-checkmark-outline",
-  campaigns: "sparkles-outline",
-  enquiries: "chatbubbles-outline",
-  products: "cube-outline",
-};
 export function StaffWorkspaceScreen() {
   const { customer, restoring, logout } = useAuth();
   const { colors } = useTheme();
   const active = useScreenActive();
+  const [toolFilter, setToolFilter] = useState("");
   const [days, setDays] = useState(7);
   const [mode, setMode] = useState<"live" | "simulation">(
     env.reviewCheckout ? "simulation" : "live",
@@ -97,10 +89,6 @@ export function StaffWorkspaceScreen() {
       ].includes(customer?.role ?? "")
     ) {
       router.push("/campaign-studio");
-    } else if (
-      ["overview", "sales", "team", "audit", "enquiries"].includes(id)
-    ) {
-      setSection(id);
     } else {
       setSection(id);
     }
@@ -120,6 +108,7 @@ export function StaffWorkspaceScreen() {
           />
         }
       >
+        <WorkspaceArt id={section} />
         {section === "experience" ? (
           <ExperienceDesk />
         ) : section === "compliance" ? (
@@ -143,7 +132,6 @@ export function StaffWorkspaceScreen() {
   return (
     <Screen
       title="Cake City workspace"
-      subtitle="Your department. Your next move."
       right={
         <Button
           label="Sign out"
@@ -153,45 +141,33 @@ export function StaffWorkspaceScreen() {
         />
       }
     >
-      <LinearGradient
-        colors={["#261523", "#632447", "#A32467"]}
-        style={{ padding: 24, borderRadius: 28, gap: 12 }}
-      >
-        <Text
-          style={{
-            color: "#F7C9E3",
-            fontSize: 10,
-            fontWeight: "800",
-            letterSpacing: 1.5,
-          }}
-        >
-          CAKE CITY / OPERATIONS
-        </Text>
-        <Text
-          style={{
-            color: "#FFFFFF",
-            fontSize: 27,
-            fontWeight: "800",
-            lineHeight: 35,
-          }}
-        >
-          {staffGreeting((new Date().getUTCHours() + 3) % 24)},{" "}
-          {customer?.first_name || "team"}.
-        </Text>
-        <Text style={{ color: "#F9DBEB", fontSize: 14, lineHeight: 22 }}>
-          {data?.department ?? "Opening your department"}
-        </Text>
-        {data ? (
-          <Text style={{ color: "#E8C4D9", fontSize: 11 }}>
-            Updated{" "}
-            {new Date(data.generated_at).toLocaleTimeString("en-KE", {
-              timeZone: "Africa/Nairobi",
-              hour: "2-digit",
-              minute: "2-digit",
-            })}{" "}
-          </Text>
-        ) : null}
-      </LinearGradient>
+      <WorkspaceArt
+        id={section}
+        title={
+          staffGreeting((new Date().getUTCHours() + 3) % 24) +
+          ", " +
+          (customer?.first_name || "team")
+        }
+        caption={
+          data
+            ? data.department +
+              " · " +
+              new Date(data.generated_at).toLocaleTimeString("en-KE", {
+                timeZone: "Africa/Nairobi",
+                hour: "2-digit",
+                minute: "2-digit",
+              })
+            : undefined
+        }
+      />
+      {section === "sales" ? (
+        <Button
+          label="Back to overview"
+          size="sm"
+          variant="ghost"
+          onPress={() => setSection("overview")}
+        />
+      ) : null}
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
         {[7, 30, 90].map((value) => (
           <Button
@@ -224,11 +200,31 @@ export function StaffWorkspaceScreen() {
           onPress={() => setMode("simulation")}
         />
       </View>
-      <Button
-        label="Shop with my staff benefit"
-        variant="outline"
-        onPress={() => router.push("/(tabs)/shop")}
-      />
+      {section === "overview" ? (
+        <View
+          style={{
+            borderRadius: 18,
+            backgroundColor: colors.surface,
+            borderColor: colors.border,
+            borderWidth: 1,
+            padding: 14,
+            gap: 10,
+            alignItems: "center",
+            flexDirection: "row",
+            flexWrap: "wrap",
+          }}
+        >
+          {data?.staff_benefit?.eligible ? (
+            <Allowance benefit={data.staff_benefit} />
+          ) : null}
+          <Button
+            label={data?.staff_benefit?.eligible ? "Shop cakes" : "Shop"}
+            size="sm"
+            variant="outline"
+            onPress={() => router.push("/(tabs)/shop")}
+          />
+        </View>
+      ) : null}
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
         <Button
           label="My Club"
@@ -280,8 +276,8 @@ export function StaffWorkspaceScreen() {
                   flexGrow: 1,
                   flexBasis: "44%",
                   minWidth: 130,
-                  padding: 18,
-                  borderRadius: 22,
+                  padding: 13,
+                  borderRadius: 17,
                   backgroundColor: colors.surface,
                   borderWidth: 1,
                   borderColor: colors.border,
@@ -331,59 +327,54 @@ export function StaffWorkspaceScreen() {
               </View>
             ))}
           </View>
-          <Text style={{ color: colors.ink, fontSize: 20, fontWeight: "800" }}>
-            Your workspace
-          </Text>
-          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
-            {data.modules
-              .filter((m) => m.id !== "overview")
-              .map((module) => (
-                <Pressable
-                  key={module.id}
-                  accessibilityRole="button"
-                  onPress={() => open(module.id)}
-                  style={{
-                    flexBasis: "45%",
-                    flexGrow: 1,
-                    minWidth: 130,
-                    minHeight: 90,
-                    padding: 16,
-                    gap: 12,
-                    borderRadius: 20,
-                    backgroundColor: colors.surfaceRaised,
-                    borderWidth: 1,
-                    borderColor: colors.border,
-                  }}
-                >
-                  <Ionicons
-                    name={icons[module.id] ?? "grid-outline"}
-                    size={23}
-                    color={colors.brandStrong}
-                  />
-                  <Text
-                    style={{
-                      color: colors.ink,
-                      fontWeight: "700",
-                      fontSize: 12,
-                    }}
-                  >
-                    {module.label}
-                  </Text>
-                </Pressable>
-              ))}
-          </View>
-          {section !== "overview" ? (
-            <Button
-              label="Back to overview"
-              variant="ghost"
-              onPress={() => setSection("overview")}
-            />
-          ) : null}
-          {["team", "audit", "enquiries"].includes(section) ? (
-            <StaffRecords section={section as "team" | "audit" | "enquiries"} />
-          ) : (
+          {section === "overview" ? (
             <>
-              {section === "overview" ? <AdminFunnel /> : null}
+              <Text
+                style={{ color: colors.ink, fontSize: 18, fontWeight: "800" }}
+              >
+                Your workspace
+              </Text>
+              {data.modules.length > 8 ? (
+                <Input
+                  label="Find a tool"
+                  value={toolFilter}
+                  onChangeText={setToolFilter}
+                  placeholder="Orders, marketing, team…"
+                  autoCapitalize="none"
+                />
+              ) : null}
+              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 9 }}>
+                {data.modules
+                  .filter(
+                    (m) =>
+                      m.id !== "overview" &&
+                      m.label
+                        .toLowerCase()
+                        .includes(toolFilter.trim().toLowerCase()),
+                  )
+                  .map((m) => (
+                    <WorkspaceTool
+                      key={m.id}
+                      id={m.id}
+                      label={m.label}
+                      onPress={() => open(m.id)}
+                    />
+                  ))}
+                {!data.modules.some(
+                  (m) =>
+                    m.id !== "overview" &&
+                    m.label
+                      .toLowerCase()
+                      .includes(toolFilter.trim().toLowerCase()),
+                ) ? (
+                  <Text style={{ color: colors.muted }}>No matching tools</Text>
+                ) : null}
+              </View>
+              <AdminFunnel />
+            </>
+          ) : null}
+          {
+            <>
               {data.sales ? <SalesPanels sales={data.sales} /> : null}
               {data.workload.length ? (
                 <View
@@ -506,7 +497,7 @@ export function StaffWorkspaceScreen() {
                 </View>
               ) : null}
             </>
-          )}
+          }
         </>
       ) : null}
       <Text style={{ color: colors.muted, fontSize: 11, lineHeight: 18 }}>

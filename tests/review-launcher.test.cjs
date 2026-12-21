@@ -104,7 +104,8 @@ test("one command starts the isolated API before Metro and saves the current QR"
     s.files.some(
       ([name, contents]) =>
         name.endsWith("EXPO-GO-REVIEW-URL.txt") &&
-        contents === "exp://review_user.exp.direct",
+        contents ===
+          "exp://review_user.exp.direct?__expo_disable_fab=1&__expo_disable_auto_launch=1",
     ),
   );
   s.signals.SIGINT();

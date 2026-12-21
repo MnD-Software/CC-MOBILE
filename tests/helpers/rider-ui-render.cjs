@@ -174,6 +174,7 @@ function Fixture({ screen }) {
           React.Fragment,
           null,
           el(ui.RiderTripOverview, {
+            showPay: true,
             trip: {
               ...sample,
               stops: [stop, { ...stop, id: 9002 }, { ...stop, id: 9003 }],
@@ -187,6 +188,7 @@ function Fixture({ screen }) {
             el(
               ui.RiderStopCard,
               {
+                showPay: true,
                 key: index,
                 index,
                 stop: {
@@ -253,6 +255,7 @@ function Fixture({ screen }) {
                 null,
                 el(ui.RiderFilters, { scope: "live", onChange() {} }),
                 el(ui.RiderTripList, {
+                  showPay: true,
                   trips: screen === "empty" ? [] : [sample, second],
                   scope: "live",
                   onSelect() {},

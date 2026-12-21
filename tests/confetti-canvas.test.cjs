@@ -18,15 +18,24 @@ test("lightweight canvas starts once, draws a bounded burst and cancels when hid
     cancelled = 0;
   const events = {};
   const positions = [];
+  const finishes = [];
   const ctx = new Proxy(
     {},
     {
       get: (_, key) =>
-        key === "fillRect"
-          ? () => draws++
-          : key === "translate"
-            ? (x, y) => positions.push([x, y])
-            : () => {},
+        key === "createLinearGradient"
+          ? () => {
+              const stops = [];
+              finishes.push(stops);
+              return {
+                addColorStop: (offset, color) => stops.push([offset, color]),
+              };
+            }
+          : key === "fillRect"
+            ? () => draws++
+            : key === "translate"
+              ? (x, y) => positions.push([x, y])
+              : () => {},
       set: () => true,
     },
   );
@@ -53,6 +62,12 @@ test("lightweight canvas starts once, draws a bounded burst and cancels when hid
     cancelAnimationFrame: () => cancelled++,
   });
   window.startConfetti(0);
+  assert.equal(finishes.length, 5 * 2 * 13);
+  assert.ok(
+    finishes.every((stops) =>
+      stops.some(([, color]) => color.includes("255,255,255")),
+    ),
+  );
   window.startConfetti(0);
   assert.equal(scheduled, 1, "must not replay on a duplicate load message");
   callback(100);
@@ -68,11 +83,11 @@ test("lightweight canvas starts once, draws a bounded burst and cancels when hid
   positions.length = 0;
   callback(CELEBRATION_DURATION * 0.38);
   assert.ok(
-    positions.length > 400 && positions.length <= 500,
+    positions.length > 540 && positions.length <= 720,
     `unexpected density: ${positions.length}`,
   );
   assert.ok(
-    draws > 400 && draws < 900,
+    draws >= positions.length && draws < 900,
     "paper and glints share one drawing pass",
   );
   positions.length = 0;
@@ -85,6 +100,18 @@ test("lightweight canvas starts once, draws a bounded burst and cancels when hid
   assert.ok(
     meanHeight() > middle + 120,
     "confetti should drift down before fading",
+  );
+  assert.equal(
+    finishes.length,
+    130,
+    "no additional gradients allocated during animation",
+  );
+  assert.ok(positions.every((pair) => pair.every(Number.isFinite)));
+  positions.length = 0;
+  callback(CELEBRATION_DURATION * 0.91);
+  assert.ok(
+    positions.length > 0 && positions.length < 200,
+    "a few pieces trail the main shower",
   );
   document.hidden = true;
   events.visibilitychange();

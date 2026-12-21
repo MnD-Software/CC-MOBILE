@@ -136,8 +136,8 @@ export function SavedCakePreview({
         }}
         style={{
           width: "100%",
-          aspectRatio: 1.65,
-          borderRadius: 20,
+          aspectRatio: 1,
+          borderRadius: 15,
           overflow: "hidden",
           backgroundColor: STUDIO_BACKDROP[0],
           justifyContent: "center",
@@ -147,7 +147,7 @@ export function SavedCakePreview({
           <Image
             source={{ uri }}
             accessibilityLabel={draft.name + " saved design"}
-            contentFit="cover"
+            contentFit="contain"
             style={{ width: "100%", height: "100%" }}
           />
         ) : scene && active && !open ? (
@@ -159,35 +159,39 @@ export function SavedCakePreview({
             />
           </View>
         ) : (
-          <Text style={{ color: "#694B51", textAlign: "center", padding: 12 }}>
-            {uri === null ? "Preview unavailable" : "Preparing preview…"}
+          <Text
+            numberOfLines={2}
+            style={{
+              color: "#694B51",
+              fontSize: 12,
+              textAlign: "center",
+              padding: 8,
+            }}
+          >
+            {uri === null ? "Preview unavailable" : "Rendering…"}
           </Text>
         )}
         <View
           pointerEvents="none"
           style={{
             position: "absolute",
-            bottom: 10,
-            right: 10,
-            borderRadius: 16,
-            backgroundColor: "#FFFFFF",
-            paddingHorizontal: 11,
-            paddingVertical: 7,
+            bottom: 5,
+            right: 5,
+            borderRadius: 12,
+            backgroundColor: "#FFFFFFEE",
+            paddingHorizontal: 6,
+            paddingVertical: 4,
             flexDirection: "row",
             alignItems: "center",
-            gap: 5,
+            gap: 3,
           }}
         >
-          <Ionicons name="cube-outline" size={16} color="#702343" />
+          <Ionicons name="cube-outline" size={13} color="#702343" />
           <Text
-            style={{
-              color: "#702343",
-              fontSize: 12,
-              lineHeight: 16,
-              fontWeight: "600",
-            }}
+            maxFontSizeMultiplier={1.25}
+            style={{ color: "#702343", fontSize: 10, fontWeight: "700" }}
           >
-            Rotate
+            3D
           </Text>
         </View>
       </Pressable>

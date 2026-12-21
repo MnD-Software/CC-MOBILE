@@ -345,7 +345,7 @@ function Conversation({ signedIn }: { signedIn: boolean }) {
               >
                 <LoadingImage
                   source={product.images?.[0]?.src}
-                  contentFit="contain"
+                  contentFit="cover"
                   style={{
                     width: 76,
                     height: 76,

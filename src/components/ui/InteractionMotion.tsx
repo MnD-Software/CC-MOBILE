@@ -97,10 +97,12 @@ export function SearchSurface({
 }
 
 export function ButtonContent({
+  pressed = false,
   loading,
   color,
   children,
 }: {
+  pressed?: boolean;
   loading: boolean;
   color: string;
   children: ReactNode;
@@ -109,6 +111,33 @@ export function ButtonContent({
   const progress = useRef(new Animated.Value(loading ? 1 : 0)).current;
   const sweep = useRef(new Animated.Value(0)).current;
   const previousLoading = useRef(loading);
+  const scale = useRef(new Animated.Value(1)).current;
+  const wasPressed = useRef(false);
+  useEffect(() => {
+    if (reduce || loading) {
+      wasPressed.current = false;
+      scale.setValue(1);
+      return;
+    }
+    if (!pressed && !wasPressed.current) return;
+    wasPressed.current = pressed;
+    const response = pressed
+      ? Animated.timing(scale, {
+          ...driver,
+          toValue: 0.957,
+          duration: 80,
+          easing: ease,
+        })
+      : Animated.spring(scale, {
+          ...driver,
+          toValue: 1,
+          mass: 0.56,
+          damping: 19,
+          stiffness: 340,
+        });
+    response.start();
+    return () => response.stop();
+  }, [reduce, loading, pressed, scale]);
   useEffect(() => {
     const changed = previousLoading.current !== loading;
     previousLoading.current = loading;
@@ -151,6 +180,8 @@ export function ButtonContent({
               extrapolate: "clamp",
             }),
             transform: [
+              { scaleX: scale },
+              { scaleY: scale },
               {
                 scale: progress.interpolate({
                   inputRange: [0, 1],

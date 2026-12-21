@@ -23,7 +23,15 @@ const reviewSchema = z.object({
   created_at: z.string(),
 });
 
-export function DeliveryComplete({ order }: { order: AppOrder }) {
+export function DeliveryComplete({
+  order,
+  reviewOnly = false,
+  onReviewed,
+}: {
+  order: AppOrder;
+  reviewOnly?: boolean;
+  onReviewed?: () => void;
+}) {
   const { customer } = useAuth();
   const { colors } = useTheme();
   const acknowledgement = useAcknowledgeOrder();
@@ -58,43 +66,52 @@ export function DeliveryComplete({ order }: { order: AppOrder }) {
   );
   return (
     <View style={{ gap: 16 }}>
-      <LinearGradient
-        colors={["#FFF0F8", "#FFF9F1"]}
-        style={{ padding: 24, borderRadius: 26, gap: 12, alignItems: "center" }}
-      >
-        <Ionicons name="checkmark-circle" size={48} color="#26744D" />
-        <Text
-          accessibilityRole="header"
+      {!reviewOnly && (
+        <LinearGradient
+          colors={["#FFF0F8", "#FFF9F1"]}
           style={{
-            color: "#391426",
-            fontWeight: "800",
-            fontSize: 25,
-            textAlign: "center",
+            padding: 24,
+            borderRadius: 26,
+            gap: 12,
+            alignItems: "center",
           }}
         >
-          {order.payment_test && !order.review_checkout
-            ? "Test journey complete!"
-            : delivered
-              ? "Your cake has arrived! 🎂"
-              : "Your cake has been collected! 🎂"}
-        </Text>
-        <Text style={{ color: "#6E5262", textAlign: "center", lineHeight: 22 }}>
-          {order.payment_test && !order.review_checkout
-            ? "Simulation complete. No real cake, delivery or charge was made."
-            : "Thank you for choosing Cake City. Enjoy every slice of your celebration."}
-        </Text>
-        {completion ? (
-          <Text style={{ color: "#6E5262", fontSize: 12 }}>
-            {delivered ? "Delivered" : "Collected"}{" "}
-            {new Date(completion.created_at).toLocaleString()}
+          <Ionicons name="checkmark-circle" size={48} color="#26744D" />
+          <Text
+            accessibilityRole="header"
+            style={{
+              color: "#391426",
+              fontWeight: "800",
+              fontSize: 25,
+              textAlign: "center",
+            }}
+          >
+            {order.payment_test && !order.review_checkout
+              ? "Test journey complete!"
+              : delivered
+                ? "Your cake has arrived! 🎂"
+                : "Your cake has been collected! 🎂"}
           </Text>
-        ) : null}
-        <Button
-          variant="outline"
-          label="Find your next cake"
-          onPress={() => router.push("/(tabs)/shop")}
-        />
-      </LinearGradient>
+          <Text
+            style={{ color: "#6E5262", textAlign: "center", lineHeight: 22 }}
+          >
+            {order.payment_test && !order.review_checkout
+              ? "Simulation complete. No real cake, delivery or charge was made."
+              : "Thank you for choosing Cake City. Enjoy every slice of your celebration."}
+          </Text>
+          {completion ? (
+            <Text style={{ color: "#6E5262", fontSize: 12 }}>
+              {delivered ? "Delivered" : "Collected"}{" "}
+              {new Date(completion.created_at).toLocaleString()}
+            </Text>
+          ) : null}
+          <Button
+            variant="outline"
+            label="Find your next cake"
+            onPress={() => router.push("/(tabs)/shop")}
+          />
+        </LinearGradient>
+      )}
       {!hasReceived ? (
         <View
           style={{
@@ -143,10 +160,10 @@ export function DeliveryComplete({ order }: { order: AppOrder }) {
       ) : (
         <View
           style={{
-            padding: 20,
+            padding: reviewOnly ? 0 : 20,
             borderRadius: 22,
             backgroundColor: colors.surface,
-            borderWidth: 1,
+            borderWidth: reviewOnly ? 0 : 1,
             borderColor: colors.border,
             gap: 12,
           }}
@@ -220,6 +237,7 @@ export function DeliveryComplete({ order }: { order: AppOrder }) {
                     .then((result) => {
                       reviewSchema.parse(result);
                       setSubmitted(true);
+                      onReviewed?.();
                       return review.refetch();
                     })
                     .catch((e) =>
@@ -236,7 +254,7 @@ export function DeliveryComplete({ order }: { order: AppOrder }) {
           )}
         </View>
       )}
-      {hasReceived
+      {hasReceived && !reviewOnly
         ? order.deliveries
             ?.filter(
               (trip) =>

@@ -10,12 +10,16 @@ import { Input } from "@/components/ui/Input";
 import { Text } from "@/components/ui/Typography";
 import { Feedback, Notice } from "@/components/ui/Commerce";
 
+import { staffBenefitSchema } from "./contracts";
+import { TeamBenefit } from "./StaffAllowance";
+
 const recordSchema = z.object({
   id: z.string(),
   name: z.string().optional(),
   email: z.string().optional(),
   role: z.string().optional(),
   plants: z.array(z.string()).optional(),
+  staff_benefit: staffBenefitSchema.optional(),
   action: z.string().optional(),
   resource_id: z.string().optional(),
   created_at: z.string().optional(),
@@ -33,6 +37,7 @@ export function StaffRecords({
 }) {
   const { customer } = useAuth();
   const { colors } = useTheme();
+  const [search, setSearch] = useState("");
   const query = useQuery({
     queryKey: ["staff-records", customer?.id, section],
     queryFn: async () =>
@@ -46,8 +51,14 @@ export function StaffRecords({
         ),
     retry: false,
   });
+  const filtered = query.data?.filter((item) =>
+    [item.name, item.email, item.staff_benefit?.employee_id, item.role]
+      .join(" ")
+      .toLowerCase()
+      .includes(search.toLowerCase().trim()),
+  );
   return (
-    <View style={{ gap: 16 }}>
+    <View style={{ gap: 12 }}>
       <Text style={{ color: colors.ink, fontWeight: "800", fontSize: 20 }}>
         {section === "team"
           ? "Team directory"
@@ -56,16 +67,28 @@ export function StaffRecords({
             : "Customer enquiries"}
       </Text>
       {section === "team" ? (
-        <Notice message="Role assignments are controlled by your administrator through the private server management command. No shared staff password is created." />
+        <>
+          <Text style={{ color: colors.muted, fontSize: 13, lineHeight: 19 }}>
+            Each year, staff get 25% off their first five cakes and 10% off
+            after that. Pausing keeps this year’s usage.
+          </Text>
+          <Input
+            label="Find staff"
+            placeholder="Name, email, role or employee ID"
+            value={search}
+            onChangeText={setSearch}
+            autoCapitalize="none"
+          />
+        </>
       ) : null}
       {query.isPending ? (
         <Feedback loading />
       ) : query.isError ? (
         <Feedback error={query.error} onRetry={() => void query.refetch()} />
-      ) : !query.data.length ? (
+      ) : !filtered?.length ? (
         <Notice message="No records to display." />
       ) : (
-        query.data.map((item) => (
+        filtered.map((item) => (
           <View
             key={item.id}
             style={{
@@ -103,6 +126,9 @@ export function StaffRecords({
                   {text}
                 </Text>
               ))}
+            {section === "team" && item.staff_benefit ? (
+              <TeamBenefit id={item.id} benefit={item.staff_benefit} />
+            ) : null}
             {item.created_at ? (
               <Text style={{ color: colors.muted, fontSize: 11 }}>
                 {new Date(item.created_at).toLocaleString("en-KE", {

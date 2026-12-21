@@ -14,6 +14,8 @@ export const appOrderSchema = z.object({
   review_checkout: z.boolean().default(false),
   due_now_minor: z.number().optional(),
   received_at: z.string().nullable().optional(),
+  fulfilment: z.enum(["pickup", "delivery"]).optional(),
+  can_rate: z.boolean().optional(),
   environment: z.enum(["live", "sandbox"]),
   payment_account: z.string(),
   status: z.string(),
@@ -168,6 +170,13 @@ export const appOrders = {
         next_cursor: z.number().nullable(),
       })
       .parse(await api.get("/v1/app-orders", { auth: true }));
+  },
+  async receipt(reference: string) {
+    return appOrderSchema.parse(
+      await api.get(`/v1/app-orders/${encodeURIComponent(reference)}/receipt`, {
+        auth: true,
+      }),
+    );
   },
   async detail(reference: string) {
     return appOrderSchema.parse(

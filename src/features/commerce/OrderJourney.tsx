@@ -4,10 +4,10 @@ import { useEffect, useState } from "react";
 import { OrderItems } from "./OrderItems";
 import { Linking, Pressable, StyleSheet, View } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { LinearGradient } from "expo-linear-gradient";
+import { LoadingImage } from "@/components/ui/LoadingImage";
+import { appMedia } from "./app-media";
 import { Text } from "@/components/ui/Typography";
 import { useToast } from "@/components/ui/Commerce";
-import { tokens } from "@/theme/tokens";
 import { useTheme } from "@/theme/ThemeProvider";
 
 import type { AppOrder } from "./app-orders";
@@ -101,79 +101,134 @@ export function OrderJourney({
       toast("Could not start a call. Use the number shown instead.");
     }
   };
+  const first = order.items?.[0] ?? order.snapshot?.lines[0];
+  const accent = summary.attention
+    ? colors.warning
+    : completed
+      ? colors.success
+      : colors.brandStrong;
+  const service = delivery
+    ? "Delivery"
+    : order.snapshot?.checkout.fulfilment === "pickup"
+      ? "Pickup"
+      : "Order";
+  const request = order.snapshot?.checkout.requested_at;
+  const schedule =
+    slot && trackingTime(slot.starts_at) && trackingTime(slot.ends_at)
+      ? [
+          slot.label,
+          trackingTime(slot.starts_at) +
+            " \u2013 " +
+            trackingTime(slot.ends_at, false),
+        ]
+          .filter(Boolean)
+          .join(" \u00b7 ")
+      : typeof request === "string" && trackingTime(request)
+        ? "Requested " + trackingTime(request)
+        : "";
   return (
-    <View testID="order-journey" style={{ gap: 14 }}>
-      <View style={{ borderRadius: 30, ...tokens.shadow.floating }}>
-        <LinearGradient
-          colors={
-            completed
-              ? ["#193F36", "#28634B", "#367552"]
-              : ["#32172D", "#672445", "#9E245F"]
-          }
-          style={styles.hero}
-        >
-          <View style={styles.top}>
-            <Text style={styles.kicker}>MADE FOR YOUR MOMENT</Text>
-            <OrderRefreshButton refresh={refresh} refreshing={refreshing} />
-            <View style={styles.mark}>
+    <View testID="order-journey" style={{ gap: 12 }}>
+      <View
+        style={[
+          styles.hero,
+          { backgroundColor: colors.surface, borderColor: colors.border },
+        ]}
+      >
+        <View style={styles.row}>
+          <View style={[styles.mark, { backgroundColor: colors.brandLight }]}>
+            {first?.image ? (
+              <LoadingImage
+                source={{ uri: appMedia(first.image) }}
+                contentFit="cover"
+                style={StyleSheet.absoluteFill}
+              />
+            ) : (
               <Ionicons
-                name={
-                  completed
-                    ? "checkmark"
-                    : delivery
-                      ? "bicycle-outline"
-                      : "gift-outline"
-                }
-                size={25}
-                color={completed ? "#86EFAC" : "#FFE1A8"}
+                name={delivery ? "bicycle-outline" : "gift-outline"}
+                size={24}
+                color={colors.brandStrong}
               />
-            </View>
+            )}
           </View>
-          <Text style={styles.title}>{summary.title}</Text>
-          <Text style={styles.copy}>{summary.detail}</Text>
-          <View style={styles.pips}>
-            {steps.map((step, index) => (
-              <View
-                key={step.label}
-                style={[
-                  styles.pip,
-                  {
-                    backgroundColor:
-                      step.at && index !== currentStep
-                        ? "#86EFAC"
-                        : index === currentStep
-                          ? "#FFFFFF"
-                          : "rgba(255,255,255,0.18)",
-                  },
-                ]}
-              />
-            ))}
+          <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
+            <Text
+              selectable
+              style={{ fontSize: 12, color: colors.muted, fontWeight: "600" }}
+            >
+              {service}
+              {" \u00b7 "}
+              {orderLabel(order)}
+            </Text>
+            <Text
+              accessibilityRole="header"
+              accessibilityLiveRegion="polite"
+              style={{
+                color: colors.ink,
+                fontSize: 20,
+                lineHeight: 25,
+                fontWeight: "700",
+                letterSpacing: -0.45,
+              }}
+            >
+              {summary.title}
+            </Text>
           </View>
-          {slot &&
-          trackingTime(slot.starts_at) &&
-          trackingTime(slot.ends_at) ? (
-            <View style={styles.row}>
-              <Ionicons name="calendar-outline" size={18} color="#FFE1A8" />
-              <Text
-                style={{
-                  color: "#FFFFFF",
-                  flex: 1,
-                  fontWeight: "600",
-                  fontSize: 14,
-                }}
-              >
-                {slot.label}
-                {"\n"}
-                {trackingTime(slot.starts_at)}
-                {" \u2013 "}
-                {trackingTime(slot.ends_at, false)}
-              </Text>
-            </View>
-          ) : null}
-          <Text selectable style={styles.reference}>
-            Order {orderLabel(order)}
-          </Text>
-        </LinearGradient>
+          <OrderRefreshButton
+            refresh={refresh}
+            refreshing={refreshing}
+            tint={colors.brandStrong}
+            background={colors.brandLight}
+          />
+        </View>
+        <View style={styles.pips}>
+          {steps.map((step, index) => (
+            <View
+              key={step.label}
+              style={[
+                styles.pip,
+                {
+                  backgroundColor: step.at
+                    ? index === currentStep
+                      ? accent
+                      : colors.success
+                    : colors.border,
+                },
+              ]}
+            />
+          ))}
+        </View>
+        <Text style={{ fontSize: 13, lineHeight: 18, color: colors.muted }}>
+          {summary.detail}
+        </Text>
+        {schedule ? (
+          <View
+            style={[
+              styles.row,
+              {
+                borderTopColor: colors.border,
+                borderTopWidth: StyleSheet.hairlineWidth,
+                paddingTop: 10,
+              },
+            ]}
+          >
+            <Ionicons
+              name="calendar-outline"
+              size={17}
+              color={colors.brandStrong}
+            />
+            <Text
+              style={{
+                flex: 1,
+                color: colors.ink,
+                fontWeight: "600",
+                fontSize: 13,
+                lineHeight: 18,
+              }}
+            >
+              {schedule}
+            </Text>
+          </View>
+        ) : null}
       </View>
       {summary.showMap && point ? (
         <View style={{ gap: 8 }}>
@@ -272,23 +327,16 @@ export function OrderJourney({
           ) : null}
         </View>
       ))}
-      {items !== "hidden" && (
-        <OrderItems
-          key={order.reference}
-          order={order}
-          summaryOnly={items === "summary"}
-        />
-      )}
       {sameDestination &&
       (route || (!delivery && order.snapshot?.pickup_instructions)) ? (
         <View
           style={{
             backgroundColor: colors.surface,
             borderColor: colors.border,
-            borderRadius: 22,
+            borderRadius: 18,
             borderWidth: 1,
-            padding: 16,
-            gap: 14,
+            padding: 13,
+            gap: 10,
           }}
         >
           <View style={[styles.row, { alignItems: "flex-start", gap: 12 }]}>
@@ -390,16 +438,24 @@ export function OrderJourney({
           ) : null}
         </View>
       ) : null}
+      {items !== "hidden" && (
+        <OrderItems
+          key={order.reference}
+          order={order}
+          summaryOnly={items === "summary"}
+          showRequestedTime={!schedule}
+        />
+      )}
       <View
         style={[
-          { borderWidth: 1, borderRadius: 25, padding: 20 },
+          { borderWidth: 1, borderRadius: 19, padding: 14 },
           { backgroundColor: colors.surface, borderColor: colors.border },
         ]}
       >
         <Text
           style={{
             color: colors.ink,
-            fontSize: 19,
+            fontSize: 16,
             fontWeight: "700",
             marginBottom: 12,
           }}
@@ -409,7 +465,11 @@ export function OrderJourney({
         {steps.map((step, index) => (
           <View
             key={step.label}
-            style={{ flexDirection: "row", gap: 16, minHeight: 64 }}
+            style={{
+              flexDirection: "row",
+              gap: 9,
+              minHeight: index === steps.length - 1 ? 26 : 40,
+            }}
           >
             <View style={{ alignItems: "center", width: 24 }}>
               <Ionicons
@@ -420,7 +480,7 @@ export function OrderJourney({
                       ? "radio-button-on"
                       : "ellipse-outline"
                 }
-                size={23}
+                size={20}
                 color={
                   step.at && index !== currentStep
                     ? colors.success
@@ -443,7 +503,17 @@ export function OrderJourney({
                 />
               ) : null}
             </View>
-            <View style={{ flex: 1, gap: 5, paddingBottom: 22 }}>
+            <View
+              style={{
+                flex: 1,
+                flexDirection: "row",
+                alignItems: "flex-start",
+                flexWrap: "wrap",
+                columnGap: 6,
+                rowGap: 2,
+                paddingBottom: 10,
+              }}
+            >
               <Text
                 style={{
                   color:
@@ -452,14 +522,24 @@ export function OrderJourney({
                       : index === currentStep
                         ? colors.brandStrong
                         : colors.muted,
-                  fontWeight: step.at ? "700" : "400",
-                  fontSize: 14,
+                  fontWeight: step.at ? "600" : "400",
+                  flexGrow: 1,
+                  flexShrink: 1,
+                  fontSize: 13,
+                  lineHeight: 19,
                 }}
               >
                 {step.label}
               </Text>
               {step.at ? (
-                <Text style={{ color: colors.muted, fontSize: 11 }}>
+                <Text
+                  style={{
+                    color: colors.muted,
+                    fontSize: 11,
+                    lineHeight: 19,
+                    fontVariant: ["tabular-nums"],
+                  }}
+                >
                   {trackingTime(step.at)}
                 </Text>
               ) : null}
@@ -505,38 +585,17 @@ export function OrderJourney({
   );
 }
 const styles = StyleSheet.create({
-  hero: { padding: 20, borderRadius: 26, gap: 12, overflow: "hidden" },
-  top: { flexDirection: "row", alignItems: "center", gap: 12 },
-  kicker: {
-    flex: 1,
-    fontSize: 9,
-    lineHeight: 16,
-    letterSpacing: 1.6,
-    color: "#F6C9DC",
-    fontWeight: "700",
-  },
+  hero: { padding: 14, borderRadius: 20, borderWidth: 1, gap: 11 },
   mark: {
-    width: 46,
-    height: 46,
-    borderRadius: 18,
+    width: 50,
+    height: 50,
+    borderRadius: 15,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: "rgba(255,255,255,0.09)",
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.14)",
+    overflow: "hidden",
   },
-  title: {
-    color: "#FFFFFF",
-    fontSize: 31,
-    lineHeight: 38,
-    fontWeight: "700",
-    letterSpacing: -0.8,
-  },
-  copy: { color: "#F7DFE8", fontSize: 13, lineHeight: 22, maxWidth: 280 },
-  reference: { color: "#F6C9DC", fontSize: 10, letterSpacing: 0.3 },
-  pips: { flexDirection: "row", gap: 6, paddingTop: 8 },
-  pip: { height: 4, flex: 1, borderRadius: 2 },
-
+  pips: { flexDirection: "row", gap: 5 },
+  pip: { height: 5, flex: 1, borderRadius: 3 },
   row: { flexDirection: "row", alignItems: "center", gap: 12 },
   panel: { borderWidth: 1, borderRadius: 18, padding: 14 },
   avatar: {

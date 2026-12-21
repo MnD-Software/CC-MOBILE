@@ -1,3 +1,4 @@
+import { WorkspaceArt } from "../staff/WorkspaceArt";
 import { useMemo, useState } from "react";
 import { View } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
@@ -291,11 +292,6 @@ export function OperationsScreen({ kitchen }: { kitchen: boolean }) {
   return (
     <Screen
       title={kitchen ? "Kitchen" : "Dispatch"}
-      subtitle={
-        kitchen
-          ? "Paid orders and production readiness"
-          : "Order-linked rider assignments"
-      }
       back
       right={
         <Button
@@ -318,7 +314,10 @@ export function OperationsScreen({ kitchen }: { kitchen: boolean }) {
       ) : !roles.includes(customer.role) ? (
         <Notice message="This account does not have access to this workspace." />
       ) : (
-        <Queue key={customer.id} owner={customer.id} kitchen={kitchen} />
+        <>
+          <WorkspaceArt id={kitchen ? "kitchen" : "dispatch"} />
+          <Queue key={customer.id} owner={customer.id} kitchen={kitchen} />
+        </>
       )}
     </Screen>
   );

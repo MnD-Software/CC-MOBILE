@@ -51,18 +51,43 @@ export function CartScreen() {
               Pick a cake to get started.
             </Text>
           </View>
-          <CartSuggestions lines={bag.lines} />
-          <View style={{ gap: 10 }}>
+          <View
+            style={{
+              flexDirection: "row",
+              flexWrap: "wrap",
+              gap: 8,
+              alignItems: "stretch",
+              justifyContent: "center",
+            }}
+          >
             <Button
-              label="Find my celebration cake"
+              label="Shop cakes"
+              style={styles.findCake}
+              icon={
+                <Ionicons
+                  name="storefront-outline"
+                  size={16}
+                  color={colors.onAction}
+                />
+              }
+              onPress={() => router.replace("/(tabs)/shop")}
+            />
+            <Button
+              label="Cake finder"
+              accessibilityHint="Find a cake for your celebration"
               variant="outline"
+              style={styles.findCake}
+              icon={
+                <Ionicons
+                  name="sparkles-outline"
+                  size={16}
+                  color={colors.brandStrong}
+                />
+              }
               onPress={() => router.push("/celebration-builder")}
             />
           </View>
-          <Button
-            label="Find your cake"
-            onPress={() => router.replace("/(tabs)/shop")}
-          />
+          <CartSuggestions lines={bag.lines} />
         </>
       ) : (
         <>
@@ -100,7 +125,7 @@ export function CartScreen() {
                       <Image
                         source={{ uri: line.image }}
                         cachePolicy="memory-disk"
-                        contentFit="contain"
+                        contentFit="cover"
                         contentPosition="center"
                         recyclingKey={`${line.key}:${line.image}`}
                         style={styles.image}
@@ -230,6 +255,13 @@ export function CartScreen() {
 }
 
 const baseStyles = StyleSheet.create({
+  findCake: {
+    flexBasis: 128,
+    flexGrow: 1,
+    maxWidth: 230,
+    borderRadius: 22,
+    paddingHorizontal: 8,
+  },
   bagActions: { flexDirection: "row", gap: 10 },
   bagAction: { flex: 1, minWidth: 0, paddingHorizontal: 10 },
   summary: {

@@ -131,7 +131,15 @@ function checkout(optionOverrides = {}, queryState = {}, recovered = null) {
     "expo-image": { Image: "Image" },
     "expo-linear-gradient": { LinearGradient: "Gradient" },
     "expo-router": { router: { push() {}, replace() {} } },
-    "expo-crypto": { randomUUID },
+    "expo-crypto": {
+      randomUUID,
+      CryptoDigestAlgorithm: { SHA256: "sha256" },
+      digestStringAsync: async (algorithm, value) =>
+        require("node:crypto")
+          .createHash(algorithm)
+          .update(value)
+          .digest("hex"),
+    },
     "@/design/useScreenActive": { useScreenActive: () => false },
     "@/config/env": { env: { reviewCheckout: false } },
     "@tanstack/react-query": {
@@ -259,19 +267,45 @@ function checkout(optionOverrides = {}, queryState = {}, recovered = null) {
       ...(node.props?.children ? notices(node.props.children) : []),
     ];
   }
-  function findType(type, node = tree) {
+  function findType(type, node = tree, match = () => true) {
     if (!node || typeof node !== "object") return null;
     if (Array.isArray(node)) {
       for (const child of node) {
-        const found = findType(type, child);
+        const found = findType(type, child, match);
         if (found) return found;
       }
       return null;
     }
-    if (node.type === type || node.type?.name === type) return node;
-    return node.props?.children ? findType(type, node.props.children) : null;
+    if ((node.type === type || node.type?.name === type) && match(node.props))
+      return node;
+    return node.props?.children
+      ? findType(type, node.props.children, match)
+      : null;
+  }
+  async function choose(method, { schedule = true, address = true } = {}) {
+    findType(
+      "FulfilmentChoice",
+      tree,
+      (p) => p.title === method,
+    ).props.onPress();
+    await flush();
+    if (schedule)
+      findType("FulfilmentSlots").props.onRequest(
+        new Date(Date.now() + 48 * 3600000).toISOString(),
+      );
+    if (method === "Delivery" && address) {
+      for (const [label, text] of [
+        ["Building", "Test street"],
+        ["Area", "CBD"],
+      ])
+        findType("Input", tree, (p) =>
+          p.label?.startsWith(label),
+        )?.props.onChangeText(text);
+    }
+    await flush();
   }
   return {
+    choose,
     calls,
     saved,
     flush,
@@ -337,6 +371,7 @@ test("custom checkout waits for a full day and sends the selected instant", asyn
     c.buttons().find((b) => b.props.label === "Review confirmed total").props;
   await c.flush();
   assert.equal(review().disabled, true);
+  await c.choose("Delivery", { schedule: false });
   const picker = () => c.findType("FulfilmentSlots").props;
   assert.equal(picker().custom, true);
   picker().onRequest(new Date(Date.now() + 23 * 3600000).toISOString());
@@ -360,6 +395,7 @@ test("a single delivery area is selected automatically for the quote", async () 
     delivery_zones: [{ id: "local-delivery", name: "Delivery", fee_minor: 0 }],
   });
   await c.flush();
+  await c.choose("Delivery");
   const review = c
     .buttons()
     .find((b) => b.props.label === "Review confirmed total");
@@ -380,6 +416,7 @@ test("hosted GPS pricing sends the pin quote instead of the free test zone", asy
     distance_delivery: { enabled: false, preview: true, pickup_stores: [] },
   });
   await c.flush();
+  await c.choose("Delivery");
   const review = () =>
     c.buttons().find((b) => b.props.label === "Review confirmed total");
   assert.equal(review().props.disabled, true);
@@ -400,6 +437,7 @@ test("hosted GPS pricing sends the pin quote instead of the free test zone", asy
 test("a missing distance quote explains how to unlock checkout", async () => {
   const c = checkout({ distance_delivery: { enabled: true } });
   await c.flush();
+  await c.choose("Delivery");
   assert.equal(
     c.buttons().find((b) => b.props.label === "Review confirmed total").props
       .disabled,
@@ -416,6 +454,7 @@ test("a missing distance quote explains how to unlock checkout", async () => {
 test("lost app-order response locks new checkout and recovery reuses the original request without initiating payment", async () => {
   const c = checkout();
   await c.flush();
+  await c.choose("Pickup");
   c.findType("PickupPicker").props.onSelect("branch");
   await c.flush();
   c.buttons()
@@ -455,11 +494,16 @@ test("lost app-order response locks new checkout and recovery reuses the origina
     1,
   );
   assert.match(c.saved.get("cakecity.app-checkout.buyer"), /APP-RECOVERED/);
+  assert.doesNotMatch(
+    c.saved.get("cakecity.app-checkout.buyer"),
+    /buyer@example|0712345678|billing|recipientPhone/,
+  );
 });
 
 test("selecting and removing a checkout coupon refreshes the confirmed total without an Apply button or payment", async () => {
   const c = checkout({ pickup_enabled: true, delivery_zones: [] });
   await c.flush();
+  await c.choose("Pickup");
   c.findType("PickupPicker").props.onSelect("branch");
   await c.flush();
   c.buttons()
@@ -507,6 +551,8 @@ test("failed checkout settings offer recovery without starting an order", async 
 test("pickup cannot request a price until a branch is selected", async () => {
   const c = checkout();
   await c.flush();
+  assert.ok(c.notices().includes("Choose pickup or delivery."));
+  await c.choose("Pickup", { schedule: false });
   assert.ok(
     c
       .notices()
@@ -518,6 +564,20 @@ test("pickup cannot request a price until a branch is selected", async () => {
     true,
   );
   c.findType("PickupPicker").props.onSelect("branch");
+  await c.flush();
+  const blocked = c
+    .buttons()
+    .find((b) => b.props.label === "Review confirmed total").props;
+  assert.equal(blocked.disabled, true);
+  await blocked.onPress();
+  await c.flush();
+  assert.equal(
+    c.calls.filter((call) => call.path === "/v1/app-checkout/quote").length,
+    0,
+  );
+  c.findType("FulfilmentSlots").props.onRequest(
+    new Date(Date.now() + 3600000).toISOString(),
+  );
   await c.flush();
   assert.equal(
     c.buttons().find((b) => b.props.label === "Review confirmed total").props

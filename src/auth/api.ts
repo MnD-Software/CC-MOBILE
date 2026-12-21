@@ -43,8 +43,17 @@ export const authApi = {
     ),
   login: (email: string, password: string) =>
     session("/v1/auth/mobile/login", { email, password }),
+  requestAccessCode: (destination: string, purpose: "register" | "login") =>
+    api.post<{ channel: "email"; resend_after: number }>(
+      "/v1/auth/mobile/code",
+      { destination, purpose },
+      { timeoutMs: AUTH_TIMEOUT_MS },
+    ),
+  loginWithCode: (email: string, code: string) =>
+    session("/v1/auth/mobile/code-login", { email, code }),
   register: (input: {
     email: string;
+    code: string;
     password: string;
     first_name: string;
     last_name: string;

@@ -1,3 +1,4 @@
+import { PinkSimbaPortrait } from "@/features/account/PinkSimba";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { randomUUID } from "expo-crypto";
 import { router, useLocalSearchParams } from "expo-router";
@@ -318,7 +319,10 @@ function RequestForm({ owner }: { owner: string }) {
       ) : null}
       {query.isPending ? <Notice message="Loading your requests…" /> : null}
       {query.data?.length === 0 ? (
-        <Notice message="Your requests and staff replies will appear here." />
+        <View style={{ alignItems: "center", gap: 10, paddingVertical: 12 }}>
+          <PinkSimbaPortrait size={68} variant="care" />
+          <Notice message="Your requests and staff replies will appear here." />
+        </View>
       ) : null}
       {query.data?.map((item) => (
         <View key={item.id} style={[ui.panel, { gap: 10 }]}>

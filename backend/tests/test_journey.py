@@ -46,6 +46,7 @@ def test_debited_redemption_retry_issues_coupon_even_when_review_is_required(sys
 
 def test_full_slot_waitlist_notifies_once_without_booking_and_is_private(system):
     s=system;c=s['client'];slot,data=window(c)
+    s['payload'].pop('requested_at')
     actor('buyer','customer');s['payload']['delivery_slot_id']=slot['id']
     order=place(s);assert order.status_code==200,order.text
     actor('other','customer')

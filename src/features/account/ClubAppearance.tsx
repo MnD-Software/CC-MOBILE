@@ -210,9 +210,14 @@ export function ClubAppearanceControl() {
     <View style={{ gap: 14 }}>
       {colour.canChoose ? (
         <View style={{ gap: 8 }}>
-          <Text style={{ color: colors.ink, fontSize: 15, fontWeight: "700" }}>
-            Card colour
-          </Text>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+            <PinkSimbaArtist animate={false} />
+            <Text
+              style={{ color: colors.ink, fontSize: 15, fontWeight: "700" }}
+            >
+              Card colour
+            </Text>
+          </View>
           <View
             accessibilityRole="radiogroup"
             accessibilityLabel="Membership colour"

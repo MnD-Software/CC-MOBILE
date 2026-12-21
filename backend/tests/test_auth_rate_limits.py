@@ -1,3 +1,4 @@
+from verified_signup import verified_signup
 from uuid import uuid4
 
 import pytest
@@ -26,7 +27,7 @@ def client(monkeypatch):
 
 def register(client):
     email = f"buyer-{uuid4().hex}@example.com"
-    result = client.post("/v1/auth/mobile/register", json={
+    result = verified_signup(client, json={
         "first_name": "Test", "last_name": "Buyer", "email": email, "password": PASSWORD,
     })
     assert result.status_code == 201

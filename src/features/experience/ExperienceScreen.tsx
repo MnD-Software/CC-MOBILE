@@ -1,4 +1,8 @@
+import { PinkSimbaPortrait } from "@/features/account/PinkSimba";
 import { CompactTabs, TabSwipeArea } from "@/components/ui/CompactTabs";
+import { CakeArtwork } from "@/components/ui/ReferenceArtwork";
+import { mediaSource } from "@/features/editorial/content";
+import { BakeryArt } from "@/components/ui/BakeryArt";
 import { useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import { SquashSwitch as Switch } from "@/components/ui/InteractionMotion";
@@ -86,10 +90,34 @@ type Prefs = {
 };
 type Home = {
   preferences: Prefs;
-  usual: { reference: string; title: string; created_at: string }[];
+  usual: {
+    reference: string;
+    title: string;
+    created_at: string;
+    image?: string | null;
+    alternate_images?: string[];
+  }[];
   products: unknown[];
   reason: string;
 };
+function UsualPhoto({ order }: { order: Home["usual"][number] }) {
+  const [index, setIndex] = useState(0);
+  const photos = [order.image, ...(order.alternate_images ?? [])].filter(
+    Boolean,
+  );
+  const source = photos[index];
+  if (!source) return <BakeryArt kind="orders" size={52} />;
+  return (
+    <CakeArtwork
+      fillFrame
+      source={mediaSource(source)}
+      recyclingKey={order.reference + source}
+      onError={
+        index + 1 < photos.length ? () => setIndex(index + 1) : undefined
+      }
+    />
+  );
+}
 export function ExperienceScreen() {
   const { customer } = useAuth();
   const { colors } = useTheme();
@@ -165,15 +193,28 @@ export function ExperienceScreen() {
     }
   }
   return (
-    <Screen title="Your kind of celebration" back>
-      <CompactTabs
-        label="Celebrations"
-        slide
-        vivid
-        value={tab}
-        onChange={setTab}
-        items={tabs}
-      />
+    <Screen
+      title="Your kind of celebration"
+      back
+      fixedContent={
+        <View
+          style={{
+            paddingHorizontal: 16,
+            paddingVertical: 6,
+            backgroundColor: colors.background,
+          }}
+        >
+          <CompactTabs
+            label="Celebrations"
+            slide
+            vivid
+            value={tab}
+            onChange={setTab}
+            items={tabs}
+          />
+        </View>
+      }
+    >
       {error ? <Notice error message={error} /> : null}
       <TabSwipeArea
         index={tabs.findIndex((t) => t.id === tab)}
@@ -184,15 +225,33 @@ export function ExperienceScreen() {
         {tab === "discover" ? (
           <>
             <View style={panel}>
-              <Text
-                style={{ color: colors.ink, fontSize: 20, fontWeight: "800" }}
+              <View
+                style={{ flexDirection: "row", alignItems: "center", gap: 13 }}
               >
-                A taste that's yours
-              </Text>
-              <Text style={{ color: colors.muted, fontSize: 13 }}>
-                {query.data?.reason ||
-                  "Choose what you love and make discovery yours."}
-              </Text>
+                <PinkSimbaPortrait size={72} variant="party" />
+                <View style={{ flex: 1, gap: 4 }}>
+                  <Text
+                    accessibilityRole="header"
+                    style={{
+                      color: colors.ink,
+                      fontSize: 19,
+                      fontWeight: "800",
+                    }}
+                  >
+                    Simba’s picks for you
+                  </Text>
+                  <Text
+                    style={{
+                      color: colors.muted,
+                      fontSize: 13,
+                      lineHeight: 18,
+                    }}
+                  >
+                    {query.data?.reason ||
+                      "Choose a flavour and budget to find your next cake."}
+                  </Text>
+                </View>
+              </View>
               <Button
                 size="sm"
                 variant="outline"
@@ -243,7 +302,6 @@ export function ExperienceScreen() {
         ) : null}
         {tab === "usual" ? (
           <>
-            <Notice message="We use current prices and stock. Add a fresh message and check delivery before placing your order." />
             {query.isPending ? (
               <Feedback loading />
             ) : query.isError ? (
@@ -253,29 +311,51 @@ export function ExperienceScreen() {
               />
             ) : query.data?.usual.length ? (
               query.data.usual.map((o) => (
-                <View key={o.reference} style={panel}>
-                  <Ionicons
-                    name="repeat"
-                    size={24}
-                    color={colors.brandStrong}
-                  />
-                  <Text
+                <View
+                  key={o.reference}
+                  style={[panel, { gap: 10, padding: 12, borderRadius: 19 }]}
+                >
+                  <View
                     style={{
-                      color: colors.ink,
-                      fontSize: 17,
-                      fontWeight: "800",
+                      flexDirection: "row",
+                      alignItems: "center",
+                      gap: 12,
                     }}
                   >
-                    {o.title}
-                  </Text>
-                  <Text style={{ color: colors.muted, fontSize: 12 }}>
-                    {new Date(o.created_at).toLocaleString("en-KE", {
-                      timeZone: "Africa/Nairobi",
-                      dateStyle: "medium",
-                      timeStyle: "short",
-                    })}
-                  </Text>
+                    <View
+                      style={{
+                        width: 68,
+                        height: 68,
+                        borderRadius: 14,
+                        overflow: "hidden",
+                        backgroundColor: colors.surfaceRaised,
+                        alignItems: "center",
+                        justifyContent: "center",
+                      }}
+                    >
+                      <UsualPhoto key={o.image} order={o} />
+                    </View>
+                    <View style={{ flex: 1, gap: 5 }}>
+                      <Text
+                        style={{
+                          color: colors.ink,
+                          fontSize: 15,
+                          fontWeight: "700",
+                        }}
+                      >
+                        {o.title}
+                      </Text>
+                      <Text style={{ color: colors.muted, fontSize: 12 }}>
+                        {new Date(o.created_at).toLocaleString("en-KE", {
+                          timeZone: "Africa/Nairobi",
+                          dateStyle: "medium",
+                          timeStyle: "short",
+                        })}
+                      </Text>
+                    </View>
+                  </View>
                   <Button
+                    size="sm"
                     disabled={busy}
                     label="Add my usual to bag"
                     onPress={() => void again(o.reference)}
@@ -283,7 +363,10 @@ export function ExperienceScreen() {
                 </View>
               ))
             ) : (
-              <Notice message="Your first completed purchase will appear here for easy reordering." />
+              <Feedback
+                art="orders"
+                empty="Your first completed purchase will appear here for easy reordering."
+              />
             )}
           </>
         ) : null}
@@ -341,7 +424,12 @@ export function ExperienceScreen() {
                 </View>
               ))
             ) : (
-              <Notice message="No delivery follow-ups. Your feedback after each order helps us care for your next celebration." />
+              <View
+                style={{ alignItems: "center", gap: 10, paddingVertical: 12 }}
+              >
+                <PinkSimbaPortrait size={68} variant="care" />
+                <Notice message="No delivery follow-ups. Your feedback after each order helps us care for your next celebration." />
+              </View>
             )}
           </>
         ) : null}

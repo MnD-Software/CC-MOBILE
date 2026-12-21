@@ -86,6 +86,8 @@ async def catalogue_products(
     try:
         compressed = any(part.strip().lower() == "gzip" for part in accept_encoding.split(","))
         headers = {"Cache-Control": "public, max-age=30, stale-while-revalidate=240", "Vary": "Accept-Encoding"}
+        if get_settings().hosted_test_checkout_enabled:
+            headers["Cache-Control"] = "no-store"
         if compressed:
             headers["Content-Encoding"] = "gzip"
         import json, gzip

@@ -131,6 +131,7 @@ test("Club tools wrap on compact screens, open the correct sheet and keep appear
     },
     "@/theme/ThemeProvider": { useTheme: () => ({ colors: {} }) },
     "./ClubAppearance": { ClubAppearanceControl: "Appearance" },
+    "@/components/ui/ClubArtwork": { ClubArtwork: "ClubArtwork" },
   };
   const ctx = { exports: {}, require: (id) => modules[id] ?? {} };
   vm.runInNewContext(
@@ -171,6 +172,9 @@ test("Club tools wrap on compact screens, open the correct sheet and keep appear
   assert.equal(render().sheet.visible, false);
   const fallback = render(null);
   assert.equal(fallback.tiles.length, 1);
+  const artwork = fallback.tiles[0].props.children[0].props.children[0];
+  assert.equal(artwork.type, "ClubArtwork");
+  assert.equal(artwork.props.motif, "appearance");
   fallback.tiles[0].props.onPress();
   assert.equal(render(null).sheet.children.type, "Appearance");
 });

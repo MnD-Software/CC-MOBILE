@@ -75,8 +75,8 @@ test("no windows exposes the picker and early custom windows cannot be chosen", 
 const slot = {
   id: "one",
   label: "Afternoon",
-  starts_at: "2026-12-01T12:00:00+03:00",
-  ends_at: "2026-12-01T14:00:00+03:00",
+  starts_at: new Date(Date.now() + 48 * 3600000).toISOString(),
+  ends_at: new Date(Date.now() + 50 * 3600000).toISOString(),
   remaining: 1,
   full: false,
   booking_closed: false,
@@ -101,6 +101,15 @@ test("full and closed windows remain visible, disabled, and cannot offer an unre
   assert(result.nodes.some((n) => n.props?.children === "Booking closed"));
   assert(
     !result.nodes.some((n) => n.props?.children === "No preferred window"),
+  );
+});
+test("a past window is unavailable even on a standard order", () => {
+  const result = render([
+    { ...slot, starts_at: new Date(Date.now() - 60000).toISOString() },
+  ]);
+  assert.equal(
+    result.nodes.find((n) => n.type === "Pressable").props.disabled,
+    true,
   );
 });
 test("available window selection sends its actual identity", () => {

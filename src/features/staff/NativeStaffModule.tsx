@@ -1,4 +1,5 @@
 import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
+import { env } from "@/config/env";
 import { PromotionPreview } from "@/features/commerce/PromotionPreview";
 import { useState } from "react";
 import { Pressable, View } from "react-native";
@@ -20,6 +21,7 @@ import { Skeleton } from "@/components/ui/Skeleton";
 import { Queue as NativeEnquiryQueue } from "@/features/workspace/CommandCenterScreen";
 import { OrderDateField } from "@/features/commerce/OrderDateField";
 import { StaffRecords } from "./StaffRecords";
+import { CatalogueSource } from "./CatalogueSource";
 import { appOrderSchema } from "@/features/commerce/app-orders";
 import { OrderJourney } from "@/features/commerce/OrderJourney";
 
@@ -458,6 +460,9 @@ export function NativeStaffModule({ module }: { module: string }) {
         />
       ) : (
         <>
+          {module === "products" && customer?.role === "admin" ? (
+            <CatalogueSource owner={customer.id} onChange={() => setPage(1)} />
+          ) : null}
           <Input
             label={`Search ${module}`}
             returnKeyType="search"
@@ -514,7 +519,9 @@ export function NativeStaffModule({ module }: { module: string }) {
                   record.id,
               );
               const image = text(
-                array(payload.images)[0]?.src || record.image_url,
+                array(payload.images)[0]?.src ||
+                  record.image_url ||
+                  record.banner_url,
               );
               return (
                 <View
@@ -522,30 +529,41 @@ export function NativeStaffModule({ module }: { module: string }) {
                     record.id || record.reference || record.code || index,
                   )}
                   style={{
-                    padding: 20,
-                    borderRadius: 24,
+                    padding: 14,
+                    borderRadius: 18,
                     backgroundColor: colors.surface,
                     borderWidth: 1,
                     borderColor: colors.border,
                     gap: 12,
                   }}
                 >
-                  {image ? (
-                    <LoadingImage
-                      source={image}
-                      contentFit="contain"
-                      style={{ height: 150, borderRadius: 16 }}
-                    />
-                  ) : null}
-                  <Text
+                  <View
                     style={{
-                      color: colors.ink,
-                      fontSize: 17,
-                      fontWeight: "800",
+                      flexDirection: "row",
+                      alignItems: "center",
+                      gap: 12,
                     }}
                   >
-                    {name}
-                  </Text>
+                    {image ? (
+                      <LoadingImage
+                        source={
+                          image.startsWith("/v1/") ? env.apiUrl + image : image
+                        }
+                        contentFit="cover"
+                        style={{ width: 66, height: 66, borderRadius: 13 }}
+                      />
+                    ) : null}
+                    <Text
+                      style={{
+                        flex: 1,
+                        color: colors.ink,
+                        fontSize: 16,
+                        fontWeight: "800",
+                      }}
+                    >
+                      {name}
+                    </Text>
+                  </View>
                   {module === "products" ? (
                     <>
                       <Text
@@ -557,7 +575,7 @@ export function NativeStaffModule({ module }: { module: string }) {
                         {record.enabled ? "Available" : "Hidden"} /{" "}
                         {text(payload.order_mode).replaceAll("_", " ")}
                       </Text>
-                      {canEdit ? (
+                      {canEdit && !payload.woo_preview ? (
                         <Button
                           label="Edit product"
                           variant="outline"

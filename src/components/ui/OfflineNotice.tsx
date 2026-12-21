@@ -1,4 +1,4 @@
-import Ionicons from "@expo/vector-icons/Ionicons";
+import { PinkSimbaPortrait } from "@/features/account/PinkSimba";
 import { StyleSheet } from "react-native";
 import { MessageSurface } from "./MessageSurface";
 import { Text } from "@/components/ui/Typography";
@@ -20,10 +20,9 @@ export function OfflineNotice() {
       accessibilityRole="alert"
       style={[styles.notice, { top: insets.top + 5 }]}
     >
-      <Ionicons name="cloud-offline-outline" color={colors.warning} size={16} />
+      <PinkSimbaPortrait variant="offline" size={36} />
       <Text style={[styles.copy, { color: colors.ink }]}>
-        You’re offline. Your bag and any orders saved to this account are still
-        available.
+        You’re offline. Your bag is saved.
       </Text>
     </MessageSurface>
   );

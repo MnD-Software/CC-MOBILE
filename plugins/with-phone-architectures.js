@@ -8,12 +8,27 @@ module.exports = function withPhoneArchitectures(config) {
   return withGradleProperties(config, (result) => {
     result.modResults = [
       ...result.modResults.filter(
-        (item) => item.key !== "reactNativeArchitectures",
+        (item) =>
+          ![
+            "reactNativeArchitectures",
+            "android.enableMinifyInReleaseBuilds",
+            "android.enableShrinkResourcesInReleaseBuilds",
+          ].includes(item.key),
       ),
       {
         type: "property",
         key: "reactNativeArchitectures",
         value: PHONE_ARCHITECTURES,
+      },
+      {
+        type: "property",
+        key: "android.enableMinifyInReleaseBuilds",
+        value: "true",
+      },
+      {
+        type: "property",
+        key: "android.enableShrinkResourcesInReleaseBuilds",
+        value: "true",
       },
     ];
     return result;

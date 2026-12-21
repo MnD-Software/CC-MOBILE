@@ -4,7 +4,12 @@ import { CompactConfettiBurst } from "./CompactConfettiBurst";
 import { ConfettiCanvas } from "./ConfettiCanvas";
 import { confettiCanvasHtml } from "./confetti-canvas";
 
-const html = confettiCanvasHtml();
+// Avoid generating the full shower on app launch or for compact celebrations.
+let cachedHtml: string | undefined;
+function fullScreenHtml() {
+  return (cachedHtml ??= confettiCanvasHtml());
+}
+
 /** A short burst on a single transparent surface. */
 export const ConfettiBurst = memo(function ConfettiBurst({
   motion,
@@ -30,8 +35,7 @@ export const ConfettiBurst = memo(function ConfettiBurst({
     };
   }, [motion]);
   if (!active) return null;
-  if (compact)
-    return <CompactConfettiBurst motion={motion} testID={testID} compact />;
+  if (compact) return <CompactConfettiBurst motion={motion} testID={testID} />;
   return (
     <View
       testID={testID}
@@ -39,7 +43,10 @@ export const ConfettiBurst = memo(function ConfettiBurst({
       accessible={false}
       style={[StyleSheet.absoluteFill, { overflow: "hidden", zIndex: 100 }]}
     >
-      <ConfettiCanvas html={html} progress={() => current.current} />
+      <ConfettiCanvas
+        html={fullScreenHtml()}
+        progress={() => current.current}
+      />
     </View>
   );
 });

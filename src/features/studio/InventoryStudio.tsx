@@ -1,3 +1,5 @@
+import { SimbaBadge } from "@/features/account/PinkSimba";
+import { SavedDesignCard } from "./SavedDesignCard";
 import { SearchIcon } from "@/components/ui/SearchIcon";
 import { searchHeight, searchStyles } from "@/components/ui/search-styles";
 import { SuccessBurst } from "@/components/ui/Delight";
@@ -20,7 +22,11 @@ import {
   View,
   useWindowDimensions,
 } from "react-native";
-import { TabRail, TabSwipeArea } from "@/components/ui/CompactTabs";
+import {
+  CompactTabs,
+  TabRail,
+  TabSwipeArea,
+} from "@/components/ui/CompactTabs";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useQuery } from "@tanstack/react-query";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
@@ -304,16 +310,34 @@ export function InventoryEditor({
   const saveDesign = usePreferences((s) => s.saveDesign);
   const deleteDesign = usePreferences((s) => s.deleteDesign);
   const [draftId, setDraftId] = useState(() => randomUUID());
+  const [rotating, setRotating] = useState(false);
   const [saved, setSaved] = useState(false);
   const [previewImage, setPreviewImage] = useState<string | null>(null);
   // Generate gallery images one at a time so a full sketchbook never opens 20 WebViews.
   const [thumbnails, setThumbnails] = useState<
     Record<string, { at: string; uri: string | null }>
   >({});
-  const nextPreview = drafts.find(
-    (d) =>
-      d.version.startsWith("inventory-") &&
-      thumbnails[d.id]?.at !== d.updated_at,
+  const [galleryFilter, setGalleryFilter] = useState<
+    "all" | "drafts" | "ready"
+  >("all");
+  const designs = drafts.filter((draft) =>
+    draft.version.startsWith("inventory-"),
+  );
+  const readyCount = designs.filter(
+    (draft) => draft.selections.finished?.[0] === "yes",
+  ).length;
+  const showFilters =
+    designs.length >= 4 && readyCount > 0 && readyCount < designs.length;
+  const gallery =
+    !showFilters || galleryFilter === "all"
+      ? designs
+      : designs.filter(
+          (draft) =>
+            (draft.selections.finished?.[0] === "yes") ===
+            (galleryFilter === "ready"),
+        );
+  const nextPreview = gallery.find(
+    (d) => thumbnails[d.id]?.at !== d.updated_at,
   );
   const quoteAfterRestore = useRef(false);
   const requestVersion = useRef(0);
@@ -800,6 +824,7 @@ export function InventoryEditor({
       >
         <CakeStage
           key={cake?.id || "new"}
+          onInteracting={setRotating}
           reviewHeight={reviewing ? reviewHeight : undefined}
           onSearch={() => {
             setSearchFrom(step);
@@ -853,7 +878,10 @@ export function InventoryEditor({
   const modes = ["diy", "inspo", "saved"] as const;
   function selectMode(value: StudioMode) {
     if (searching && value !== mode) closeSearch();
-    if (value === "saved" && cake && !saved) saveDraft();
+    if (value === "saved") {
+      setGalleryFilter("all");
+      if (cake && !saved) saveDraft();
+    }
     setMode(value);
   }
   function selectStep(index: number) {
@@ -1198,6 +1226,7 @@ export function InventoryEditor({
         </View>
       ) : (
         <TypingScrollView
+          scrollEnabled={!rotating}
           ref={keyboard.scrollRef}
           key={`${mode}-${step}`}
           style={{ flex: 1, minHeight: 0 }}
@@ -1221,18 +1250,76 @@ export function InventoryEditor({
           {scrollDesign ? designControls : null}
           {mode === "saved" ? (
             <>
-              <Text
-                accessibilityRole="header"
-                style={{ fontSize: 22, fontWeight: "700", color: colors.ink }}
+              <View
+                style={{
+                  flexDirection: "row",
+                  alignItems: "center",
+                  gap: 10,
+                  paddingTop: 4,
+                }}
               >
-                Saved designs
-              </Text>
+                <Text
+                  accessibilityRole="header"
+                  style={{
+                    flex: 1,
+                    fontSize: 20,
+                    letterSpacing: -0.45,
+                    fontWeight: "700",
+                    color: colors.ink,
+                  }}
+                >
+                  Saved designs
+                </Text>
+                {designs.length > 0 ? (
+                  <Text
+                    style={{
+                      color: colors.muted,
+                      fontSize: 13,
+                      fontWeight: "600",
+                    }}
+                  >
+                    {designs.length} {designs.length === 1 ? "cake" : "cakes"}
+                  </Text>
+                ) : null}
+              </View>
+              {showFilters ? (
+                <CompactTabs
+                  label="Filter saved designs"
+                  slide
+                  vivid
+                  items={[
+                    { id: "all", label: "All" },
+                    { id: "drafts", label: "Drafts" },
+                    { id: "ready", label: "Ready" },
+                  ]}
+                  value={galleryFilter}
+                  onChange={setGalleryFilter}
+                />
+              ) : null}
               {error ? <Notice error message={error} /> : null}
               {busy ? <LoadingBar label="Opening design" /> : null}
-              {!drafts.some((d) => d.version.startsWith("inventory-")) ? (
-                <View style={{ gap: 16 }}>
-                  <Text style={{ color: colors.muted }}>
-                    Your saved cakes will appear here on this device.
+              {!designs.length ? (
+                <View style={{ gap: 12, paddingTop: 18, alignItems: "center" }}>
+                  <SimbaBadge kind="diy" size={102} />
+                  <Text
+                    style={{
+                      color: colors.ink,
+                      fontWeight: "700",
+                      fontSize: 18,
+                      textAlign: "center",
+                    }}
+                  >
+                    Make your first cake
+                  </Text>
+                  <Text
+                    style={{
+                      color: colors.muted,
+                      textAlign: "center",
+                      maxWidth: 260,
+                    }}
+                  >
+                    Your sketches stay on this device. Come back any time to
+                    finish one.
                   </Text>
                   <Button
                     label="Design a cake"
@@ -1240,73 +1327,43 @@ export function InventoryEditor({
                   />
                 </View>
               ) : null}
-              {drafts
-                .filter((d) => d.version.startsWith("inventory-"))
-                .map((d) => (
-                  <View key={d.id} style={{ gap: 10, paddingVertical: 12 }}>
-                    <SavedCakePreview
-                      key={d.updated_at}
-                      draft={d}
-                      active={nextPreview?.id === d.id}
-                      uri={
-                        thumbnails[d.id]?.at === d.updated_at
-                          ? thumbnails[d.id].uri
-                          : undefined
-                      }
-                      onCapture={(uri) =>
-                        setThumbnails((previous) => ({
-                          ...previous,
-                          [d.id]: { at: d.updated_at, uri },
-                        }))
-                      }
-                    />
-                    <Text style={{ color: colors.ink, fontWeight: "700" }}>
-                      {d.name}
-                    </Text>
-                    {d.message ? (
-                      <Text style={{ color: colors.muted, fontSize: 14 }}>
-                        {d.message}
-                      </Text>
-                    ) : null}
-                    {d.selections.finished?.[0] === "yes" ? (
-                      <Button
-                        label="Get quote now"
-                        disabled={busy}
-                        onPress={() => void restoreDraft(d, true)}
-                      />
-                    ) : null}
-                    <View style={{ flexDirection: "row", gap: 10 }}>
-                      <Button
-                        label={
-                          d.selections.finished?.[0] === "yes"
-                            ? "Edit design"
-                            : "Continue creating"
-                        }
-                        variant={
-                          d.selections.finished?.[0] === "yes"
-                            ? "outline"
-                            : "primary"
-                        }
-                        size="sm"
-                        disabled={busy}
-                        onPress={() => void restoreDraft(d)}
-                      />
-                      <Button
-                        label="Remove"
-                        size="sm"
-                        variant="ghost"
-                        disabled={busy}
-                        onPress={() => {
-                          if (d.id === draftId) {
-                            newSketch(true);
-                            setMode("saved");
-                          }
-                          deleteDesign(owner, d.id);
-                        }}
-                      />
-                    </View>
-                  </View>
-                ))}
+              {gallery.map((d) => (
+                <SavedDesignCard
+                  key={d.id}
+                  draft={d}
+                  busy={busy}
+                  onOpen={(quote) => void restoreDraft(d, quote)}
+                  onRemove={() => {
+                    if (d.id === draftId) {
+                      newSketch(true);
+                      setMode("saved");
+                    }
+                    deleteDesign(owner, d.id);
+                    setThumbnails((current) => {
+                      const next = { ...current };
+                      delete next[d.id];
+                      return next;
+                    });
+                  }}
+                >
+                  <SavedCakePreview
+                    key={d.updated_at}
+                    draft={d}
+                    active={nextPreview?.id === d.id}
+                    uri={
+                      thumbnails[d.id]?.at === d.updated_at
+                        ? thumbnails[d.id].uri
+                        : undefined
+                    }
+                    onCapture={(uri) =>
+                      setThumbnails((previous) => ({
+                        ...previous,
+                        [d.id]: { at: d.updated_at, uri },
+                      }))
+                    }
+                  />
+                </SavedDesignCard>
+              ))}
             </>
           ) : mode === "inspo" ? (
             <CustomCakeBrief
@@ -1319,6 +1376,7 @@ export function InventoryEditor({
               count={STEPS.length}
               enabled={
                 !!cake &&
+                !rotating &&
                 !busy &&
                 !searching &&
                 !keyboard.editing &&
@@ -1332,12 +1390,47 @@ export function InventoryEditor({
                   {!cake &&
                   !searching &&
                   drafts[0]?.selections.autosaved?.[0] === "yes" ? (
-                    <Button
-                      label={"Resume " + drafts[0].name}
-                      variant="outline"
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={"Resume building " + drafts[0].name}
                       disabled={busy}
                       onPress={() => void restoreDraft(drafts[0])}
-                    />
+                      style={({ pressed }) => ({
+                        alignSelf: "stretch",
+                        alignItems: "center",
+                        borderWidth: 1,
+                        borderColor: colors.border,
+                        backgroundColor: colors.brandLight,
+                        paddingHorizontal: 14,
+                        paddingVertical: 9,
+                        borderRadius: 16,
+                        opacity: busy || pressed ? 0.72 : 1,
+                      })}
+                    >
+                      <View
+                        style={{
+                          alignItems: "center",
+                          maxWidth: "100%",
+                          gap: 2,
+                        }}
+                      >
+                        <Text
+                          style={{
+                            color: colors.brandStrong,
+                            fontSize: 13,
+                            fontWeight: "700",
+                          }}
+                        >
+                          Resume building
+                        </Text>
+                        <Text
+                          numberOfLines={1}
+                          style={{ fontSize: 12, color: colors.cocoa }}
+                        >
+                          {drafts[0].name}
+                        </Text>
+                      </View>
+                    </Pressable>
                   ) : null}
                   {!searching ? (
                     <View
@@ -1347,23 +1440,19 @@ export function InventoryEditor({
                         gap: 10,
                       }}
                     >
+                      <SimbaBadge kind="diy" size={cake ? 34 : 42} />
                       <Text
                         accessibilityRole="header"
                         style={{
                           flex: 1,
                           color: colors.ink,
                           fontWeight: "700",
-                          fontSize: 22,
+                          fontSize: 18,
                           letterSpacing: -0.5,
                         }}
                       >
                         Choose your flavour
                       </Text>
-                      <Ionicons
-                        name="color-palette-outline"
-                        size={22}
-                        color={colors.brandStrong}
-                      />
                     </View>
                   ) : null}
                   {!searching &&
@@ -1380,12 +1469,12 @@ export function InventoryEditor({
                   {cakes.isPending ? (
                     <View style={{ flexDirection: "row", gap: 12 }}>
                       <Skeleton
-                        height={searching ? 64 : 210}
-                        radius={23}
+                        height={searching ? 60 : 174}
+                        radius={16}
                         width={searching ? "100%" : "48%"}
                       />
                       {!searching ? (
-                        <Skeleton height={210} radius={23} width="48%" />
+                        <Skeleton height={174} radius={16} width="48%" />
                       ) : null}
                     </View>
                   ) : cakes.isError ? (
@@ -1398,7 +1487,7 @@ export function InventoryEditor({
                       style={{
                         flexDirection: searching ? "column" : "row",
                         flexWrap: searching ? "nowrap" : "wrap",
-                        gap: searching ? 8 : 12,
+                        gap: searching ? 7 : 10,
                       }}
                     >
                       {searching && !cakes.data.length ? (
@@ -1439,7 +1528,7 @@ export function InventoryEditor({
                             maxWidth: searching ? "100%" : "49%",
                             flexDirection: searching ? "row" : "column",
                             alignItems: searching ? "center" : undefined,
-                            borderRadius: 20,
+                            borderRadius: 16,
                             padding: 0,
                             gap: 0,
                             overflow: "hidden",
@@ -1470,7 +1559,7 @@ export function InventoryEditor({
                                   }
                                 : {
                                     width: "100%",
-                                    aspectRatio: 1.12,
+                                    aspectRatio: 1.42,
                                     backgroundColor: colors.surfaceRaised,
                                   }
                             }
@@ -1480,8 +1569,8 @@ export function InventoryEditor({
                               searching
                                 ? { flex: 1, minWidth: 0, padding: 6 }
                                 : {
-                                    padding: 12,
-                                    gap: 6,
+                                    padding: 9,
+                                    gap: 4,
                                     flex: 1,
                                     justifyContent: "space-between",
                                   }
@@ -1491,8 +1580,8 @@ export function InventoryEditor({
                               numberOfLines={2}
                               style={{
                                 color: colors.ink,
-                                fontSize: 15,
-                                lineHeight: 19,
+                                fontSize: 13,
+                                lineHeight: 17,
                                 fontWeight: "700",
                               }}
                             >
@@ -1510,7 +1599,7 @@ export function InventoryEditor({
                                   flex: 1,
                                   color: colors.brandStrong,
                                   fontWeight: "600",
-                                  fontSize: 13,
+                                  fontSize: 12,
                                 }}
                               >
                                 From{" "}
@@ -1522,9 +1611,9 @@ export function InventoryEditor({
                               <View
                                 style={{
                                   backgroundColor: colors.brandLight,
-                                  width: 26,
-                                  height: 26,
-                                  borderRadius: 13,
+                                  width: 22,
+                                  height: 22,
+                                  borderRadius: 11,
                                   alignItems: "center",
                                   justifyContent: "center",
                                 }}

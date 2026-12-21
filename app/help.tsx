@@ -1,3 +1,4 @@
+import { PinkSimbaPortrait } from "@/features/account/PinkSimba";
 import { Linking, View } from "react-native";
 import { Text } from "@/components/ui/Typography";
 import { router } from "expo-router";
@@ -20,7 +21,7 @@ const helpTopics = [
   ],
   [
     "Rewards and special offers",
-    "These will appear as soon as Cake City's secure account service is connected.",
+    "Open Club to see your points, rewards and available coupons.",
   ],
 ] as const;
 
@@ -29,10 +30,13 @@ export default function Help() {
   const toast = useToast();
   return (
     <Screen title="We're here to help." back right={null}>
-      <Text style={ui.body}>
-        Need a hand choosing a cake or managing your account? Our team is here
-        to help make the celebration easy.
-      </Text>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+        <PinkSimbaPortrait variant="care" size={64} />
+        <Text style={[ui.body, { flex: 1 }]}>
+          Need a hand choosing a cake or managing your account? We’re here to
+          help.
+        </Text>
+      </View>
       {helpTopics.map(([title, copy]) => (
         <View key={title} style={ui.panel}>
           <Text style={ui.heading}>{title}</Text>

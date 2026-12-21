@@ -54,7 +54,7 @@ export function ProductCard({
             accessible={false}
             source={{ uri: product.image }}
             style={styles.image}
-            contentFit="contain"
+            contentFit="cover"
             contentPosition="center"
             cachePolicy="memory-disk"
             recyclingKey={`${product.id}:${product.image}`}

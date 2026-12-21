@@ -60,8 +60,8 @@ function ImageRequest({ style, onDisplay, onError, ...props }: ImageProps) {
     return () => clearTimeout(timer);
   }, [visible, failed, attempt]);
   useEffect(() => {
+    if (!failed) return;
     const recover = () => {
-      if (!failed) return;
       setAttempt(0);
       setFailed(false);
       setDisplayed(false);
@@ -130,12 +130,14 @@ function ImageRequest({ style, onDisplay, onError, ...props }: ImageProps) {
       ) : null}
       {visible && !failed ? (
         <Image
+          allowDownscaling
+          enforceEarlyResizing
           {...props}
           source={currentSource(props.source)}
           key={attempt}
           style={StyleSheet.absoluteFill}
           cachePolicy={attempt ? "none" : (props.cachePolicy ?? "memory-disk")}
-          transition={props.transition ?? 180}
+          transition={props.transition ?? 115}
           onLoadStart={() => {
             started.current = Date.now();
             props.onLoadStart?.();

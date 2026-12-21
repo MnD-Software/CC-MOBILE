@@ -12,6 +12,9 @@
     <script defer src="/admin/assets/workspace.js"></script>
     <script defer src="/admin/assets/ecosystem.js"></script>
     <script defer src="/admin/assets/journey.js"></script>
+    <link rel="stylesheet" href="/admin/assets/marketing.css" />
+    <script defer src="/admin/assets/marketing.js"></script>
+    <link rel="stylesheet" href="/admin/assets/workspace.css" />
   </head>
   <body>
     <div id="login" class="login">
@@ -25,9 +28,9 @@
           /><span>OPERATIONS</span></a
         >
         <div>
-          <span class="eyebrow">YOUR STORE, IN YOUR HANDS</span>
+          <span class="eyebrow">CAKE CITY • TEAM ACCESS</span>
           <h1>Make every<br />occasion count.</h1>
-          <p>One connected team. From the first order to the final handover.</p>
+          <p>Manage orders, prepare cakes and plan the next campaign.</p>
         </div>
         <small>Cake City · Independent app commerce</small>
       </div>
@@ -67,6 +70,7 @@
             height="108"
           /><span>OPERATIONS</span></a
         ><span class="nav-label">WORKSPACE</span>
+        <input id="tool-filter" type="search" aria-label="Find a tool" placeholder="Find a tool…" />
         <nav aria-label="Main navigation"></nav>
         <div class="sidebar-bottom">
           <span class="status-dot"></span> App-owned commerce
@@ -92,6 +96,7 @@
               <h1 id="title">Overview</h1>
               <p id="subtitle"></p>
             </div>
+            <img id="department-art" alt="" hidden />
             <button id="create" class="primary" hidden></button>
           </div>
           <div id="notice" role="status" hidden></div>

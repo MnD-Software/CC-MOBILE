@@ -14,7 +14,7 @@ export function ClubRewardTicket({
   onPress: () => void;
   paused: boolean;
 }) {
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
   const ready = remaining === 0;
   const action = ready ? "Review reward" : "Browse cakes";
   const subtitle = ready
@@ -30,12 +30,12 @@ export function ClubRewardTicket({
       onPress={onPress}
       style={({ pressed }) => ({
         borderRadius: 20,
-        shadowColor: "#4E0D2D",
-        shadowOpacity: 0.22,
-        shadowRadius: 9,
-        shadowOffset: { width: 0, height: 5 },
-        elevation: 4,
-        opacity: pressed ? 0.86 : 1,
+        shadowColor: isDark ? "#000000" : "#670536",
+        shadowOpacity: isDark ? 0.4 : 0.21,
+        shadowRadius: 11,
+        shadowOffset: { width: 0, height: pressed ? 2 : 6 },
+        elevation: pressed ? 2 : 5,
+        transform: [{ translateY: pressed ? 2 : 0 }],
       })}
     >
       <RewardTicket

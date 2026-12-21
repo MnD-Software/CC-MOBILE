@@ -157,6 +157,29 @@ test("DIY is live 3D only, with scissors and enlarge controls and no Real cake o
     "#EEAACC",
   );
 });
+test("the compact studio can switch to overhead view and back to a cutaway without opening a sheet", () => {
+  const s = studio();
+  const control = (label) =>
+    findAll(s.render(), (n) => n.props?.label === label)[0].props;
+  const scene = () =>
+    findAll(s.render(), (n) => n.type === "ModelScene")[0].props.config;
+  control("View from the top").onPress();
+  assert.equal(scene().view, "top");
+  assert.equal(scene().slice, false);
+  control("Show inside layers").onPress();
+  assert.equal(scene().view, "orbit");
+  assert.equal(scene().slice, true);
+  assert.equal(scene().flavour, "Milky Caramel");
+  const serve = (label) =>
+    findAll(
+      s.render(),
+      (n) => n.props?.accessibilityLabel === label,
+    )[0].props.onPress();
+  serve("Serve slice on plate");
+  assert.equal(scene().served, true);
+  serve("Return slice to cake");
+  assert.equal(scene().served, false);
+});
 test("full preview never mounts a second GPU scene and pauses motion away from the screen", () => {
   const s = studio();
   let tree = s.render();

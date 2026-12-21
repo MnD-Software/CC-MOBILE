@@ -1,3 +1,4 @@
+import { WorkspaceArt } from "@/features/staff/WorkspaceArt";
 import { SimbaSlide } from "@/features/editorial/SimbaSlide";
 import { DurationField } from "@/components/ui/DurationField";
 import { useRef, useState } from "react";
@@ -312,9 +313,9 @@ export default function CampaignStudio() {
     );
   return (
     <Screen back title="Campaign Studio">
-      <Text style={{ color: colors.muted, lineHeight: 21 }}>
-        Your next delicious story starts here.
-      </Text>
+      {!editing ? (
+        <WorkspaceArt id={mode === "campaign" ? "campaigns" : "products"} />
+      ) : null}
       <View style={{ flexDirection: "row", gap: 10 }}>
         {(
           [

@@ -57,9 +57,13 @@ def own_media(value):
 def product_view(row, copied=None):
     from .product_rules import image_available
     payload = row.payload
-    if copied is not None:
+    preview = payload.get("woo_preview")
+    if copied is not None and not preview:
         payload = {**payload, 'images': [image for image in (payload.get('images') or []) if image_available(image, copied)]}
-    value = own_media(payload)
+    value = dict(payload) if preview else own_media(payload)
+    if preview:
+        value["prices"] = dict(payload["prices"])
+        value.pop("woo_preview", None)
     if row.parent_id is not None:
         value["parent"] = row.parent_id
     # Imported product availability is not permission to spend shared website stock.
@@ -108,7 +112,8 @@ def products(db, params):
     from .product_rules import has_image, media_index
     copied = media_index(db)
     policies = visibility_policies(db)
-    query = select(AppProduct)
+    from .catalogue_source import active_query
+    query = active_query(db, policies)
     if params.get("slug"):
         query = query.where(AppProduct.slug == params["slug"])
     if params.get("include"):
@@ -191,6 +196,10 @@ def products(db, params):
 def source_media(url: str = Query(max_length=3000), db: Session = Depends(get_db)):
     media = db.scalar(select(AppMedia).where(AppMedia.source_url == url))
     if not media:
+        from .catalogue_source import safe_image, state
+        if safe_image(url) and state(db)["woocommerce"]:
+            from fastapi.responses import RedirectResponse
+            return RedirectResponse(url, headers={"Cache-Control": "no-store"})
         raise HTTPException(404, "This app image has not been imported.")
     return Response(media.data, media_type=media.mime, headers={"Cache-Control": "public, max-age=86400", "X-Content-Type-Options": "nosniff"})
 
@@ -210,7 +219,8 @@ def categories(db: Session = Depends(get_db)):
     copied = media_index(db)
     policies = visibility_policies(db)
     found = {}
-    for row in db.scalars(select(AppProduct).where(AppProduct.parent_id.is_(None))):
+    from .catalogue_source import active_query
+    for row in db.scalars(active_query(db, policies).where(AppProduct.parent_id.is_(None))):
         if not row.enabled or not has_image(row, copied) or not product_visible(db, row, policies): continue
         for category in row.payload.get("categories", []):
             if not category_enabled(db, category, policies): continue

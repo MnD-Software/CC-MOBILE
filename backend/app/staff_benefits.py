@@ -4,11 +4,20 @@ from datetime import UTC, datetime, timedelta
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy import Boolean, ForeignKey, Integer, String, select, update, func
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Mapped, mapped_column, Session
 
 from .db import Base, get_db
 from .models import Customer
+from .permissions import ROLE_PERMISSIONS, audit
 from .routes_club import member
+
+# A provisioned internal role is sufficient. Delivery logins can be contractors.
+INTERNAL_ROLES = frozenset(ROLE_PERMISSIONS) - {"rider", "driver"}
+# ':' is outside the accepted HR identifier alphabet. These records follow the
+# live role even after a pause, so demotion cannot leave a permanent benefit.
+ROLE_LINK = "role:"
+ALLOWANCE, FIRST_RATE, ONGOING_RATE = 5, 25, 10
 
 router = APIRouter(tags=["staff-benefits"])
 
@@ -33,14 +42,33 @@ def year_now():
     return (datetime.now(UTC) + timedelta(hours=3)).year
 
 
+def _summary(role, row, year, used):
+    linked = bool(row and not row.employee_id.startswith(ROLE_LINK))
+    eligible = (linked or role in INTERNAL_ROLES) and (row is None or row.active)
+    return {"eligible": eligible, "year": year, "remaining_25": max(0, ALLOWANCE - used) if eligible else 0,
+            "annual_allowance": ALLOWANCE, "initial_percent": FIRST_RATE, "ongoing_percent": ONGOING_RATE,
+            "employee_id": row.employee_id if linked else None, "active": bool(row and row.active) if row else eligible,
+            "source": "employee" if linked else "role" if role in INTERNAL_ROLES else "none"}
+
+
+def balances(db, accounts):
+    if not accounts:
+        return {}
+    year = year_now()
+    ids = [a.id for a in accounts]
+    links = {row.customer_id: row for row in db.scalars(select(EmployeeBenefit).where(
+        EmployeeBenefit.customer_id.in_(ids)))}
+    usage = dict(db.execute(select(EmployeeBenefitUse.customer_id, func.sum(EmployeeBenefitUse.cakes)).where(
+        EmployeeBenefitUse.customer_id.in_(ids), EmployeeBenefitUse.year == year,
+        EmployeeBenefitUse.state.in_(["reserved", "used"])).group_by(EmployeeBenefitUse.customer_id)).all())
+    return {a.id: _summary(a.role, links.get(a.id), year, usage.get(a.id, 0)) for a in accounts}
+
+
 def balance(db, customer_id):
-    row = db.get(EmployeeBenefit, customer_id)
-    used = db.scalar(select(func.coalesce(func.sum(EmployeeBenefitUse.cakes), 0)).where(
-        EmployeeBenefitUse.customer_id == customer_id, EmployeeBenefitUse.year == year_now(),
-        EmployeeBenefitUse.state.in_(["reserved", "used"])))
-    return {"eligible": bool(row and row.active), "year": year_now(), "remaining_25": max(0, 5 - used),
-            "annual_allowance": 5, "initial_percent": 25, "ongoing_percent": 10,
-            "employee_id": row.employee_id if row else None}
+    account = db.get(Customer, customer_id)
+    if not account:
+        return _summary(None, None, year_now(), 0)
+    return balances(db, [account])[customer_id]
 
 
 @router.get("/v1/account/staff-benefit")
@@ -49,7 +77,7 @@ def overview(actor=Depends(member), db: Session = Depends(get_db)):
 
 
 class Enrollment(BaseModel):
-    employee_id: str = Field(min_length=1, max_length=80, pattern=r"^[A-Za-z0-9._/-]+$")
+    employee_id: str | None = Field(default=None, min_length=1, max_length=80, pattern=r"^[A-Za-z0-9._/-]+$")
     active: bool = True
 
 
@@ -57,27 +85,35 @@ class Enrollment(BaseModel):
 def enroll(customer_id: str, data: Enrollment, actor=Depends(member), db: Session = Depends(get_db)):
     if actor.role not in {"admin", "ecommerce_manager"}:
         raise HTTPException(403, "Employee benefit administration required")
-    if not db.get(Customer, customer_id):
+    if data.employee_id is None and "active" not in data.model_fields_set:
+        raise HTTPException(422, "Choose the benefit status")
+    lock(db, customer_id)
+    account = db.get(Customer, customer_id)
+    if not account:
         raise HTTPException(404, "Account not found")
-    conflict = db.scalar(select(EmployeeBenefit).where(EmployeeBenefit.employee_id == data.employee_id,
-                                                       EmployeeBenefit.customer_id != customer_id))
-    if conflict:
-        raise HTTPException(409, "Employee ID is already linked to another account")
     row = db.get(EmployeeBenefit, customer_id)
+    identifier = data.employee_id or (row.employee_id if row else None)
+    if not identifier:
+        if account.role not in INTERNAL_ROLES:
+            raise HTTPException(422, "Enter a verified employee ID for this account")
+        identifier = ROLE_LINK + customer_id
     if not row:
         row = EmployeeBenefit(customer_id=customer_id)
         db.add(row)
-    row.employee_id, row.active = data.employee_id, data.active
-    from .permissions import audit
-    audit(db, actor.id, "employee.benefit_updated", customer_id, employee_id=data.employee_id, active=data.active)
-    db.commit()
+    row.employee_id, row.active = identifier, data.active
+    audit(db, actor.id, "employee.benefit_updated", customer_id, active=data.active)
+    try:
+        db.commit()
+    except IntegrityError as exc:
+        db.rollback()
+        raise HTTPException(409, "Employee ID is already linked to another account") from exc
     return balance(db, customer_id)
 
 
 def lock(db, customer_id):
     # Serialize all placements for this employee on both SQLite and PostgreSQL.
-    db.execute(update(EmployeeBenefit).where(EmployeeBenefit.customer_id == customer_id)
-               .values(active=EmployeeBenefit.active))
+    # Role-based staff may have no enrollment row yet. The account always exists.
+    db.execute(update(Customer).where(Customer.id == customer_id).values(role=Customer.role))
 
 
 def calculate(db, customer_id, lines):
@@ -89,9 +125,11 @@ def calculate(db, customer_id, lines):
     units = sorted((line["unit_minor"] for line in lines
                     if whole_cake(db.get(AppProduct, line["product_id"]))
                     for _ in range(line["quantity"])), reverse=True)
+    if not units:
+        return None
     high = min(len(units), info["remaining_25"])
     return {"year": info["year"], "cakes_25": high, "cakes_10": len(units) - high,
-            "discount_minor": sum(price * (25 if i < high else 10) // 100 for i, price in enumerate(units))}
+            "discount_minor": sum(price * (FIRST_RATE if i < high else ONGOING_RATE) // 100 for i, price in enumerate(units))}
 
 
 def reserve(db, order):

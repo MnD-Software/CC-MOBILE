@@ -30,6 +30,24 @@ const orderTime = new Intl.DateTimeFormat("en-KE", {
   hour12: true,
 });
 
+// Keep the calendar tile and time on the same Nairobi day across device time zones.
+export function orderCalendar(created: string) {
+  const date = new Date(created);
+  if (!Number.isFinite(date.getTime())) return null;
+  const parts = orderDate.formatToParts(date);
+  const part = (kind: string) =>
+    parts.find((p) => p.type === kind)?.value ?? "";
+  const currentYear = orderDate
+    .formatToParts(new Date())
+    .find((p) => p.type === "year")?.value;
+  return {
+    day: part("day"),
+    month: part("month"),
+    year: part("year") === currentYear ? "" : part("year"),
+    time: orderTime.format(date),
+  };
+}
+
 export function orderTimestamp(created: string) {
   const date = new Date(created);
   if (!Number.isFinite(date.getTime())) return "";

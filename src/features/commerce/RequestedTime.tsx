@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { View } from "react-native";
 import { CampaignDateField } from "@/components/ui/CampaignDateField";
-import { Button } from "@/components/ui/Button";
 import { Text } from "@/components/ui/Typography";
 import { useTheme } from "@/theme/ThemeProvider";
 import {
@@ -53,16 +52,8 @@ export function RequestedTime({
           : custom
             ? "Allow 24 hours for preparation. Earliest request · " +
               requestTimeLabel(earliest)
-            : "Optional · Nairobi time. We’ll confirm availability."}
+            : "Required · Choose a future date and time in Nairobi."}
       </Text>
-      {!custom && value ? (
-        <Button
-          size="sm"
-          variant="ghost"
-          label="Clear time"
-          onPress={() => onChange("")}
-        />
-      ) : null}
     </View>
   );
 }

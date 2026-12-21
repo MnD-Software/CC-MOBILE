@@ -37,6 +37,7 @@ export type CakeDesign = {
   /** Cake weight parsed from the inventory size, if any. */
   sizeKg?: number | null;
   slice?: boolean;
+  served?: boolean;
   reduceMotion: boolean;
   backdrop?: [string, string];
   /** "lite" renders at a lower resolution without antialiasing. */
@@ -69,6 +70,7 @@ export type CakeSceneConfig = {
   candles: boolean;
   sprinkles: boolean;
   slice: boolean;
+  served: boolean;
   reduceMotion: boolean;
   quality: "full" | "lite";
   look: CakeLook;
@@ -196,6 +198,7 @@ export function cakeSceneConfig(design: CakeDesign): CakeSceneConfig {
     candles: candleStyle !== null,
     sprinkles: !!design.sprinkles,
     slice: !!design.slice,
+    served: !!design.slice && !!design.served,
     reduceMotion: !!design.reduceMotion,
     quality: design.quality === "lite" ? "lite" : "full",
     look: cakeLook(design.flavour),
@@ -280,8 +283,8 @@ function program(vs,fs){var p=gl.createProgram();gl.attachShader(p,compile(gl.VE
 
 var SQ='uniform vec3 uSquash;vec3 squash(vec3 w){w.y=uSquash.z+(w.y-uSquash.z)*uSquash.y;w.xz*=uSquash.x;return w;}';
 var MESH=program(
-'attribute vec3 aP;attribute vec3 aN;attribute vec3 aC;attribute vec2 aK;uniform mat4 uVP;uniform vec3 uS;uniform vec3 uT;uniform float uGrow;uniform float uTop;'+SQ+
-'varying vec3 vN;varying vec3 vC;varying vec2 vK;varying vec3 vW;void main(){vec3 p=aP;if(p.y<uTop)p.y=uTop-(uTop-p.y)*uGrow;vec3 w=squash(p*uS+uT);vN=normalize(aN/(uS*vec3(uSquash.x,uSquash.y,uSquash.x)));vC=aC;vK=aK;vW=w;gl_Position=uVP*vec4(w,1.);}',
+'attribute vec3 aP;attribute vec3 aN;attribute vec3 aC;attribute vec2 aK;uniform mat4 uVP;uniform vec3 uS;uniform vec3 uT;uniform float uGrow;uniform float uTop;uniform vec2 uTurn;'+SQ+
+'varying vec3 vN;varying vec3 vC;varying vec2 vK;varying vec3 vW;void main(){vec3 p=aP;if(p.y<uTop)p.y=uTop-(uTop-p.y)*uGrow;mat2 turn=mat2(uTurn.x,-uTurn.y,uTurn.y,uTurn.x);p.xz=turn*p.xz;vec3 w=squash(p*uS+uT);vec3 n=aN;n.xz=turn*n.xz;vN=normalize(n/(uS*vec3(uSquash.x,uSquash.y,uSquash.x)));vC=aC;vK=aK;vW=w;gl_Position=uVP*vec4(w,1.);}',
 'varying vec3 vN;varying vec3 vC;varying vec2 vK;varying vec3 vW;uniform vec3 uEye;uniform vec3 uTint;uniform float uGloss;uniform float uSheen;uniform float uMetal;'+
 'float h3(vec3 p){return fract(sin(dot(p,vec3(12.9898,78.233,37.719)))*43758.5453);}'+
 'vec3 env(vec3 r){float sky=smoothstep(-.35,1.,r.y);vec3 c=mix(vec3(.28,.2,.21),vec3(1.,.95,.93),sky);c+=vec3(2.4)*smoothstep(.8,.97,dot(r,normalize(vec3(-.55,.75,.45))));c+=vec3(1.3,1.2,1.3)*smoothstep(.88,.99,dot(r,normalize(vec3(.85,.35,-.3))));c+=vec3(1.,.55,.75)*smoothstep(.55,1.,-r.y)*.22;return c;}'+
@@ -418,7 +421,7 @@ if(cfg.sprinkles){var rs=rng(3),pal=['#EC008C','#F4C95D','#51C4DC','#A7E2B8','#B
 var yTop=decoTop,extra=[];
 if(cfg.balloons){var bcol=['#EC6FA9','#F3C958','#51C4DC'];for(var bi=0;bi<3;bi++){var ba=PI*1.1+bi*.36,bd=Rb*sfMax+.3+bi*.1,bx=Math.cos(ba)*bd,bz=Math.sin(ba)*bd,by=y*.7+.85+(bi===1?.36:bi*.14),br2=.3,g=grp('balloon','b'+bi,null,null,bi*2.1),c=lin(bcol[bi]),tie=Math.cos(ba)*(Rb-.06)*sf(ba),tiz=Math.sin(ba)*(Rb-.06)*sf(ba);sphere(g,bx,by,bz,br2,c,[0,0],1.2,lite?8:12,lite?12:20);sphere(g,bx,by-br2*1.2-.02,bz,.034,c,[0,0],1,4,6);tube(g,[bx,by-br2*1.2-.04,bz],[tie,.01,tiz],.004,lin('#D9D2D8'),[0,0],4);yTop=Math.max(yTop,by+br2*1.25);extra.push([bx-br2,by+br2*1.2,bz],[bx+br2,by,bz],[bx,by,bz-br2],[bx,by,bz+br2])}}
 // A 20 cm dessert plate shows the real size; it is placed beside the cake each frame.
-if(cfg.guide)lathe(grp('plate','main',null,null),function(u){var pts=[[0,.012],[.62,.012],[.78,.03],[.98,.07],[1,.068],[.99,.058],[.8,.022],[.6,0]];var f=u*(pts.length-1),i=Math.min(pts.length-2,Math.floor(f)),t=f-i;return[pts[i][0]+(pts[i+1][0]-pts[i][0])*t,pts[i][1]+(pts[i+1][1]-pts[i][1])*t]},0,TAU,21,72,function(u){return u>.34&&u<.62?lin('#C9C0D3'):lin('#F6F3EE')},[0,0],{refY:-.4});
+if(cfg.guide||cfg.served)lathe(grp('plate','main',null,null),function(u){var pts=[[0,.012],[.62,.012],[.78,.03],[.98,.07],[1,.068],[.99,.058],[.8,.022],[.6,0]];var f=u*(pts.length-1),i=Math.min(pts.length-2,Math.floor(f)),t=f-i;return[pts[i][0]+(pts[i+1][0]-pts[i][0])*t,pts[i][1]+(pts[i+1][1]-pts[i][1])*t]},0,TAU,21,72,function(u){return u>.34&&u<.62?lin('#C9C0D3'):lin('#F6F3EE')},[0,0],{refY:-.4});
 state.yTop=yTop;state.extra=extra;
 for(var key in groups){var gr=groups[key],mat=MATS[gr.kind]||(gr.kind==='body'&&hard?FONDANT:CREAM);upload(gr.g,mat,gr.kind,gr.piece,gr.tint,gr.tier,gr.seed)}
 drawMessage(cfg);drawDigits(cfg);drawTopper(cfg);buildGuide(cfg);}
@@ -466,16 +469,40 @@ var side=add(scl(right,-(state.R*state.sfMax*gs[0]+.22)),scl(toward,.05)),h0=pro
 if(state.platePos){var pp=proj(VP,add(state.platePos,scl(toward,1.05)),w,h);guideParts.gpt.setAttribute('x',pp[0].toFixed(1));guideParts.gpt.setAttribute('y',(pp[1]+14).toFixed(1))}}
 
 // ---------- camera & interaction ----------
-var cam={yaw:-.5,pitch:.42,zoom:1,vy:0,ty:null,tp:null,fit:null},pointers={},pinch=null,lastTap=0,downAt=null,idle=0;
+// Track the slice angle relative to the viewer. Lock the drag target until release.
+var plateAngle=1.16,plateDrag=null,plateBounds=null;
+function overPlate(x,y){var b=plateBounds;return b&&x>=b.left&&x<=b.right&&y>=b.top&&y<=b.bottom}
+function sliceTurn(yaw,angle,carry){
+ var target=yaw+angle;
+ return carry===1?target:Math.atan2(Math.sin(target),Math.cos(target))*carry;
+}
+var cam={yaw:-.5,pitch:.42,zoom:1,ty:null,tp:null,fit:null},pointers={},pinch=null,lastTap=0,downAt=null;
 // Frames the whole design at any aspect ratio: the silhouette is projected and the
 // closest camera distance that keeps it on screen is found by bisection. The camera
 // eases to it after a size change, so growth is visible before the view settles.
-function fitTarget(asp){var sfm=state.sfMax||1,sh=(state.Rb||1.2)*sfm,T=state.T||[],bot=-.06,top=state.yTop||1,guide=cur&&cur.guide,off=guide?1.12:0,yc=bot+(top-bot)*.46,pts=[[0,top,0]],i,a;
+function plateRadius(){return cur&&cur.served?Math.max(1,state.R*.87):1}
+// Keep the toolbar clear without cropping the render or changing the touch coordinates.
+function controlInset(w,h){
+ var horizontal=cur.slice&&h<150;
+ return {x:cur.slice&&!horizontal?Math.min(.2,48/w):0,y:horizontal?Math.min(.4,43/h):0};
+}
+function fitTarget(asp,inset){var sfm=state.sfMax||1,sh=(state.Rb||1.2)*sfm,T=state.T||[],bot=-.06,top=state.yTop||1,guide=cur&&(cur.guide||cur.served),plate=plateRadius(),off=guide?plate+.12:0,yc=bot+(top-bot)*.46,pts=[[0,top,0]],i,a;
 for(i=0;i<12;i++){a=i/12*TAU;var c=Math.cos(a),s=Math.sin(a);pts.push([c*sh,bot,s*sh]);if(T.length){var t0=T[0],tl=T[T.length-1];pts.push([c*t0.R*sfm,t0.H,s*t0.R*sfm],[c*tl.R*sfm,state.H,s*tl.R*sfm])}}
 (state.extra||[]).forEach(function(p){pts.push(p)});
+// Include the pulled-out wedge in the fit, including square edges and upper tiers.
+if(cur.slice&&!cur.served){
+ var extent=state.R*(state.sfMax||1),reach=state.R*.42;
+ for(i=-2;i<=2;i++){
+  a=state.wc+state.wedge*i/4;
+  var wx=Math.cos(a)*extent,wz=Math.sin(a)*extent+reach;
+  pts.push([wx,0,wz],[wx,top+.05,wz]);
+ }
+}
 var cy=Math.cos(cam.yaw),sy=Math.sin(cam.yaw);
-if(guide){var pc=[cy*(sh+1.25),-.06,-sy*(sh+1.25)];for(i=0;i<8;i++){a=i/8*TAU;pts.push([pc[0]+Math.cos(a)*1.05,pc[1],pc[2]+Math.sin(a)*1.05])}}
-var t=[cy*off,yc,-sy*off],P=persp(.52,asp,.1,90),xl=guide?.84:.92,yl=guide?.7:.86,yh=.9,cp=Math.cos(cam.pitch),spch=Math.sin(cam.pitch);
+if(guide){var pc=[cy*(sh+plate+.25),-.06,-sy*(sh+plate+.25)];for(i=0;i<12;i++){a=i/12*TAU;
+ var px=pc[0]+Math.cos(a)*plate*1.06,pz=pc[2]+Math.sin(a)*plate*1.06;
+ pts.push([px,pc[1],pz]);if(cur.served)pts.push([px,state.H,pz])}}
+var t=[cy*off,yc,-sy*off],P=persp(.52,asp,.1,90),xl=cur.slice?(cur.served?.95:.89)-inset.x:guide?.84:.92,yl=(guide?.7:cur.slice?.78:.86)-inset.y,yh=(cur.slice?.82:.9)-inset.y,cp=Math.cos(cam.pitch),spch=Math.sin(cam.pitch);
 function fits(d){var e=[t[0]+sy*cp*d,t[1]+spch*d,t[2]+cy*cp*d],M=mul(P,look(e,t).m);for(var j=0;j<pts.length;j++){var p=pts[j],w=M[3]*p[0]+M[7]*p[1]+M[11]*p[2]+M[15];if(w<=.1)return false;var x=(M[0]*p[0]+M[4]*p[1]+M[8]*p[2]+M[12])/w,y=(M[1]*p[0]+M[5]*p[1]+M[9]*p[2]+M[13])/w;if(x<-xl||x>xl||y<-yl||y>yh)return false}return true}
 var lo=1,hi=90;for(i=0;i<16;i++){var mid=(lo+hi)/2;if(fits(mid))hi=mid;else lo=mid}
 return{d:hi,y:yc,off:off}}
@@ -483,23 +510,24 @@ function eye(){var f=cam.fit||{d:5,y:.4,off:0},d=f.d*cam.zoom,cy=Math.cos(cam.ya
 function persp(f,a,n,fa){var t=1/Math.tan(f/2),nf=1/(n-fa);return[t/a,0,0,0,0,t,0,0,0,0,(fa+n)*nf,-1,0,0,2*fa*n*nf,0]}
 function look(e,c){var z=nrm(sub(e,c)),x=nrm(cross([0,1,0],z)),y=cross(z,x);return{m:[x[0],y[0],z[0],0,x[1],y[1],z[1],0,x[2],y[2],z[2],0,-dot(x,e),-dot(y,e),-dot(z,e),1],x:x,y:y}}
 function mul(a,b){var o=new Array(16);for(var i=0;i<4;i++)for(var j=0;j<4;j++){var s=0;for(var k=0;k<4;k++)s+=a[k*4+j]*b[i*4+k];o[i*4+j]=s}return o}
-canvas.addEventListener('pointerdown',function(e){canvas.setPointerCapture&&canvas.setPointerCapture(e.pointerId);pointers[e.pointerId]=[e.clientX,e.clientY];idle=0;cam.vy=0;cam.ty=null;var ids=Object.keys(pointers);if(ids.length===2){var a=pointers[ids[0]],b=pointers[ids[1]];pinch={d:Math.hypot(a[0]-b[0],a[1]-b[1]),z:cam.zoom}}else downAt={x:e.clientX,y:e.clientY,t:performance.now()};wake()});
-canvas.addEventListener('pointermove',function(e){var p=pointers[e.pointerId];if(!p)return;var ids=Object.keys(pointers);if(ids.length>=2&&pinch){pointers[e.pointerId]=[e.clientX,e.clientY];var a=pointers[ids[0]],b=pointers[ids[1]];cam.zoom=Math.max(.5,Math.min(1.6,pinch.z*pinch.d/Math.max(20,Math.hypot(a[0]-b[0],a[1]-b[1]))));wake();return}var dx=e.clientX-p[0],dy=e.clientY-p[1];pointers[e.pointerId]=[e.clientX,e.clientY];cam.yaw-=dx*.011;cam.vy=-dx*.011;cam.pitch=Math.max(.08,Math.min(1.45,cam.pitch+dy*.006));idle=0;wake()});
-function up(e){delete pointers[e.pointerId];if(Object.keys(pointers).length<2)pinch=null;if(downAt&&Math.hypot(e.clientX-downAt.x,e.clientY-downAt.y)<8&&performance.now()-downAt.t<260){var now=performance.now();if(now-lastTap<320){cam.ty=-.5;cam.tp=cur&&cur.view==='top'?1.38:.42;cam.zoom=1}else{poke()}lastTap=now}downAt=null}
+canvas.addEventListener('pointerdown',function(e){canvas.setPointerCapture&&canvas.setPointerCapture(e.pointerId);pointers[e.pointerId]=[e.clientX,e.clientY];cam.ty=null;var ids=Object.keys(pointers);if(ids.length===2){downAt=null;plateDrag=null;var a=pointers[ids[0]],b=pointers[ids[1]];pinch={d:Math.hypot(a[0]-b[0],a[1]-b[1]),z:cam.zoom}}else if(ids.length===1&&overPlate(e.clientX,e.clientY)){plateDrag=e.pointerId;downAt=null}else downAt={x:e.clientX,y:e.clientY,t:performance.now()};wake()});
+canvas.addEventListener('pointermove',function(e){var p=pointers[e.pointerId];if(!p)return;var ids=Object.keys(pointers);if(ids.length>=2&&pinch){pointers[e.pointerId]=[e.clientX,e.clientY];var a=pointers[ids[0]],b=pointers[ids[1]];cam.zoom=Math.max(.5,Math.min(1.6,pinch.z*pinch.d/Math.max(20,Math.hypot(a[0]-b[0],a[1]-b[1]))));wake();return}var dx=e.clientX-p[0],dy=e.clientY-p[1];pointers[e.pointerId]=[e.clientX,e.clientY];if(plateDrag===e.pointerId){plateAngle+=dx*.018;wake();return}cam.yaw-=dx*.011;cam.pitch=Math.max(.08,Math.min(1.45,cam.pitch+dy*.006));wake()});
+function up(e){delete pointers[e.pointerId];if(plateDrag===e.pointerId)plateDrag=null;if(Object.keys(pointers).length<2)pinch=null;if(e.type==='pointerup'&&downAt&&Math.hypot(e.clientX-downAt.x,e.clientY-downAt.y)<8&&performance.now()-downAt.t<260){var now=performance.now();if(now-lastTap<320){cam.ty=-.5;cam.tp=cur&&cur.view==='top'?1.38:.42;cam.zoom=1}else{poke()}lastTap=now}downAt=null}
 canvas.addEventListener('pointerup',up);canvas.addEventListener('pointercancel',up);
 canvas.addEventListener('wheel',function(e){e.preventDefault();cam.zoom=Math.max(.5,Math.min(1.6,cam.zoom*(1+e.deltaY*.001)));wake()},{passive:false});
 function poke(){if(cur&&!cur.reduceMotion){anim.pop=0;sparkle(10)}}
 function sparkle(n){if(cur&&cur.reduceMotion)return;var r=rng((performance.now()|0)+n);for(var i=0;i<n;i++){var a=r()*TAU,d=(state.R||1)*(.4+r()*.8);anim.sparks.push({p:[Math.cos(a)*d,(state.H||.9)*(.3+r()*.9),Math.sin(a)*d],t:-r()*.25,c:[[1,.86,.45],[1,1,1],[1,.5,.78]][i%3]})}}
 
 // ---------- updates from the app ----------
-function layout(c){return JSON.stringify([c.sizeKg,c.slice,c.candleStyle,c.sprinkles,c.look,c.shape,c.icing,c.border,c.tiers.map(function(t){return[t.w,t.h]}),c.digits,c.topper!==null,c.flower,c.balloons,c.guide,!!c.message])}
+function layout(c){return JSON.stringify([c.sizeKg,c.slice,c.served,c.candleStyle,c.sprinkles,c.look,c.shape,c.icing,c.border,c.tiers.map(function(t){return[t.w,t.h]}),c.digits,c.topper!==null,c.flower,c.balloons,c.guide,!!c.message])}
 function describe(c){var n=c.tiers.length;return'Interactive 3D cake illustration: '+n+'-tier '+c.shape+' cake, '+(c.icing==='hard'?'hard fondant':'soft cream')+' icing'+(c.message?', message '+c.message:'')+(c.candleStyle?', with candles':'')+(c.digits?', number '+c.digits:'')+(c.topper!==null?', topper':'')+(c.slice?', slice view':'')}
 // Animate appended letters only; deleting or replacing text keeps the remainder visible.
 function messageReveal(oldText,text,x0,x1,motion){if(!motion||!text||(oldText&&text.indexOf(oldText)!==0))return{from:x1,to:x1,progress:1};return{from:oldText?x0+(x1-x0)*oldText.length/Math.max(1,text.length):x0,to:x1,progress:0}}
 function apply(cfg){if(!cfg||typeof cfg!=='object'||!Array.isArray(cfg.tiers)||!cfg.tiers.length)return;var prev=cur;cur=cfg;
 var structural=!prev||layout(prev)!==layout(cfg);var motion=!cfg.reduceMotion&&!!prev;
+if(!prev||prev.served!==cfg.served){plateAngle=1.16;plateDrag=plateBounds=null;anim.serve=cfg.served&&motion?0:1;cam.zoom=1}
 if(structural){var old=prev?{R:state.R,H:state.H,n:state.T.length}:null;build(cfg);
- if(motion){if(cfg.view!=='message')anim.pop=0;
+ if(motion){if(cfg.view!=='message'&&cfg.served===prev.served&&cfg.slice===prev.slice)anim.pop=0;
   // A new size grows or shrinks in place; added tiers drop onto the stack.
   if(old.n===state.T.length&&(Math.abs(old.R-state.R)>.005||Math.abs(old.H-state.H)>.005)){anim.grow=0;anim.growFrom=[old.R/state.R,old.H/state.H]}
   for(var i=old.n;i<state.T.length;i++)anim.drop[i]=0;
@@ -507,12 +535,12 @@ if(structural){var old=prev?{R:state.R,H:state.H,n:state.T.length}:null;build(cf
   if(cfg.sprinkles&&!prev.sprinkles)anim.sprinkle=0;
   if((cfg.digits&&cfg.digits!==prev.digits)||(cfg.topper!==null&&prev.topper===null)||(cfg.flower&&!prev.flower))anim.deco=0;
   if(cfg.look.fruit&&prev.look.fruit!==cfg.look.fruit)anim.fruit=0;if(cfg.look.drip&&prev.look.drip!==cfg.look.drip)anim.drip=0;sparkle(14)}
- if(cfg.slice!==(prev&&prev.slice)){anim.slice=cfg.slice?1:0;if(!motion)anim.sliceT=anim.slice;if(cfg.slice){cam.ty=Math.round(cam.yaw/TAU)*TAU+.32;cam.tp=Math.min(cam.pitch,.5)}}}
+ if(cfg.slice!==(prev&&prev.slice)){anim.slice=cfg.slice?1:0;if(!motion)anim.sliceT=anim.slice;if(cfg.slice){cam.zoom=1;cam.ty=Math.round(cam.yaw/TAU)*TAU+.32;cam.tp=Math.min(cam.pitch,.5)}}}
 else if(prev.topper!==cfg.topper)drawTopper(cfg);
 if(prev&&prev.message!==cfg.message){if(!structural)drawMessage(cfg);var reveal=messageReveal(prev.message||'',cfg.message,state.msgX0||0,state.msgX1||1,motion);anim.revealTo=reveal.to;anim.revealFrom=reveal.from;anim.reveal=reveal.progress}
 var writing=cfg.view==='message'||cfg.view==='front',pitch=cfg.view==='top'?1.38:cfg.view==='message'?1.16:.42;
 if(!prev){anim.revealFrom=anim.revealTo=1;anim.reveal=1;cam.pitch=pitch;if(writing)cam.yaw=0}
-else if(prev.view!==cfg.view){cam.tp=pitch;cam.ty=writing?0:cam.yaw;cam.vy=0;cam.zoom=1;if(!motion){cam.pitch=cam.tp;cam.yaw=cam.ty}}
+else if(prev.view!==cfg.view){cam.tp=pitch;cam.ty=writing?0:cam.yaw;cam.zoom=1;if(!motion){cam.pitch=cam.tp;cam.yaw=cam.ty}}
 tintTarget={t:[0,1,2].map(function(i){return lin((cfg.tiers[i]||cfg.tiers[cfg.tiers.length-1]).colour)}),acc:lin(cfg.accent)};
 if(!motion){tints={t:tintTarget.t.map(function(c){return c.slice()}),acc:tintTarget.acc.slice()}}else if(JSON.stringify(prev.tiers.map(function(t){return t.colour}))!==JSON.stringify(cfg.tiers.map(function(t){return t.colour}))||prev.accent!==cfg.accent)sparkle(8);
 note.textContent='';canvas.setAttribute('aria-label',describe(cfg));wake()}
@@ -528,12 +556,12 @@ function bounce(t){t=Math.min(1,Math.max(0,t));var n=7.5625,d=2.75;if(t<1/d)retu
 function useMesh(m){var A=MESH.a;[['aP','p',3],['aN','n',3],['aC','c',3],['aK','k',2]].forEach(function(x){gl.bindBuffer(gl.ARRAY_BUFFER,m.b[x[1]]);gl.enableVertexAttribArray(A[x[0]]);gl.vertexAttribPointer(A[x[0]],x[2],gl.FLOAT,false,0,0)})}
 function tintFor(m){return m.tint==='acc'?tints.acc:typeof m.tint==='number'?tints.t[m.tint]:[1,1,1]}
 function sprite(tex,c,ax,ay,a){gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,tex);gl.uniform1i(SPRITE.u.uTex,0);gl.uniform1f(SPRITE.u.uMode,0);gl.uniform1f(SPRITE.u.uA,a);gl.uniform1f(SPRITE.u.uReveal,1.1);gl.uniform3fv(SPRITE.u.uWedge,[0,0,0]);gl.uniform3fv(SPRITE.u.uC,c);gl.uniform3fv(SPRITE.u.uAx,ax);gl.uniform3fv(SPRITE.u.uAy,ay);gl.drawArrays(gl.TRIANGLES,0,6)}
-function draw(now){frame=null;var dt=Math.min(.05,Math.max(0,(now-last)/1000));last=now;time+=dt;idle+=dt;var reduce=cur&&cur.reduceMotion,busy=false;
-var dpr=Math.min(window.devicePixelRatio||1,lite?1.25:2),w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h||!cur){return}if(canvas.width!==Math.round(w*dpr)||canvas.height!==Math.round(h*dpr)){canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr)}
+function draw(now){frame=null;var dt=Math.min(.05,Math.max(0,(now-last)/1000));last=now;time+=dt;var reduce=cur&&cur.reduceMotion,busy=false;
+var dpr=Math.min(window.devicePixelRatio||1,lite?1.25:2),w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h||!cur){return}dpr=Math.min(dpr,Math.sqrt((lite?480000:1350000)/(w*h)));if(canvas.width!==Math.round(w*dpr)||canvas.height!==Math.round(h*dpr)){canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr)}
 gl.viewport(0,0,canvas.width,canvas.height);
 // Motion state
-if(!Object.keys(pointers).length){if(cam.ty!=null){cam.yaw+=(cam.ty-cam.yaw)*(reduce?1:1-Math.exp(-dt*6));cam.pitch+=(cam.tp-cam.pitch)*(reduce?1:1-Math.exp(-dt*6));if(Math.abs(cam.ty-cam.yaw)<.002&&Math.abs(cam.tp-cam.pitch)<.002){cam.ty=null}busy=true}else if(Math.abs(cam.vy)>.0004&&!reduce){cam.yaw+=cam.vy;cam.vy*=Math.pow(.9,dt*60);busy=true}else if(!reduce&&cur.view==='orbit'&&idle>2.5){cam.yaw+=dt*.24;busy=true}}
-var target=fitTarget(w/h);if(!cam.fit||reduce||cur.view==='message'||cur.view==='front')cam.fit=target;else{var kf=1-Math.exp(-dt*2.4),moving=false;['d','y','off'].forEach(function(k){var dv=target[k]-cam.fit[k];cam.fit[k]+=dv*kf;if(Math.abs(dv)>.002)moving=true});if(moving)busy=true}
+if(!Object.keys(pointers).length){if(cam.ty!=null){cam.yaw+=(cam.ty-cam.yaw)*(reduce?1:1-Math.exp(-dt*6));cam.pitch+=(cam.tp-cam.pitch)*(reduce?1:1-Math.exp(-dt*6));if(Math.abs(cam.ty-cam.yaw)<.002&&Math.abs(cam.tp-cam.pitch)<.002){cam.ty=null}busy=true}}
+var inset=controlInset(w,h),target=fitTarget(w/h,inset);if(!cam.fit||reduce||Object.keys(pointers).length||cur.view==='message'||cur.view==='front')cam.fit=target;else{var kf=1-Math.exp(-dt*(cur.slice?7:2.4)),moving=false;['d','y','off'].forEach(function(k){var dv=target[k]-cam.fit[k];cam.fit[k]+=dv*kf;if(Math.abs(dv)>.002)moving=true});if(moving)busy=true}
 if(tintTarget){var k=reduce?1:1-Math.exp(-dt*8),diff=0;for(var ti=0;ti<3;ti++)for(var i=0;i<3;i++){tints.t[ti][i]+=(tintTarget.t[ti][i]-tints.t[ti][i])*k;diff+=Math.abs(tintTarget.t[ti][i]-tints.t[ti][i])}for(i=0;i<3;i++){tints.acc[i]+=(tintTarget.acc[i]-tints.acc[i])*k;diff+=Math.abs(tintTarget.acc[i]-tints.acc[i])}if(diff>.004)busy=true}
 ['candle','sprinkle','fruit','drip','flames','deco'].forEach(function(key){if(anim[key]<1){anim[key]=Math.min(1,anim[key]+dt*(key==='drip'?.7:key==='flames'?1.2:1.4));busy=true}});
 if(anim.grow<1){anim.grow=reduce?1:Math.min(1,anim.grow+dt/.7);busy=true}
@@ -543,29 +571,46 @@ if(anim.reveal<1){anim.reveal=Math.min(1,anim.reveal+dt/Math.max(.35,Math.min(1.
 if(Math.abs(anim.sliceT-anim.slice)>.001){anim.sliceT+=(anim.slice-anim.sliceT)*(reduce?1:1-Math.exp(-dt*5));busy=true}else anim.sliceT=anim.slice;
 anim.sparks=anim.sparks.filter(function(s){s.t+=dt;return s.t<.9});if(anim.sparks.length)busy=true;
 var pt=anim.pop,sq=reduce||pt>=1.4?0:Math.sin(pt*PI*3.2)*Math.exp(-pt*3.6)*.07,squash=[1+sq*.5,1-sq,-.06];
-var E=eye(),L=look(E.e,E.t),VP=mul(persp(.52,w/h,.1,90),L.m);
+var E=eye(),L=look(E.e,E.t),projection=persp(.52,w/h,.1,90);
+projection[8]=inset.x;projection[9]=inset.y;
+var VP=mul(projection,L.m);
 var cyw=Math.cos(cam.yaw),syw=Math.sin(cam.yaw),right=[cyw,0,-syw],toward=[syw,0,cyw];
 var gg=anim.grow<1?easeBack(anim.grow):1,gs=[anim.growFrom[0]+(1-anim.growFrom[0])*gg,anim.growFrom[1]+(1-anim.growFrom[1])*gg];
 function dropY(tier){return tier!=null&&anim.drop[tier]<1?(1-bounce(anim.drop[tier]))*1.6:0}
 var topDrop=dropY(state.T.length-1);
-if(cur.guide)state.platePos=add(scl(right,(state.Rb||1.2)*(state.sfMax||1)+1.25),[toward[0]*.12,-.06,toward[2]*.12]);
+var plateR=plateRadius();if(cur.guide||cur.served)state.platePos=add(scl(right,(state.Rb||1.2)*(state.sfMax||1)+plateR+.25),[toward[0]*.12,-.06,toward[2]*.12]);
 // Backdrop
 gl.disable(gl.DEPTH_TEST);gl.depthMask(false);gl.disable(gl.BLEND);gl.useProgram(SPRITE.p);gl.bindBuffer(gl.ARRAY_BUFFER,quad);gl.enableVertexAttribArray(SPRITE.a.aUV);gl.vertexAttribPointer(SPRITE.a.aUV,2,gl.FLOAT,false,0,0);
 var bg=cur.backdrop;gl.uniform1f(SPRITE.u.uScreen,1);gl.uniform1f(SPRITE.u.uMode,4);gl.uniform1f(SPRITE.u.uAspect,w/h);gl.uniform3fv(SPRITE.u.uCol,lin(bg[0]).map(function(c){return Math.pow(c,1/2.2)}));gl.uniform3fv(SPRITE.u.uCol2,lin(bg[1]).map(function(c){return Math.pow(c,1/2.2)}));gl.drawArrays(gl.TRIANGLES,0,6);
 gl.uniform1f(SPRITE.u.uScreen,0);gl.uniformMatrix4fv(SPRITE.u.uVP,false,VP);gl.uniform3fv(SPRITE.u.uSquash,squash);
 // Contact shadows
 gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);var Rs=(state.Rb||1.3)*(state.sfMax||1)*1.3*gs[0];gl.uniform1f(SPRITE.u.uMode,2);gl.uniform1f(SPRITE.u.uA,.42);gl.uniform3fv(SPRITE.u.uC,[0,-.062,0]);gl.uniform3fv(SPRITE.u.uAx,[Rs,0,0]);gl.uniform3fv(SPRITE.u.uAy,[0,0,Rs]);gl.drawArrays(gl.TRIANGLES,0,6);
-if(cur.guide&&state.platePos){gl.uniform1f(SPRITE.u.uA,.5);gl.uniform3fv(SPRITE.u.uC,add(state.platePos,[0,-.004,0]));gl.uniform3fv(SPRITE.u.uAx,[1.25,0,0]);gl.uniform3fv(SPRITE.u.uAy,[0,0,1.25]);gl.drawArrays(gl.TRIANGLES,0,6)}
+if((cur.guide||cur.served)&&state.platePos){gl.uniform1f(SPRITE.u.uA,.5);gl.uniform3fv(SPRITE.u.uC,add(state.platePos,[0,-.004,0]));gl.uniform3fv(SPRITE.u.uAx,[1.25*plateR,0,0]);gl.uniform3fv(SPRITE.u.uAy,[0,0,1.25*plateR]);gl.drawArrays(gl.TRIANGLES,0,6)}
 gl.disable(gl.BLEND);gl.enable(gl.DEPTH_TEST);gl.depthMask(true);gl.clear(gl.DEPTH_BUFFER_BIT);
 // Cake
 gl.useProgram(MESH.p);gl.uniformMatrix4fv(MESH.u.uVP,false,VP);gl.uniform3fv(MESH.u.uEye,E.e);gl.uniform3fv(MESH.u.uSquash,squash);
 var st=ease(anim.sliceT),off=[Math.cos(state.wc||0)*.42*(state.R||1)*st,.05*st,Math.sin(state.wc||0)*.42*(state.R||1)*st];
+// Lift the actual cut meshes, carry them across, and settle the base on the porcelain.
+var turnC=1,turnS=0;
+if(cur.served&&state.platePos){
+ anim.serve=reduce?1:Math.min(1,anim.serve+dt/.78);if(anim.serve<1)busy=true;
+ var carry=anim.serve*anim.serve*(3-2*anim.serve),centre=state.R*.54;
+ var turn=sliceTurn(cam.yaw,plateAngle,carry);
+ turnC=Math.cos(turn);turnS=Math.sin(turn);
+ // Project the plate and the top of the slice in CSS pixels, even after a pinch or resize.
+ var base=proj(VP,state.platePos,w,h),cap=proj(VP,add(state.platePos,[0,state.H,0]),w,h);
+ var rim=proj(VP,add(state.platePos,scl(right,plateR)),w,h),front=proj(VP,add(state.platePos,scl(toward,plateR)),w,h);
+ var radius=Math.max(22,Math.abs(rim[0]-base[0]));
+ plateBounds={left:base[0]-radius,right:Math.max(base[0],cap[0])+radius,top:cap[1]-radius*Math.sin(cam.pitch)-6,bottom:Math.max(front[1]+6,base[1]+12)};
+ var landing=add(state.platePos,[-turnS*centre,.022,-turnC*centre]);
+ off=add(scl(off,1-carry),scl(landing,carry));off[1]+=Math.sin(Math.PI*carry)*.42;
+}
 meshes.forEach(function(m){var T=m.piece==='slice'?off.slice():[0,0,0],S=[gs[0],gs[1],gs[0]];
- if(m.kind==='plate'){T=state.platePos||[0,0,0];S=[1,1,1]}
+ if(m.kind==='plate'){T=state.platePos.slice();S=[plateR,1,plateR]}
  else if(m.kind==='balloon'){if(!reduce){T[1]+=Math.sin(time*1.3+m.seed)*.04;busy=true}}
  T[1]+=dropY(m.tier);
  if(m.kind==='candle'||m.kind==='wire')T[1]+=(1-bounce(anim.candle))*.9;if(m.kind==='sprinkle')T[1]+=(1-ease(anim.sprinkle))*.7;if(m.kind==='fruit')T[1]+=(1-bounce(anim.fruit))*.6;if(m.kind==='flower')T[1]+=(1-bounce(anim.deco))*.7;
- gl.uniform3fv(MESH.u.uT,T);gl.uniform3fv(MESH.u.uS,S);gl.uniform3fv(MESH.u.uTint,tintFor(m));gl.uniform1f(MESH.u.uGrow,m.kind==='drip'?ease(anim.drip):1);gl.uniform1f(MESH.u.uTop,m.kind==='drip'?state.top.y0+state.top.H-state.top.b:-99);gl.uniform1f(MESH.u.uGloss,m.mat.gloss);gl.uniform1f(MESH.u.uSheen,m.mat.sheen);gl.uniform1f(MESH.u.uMetal,m.mat.metal);useMesh(m);gl.drawArrays(gl.TRIANGLES,0,m.count)});
+ gl.uniform2f(MESH.u.uTurn,m.piece==="slice"?turnC:1,m.piece==="slice"?turnS:0);gl.uniform3fv(MESH.u.uT,T);gl.uniform3fv(MESH.u.uS,S);gl.uniform3fv(MESH.u.uTint,tintFor(m));gl.uniform1f(MESH.u.uGrow,m.kind==='drip'?ease(anim.drip):1);gl.uniform1f(MESH.u.uTop,m.kind==='drip'?state.top.y0+state.top.H-state.top.b:-99);gl.uniform1f(MESH.u.uGloss,m.mat.gloss);gl.uniform1f(MESH.u.uSheen,m.mat.sheen);gl.uniform1f(MESH.u.uMetal,m.mat.metal);useMesh(m);gl.drawArrays(gl.TRIANGLES,0,m.count)});
 [MESH.a.aN,MESH.a.aC,MESH.a.aK].forEach(function(a){gl.disableVertexAttribArray(a)});
 // Piped message, toppers, flames and sparkles
 gl.useProgram(SPRITE.p);gl.bindBuffer(gl.ARRAY_BUFFER,quad);gl.enableVertexAttribArray(SPRITE.a.aUV);gl.vertexAttribPointer(SPRITE.a.aUV,2,gl.FLOAT,false,0,0);gl.enable(gl.BLEND);gl.depthMask(false);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
@@ -576,7 +621,7 @@ var bill=nrm([right[0],0,right[2]]),dl=(1-bounce(anim.deco))*.8;
 if(topperReady&&state.deco.topper){var tp=state.deco.topper,hw=tp.w/2*gs[0],hh=tp.h/2*gs[0];sprite(topperTex,[tp.x*gs[0],tp.y*gs[1]+hh+topDrop+dl,tp.z*gs[0]],scl(bill,hw),[0,hh,0],1)}
 if(digitReady&&state.deco.digits){var dg=state.deco.digits,dw=dg.w/2*gs[0],dh=dg.h/2*gs[0];sprite(digitTex,[dg.x*gs[0],dg.y*gs[1]+dh+topDrop+dl,dg.z*gs[0]],scl(bill,dw),[0,dh,0],1)}
 gl.blendFunc(gl.ONE,gl.ONE);
-function place(p,piece){var q=[p[0]*gs[0],p[1]*gs[1]+topDrop,p[2]*gs[0]];return piece==='slice'?add(q,off):q}
+function place(p,piece){var q=[p[0]*gs[0],p[1]*gs[1]+topDrop,p[2]*gs[0]];return piece==='slice'?add([turnC*q[0]+turnS*q[2],q[1],turnC*q[2]-turnS*q[0]],off):q}
 if(anim.candle>=1||cur.flower){var fa=ease(anim.flames);flames.forEach(function(f){if(f.seed!==9&&anim.candle<1)return;var c=place(f.p,f.piece);if(f.seed===9)c[1]+=(1-bounce(anim.deco))*.7;var sz=.055*(1+(reduce?0:.08*Math.sin(time*11+f.seed*2.1)));gl.uniform1f(SPRITE.u.uMode,1);gl.uniform1f(SPRITE.u.uTime,reduce?0:time);gl.uniform3fv(SPRITE.u.uCol,[f.seed,0,0]);gl.uniform1f(SPRITE.u.uA,f.seed===9?1:fa);gl.uniform3fv(SPRITE.u.uC,c);gl.uniform3fv(SPRITE.u.uAx,scl(L.x,sz*.75));gl.uniform3fv(SPRITE.u.uAy,scl(L.y,sz*1.5));gl.drawArrays(gl.TRIANGLES,0,6)});if(flames.length)busy=busy||!reduce}
 // Sparklers fizz with short-lived embers.
 if(sparklers.length&&anim.candle>=1){var er=rng((now|0)+7),cap=lite?60:160;sparklers.forEach(function(s){var c=place(s.p,s.piece),glow=.09*(1+(reduce?0:.35*Math.sin(time*23+s.seed*3)));gl.uniform1f(SPRITE.u.uMode,3);gl.uniform1f(SPRITE.u.uA,1);gl.uniform3fv(SPRITE.u.uCol,[1,.82,.45]);gl.uniform3fv(SPRITE.u.uC,c);gl.uniform3fv(SPRITE.u.uAx,scl(L.x,glow));gl.uniform3fv(SPRITE.u.uAy,scl(L.y,glow));gl.drawArrays(gl.TRIANGLES,0,6);

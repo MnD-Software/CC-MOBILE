@@ -1,3 +1,4 @@
+import { PinkSimbaPortrait } from "@/features/account/PinkSimba";
 import { View } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { BrandLogo } from "@/components/BrandLogo";
@@ -24,6 +25,7 @@ export function OrderConfirmationCard({ order }: { order: AppOrder }) {
         }}
       >
         <BrandLogo width={96} />
+        {confirmed ? <PinkSimbaPortrait size={46} variant="party" /> : null}
         <View
           style={{
             borderRadius: 20,

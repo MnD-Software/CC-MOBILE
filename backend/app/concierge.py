@@ -114,9 +114,10 @@ def bag_proposal(db, raw_items):
         item = Selection.model_validate(raw)
         if not re.fullmatch(r"(?:[1-9]\d*(?:\.\d+)?|0\.\d*[1-9]\d*)kg", item.size) or item.add_ons:
             raise HTTPException(422, "Please select this cake's size and extras on its product page.")
+        from .category_visibility import product_visible
         parent = db.get(AppProduct, item.product_id)
         sku = db.get(AppProduct, item.variation_id or item.product_id)
-        if (not parent or parent.parent_id is not None or not parent.enabled or parent.payload.get("payment_test")
+        if (not parent or not product_visible(db, parent) or parent.parent_id is not None or not parent.enabled or parent.payload.get("payment_test")
                 or not sku or not sku.enabled or sku.price_minor is None or sku.payload.get("payment_test")):
             raise HTTPException(409, "This product is unavailable. Choose another cake.")
         if ((item.variation_id and sku.parent_id != parent.id)
@@ -156,8 +157,9 @@ async def execute_tool(db, owner, name, args, artifacts):
         artifacts["products"] = result
         return result
     if name == "product_details":
+        from .category_visibility import product_visible
         row = db.get(AppProduct, args["product_id"])
-        if not row or not row.enabled or row.payload.get("payment_test") or row.parent_id is not None:
+        if not row or not product_visible(db, row) or not row.enabled or row.payload.get("payment_test") or row.parent_id is not None:
             raise HTTPException(404, "Product not found.")
         variants = db.scalars(select(AppProduct).where(AppProduct.parent_id == row.id, AppProduct.enabled.is_(True)).limit(80))
         return {"product": product_summary(product_view(row)), "variations": [product_view(v) for v in variants]}

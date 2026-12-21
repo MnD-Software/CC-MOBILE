@@ -64,6 +64,16 @@ test("offline catalogue expires in memory as well as on disk, including future t
   ]);
   const query = { page: 1, perPage: 24 };
   assert.equal((await cache.cachedLiveCatalogueProducts(query)).length, 1);
+  cache.rememberLiveCatalogueProducts([
+    { ...product, id: 2000000001, slug: "woo-preview-1" },
+  ]);
+  const preview = await cache.cachedLiveCatalogueProducts(query);
+  assert.equal(preview.length, 1);
+  assert.equal(preview[0].slug, "woo-preview-1");
+  cache.rememberLiveCatalogueProducts([product]);
+  const restored = await cache.cachedLiveCatalogueProducts(query);
+  assert.equal(restored.length, 1);
+  assert.equal(restored[0].slug, "cake");
   now += 86400000;
   assert.equal(await cache.cachedLiveCatalogueProducts(query), null);
   assert.equal(saved, null);

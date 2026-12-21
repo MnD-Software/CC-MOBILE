@@ -48,6 +48,16 @@ class ClubIdentity(Base):
     invite_code: Mapped[str] = mapped_column(String(8), unique=True)
 
 
+class CustomerCode(Base):
+    __tablename__ = "customer_access_codes"
+    # Keyed hashes only. No raw addresses or codes in the challenge store.
+    subject: Mapped[str] = mapped_column(String(64), primary_key=True)
+    digest: Mapped[str] = mapped_column(String(64))
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
+    sent_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+
+
 class EmailChange(Base):
     __tablename__ = "pending_email_changes"
     customer_id: Mapped[str] = mapped_column(ForeignKey("customers.id", ondelete="CASCADE"), primary_key=True)

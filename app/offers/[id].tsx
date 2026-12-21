@@ -20,6 +20,7 @@ import {
   mediaSource,
 } from "@/features/editorial/content";
 import { VideoClip } from "@/features/editorial/VideoClip";
+import valentines from "@/features/editorial/valentines.json";
 import { shopApi } from "@/features/commerce/api";
 import { productPrice } from "@/features/commerce/contracts";
 
@@ -88,7 +89,11 @@ export default function OfferStory() {
             source={{ uri: mediaSource(story.image_url) }}
             contentFit="contain"
             cachePolicy="memory-disk"
-            style={{ width: "100%", aspectRatio: 1, borderRadius: 26 }}
+            style={{
+              width: "100%",
+              aspectRatio: valentines.some((v) => v.id === story.id) ? 1.4 : 1,
+              borderRadius: 26,
+            }}
           />
           <Text style={{ color: colors.ink, fontWeight: "800", fontSize: 26 }}>
             {story.title}

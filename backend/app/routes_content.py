@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session
 from .db import get_db
 from .models import Customer, EditorialAsset, EditorialContent, EditorialRevision
 from .permissions import require, audit
+from .campaign_themes import THEMES, creative
 
 staff = require("content.write")
 SIMBA_SLIDE = "home-pink-simba"
@@ -50,6 +51,9 @@ class CampaignInput(BaseModel):
     member_only: bool = False
     published: bool = False
     template: Literal["spotlight", "celebration", "offer"] = "spotlight"
+    occasion: str = Field(default="", max_length=40)
+    variation: int = Field(default=0, ge=0, le=2)
+    placement: Literal["story", "carousel", "invitation"] = "story"
 
     @field_validator("image_url", "video_url")
     @classmethod
@@ -65,8 +69,16 @@ class CampaignInput(BaseModel):
 
     @model_validator(mode="after")
     def schedule(self):
+        if self.occasion and self.occasion not in THEMES:
+            raise ValueError("Choose a campaign theme from Marketing")
+        if not self.occasion and (self.variation or self.placement != "story"):
+            raise ValueError("Choose a theme for this campaign placement")
+        if self.placement != "story" and (self.branch_names or self.member_only or self.segment != "all"):
+            raise ValueError("Use a story for a branch, member or audience-specific campaign")
         if not self.starts_at.tzinfo or not self.ends_at.tzinfo or self.starts_at >= self.ends_at:
             raise ValueError("Start and end must include a timezone; end must follow start")
+        if self.occasion and not self.published:
+            return self
         if not self.product_slugs and not self.category_id:
             raise ValueError("Link at least one real product slug or catalogue category")
         if not self.image_url:
@@ -110,7 +122,15 @@ def active(payload, now):
 
 def output(record):
     from .app_catalogue import own_media
-    return {**own_media(record.payload), "id": record.id, "revision": record.revision}
+    data = {**own_media(record.payload), "id": record.id, "revision": record.revision}
+    if record.kind == "campaign" and record.payload.get("occasion"):
+        data["creative"] = creative(record.payload)
+    return data
+
+
+@router.get("/v1/content/templates")
+def campaign_templates():
+    return list(THEMES.values())
 
 
 @router.get("/v1/content")

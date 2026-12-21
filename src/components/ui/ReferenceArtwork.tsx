@@ -70,13 +70,18 @@ export function CakeArtwork({
   source,
   detail = false,
   compact = false,
+  fillFrame = false,
   recyclingKey,
+  onError,
 }: {
   source: string;
   detail?: boolean;
   compact?: boolean;
+  /** Catalogue thumbnails fill their frame. Detail views keep the full photograph. */
+  fillFrame?: boolean;
   /** Resets recycled product-image views before their next image is ready. */
   recyclingKey?: string;
+  onError?: () => void;
 }) {
   const [size, setSize] = useState({ width: 0, height: 0 });
   const requestedAt = useRef(Date.now());
@@ -105,10 +110,11 @@ export function CakeArtwork({
     return (
       <LoadingImage
         source={source}
-        contentFit="contain"
+        contentFit={fillFrame ? "cover" : "contain"}
         contentPosition="center"
         recyclingKey={recyclingKey ?? source}
         onLoad={reportLoad}
+        onError={onError}
         style={StyleSheet.absoluteFill}
       />
     );

@@ -46,6 +46,15 @@ const productCache = new Map<string, StoreProduct>();
 
 function rememberProducts(products: StoreProduct[]) {
   products = products.filter(isAppProductVisible);
+  const previous = productCache.values().next().value;
+  if (
+    previous &&
+    products.length &&
+    previous.slug.startsWith("woo-preview-") !==
+      products[0].slug.startsWith("woo-preview-")
+  ) {
+    productCache.clear();
+  }
   for (const product of products) {
     productCache.set(String(product.id), product);
     productCache.set(product.slug, product);
@@ -54,10 +63,8 @@ function rememberProducts(products: StoreProduct[]) {
 }
 
 /**
- * Browsing normally goes through the mobile API, which is the contract for
- * published WooCommerce records. A category-specific public Store API request
- * is isolated below solely as a live fallback while an older proxy deploy
- * catches up; the client never substitutes a local product list.
+ * The backend selects the published catalogue. Offline browsing uses the
+ * latest snapshot received through that same API.
  */
 type CatalogueParams = {
   page?: number;

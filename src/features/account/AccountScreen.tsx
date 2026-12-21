@@ -24,6 +24,7 @@ import { BottomSheet } from "@/components/ui/BottomSheet";
 import { Disclosure } from "@/components/ui/Disclosure";
 import { BakeryScene } from "./BakeryScene";
 import { PinkSimbaPortrait } from "./PinkSimba";
+import { PixelSimba } from "./PixelSimba";
 import { BakeryArt } from "@/components/ui/BakeryArt";
 import { ProfileAvatar } from "@/components/ProfileAvatar";
 import {
@@ -35,6 +36,7 @@ import {
 } from "@/components/ui/Commerce";
 import { Button } from "@/components/ui/Button";
 import { ProfileDetailsForm } from "./ProfileDetailsForm";
+import { StorageSettings } from "./StorageSettings";
 import { selectSavedSlugs, usePreferences } from "@/features/commerce/store";
 import { tokens } from "@/theme/tokens";
 import { useTheme, useThemedStyles } from "@/theme/ThemeProvider";
@@ -528,6 +530,7 @@ export function AccountScreen() {
           />
         </View>
         <AppearanceSelector />
+        <StorageSettings />
         <Section title="Your essentials" />
         <View
           style={[
@@ -752,6 +755,7 @@ export function AccountScreen() {
                 color={clubPalette?.ink ?? colors.ink}
               />
             </LinearGradient>
+            <PixelSimba animate={!pinned && !editingProfile} />
           </Pressable>
 
           <View style={styles.shortcutRail}>
@@ -949,6 +953,7 @@ export function AccountScreen() {
           <Disclosure title="Appearance">
             <AppearanceSelector />
           </Disclosure>
+          <StorageSettings />
           <AccountRow
             link={{
               id: "account-privacy",

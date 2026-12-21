@@ -38,6 +38,7 @@ type AuthContextValue = {
   restoreWaiting: boolean;
   retryRestore(): void;
   login(email: string, password: string): Promise<void>;
+  loginWithCode(email: string, code: string): Promise<void>;
   register(input: Parameters<typeof authApi.register>[0]): Promise<void>;
   completeGoogle(idToken: string): Promise<void>;
   updateProfile(
@@ -236,6 +237,8 @@ export function AuthProvider({ children }: PropsWithChildren) {
       retryRestore: () => retryRestore.current?.(),
       login: (email, password) =>
         signIn(() => authApi.login(email.trim().toLowerCase(), password)),
+      loginWithCode: (email, code) =>
+        signIn(() => authApi.loginWithCode(email, code)),
       register: (input) => signIn(() => authApi.register(input)),
       completeGoogle: (token) => signIn(() => authApi.google(token)),
       updateProfile: async (input) => {

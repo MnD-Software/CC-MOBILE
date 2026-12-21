@@ -81,7 +81,7 @@ export function FulfilmentSlots({
     !!selected &&
     (selected.full ||
       selected.booking_closed ||
-      (custom && !validRequestTime(selected.starts_at)));
+      !validRequestTime(selected.starts_at, custom));
   useEffect(() => {
     if (!query.data) return;
     if (value && (!selected || expired)) onChange("");
@@ -130,7 +130,7 @@ export function FulfilmentSlots({
           <Text style={{ color: colors.error }}>{waitError}</Text>
         ) : null}
         {query.data?.map((s) => {
-          const early = custom && !validRequestTime(s.starts_at);
+          const early = !validRequestTime(s.starts_at, custom);
           const disabled = early || s.full || s.booking_closed;
           return (
             <View key={s.id} style={{ gap: 4 }}>
@@ -181,7 +181,9 @@ export function FulfilmentSlots({
                   }}
                 >
                   {early
-                    ? "Less than 24 hours away"
+                    ? custom
+                      ? "Less than 24 hours away"
+                      : "This time has passed"
                     : s.full
                       ? "Full - choose another window"
                       : s.booking_closed

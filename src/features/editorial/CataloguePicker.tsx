@@ -108,7 +108,7 @@ export function CataloguePicker({
           >
             <Image
               source={cake.images[0]?.src}
-              contentFit="contain"
+              contentFit="cover"
               style={{
                 width: 62,
                 height: 62,

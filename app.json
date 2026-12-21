@@ -70,13 +70,9 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#21051E",
-          "image": "./assets/cake-city-splash.png",
-          "imageWidth": 260,
-          "resizeMode": "contain",
+          "backgroundColor": "#EC008C",
           "dark": {
-            "backgroundColor": "#21051E",
-            "image": "./assets/cake-city-splash.png"
+            "backgroundColor": "#EC008C"
           }
         }
       ],

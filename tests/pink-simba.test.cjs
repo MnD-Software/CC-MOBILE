@@ -20,6 +20,7 @@ test("Pink Simba greets every five seconds and pauses for focus, press, sheet an
     },
     "react/jsx-runtime": { jsx, jsxs: jsx },
     "expo-image": { Image: "Image" },
+    "../auth/authArtwork": { authArtwork: (image) => image },
     "@/design/useReducedMotion": { useReducedMotion: () => reduced },
     "@/design/useScreenActive": { useScreenActive: () => active },
     "react-native": {
@@ -88,5 +89,184 @@ test("Pink Simba greets every five seconds and pauses for focus, press, sheet an
   reduced = true;
   PinkSimba({});
   PinkSimbaArtist({});
+  context.exports.SignupSimba({ size: 108 });
   assert.equal(starts, 2);
+  reduced = false;
+  context.exports.SignupSimba({ size: 108 });
+  assert.equal(starts, 3);
+  cleanup();
+  assert.equal(stops, 3);
+});
+
+test("the profile pet walks, runs and sleeps without resizing the Club card", () => {
+  let reduced = false,
+    focused = true,
+    loops = 0,
+    stops = 0,
+    cleanup;
+  const interpolations = [];
+  const modules = {
+    react: {
+      useMemo: (fn) => fn(),
+      useRef: (current) => ({ current }),
+      useState: () => [260, () => {}],
+      useEffect: (fn) => {
+        cleanup = fn();
+      },
+    },
+    "react/jsx-runtime": { jsx: (type, props) => ({ type, props }) },
+    "@/design/useReducedMotion": { useReducedMotion: () => reduced },
+    "@/design/useScreenActive": { useScreenActive: () => focused },
+    "expo-image": { Image: "Image" },
+    "../auth/authArtwork": { authArtwork: (image) => image },
+    "react-native": {
+      View: "View",
+      Easing: { linear: (t) => t },
+      Animated: {
+        View: "Animated.View",
+        Value: class {
+          setValue() {}
+          interpolate(spec) {
+            interpolations.push(spec);
+            return { interpolate: () => 0 };
+          }
+        },
+        timing: (_, config) => config,
+        loop: (animation) => ({
+          start() {
+            loops++;
+            assert.equal(animation.toValue, animation.duration);
+            assert.ok(animation.useNativeDriver && !animation.isInteraction);
+          },
+          stop() {
+            stops++;
+          },
+        }),
+      },
+    },
+  };
+  const context = { exports: {}, require: (name) => modules[name] };
+  vm.runInNewContext(
+    ts.transpileModule(
+      fs.readFileSync("src/features/account/PixelSimba.tsx", "utf8"),
+      {
+        compilerOptions: {
+          jsx: ts.JsxEmit.ReactJSX,
+          module: ts.ModuleKind.CommonJS,
+          target: ts.ScriptTarget.ES2022,
+        },
+      },
+    ).outputText,
+    context,
+  );
+  const { PixelSimba } = context.exports;
+  const tree = PixelSimba({ animate: true });
+  const svg = decodeURIComponent(
+    tree.props.children.props.children.props.children.props.source.uri,
+  );
+  assert.match(svg, /crispEdges/);
+  assert.doesNotMatch(svg, /undefined|NaN/);
+  assert.equal(tree.props.style.position, "absolute");
+  assert.equal(tree.props.children.props.style.width, 26);
+  assert.equal(tree.props.children.props.style.height, 18);
+  const [travel, facing, frames] = interpolations;
+  for (const track of interpolations) {
+    assert.ok(track.inputRange.every((n, i, all) => !i || n > all[i - 1]));
+    assert.equal(track.inputRange.length, track.outputRange.length);
+  }
+  assert.equal(travel.outputRange.at(-1), 0);
+  assert.ok(
+    Math.max(...travel.outputRange) <= 260 &&
+      Math.max(...travel.outputRange) >= 244,
+  );
+  assert.deepEqual(
+    Array.from(facing.outputRange),
+    [1, 1, -1, -1, 1, 1, -1, -1, 1, 1, -1, -1, 1, 1],
+  );
+  assert.ok(frames.outputRange.every((x) => x % 26 === 0));
+  assert.equal(new Set(frames.outputRange).size, 19);
+  const sleeping = frames.outputRange.findIndex((x) => x === -3 * 26);
+  assert.ok(
+    frames.inputRange[sleeping + 1] - frames.inputRange[sleeping] > 800,
+  );
+  const speeds = travel.outputRange
+    .slice(1)
+    .map(
+      (x, i) =>
+        (Math.abs(x - travel.outputRange[i]) * 1000) /
+        (travel.inputRange[i + 1] - travel.inputRange[i]),
+    );
+  assert.ok(speeds.some((n) => n > 20 && n < 25));
+  assert.ok(speeds.some((n) => n > 80 && n < 85));
+  // A complete walking round trip precedes the short lead-in and first sprint.
+  const moves = speeds.flatMap((speed, i) =>
+    speed ? [[travel.outputRange[i + 1], Math.round(speed)]] : [],
+  );
+  assert.deepEqual(
+    Array.from(moves.slice(0, 4), (pair) => Array.from(pair)),
+    [
+      [260, 23],
+      [0, 23],
+      [48, 23],
+      [260, 83],
+    ],
+  );
+  assert.ok(
+    frames.inputRange[sleeping] >
+      travel.inputRange[travel.outputRange.indexOf(48) + 1],
+  );
+  cleanup();
+  interpolations.length = 0;
+  const royal = PixelSimba({ animate: true, royal: true });
+  assert.equal(royal.props.pointerEvents, "none");
+  const [tumble, stroll, , poses] = interpolations;
+  const hidden = tumble.outputRange.findIndex((y) => y >= 50);
+  assert.ok(hidden > 0 && tumble.outputRange[hidden + 1] >= 18);
+  assert.equal(
+    Math.round(tumble.inputRange[hidden + 1] - tumble.inputRange[hidden]),
+    1000,
+  );
+  assert.equal(tumble.outputRange.at(-1), 0);
+  assert.ok(stroll.outputRange.includes(260));
+  assert.ok(
+    stroll.outputRange.some(
+      (x, i) =>
+        x > 0 &&
+        x < 260 &&
+        x === stroll.outputRange[i + 1] &&
+        stroll.inputRange[i + 1] - stroll.inputRange[i] > 8000,
+    ),
+  );
+  assert.ok(
+    poses.outputRange.every(
+      (x) => Math.abs(x) < 13 * 26 || Math.abs(x) >= 19 * 26,
+    ),
+  );
+  assert.ok(
+    poses.outputRange.includes(-19 * 26) &&
+      poses.outputRange.includes(-20 * 26),
+  );
+  assert.ok(Math.max(...stroll.outputRange) === 290);
+  assert.ok(stroll.inputRange.every((n, i, arr) => !i || n > arr[i - 1]));
+  assert.ok(poses.outputRange.includes(-3 * 26));
+  cleanup();
+  interpolations.length = 0;
+  const welcome = PixelSimba({ animate: true, welcome: true });
+  assert.equal(welcome.props.pointerEvents, "none");
+  const [welcomeTravel, , welcomeFrames] = interpolations;
+  assert.equal(welcomeFrames.outputRange[0], -3 * 26);
+  assert.ok(welcomeTravel.inputRange[1] >= 2600);
+  assert.equal(welcomeTravel.outputRange[1], 0);
+  assert.ok(welcomeTravel.outputRange.includes(260));
+  assert.equal(welcomeTravel.outputRange.at(-1), 0);
+  assert.ok(welcomeFrames.outputRange.every((x) => Math.abs(x) < 13 * 26));
+  cleanup();
+  PixelSimba({ animate: false });
+  reduced = true;
+  PixelSimba({ animate: true });
+  reduced = false;
+  focused = false;
+  PixelSimba({ animate: true });
+  assert.equal(loops, 3);
+  assert.equal(stops, 3);
 });

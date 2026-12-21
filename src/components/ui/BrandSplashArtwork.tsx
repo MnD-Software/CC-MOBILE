@@ -1,156 +1,110 @@
-import { Platform, StyleSheet, View, useWindowDimensions } from "react-native";
-import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
+import { Image } from "expo-image";
 import { StatusBar } from "expo-status-bar";
-import { Text } from "./Typography";
-import { BrandLogo } from "../BrandLogo";
+import { StyleSheet, View, useWindowDimensions } from "react-native";
+import { tokens } from "../../theme/tokens";
 
-/** Bundled campaign artwork: offline, decorative, never a catalogue product. */
+const pink = tokens.color.brand;
+
+// A single continuous icing line.
+const flourish = {
+  uri:
+    "data:image/svg+xml;utf8," +
+    encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="390" viewBox="0 0 400 130" fill="none">
+<path d="M-8 23C58 24 62 104 124 84C151 75 138 52 129 65C116 84 179 116 205 81C221 59 184 51 196 77C205 49 229 59 205 81C181 103 246 112 278 89C327 54 318 17 302 40C281 70 362 109 412 65" stroke="#fffaf6" stroke-width="2.1" stroke-linecap="round"/>
+<path d="M74 38Q74 48 84 49Q74 49 74 60Q74 49 64 49Q74 48 74 38M339 75Q339 89 351 89Q339 89 339 104Q339 89 327 89Q339 89 339 75" fill="#fffaf6"/>
+</svg>`),
+};
+
+// The heart cake is the year-round splash, independent of promotions.
 export function BrandSplash() {
   const { width, height } = useWindowDimensions();
-  const compact = height < 680;
-  const contentWidth = Math.min(width, 500);
+  // Keep the original contact shadows and crop around the right-hand subject.
+  // Anchor the tabletop at the bottom so the ribbon runs off the screen.
+  const size = Math.min(width * 1.075, height * 0.61);
+  const top = height - size;
+  const left = width / 2 - size * 1.025;
+  const logo = Math.min(214, width * 0.48, top * 0.78);
   return (
-    <LinearGradient
-      colors={["#21051E", "#560A39", "#A30762"]}
+    <View
       style={styles.page}
+      accessible
+      accessibilityLabel="Cake City. Celebrate with love."
     >
       <StatusBar style="light" />
-      <View
-        style={[
-          styles.glow,
-          {
-            width: contentWidth * 1.1,
-            height: contentWidth * 1.1,
-            borderRadius: contentWidth,
-            top: height * 0.22,
-          },
-        ]}
+      <Image
+        source={require("../../../assets/cake-city-pink-heart.jpg")}
+        contentFit="contain"
+        transition={0}
+        accessible={false}
+        style={{
+          position: "absolute",
+          top,
+          width: size * 1.5,
+          height: size,
+          left,
+        }}
       />
-      <View
-        style={[
-          styles.content,
-          { width: contentWidth, paddingTop: compact ? 28 : 56 },
-        ]}
-      >
-        <View style={styles.topLine}>
-          <View style={styles.brand}>
-            <BrandLogo width={112} />
-          </View>
-          <Text style={styles.edition}>CELEBRATE{"\n"}WITH LOVE.</Text>
-        </View>
-        <View style={{ marginTop: compact ? 22 : 34, gap: 4 }}>
-          <Text style={styles.eyebrow}>EVERY MOMENT DESERVES</Text>
-          <Text
-            accessibilityRole="header"
-            style={[
-              styles.title,
-              { fontSize: compact ? 57 : 72, lineHeight: compact ? 61 : 78 },
-            ]}
-          >
-            a little{"\n"}
-            <Text style={{ color: "#67E3F1", fontStyle: "italic" }}>
-              extra.
-            </Text>
-          </Text>
-        </View>
-        <View
+      <LinearGradient
+        pointerEvents="none"
+        colors={[pink, pink + "00"]}
+        style={{
+          position: "absolute",
+          top: top - 1,
+          width,
+          height: size * 0.085,
+        }}
+      />
+      {width > size * 0.95 ? (
+        <LinearGradient
+          pointerEvents="none"
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 0 }}
+          colors={[pink, pink + "00", pink + "00", pink]}
+          locations={[0, 0.12, 0.955, 1]}
           style={{
-            flex: 1,
-            minHeight: 0,
-            marginTop: compact ? -15 : -24,
-            marginHorizontal: -18,
+            position: "absolute",
+            top: top - 1,
+            left: left - 1,
+            width: size * 1.5 + 2,
+            height: size + 1,
           }}
-        >
-          <Image
-            source={require("../../../assets/cake-city-celebration-hero.webp")}
-            contentFit="contain"
-            accessibilityLabel="A pink celebration cake with cream swirls and colourful ribbons"
-            style={StyleSheet.absoluteFill}
-          />
-        </View>
-        <View style={[styles.footer, { paddingBottom: compact ? 24 : 40 }]}>
-          <View style={styles.line} />
-          <View style={styles.footerCopy}>
-            <Text style={styles.footerTitle}>
-              Made for the moments that matter.
-            </Text>
-            <Text style={styles.footerLabel}>BAKED WITH LOVE · CAKE CITY</Text>
-          </View>
-          <View style={styles.spark}>
-            <Text style={{ color: "#21051E", fontSize: 24 }}>✦</Text>
-          </View>
-        </View>
-      </View>
-    </LinearGradient>
+        />
+      ) : null}
+      <Image
+        source={require("../../../assets/cake-city-logo.png")}
+        tintColor="#FFF3E6"
+        contentFit="contain"
+        accessible={false}
+        transition={0}
+        style={{
+          position: "absolute",
+          width: logo,
+          height: logo * 0.72,
+          top: top * 0.5 - logo * 0.36,
+        }}
+      />
+      <Image
+        source={flourish}
+        accessible={false}
+        transition={0}
+        contentFit="fill"
+        style={{
+          position: "absolute",
+          width,
+          height: Math.min(width * 0.325, top * 0.39),
+          top: top * 0.69,
+        }}
+      />
+    </View>
   );
 }
+
 const styles = StyleSheet.create({
-  page: { flex: 1, alignItems: "center", overflow: "hidden" },
-  content: { flex: 1, paddingHorizontal: 30 },
-  topLine: {
-    flexDirection: "row",
-    justifyContent: "space-between",
+  page: {
+    flex: 1,
+    backgroundColor: pink,
     alignItems: "center",
-    gap: 20,
-  },
-  brand: {
-    paddingHorizontal: 15,
-    paddingVertical: 11,
-    backgroundColor: "#FFFFFF",
-    borderRadius: 18,
-    transform: [{ rotate: "-3deg" }],
-  },
-  edition: {
-    color: "#FFDEEF",
-    fontSize: 9,
-    fontWeight: "800",
-    lineHeight: 15,
-    letterSpacing: 1.5,
-  },
-  glow: {
-    position: "absolute",
-    backgroundColor: "rgba(239,33,139,0.12)",
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.06)",
-  },
-  eyebrow: {
-    color: "#F7A9D1",
-    fontWeight: "700",
-    fontSize: 9,
-    letterSpacing: 2.4,
-    lineHeight: 17,
-  },
-  title: {
-    color: "#FFF4F9",
-    fontFamily: Platform.select({
-      ios: "Georgia",
-      android: "serif",
-      default: "Georgia, serif",
-    }),
-    letterSpacing: -3,
-  },
-  footer: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-    paddingTop: 8,
-  },
-  line: { width: 3, height: 38, backgroundColor: "#67E3F1", borderRadius: 2 },
-  footerCopy: { flex: 1, gap: 6 },
-  footerTitle: {
-    color: "#FFF4F9",
-    fontSize: 12,
-    fontWeight: "600",
-    lineHeight: 18,
-  },
-  footerLabel: { color: "#E9A1CA", fontSize: 8, letterSpacing: 1.5 },
-  spark: {
-    width: 39,
-    height: 39,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: "#67E3F1",
-    borderRadius: 20,
+    overflow: "hidden",
   },
 });

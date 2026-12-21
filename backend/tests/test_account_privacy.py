@@ -1,3 +1,4 @@
+from verified_signup import verified_signup
 from uuid import uuid4
 import pytest
 from fastapi.testclient import TestClient
@@ -12,7 +13,7 @@ def client():
 
 def register(client):
     email = f"{uuid4().hex}@privacy.example.com"
-    response = client.post("/v1/auth/mobile/register", json={"email": email, "password": "Privacy-test-password!", "first_name": "Private", "last_name": "Member"})
+    response = verified_signup(client, json={"email": email, "password": "Privacy-test-password!", "first_name": "Private", "last_name": "Member"})
     assert response.status_code == 201, response.text
     session = response.json()
     return session, {"Authorization": "Bearer " + session["access_token"]}

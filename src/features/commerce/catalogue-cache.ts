@@ -45,8 +45,11 @@ function mergeProducts(
   incoming: readonly StoreProduct[],
 ) {
   const merged = new Map<number, StoreProduct>();
+  // A successful refresh after a catalogue switch replaces the offline range.
+  const preview = incoming[0]?.slug.startsWith("woo-preview-");
   for (const product of incoming) merged.set(product.id, product);
   for (const product of current) {
+    if (product.slug.startsWith("woo-preview-") !== preview) continue;
     if (!merged.has(product.id)) merged.set(product.id, product);
   }
   return [...merged.values()].slice(0, MAX_PRODUCTS);

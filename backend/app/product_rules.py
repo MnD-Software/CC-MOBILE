@@ -31,6 +31,9 @@ def image_available(image, copied=None):
 
 def has_image(product, copied=None):
     if product is None: return False
+    if product.payload.get("woo_preview"):
+        from .catalogue_source import safe_image
+        return any(safe_image(i.get("src")) for i in product.payload.get("images", []))
     return any(image_available(image, copied) for image in (product.payload.get('images') or []))
 
 

@@ -6,7 +6,21 @@ from test_pesapal import system,quote,place,start,verify
 from test_logistics import actor,delivery,assign,ready,trip,progress
 from app.models import Customer
 from app.commerce_models import AppOrder,AppProduct,AppCoupon,SalesRecord
-from app.experience import FulfilmentSlot,SlotReservation,CareCase
+from app.experience import FulfilmentSlot,SlotReservation,CareCase,usual_photos
+
+def test_usual_prefers_selected_cake_and_never_borrows_another_products_variation():
+    parent = AppProduct(id=12, payload={"name": "Lotus Cake", "images": [
+        {"src": "https://images.example.com/placeholder.jpg"}, {"src": "/v1/app-media/lotus"}]})
+    sku = AppProduct(id=13, parent_id=12, payload={"image": {"src": "/v1/app-media/lotus-large"}})
+    candle = AppProduct(id=14, payload={"name": "Candles", "images": [{"src": "/v1/app-media/candle"}]})
+    products = {p.id: p for p in (parent, sku, candle)}
+    lines = [{"product_id": 14}, {"product_id": 12, "sku_id": 13, "image": "https://images.example.com/old.jpg"}]
+    photos = usual_photos(lines, products)
+    assert [p.split("/")[-1] for p in photos] == ["lotus-large", "lotus", "old.jpg"]
+    lines[1]["sku_id"] = 14
+    assert usual_photos(lines, products)[0].endswith("/lotus")
+    assert usual_photos([{"product_id": 13}], products)[0].endswith("/lotus-large")
+    assert usual_photos([lines[1]], {}) == ["https://images.example.com/old.jpg"]
 
 def window(client,**extra):
     actor()
@@ -77,6 +91,8 @@ def test_reorder_uses_current_prices_and_never_copies_message_or_places_order(sy
     with Session(s['engine']) as db:
         p=db.get(AppProduct,12);p.price_minor=320000;p.revision+=1;db.commit()
     actor('buyer','customer')
+    recent = c.get('/v1/experience/home').json()['usual']
+    assert recent[0]['image'] == 'https://images.example.com/test-cake.jpg'
     r=c.post(f'/v1/experience/orders/{ref}/reorder',json={})
     assert r.status_code==200,r.text
     line=r.json()['lines'][0]
@@ -91,6 +107,7 @@ def test_reorder_uses_current_prices_and_never_copies_message_or_places_order(sy
 
 def test_slot_last_place_is_atomic_and_cancellation_releases_once(system):
     s=system;c=s['client'];slot,data=window(c)
+    s['payload'].pop('requested_at')
     actor('buyer','customer');s['payload']['delivery_slot_id']=slot['id']
     first=quote(s);second=quote(s)
     one=place(s,first);assert one.status_code==200,one.text
@@ -106,6 +123,7 @@ def test_slot_last_place_is_atomic_and_cancellation_releases_once(system):
 
 def test_booked_slot_cannot_be_moved_or_reduced_below_bookings(system):
     s=system;c=s['client'];slot,data=window(c)
+    s['payload'].pop('requested_at')
     actor('buyer','customer');s['payload']['delivery_slot_id']=slot['id'];assert place(s).status_code==200
     actor()
     moved={**data,'revision':1,'starts_at':(datetime.now(UTC)+timedelta(hours=3,minutes=15)).isoformat()}
@@ -118,6 +136,7 @@ def test_booked_slot_cannot_be_moved_or_reduced_below_bookings(system):
 
 def test_slot_quote_rejects_wrong_fulfilment_expiry_and_staff_revision(system):
     s=system;c=s['client'];slot,data=window(c)
+    s['payload'].pop('requested_at')
     actor('buyer','customer');s['payload'].update(fulfilment='delivery',delivery_zone_id='zone',delivery_slot_id=slot['id'])
     assert c.post('/v1/app-checkout/quote',json=s['payload']).status_code==409
     s['payload']['fulfilment']='pickup';saved=quote(s)

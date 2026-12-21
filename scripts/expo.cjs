@@ -1,5 +1,8 @@
 const path = require("node:path");
 require("./windows-fs.cjs");
+// SDK 58 includes the launch flags in Metro's terminal QR and open links.
+// Keep the developer menu accessible by shaking the device.
+if (process.argv.includes("start")) process.env.EXPO_NO_DEV_MENU ??= "1";
 // Install before the CLI creates its tunnel. Private Expo hooks are feature-tested;
 // the stream-based supervisor below remains a fallback for unsupported CLI versions.
 let tunnelRecoveryInstalled = false;

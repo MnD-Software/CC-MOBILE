@@ -37,6 +37,17 @@ const cake = `<path d="M40 61V93Q78 108 120 93V61Z" fill="#B85C38"/>
   <circle cx="79" cy="46" r="12" fill="#DE005D"/><circle cx="75" cy="42" r="4" fill="#FF9EC1"/>`;
 
 const art = {
+  search:
+    drawing(`<path d="M106 105L140 140" stroke="#A10760" stroke-width="21"/><path d="M108 103L141 136" stroke="url(#pink)" stroke-width="16"/>
+<circle cx="71" cy="68" r="53" fill="#DCF6FF" stroke="url(#blue)" stroke-width="10"/>
+<g transform="translate(7 18) scale(.8)">${cake}</g><path d="M35 58Q38 42 53 36" stroke="#FFF" stroke-width="6" fill="none"/>`),
+  address: drawing(
+    `<ellipse cx="80" cy="145" rx="36" ry="6" fill="#1C8CAF" opacity=".17"/><path d="M80 145Q27 91 27 65a53 53 0 1 1 106 0Q133 91 80 145Z" fill="url(#pink)"/><circle cx="80" cy="65" r="40" fill="#FFF2E2"/><g transform="translate(25 23) scale(.69)">${cake}</g>`,
+  ),
+  service:
+    drawing(`<path d="M35 59H125V135H35Z" fill="url(#vanilla)"/><rect x="47" y="83" width="66" height="52" rx="5" fill="#18617E"/><g transform="translate(40 80) scale(.5)">${cake}</g>
+<path d="M36 36H124L139 66q-9 18-24 0q-9 18-24 0q-9 18-24 0q-9 18-24 0q-9 18-22 0Z" fill="url(#pink)"/><path d="M57 36H72L67 66q-9 18-24 0ZM89 36H104L115 66q-9 18-24 0Z" fill="#FFE5F2"/>
+<circle cx="118" cy="119" r="28" fill="url(#blue)" stroke="#FFF" stroke-width="4"/><path d="M118 102V119L130 126" stroke="white" fill="none" stroke-width="5"/>`),
   bag: drawing(`<ellipse cx="81" cy="144" rx="59" ry="6" fill="#AD0063" opacity=".13"/>
     <path d="M31 76L45 62H120L132 77L122 139H39Z" fill="#A3095A"/>
     <path d="M50 73V48C50 3 110 3 110 48V73" fill="none" stroke="#00AEEF" stroke-width="8"/>
@@ -52,13 +63,14 @@ const art = {
     drawing(`<path d="M82 144C45 126 7 93 20 57Q39 15 80 45Q119 11 140 53C154 88 117 125 82 144Z" fill="#BD1965"/>
     <path d="M80 134C35 109 9 77 25 49Q47 17 80 48Q116 11 137 47C154 78 121 111 80 134Z" fill="url(#pink)"/>
     <path d="M38 64Q40 44 58 47" stroke="#FFD3E7" stroke-width="9" fill="none"/>
-    <path d="M108 80Q109 96 94 98Q109 99 111 115Q112 99 127 97Q112 95 108 80" fill="white"/>`),
+<g transform="translate(21 32) scale(.74)">${cake}</g>`),
   orders: drawing(`<g transform="rotate(-7 80 85)">
     <rect x="24" y="65" width="112" height="76" rx="13" fill="url(#blue)"/>
     <path d="M27 82H133V94H27Z" fill="#087BA5"/>
     <rect x="16" y="56" width="128" height="30" rx="9" fill="#83E6FF"/>
     <path d="M80 56C35 53 39 12 58 23Q74 28 80 56C93 9 126 18 114 39Q109 51 80 56" fill="none" stroke="#EF258D" stroke-width="11"/>
     <path d="M69 56H91V141H69Z" fill="url(#pink)"/>
+<path d="M32 82h32v49l-8-5-8 5-8-5-8 5Z" fill="#FFF9ED"/><path d="M39 93h17m-17 9h17m-17 9h10" fill="none" stroke="#A8613C" stroke-width="3"/>
     <circle cx="121" cy="126" r="25" fill="#0873A3" stroke="#E8FBFF" stroke-width="5"/>
     <path d="M109 125l9 9 15-17" fill="none" stroke="#FFF" stroke-width="7"/>
   </g>`),

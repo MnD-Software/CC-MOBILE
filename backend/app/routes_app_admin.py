@@ -20,6 +20,29 @@ from .routes_club import member
 router = APIRouter(tags=["app-commerce-operations"])
 
 
+class CatalogueSwitch(BaseModel):
+    woocommerce: bool = Field(strict=True)
+    revision: int = Field(ge=0, strict=True)
+
+
+def catalogue_admin(actor: Customer = Depends(member)):
+    if actor.role != "admin":
+        raise HTTPException(403, "Administrator access required.")
+    return actor
+
+
+@router.get("/v1/admin/catalogue-source")
+def catalogue_source(_: Customer = Depends(catalogue_admin), db: Session = Depends(get_db)):
+    from .catalogue_source import state
+    return state(db)
+
+
+@router.put("/v1/admin/catalogue-source")
+async def change_source(data: CatalogueSwitch, actor: Customer = Depends(catalogue_admin), db: Session = Depends(get_db)):
+    from .catalogue_source import switch
+    return await switch(db, actor, data.woocommerce, data.revision)
+
+
 def operator(customer: Customer = Depends(member)):
     if customer.role not in ("admin", "staff", "ecommerce_manager"):
         raise HTTPException(403, "App commerce operator access required.")
@@ -91,15 +114,18 @@ def app_category(identity: int, data: CategoryVisibilityInput, actor: Customer =
 
 @router.get("/v1/admin/app-products")
 def products(_: Customer = Depends(operator), db: Session = Depends(get_db)):
+    from .catalogue_source import active_query
     return [{"id": r.id, "name": r.payload.get("name", r.slug), "parent_id": r.parent_id, "price_minor": r.price_minor,
              "allocation": r.allocation, "reserved": r.reserved, "sold": r.sold, "enabled": r.enabled, "revision": r.revision,
              "order_mode": r.payload.get("order_mode", "stocked")}
-            for r in db.scalars(select(AppProduct).order_by(AppProduct.id).limit(5000))]
+            for r in db.scalars(active_query(db).order_by(AppProduct.id).limit(5000))]
 
 
 @router.put("/v1/admin/app-products/{identity}")
 def product(identity: int, data: StockInput, actor: Customer = Depends(operator), db: Session = Depends(get_db)):
     existing = db.get(AppProduct, identity)
+    if existing and existing.payload.get("woo_preview"):
+        raise HTTPException(409, "Update this product in WooCommerce and refresh the catalogue.")
     if existing and existing.payload.get("odoo_source"):
         raise HTTPException(409, "Odoo manages this product. Change it in Odoo and synchronize the app.")
     result = db.execute(update(AppProduct).where(AppProduct.id == identity, AppProduct.revision == data.revision,

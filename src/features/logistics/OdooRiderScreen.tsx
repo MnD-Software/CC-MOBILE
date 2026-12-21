@@ -22,9 +22,8 @@ import {
 import { riderDirectionsUrl, riderMapPoints } from "./rider-map-model";
 import { Redirect, router } from "expo-router";
 import { useEffect, useRef, useState } from "react";
-import { AppState, Linking, Platform, View } from "react-native";
+import { AppState, Image, Linking, View } from "react-native";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { WebView } from "react-native-webview";
 import * as ImagePicker from "expo-image-picker";
 import * as ImageManipulator from "expo-image-manipulator";
 import * as FileSystem from "expo-file-system/legacy";
@@ -40,6 +39,7 @@ import {
 } from "@/native/odoo-rider-location";
 import {
   riderApi,
+  showsTripPay,
   riderRequest,
   riderSession,
   clearRiderSession,
@@ -51,7 +51,6 @@ import {
   type RiderProfile,
 } from "./odoo-rider-api";
 
-const signatureHtml = `<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1"><style>body{margin:0;background:#fff}canvas{touch-action:none;width:100%;height:160px}button{padding:8px}</style><canvas id="pad" width="800" height="320"></canvas><button onclick="c.clearRect(0,0,800,320);window.ReactNativeWebView.postMessage('')">Clear</button><script>const p=document.getElementById('pad'),c=p.getContext('2d');c.lineWidth=4;c.lineCap='round';let down=false;function point(e){const r=p.getBoundingClientRect();return[(e.clientX-r.left)*800/r.width,(e.clientY-r.top)*320/r.height]}p.onpointerdown=e=>{down=true;p.setPointerCapture(e.pointerId);c.beginPath();c.moveTo(...point(e))};p.onpointermove=e=>{if(down){c.lineTo(...point(e));c.stroke()}};p.onpointerup=()=>{down=false;window.ReactNativeWebView.postMessage(p.toDataURL('image/png'))};</script>`;
 const cash = (v: number) => `KES ${v.toLocaleString("en-KE")}`;
 
 export function OdooRiderScreen() {
@@ -123,7 +122,7 @@ export function OdooRiderScreen() {
         />
       )}
       {odooRiderReadOnly ? (
-        <Notice message="Preview mode ? Viewing only. Trip updates are turned off." />
+        <Notice message="Preview mode. Viewing only. Trip updates are turned off." />
       ) : null}
       {error ? <Notice error message={error} /> : null}
     </RiderShell>
@@ -140,7 +139,7 @@ function RiderTrips({
   onSignedOut: () => void;
 }) {
   const [scope, setScope] = useState("live");
-  const [page, setPage] = useState<"trips" | "earnings">("trips");
+  const [selectedPage, setPage] = useState<"trips" | "earnings">("trips");
   const [selected, setSelected] = useState<number | null>(null);
   const seen = useRef<Set<number> | null>(null);
   const [active, setActive] = useState(AppState.currentState === "active");
@@ -156,6 +155,8 @@ function RiderTrips({
     gcTime: 0,
     retry: false,
   });
+  const showPay = !profile.isError && showsTripPay(profile.data);
+  const page = showPay ? selectedPage : "trips";
   const trips = useQuery({
     queryKey: ["odoo-rider", owner, scope],
     queryFn: () => riderApi.trips(scope),
@@ -180,7 +181,7 @@ function RiderTrips({
     }
     seen.current = ids;
   }, [trips.data, scope, toast]);
-  if (selected !== null && profile.data)
+  if (selected !== null && profile.data && !profile.isError)
     return (
       <OdooTripPanel
         id={selected}
@@ -215,7 +216,7 @@ function RiderTrips({
           ) : undefined
         }
       />
-      <RiderNavigation page={page} onChange={setPage} />
+      {showPay ? <RiderNavigation page={page} onChange={setPage} /> : null}
       {page === "trips" ? (
         <>
           <RiderFilters scope={scope} onChange={setScope} />
@@ -232,6 +233,7 @@ function RiderTrips({
             />
           ) : (
             <RiderTripList
+              showPay={showPay}
               trips={trips.data}
               scope={scope}
               onSelect={setSelected}
@@ -329,7 +331,11 @@ function OdooTripPanel({
       setMessage("No queued delivery proof.");
       return;
     }
-    const saved = JSON.parse(raw) as { stop: number; body: unknown };
+    const saved = JSON.parse(raw) as {
+      stop: number;
+      orderBook?: boolean;
+      body: { photo?: string };
+    };
     const current = await riderApi.trip(id);
     if (
       current.stops?.some(
@@ -338,6 +344,12 @@ function OdooTripPanel({
     ) {
       await AsyncStorage.removeItem("cakecity.odoo-proof." + id);
       await query.refetch();
+      return;
+    }
+    if (!saved.orderBook || !saved.body?.photo || "signature" in saved.body) {
+      setMessage(
+        "Take a new photo of the completed order book for this delivery.",
+      );
       return;
     }
     const result = await riderApi.action(
@@ -406,7 +418,7 @@ function OdooTripPanel({
             fetching={query.isFetching}
             updatedAt={query.dataUpdatedAt}
           />
-          <RiderTripOverview trip={trip} />
+          <RiderTripOverview trip={trip} showPay={showsTripPay(profile)} />
           {riderDirectionsUrl(trip.directions_url) ? (
             <Button
               label="Open route in Google Maps"
@@ -591,8 +603,9 @@ function StopPanel({
   busy: boolean;
   action: (path: string, body?: unknown) => Promise<void>;
 }) {
+  const showPay = showsTripPay(profile);
   const [photo, setPhoto] = useState("");
-  const [signature, setSignature] = useState("");
+  const [capturing, setCapturing] = useState(false);
   const [received, setReceived] = useState("");
   const [cashAmount, setCash] = useState("");
   const [method, setMethod] = useState("");
@@ -603,57 +616,71 @@ function StopPanel({
   const [error, setError] = useState("");
   const delivering = useRef(false);
   useEffect(() => {
-    if (stop.state !== "en_route") {
-      setPhoto("");
-      setSignature("");
-      setReceived("");
-      setReference("");
-    }
-  }, [stop.state]);
+    setPhoto("");
+    setReceived("");
+    setReference("");
+  }, [stop.id, stop.state]);
   const open =
     !odooRiderReadOnly && trip.state === "started" && stop.state === "en_route";
   const takePhoto = async () => {
-    if (!(await ImagePicker.requestCameraPermissionsAsync()).granted)
-      throw new Error("Allow camera access to capture delivery proof.");
-    const result = await ImagePicker.launchCameraAsync({
-      mediaTypes: ["images"],
-      quality: 0.7,
-    });
-    if (result.canceled) return;
-    const asset = result.assets[0];
-    const scale = Math.min(1, 1600 / Math.max(asset.width, asset.height));
-    const shrunk = await ImageManipulator.manipulateAsync(
-      asset.uri,
-      scale < 1
-        ? [
-            {
-              resize: {
-                width: Math.round(asset.width * scale),
-                height: Math.round(asset.height * scale),
+    if (capturing || busy || delivering.current) return;
+    setError("");
+    setCapturing(true);
+    const files = new Set<string>();
+    try {
+      if (!(await ImagePicker.requestCameraPermissionsAsync()).granted)
+        throw new Error(
+          "Allow camera access to photograph the completed order book.",
+        );
+      const result = await ImagePicker.launchCameraAsync({
+        mediaTypes: ["images"],
+        quality: 0.9,
+      });
+      if (result.canceled) return;
+      const asset = result.assets[0];
+      files.add(asset.uri);
+      const scale = Math.min(1, 1600 / Math.max(asset.width, asset.height));
+      const shrunk = await ImageManipulator.manipulateAsync(
+        asset.uri,
+        scale < 1
+          ? [
+              {
+                resize: {
+                  width: Math.round(asset.width * scale),
+                  height: Math.round(asset.height * scale),
+                },
               },
-            },
-          ]
-        : [],
-      { compress: 0.7, format: ImageManipulator.SaveFormat.JPEG, base64: true },
-    );
-    setPhoto("data:image/jpeg;base64," + shrunk.base64);
-    await Promise.all(
-      [asset.uri, shrunk.uri].map((uri) =>
-        FileSystem.deleteAsync(uri, { idempotent: true }).catch(
-          () => undefined,
-        ),
-      ),
-    );
+            ]
+          : [],
+        {
+          compress: 0.76,
+          format: ImageManipulator.SaveFormat.JPEG,
+          base64: true,
+        },
+      );
+      files.add(shrunk.uri);
+      if (!shrunk.base64)
+        throw new Error("The photo could not be saved. Take it again.");
+      setPhoto("data:image/jpeg;base64," + shrunk.base64);
+    } finally {
+      await Promise.all(
+        [...files]
+          .filter((uri) => uri.startsWith("file:"))
+          .map((uri) =>
+            FileSystem.deleteAsync(uri, { idempotent: true }).catch(
+              () => undefined,
+            ),
+          ),
+      );
+      setCapturing(false);
+    }
   };
   const deliver = async () => {
     setError("");
-    const proof = trip.proof_of_delivery;
-    if (
-      (["photo", "both"].includes(proof) && !photo) ||
-      (["signature", "both"].includes(proof) && !signature) ||
-      (proof === "either" && !photo && !signature)
-    ) {
-      setError("Add the proof required for this trip: " + proof);
+    if (!photo) {
+      setError(
+        "Photograph the customer's completed order-book entry before confirming delivery.",
+      );
       return;
     }
     if (
@@ -672,8 +699,7 @@ function StopPanel({
     }
     const body: Record<string, unknown> = {
       received_by: received,
-      ...(photo ? { photo } : {}),
-      ...(signature ? { signature } : {}),
+      photo,
       ...((stop.cash_to_collect ?? 0) > 0
         ? {
             cash_collected: Number(cashAmount),
@@ -703,7 +729,10 @@ function StopPanel({
       throw new Error(
         "Send the previously queued delivery proof before closing another stop.",
       );
-    await AsyncStorage.setItem(key, JSON.stringify({ stop: stop.id, body }));
+    await AsyncStorage.setItem(
+      key,
+      JSON.stringify({ stop: stop.id, orderBook: true, body }),
+    );
     try {
       await riderApi.action(`/stops/${stop.id}/deliver`, body);
     } catch (error) {
@@ -713,31 +742,30 @@ function StopPanel({
     }
     await AsyncStorage.removeItem(key);
     setPhoto("");
-    setSignature("");
     setReceived("");
     await action(`/trips/${trip.id}`);
   };
   return (
-    <RiderStopCard stop={stop} index={index}>
-      <Text>{stop.destination}</Text>
-      <Text>
-        {cash(stop.pay_amount)} · quoted {stop.quoted_km} km ·{" "}
-        {stop.review_state}
-      </Text>
+    <RiderStopCard stop={stop} index={index} showPay={showPay}>
+      {showPay && stop.review_state && stop.review_state !== "none" ? (
+        <Text>{stop.review_state.replaceAll("_", " ")}</Text>
+      ) : null}
       {trip.state !== "done" ? (
         <>
           <Text>{stop.items}</Text>
           <Text>{typeof stop.note === "string" ? stop.note : ""}</Text>
-          {stop.contacts?.map((c, i) => (
-            <Button
-              key={i}
-              label={`${c.role}: ${c.name}`}
-              variant="outline"
-              onPress={() =>
-                void Linking.openURL("tel:" + c.phone.replace(/[^+0-9]/g, ""))
-              }
-            />
-          ))}
+          {stop.contacts
+            ?.filter((c) => c.phone.trim())
+            .map((c, i) => (
+              <Button
+                key={i}
+                label={`${c.role}: ${c.name}`}
+                variant="outline"
+                onPress={() =>
+                  void Linking.openURL("tel:" + c.phone.replace(/[^+0-9]/g, ""))
+                }
+              />
+            ))}
           {riderMapPoints([stop]).length ? (
             <Button
               label="Open directions in Google Maps"
@@ -761,33 +789,25 @@ function StopPanel({
             value={received}
             onChangeText={setReceived}
           />
-          {trip.proof_of_delivery !== "none" ? (
-            <>
-              <Text>Required proof: {trip.proof_of_delivery}</Text>
-              <Button
-                label={photo ? "Photo captured · retake" : "Take proof photo"}
-                onPress={() =>
-                  void takePhoto().catch((e) => setError(e.message))
-                }
-              />
-              {Platform.OS !== "web" ? (
-                <View style={{ height: 210 }}>
-                  <WebView
-                    originWhitelist={["about:blank"]}
-                    source={{ html: signatureHtml }}
-                    javaScriptEnabled
-                    scrollEnabled={false}
-                    onMessage={(event) => setSignature(event.nativeEvent.data)}
-                  />
-                </View>
-              ) : (
-                <Text>
-                  Signature capture is available in the installed app.
-                </Text>
-              )}
-              <Text>{signature ? "Signature captured" : "Sign above"}</Text>
-            </>
+          <Text>
+            Ask the customer to fill in the order book. Photograph only their
+            completed entry and check that it?s readable.
+          </Text>
+          {photo ? (
+            <Image
+              source={{ uri: photo }}
+              accessibilityLabel="Completed order-book entry"
+              resizeMode="contain"
+              style={{ width: "100%", height: 150, borderRadius: 12 }}
+            />
           ) : null}
+          <Button
+            label={photo ? "Retake order-book photo" : "Photograph order book"}
+            icon="camera-outline"
+            loading={capturing}
+            disabled={busy || capturing}
+            onPress={() => void takePhoto().catch((e) => setError(e.message))}
+          />
           {(stop.cash_to_collect ?? 0) > 0 ? (
             <>
               <Text>Collect {cash(stop.cash_to_collect!)}</Text>
@@ -814,7 +834,7 @@ function StopPanel({
           ) : null}
           <Button
             label="Confirm delivery"
-            disabled={busy}
+            disabled={busy || capturing || !photo}
             onPress={() => {
               if (delivering.current) return;
               delivering.current = true;
@@ -843,37 +863,39 @@ function StopPanel({
               }
             />
           </Disclosure>
-          <Disclosure
-            title="Claim additional distance"
-            icon="speedometer-outline"
-          >
-            <Input
-              label="Distance travelled (km)"
-              value={km}
-              onChangeText={setKm}
-              keyboardType="decimal-pad"
-            />
-            <Input
-              label="Reason for distance claim"
-              value={reason}
-              onChangeText={setReason}
-            />
-            <Button
-              label="Submit for dispatch review"
-              disabled={
-                busy ||
-                !Number.isFinite(Number(km)) ||
-                Number(km) <= 0 ||
-                !reason.trim()
-              }
-              onPress={() =>
-                void action(`/stops/${stop.id}/claim`, {
-                  km: Number(km),
-                  note: reason,
-                })
-              }
-            />
-          </Disclosure>
+          {showPay ? (
+            <Disclosure
+              title="Claim additional distance"
+              icon="speedometer-outline"
+            >
+              <Input
+                label="Distance travelled (km)"
+                value={km}
+                onChangeText={setKm}
+                keyboardType="decimal-pad"
+              />
+              <Input
+                label="Reason for distance claim"
+                value={reason}
+                onChangeText={setReason}
+              />
+              <Button
+                label="Submit for dispatch review"
+                disabled={
+                  busy ||
+                  !Number.isFinite(Number(km)) ||
+                  Number(km) <= 0 ||
+                  !reason.trim()
+                }
+                onPress={() =>
+                  void action(`/stops/${stop.id}/claim`, {
+                    km: Number(km),
+                    note: reason,
+                  })
+                }
+              />
+            </Disclosure>
+          ) : null}
         </>
       ) : null}
       {error ? <Notice error message={error} /> : null}

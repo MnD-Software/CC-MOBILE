@@ -1,3 +1,14 @@
+import { BakeryArt } from "@/components/ui/BakeryArt";
+import { useScreenActive } from "@/design/useScreenActive";
+import {
+  ValentineSeason,
+  useValentines,
+} from "@/features/editorial/ValentineSeason";
+import {
+  Invitation,
+  InvitationLink,
+  useInvitation,
+} from "@/features/editorial/ValentineEdit";
 import { SearchIcon } from "@/components/ui/SearchIcon";
 import { SearchSurface } from "@/components/ui/InteractionMotion";
 import { CakeCityLoader as ActivityIndicator } from "@/components/ui/CakeCityLoader";
@@ -64,6 +75,18 @@ const knownIds: Record<string, number> = {
 };
 
 export function ShopScreen({ searchOnly = false }: { searchOnly?: boolean }) {
+  return searchOnly ? (
+    <ShopContent searchOnly />
+  ) : (
+    <ValentineSeason>
+      <ShopContent searchOnly={false} />
+    </ValentineSeason>
+  );
+}
+function ShopContent({ searchOnly }: { searchOnly: boolean }) {
+  const entries = useValentines();
+  const active = useScreenActive();
+  const invite = useInvitation(false, active && entries.length > 0);
   const styles = useThemedStyles(baseStyles);
   const compactHeader = useWindowDimensions().width < 400;
   const { colors, isDark } = useTheme();
@@ -335,6 +358,19 @@ export function ShopScreen({ searchOnly = false }: { searchOnly?: boolean }) {
       }
     >
       <View style={styles.shell}>
+        {entries.length > 0 && !searchOnly && !search && !predicting ? (
+          <InvitationLink entry={entries[0]} onPress={invite.open} />
+        ) : null}
+        {invite.showing ? (
+          <Invitation
+            entries={entries}
+            initial={0}
+            onClose={invite.close}
+            onOpen={(id) =>
+              router.push({ pathname: "/offers/[id]", params: { id } })
+            }
+          />
+        ) : null}
         <View style={styles.body}>
           {!searchOnly && !debounced ? (
             <ScrollView
@@ -366,7 +402,7 @@ export function ShopScreen({ searchOnly = false }: { searchOnly?: boolean }) {
                     >
                       <Image
                         source={{ uri: item.image }}
-                        contentFit="contain"
+                        contentFit="cover"
                         cachePolicy="memory-disk"
                         style={styles.categoryImage}
                         accessible={false}
@@ -597,7 +633,7 @@ export function ShopScreen({ searchOnly = false }: { searchOnly?: boolean }) {
                 styles.content,
                 { paddingBottom: insets.bottom + 128 },
               ]}
-              ItemSeparatorComponent={() => <View style={{ height: 12 }} />}
+              ItemSeparatorComponent={() => <View style={{ height: 10 }} />}
               keyboardShouldPersistTaps="handled"
               keyboardDismissMode="on-drag"
               showsVerticalScrollIndicator={false}
@@ -628,6 +664,7 @@ export function ShopScreen({ searchOnly = false }: { searchOnly?: boolean }) {
                   />
                 ) : (
                   <View style={styles.empty}>
+                    <BakeryArt kind="search" size={84} />
                     <Text style={styles.sectionTitle}>
                       {department === "cookies"
                         ? "No cookies in this selection"
@@ -733,25 +770,25 @@ const baseStyles = StyleSheet.create({
     borderRightColor: tokens.color.border,
   },
   thumb: {
-    width: 56,
-    height: 56,
-    borderRadius: 19,
+    width: 50,
+    height: 50,
+    borderRadius: 17,
     borderWidth: 1.5,
     borderColor: "transparent",
     alignItems: "center",
     justifyContent: "center",
   },
   categoryImage: {
-    width: 48,
-    height: 48,
-    borderRadius: 15,
+    width: 42,
+    height: 42,
+    borderRadius: 13,
     backgroundColor: tokens.color.background,
   },
   railItem: {
-    minHeight: 88,
-    paddingVertical: 8,
+    minHeight: 78,
+    paddingVertical: 6,
     paddingHorizontal: 3,
-    gap: 5,
+    gap: 4,
     alignItems: "center",
     justifyContent: "center",
     marginHorizontal: 3,

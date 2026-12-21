@@ -4,6 +4,59 @@ const fs = require("node:fs");
 const vm = require("node:vm");
 const ts = require("typescript");
 
+test("the year-round splash uses the pink heart cake and Cake City pink", () => {
+  const artwork = ts.transpileModule(
+    fs.readFileSync("src/components/ui/BrandSplashArtwork.tsx", "utf8"),
+    {
+      compilerOptions: {
+        module: ts.ModuleKind.CommonJS,
+        target: ts.ScriptTarget.ES2022,
+        jsx: ts.JsxEmit.ReactJSX,
+      },
+    },
+  ).outputText;
+  const images = [];
+  const pink = "#EC008C";
+  const context = {
+    exports: {},
+    require: (name) => {
+      if (name.startsWith("../../../assets/")) images.push(name);
+      return {
+        "react/jsx-runtime": {
+          jsx: (_, props) => props,
+          jsxs: (_, props) => props,
+        },
+        "../../theme/tokens": {
+          tokens: { color: { brand: pink, brandStrong: "#B80068" } },
+        },
+        "react-native": {
+          StyleSheet: { create: (styles) => styles },
+          useWindowDimensions: () => ({ width: 390, height: 844 }),
+        },
+        "expo-image": {},
+        "expo-linear-gradient": {},
+        "expo-status-bar": {},
+      }[name];
+    },
+  };
+  vm.runInNewContext(artwork, context);
+  const view = context.exports.BrandSplash();
+  assert.equal(view.style.backgroundColor, pink);
+  const [, cake, blend] = view.children;
+  assert.equal(cake.style.top + cake.style.height, 844);
+  assert.equal(blend.colors[0], pink);
+  assert.equal(blend.colors[1], pink + "00");
+  const nativeSplash = require("../app.json").expo.plugins.find(
+    (plugin) => plugin[0] === "expo-splash-screen",
+  )[1];
+  assert.equal(nativeSplash.backgroundColor, pink);
+  assert.equal(nativeSplash.dark.backgroundColor, pink);
+  assert.deepEqual(images, [
+    "../../../assets/cake-city-pink-heart.jpg",
+    "../../../assets/cake-city-logo.png",
+  ]);
+});
+
 const source = ts.transpileModule(
   fs.readFileSync("src/components/ui/BrandEntrance.tsx", "utf8"),
   {
@@ -15,20 +68,29 @@ const source = ts.transpileModule(
   },
 ).outputText;
 
-function mount({
-  restoring = false,
-  reduceMotion = false,
-  os = "android",
-} = {}) {
+function mount({ reduceMotion = false, os = "android" } = {}) {
   const effects = [];
+  let ready = false;
   const durations = [];
   const timers = [];
-  let visible;
+  let visible,
+    listener,
+    opening,
+    removed = false;
   const modules = {
     react: {
       useEffect: (fn) => effects.push(fn),
       useRef: (value) => ({ current: value }),
       useState: (value) => {
+        if (typeof value === "number") {
+          opening = value;
+          return [
+            value,
+            (update) => {
+              opening = update(opening);
+            },
+          ];
+        }
         visible = value;
         return [
           value,
@@ -38,9 +100,21 @@ function mount({
         ];
       },
     },
-    "react/jsx-runtime": { jsx: () => null },
+    "react/jsx-runtime": { jsx: (type, props) => ({ type, props }) },
     "react-native": {
       Platform: { OS: os },
+      AppState: {
+        currentState: "active",
+        addEventListener: (event, fn) => {
+          assert.equal(event, "change");
+          listener = fn;
+          return {
+            remove() {
+              removed = true;
+            },
+          };
+        },
+      },
       StyleSheet: {},
       Animated: {
         Value: class {
@@ -62,8 +136,12 @@ function mount({
         reduceMotion,
       }),
     },
-    "@/auth/AuthProvider": { useAuth: () => ({ restoring }) },
     "./BrandSplashArtwork": {},
+    "./app-opening": {
+      beginOpening: () => () => {
+        ready = true;
+      },
+    },
   };
   const context = {
     exports: {},
@@ -72,28 +150,58 @@ function mount({
     clearTimeout() {},
   };
   vm.runInNewContext(source, context);
-  context.exports.BrandEntrance();
-  effects.forEach((fn) => fn());
-  return { visible: () => visible, timers, durations };
+  const view = context.exports.BrandEntrance();
+  view.type(view.props);
+  const cleanups = effects.map((fn) => fn());
+  return {
+    visible: () => visible,
+    ready: () => ready,
+    timers,
+    durations,
+    listener,
+    opening: () => opening,
+    unmount: () => {
+      cleanups.forEach((fn) => fn?.());
+      return removed;
+    },
+  };
 }
 
-test("ready sessions dismiss the welcome without a minimum launch delay", () => {
-  for (const os of ["android", "ios"]) {
+test("cold launch shows the cake even with a ready session and respects reduced motion", () => {
+  for (const os of ["android", "ios", "web"]) {
     const ready = mount({ os });
-    assert.deepEqual(ready.durations, [200]);
+    assert.equal(ready.visible(), true);
+    assert.equal(ready.ready(), false);
+    assert.equal(ready.timers[0].ms, 4320);
+    ready.timers[0].fn();
+    assert.deepEqual(ready.durations, [180]);
     assert.equal(ready.visible(), false);
+    assert.equal(ready.ready(), true);
     const reduced = mount({ os, reduceMotion: true });
+    reduced.timers[0].fn();
+    assert.equal(reduced.visible(), true);
+    assert.equal(reduced.timers[0].ms + reduced.timers[1].ms, 4500);
+    reduced.timers[1].fn();
     assert.deepEqual(reduced.durations, []);
     assert.equal(reduced.visible(), false);
+    assert.equal(reduced.ready(), true);
   }
-  assert.equal(mount({ os: "web" }).visible(), false);
 });
 
-test("slow restoration hands off to the protected connection screen promptly", () => {
-  const slow = mount({ restoring: true });
-  assert.equal(slow.visible(), true);
-  assert.equal(slow.timers.length, 1);
-  assert.ok(slow.timers[0].ms <= 1200);
-  slow.timers[0].fn();
-  assert.equal(slow.visible(), false);
+test("only an actual background cycle replays the 4.5 second welcome", () => {
+  for (const os of ["ios", "android"]) {
+    const app = mount({ os });
+    app.timers[0].fn();
+    assert.equal(app.timers[0].ms + app.durations[0], 4500);
+    for (const state of ["inactive", "active", "active"]) app.listener(state);
+    assert.equal(app.opening(), 1);
+    for (const state of ["background", "inactive", "active", "active"])
+      app.listener(state);
+    assert.equal(app.opening(), 2);
+    app.listener("background");
+    app.listener("active");
+    assert.equal(app.opening(), 3);
+    assert.equal(app.unmount(), true);
+  }
+  assert.equal(mount({ os: "web" }).listener, undefined);
 });

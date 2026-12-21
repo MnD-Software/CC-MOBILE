@@ -81,6 +81,8 @@ function AddressList() {
   return (
     <>
       <Feedback
+        art="address"
+        empty={query.data?.length === 0 ? "No saved addresses yet" : undefined}
         loading={query.isPending}
         error={query.error}
         onRetry={() => void query.refetch()}

@@ -3,31 +3,12 @@ import { AppState, Pressable, ScrollView, View } from "react-native";
 import { LoadingImage as Image } from "@/components/ui/LoadingImage";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { router } from "expo-router";
-import { useQuery } from "@tanstack/react-query";
+import { useHomeContent, useValentines } from "./ValentineSeason";
 import { useScreenActive as useIsFocused } from "@/design/useScreenActive";
 import { useAuth } from "@/auth/AuthProvider";
 import { Text } from "@/components/ui/Typography";
 import { useTheme } from "@/theme/ThemeProvider";
-import {
-  activeCampaigns,
-  campaignRemaining,
-  contentApi,
-  mediaSource,
-} from "./content";
-
-export function useHomeContent() {
-  const focused = useIsFocused();
-  const { customer } = useAuth();
-  return useQuery({
-    queryKey: ["editorial-campaigns", "home", customer?.id],
-    queryFn: ({ signal }) => contentApi.home(signal),
-    staleTime: 30_000,
-    retry: 1,
-    enabled: focused,
-    refetchInterval: focused ? 60_000 : false,
-    refetchIntervalInBackground: false,
-  });
-}
+import { activeCampaigns, campaignRemaining, mediaSource } from "./content";
 
 export function CampaignStories({ members = false }: { members?: boolean }) {
   const focused = useIsFocused();
@@ -42,7 +23,7 @@ export function CampaignStories({ members = false }: { members?: boolean }) {
       if (timer) clearInterval(timer);
       setNow(Date.now());
       if (AppState.currentState === "active" || AppState.currentState === null)
-        timer = setInterval(() => setNow(Date.now()), 1000);
+        timer = setInterval(() => setNow(Date.now()), 30000);
     };
     update();
     const listener = AppState.addEventListener("change", update);
@@ -51,9 +32,13 @@ export function CampaignStories({ members = false }: { members?: boolean }) {
       listener.remove();
     };
   }, [focused]);
-  const stories = activeCampaigns(query.data?.campaigns ?? [], now).filter(
+  const visible = activeCampaigns(query.data?.campaigns ?? [], now).filter(
     (item) => (members ? item.member_only : !item.member_only || !!customer),
   );
+  const special = useValentines();
+  const stories = members
+    ? visible
+    : visible.filter((story) => !special.some((s) => s.id === story.id));
   if (!stories.length) return null;
   return (
     <View style={{ gap: 12, paddingVertical: 8 }}>
@@ -89,7 +74,7 @@ export function CampaignStories({ members = false }: { members?: boolean }) {
             style={({ pressed }) => ({
               width: 210,
               borderRadius: 24,
-              backgroundColor: colors.surface,
+              backgroundColor: story.creative?.ink ?? colors.surface,
               borderWidth: 1,
               borderColor: colors.border,
               overflow: "hidden",
@@ -105,27 +90,38 @@ export function CampaignStories({ members = false }: { members?: boolean }) {
             <View style={{ padding: 12, gap: 5 }}>
               <Text
                 style={{
-                  color: colors.brandStrong,
+                  color: story.creative?.accent ?? colors.brandStrong,
                   fontSize: 10,
                   fontWeight: "800",
                   textTransform: "uppercase",
                 }}
               >
-                {story.member_only
-                  ? "Club edit"
-                  : story.template === "offer"
-                    ? "Special offer"
-                    : story.template === "spotlight"
-                      ? "Cake spotlight"
-                      : "The celebration edit"}
+                {story.creative
+                  ? story.creative.name + " · " + story.creative.label
+                  : story.member_only
+                    ? "Club edit"
+                    : story.template === "offer"
+                      ? "Special offer"
+                      : story.template === "spotlight"
+                        ? "Cake spotlight"
+                        : "The celebration edit"}
               </Text>
               <Text
                 numberOfLines={2}
-                style={{ color: colors.ink, fontSize: 14, fontWeight: "800" }}
+                style={{
+                  color: story.creative ? "#FFFFFF" : colors.ink,
+                  fontSize: 14,
+                  fontWeight: "800",
+                }}
               >
                 {story.title}
               </Text>
-              <Text style={{ color: colors.muted, fontSize: 11 }}>
+              <Text
+                style={{
+                  color: story.creative?.accent ?? colors.muted,
+                  fontSize: 11,
+                }}
+              >
                 {campaignRemaining(story.ends_at, now)}
               </Text>
             </View>

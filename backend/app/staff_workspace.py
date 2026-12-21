@@ -14,6 +14,7 @@ from .logistics import DISPATCH, KITCHEN, MANAGERS, RIDERS
 from .logistics_models import LogisticsEvent, LogisticsScope, LogisticsTask, ProductionTask
 from .models import AdministrativeEvent, Customer
 from .permissions import ROLE_PERMISSIONS
+from .staff_benefits import balance, balances
 from .routes_club import member
 
 router = APIRouter(tags=["staff-ecosystem"])
@@ -121,7 +122,7 @@ def overview(response: Response, from_date: date | None = None, to_date: date | 
     start = datetime.combine(since, time.min, KENYA).astimezone(UTC)
     end = datetime.combine(until + timedelta(days=1), time.min, KENYA).astimezone(UTC)
     channel, environment = ("app_test", "sandbox") if mode == "simulation" else ("app", "live")
-    result = {"role": actor.role, "department": department(actor.role), "modules": modules(actor.role),
+    result = {"staff_benefit": balance(db, actor.id), "role": actor.role, "department": department(actor.role), "modules": modules(actor.role),
               "generated_at": now.isoformat(), "timezone": "Africa/Nairobi", "currency": "KES", "mode": mode,
               "period": {"from": since.isoformat(), "to": until.isoformat()},
               "kpis": [], "workload": [], "alerts": [], "sales": None, "activity": []}
@@ -232,6 +233,13 @@ def overview(response: Response, from_date: date | None = None, to_date: date | 
 def team(response: Response, actor=Depends(staff), db: Session = Depends(get_db)):
     if actor.role != "admin": raise HTTPException(403, "Administrator access required.")
     response.headers["Cache-Control"] = "private, no-store"
-    return [{"id": row.id, "name": " ".join([row.first_name, row.last_name]).strip(), "email": row.email, "role": row.role,
-             "plants": list(db.scalars(select(LogisticsScope.plant).where(LogisticsScope.customer_id == row.id)))}
-        for row in db.scalars(select(Customer).where(Customer.role.in_(ROLE_PERMISSIONS)).order_by(Customer.first_name).limit(500))]
+    people = list(db.scalars(select(Customer).where(Customer.role.in_(ROLE_PERMISSIONS))
+                             .order_by(Customer.first_name, Customer.id).limit(500)))
+    benefits = balances(db, people)
+    plants = {}
+    for identity, plant in db.execute(select(LogisticsScope.customer_id, LogisticsScope.plant)
+                                      .where(LogisticsScope.customer_id.in_([p.id for p in people]))):
+        plants.setdefault(identity, []).append(plant)
+    return [{"id": row.id, "name": " ".join([row.first_name, row.last_name]).strip(),
+             "email": row.email, "role": row.role, "staff_benefit": benefits[row.id],
+             "plants": plants.get(row.id, [])} for row in people]

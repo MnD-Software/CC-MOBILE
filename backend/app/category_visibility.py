@@ -7,7 +7,9 @@ def custom_category(category):
     return bool(re.search(r'custom(?:ised|ized)?[\s_-]*cakes?', str(category.get('slug', ''))+' '+str(category.get('name', '')), re.I))
 
 def visibility_policies(db):
-    return {row.id: row.payload for row in db.scalars(select(AppPolicy).where(AppPolicy.id.like('category:%')))}
+    from .catalogue_source import POLICY, state
+    categories = {row.id: row.payload for row in db.scalars(select(AppPolicy).where(AppPolicy.id.like('category:%')))}
+    return {**categories, POLICY: state(db)}
 
 
 def category_enabled(db, category, policies=None):
@@ -19,12 +21,14 @@ def category_enabled(db, category, policies=None):
 
 def product_visible(db, product, policies=None):
     parent = db.get(AppProduct, product.parent_id) if product.parent_id else product
-    return bool(parent) and parent.id != 36035 and parent.slug != "christmas-themed-log-cake" and all(category_enabled(db, c, policies) for c in parent.payload.get('categories', []) if isinstance(c, dict))
+    from .catalogue_source import matches
+    return bool(parent) and matches(db, parent, policies) and parent.id != 36035 and parent.slug != "christmas-themed-log-cake" and all(category_enabled(db, c, policies) for c in parent.payload.get('categories', []) if isinstance(c, dict))
 
 def category_settings(db):
     found = {}
     policies = visibility_policies(db)
-    for product in db.scalars(select(AppProduct).where(AppProduct.parent_id.is_(None))):
+    from .catalogue_source import active_query
+    for product in db.scalars(active_query(db).where(AppProduct.parent_id.is_(None))):
         for category in product.payload.get('categories', []):
             if isinstance(category, dict) and isinstance(category.get('id'), int):
                 payload = policies.get('category:'+str(category['id']), {})

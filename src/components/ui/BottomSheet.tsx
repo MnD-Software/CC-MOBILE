@@ -78,11 +78,11 @@ export function BottomSheet({
         ? 0
         : visible
           ? slideFromBottom
-            ? 245
-            : 205
+            ? 220
+            : 185
           : slideFromBottom
-            ? 185
-            : 125,
+            ? 145
+            : 110,
       easing: !visible
         ? slideFromBottom
           ? Easing.in(Easing.cubic)

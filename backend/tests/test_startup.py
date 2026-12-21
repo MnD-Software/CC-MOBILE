@@ -1,3 +1,4 @@
+from verified_signup import verified_signup
 import pytest
 from sqlalchemy import select
 from app.config import Settings
@@ -15,7 +16,7 @@ def client():
 
 
 def test_startup_preserves_existing_customer_before_launching_worker(client, monkeypatch):
-    response = client.post("/v1/auth/mobile/register", json={
+    response = verified_signup(client, json={
         "email": "startup-preservation@example.com", "password": "StrongPassword123!",
         "first_name": "Start", "last_name": "Test", "phone": "+254712345678",
     })

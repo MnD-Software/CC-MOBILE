@@ -30,7 +30,9 @@ test("rider distance separates quoted stops from travelled distance and keeps Od
       { ...stop, id: 9002, quoted_km: 4.1 },
     ],
   };
-  const html = renderToStaticMarkup(el(ui.RiderTripOverview, { trip }));
+  const html = renderToStaticMarkup(
+    el(ui.RiderTripOverview, { showPay: true, trip }),
+  );
   assert.match(html, /Quoted distance: 10.3 km/);
   assert.match(html, /DISPATCH KM/);
   assert.match(html, /Travelled: 0 km/);
@@ -39,6 +41,7 @@ test("rider distance separates quoted stops from travelled distance and keeps Od
   assert.match(html, /Trip pay calculated by Odoo/);
   const card = renderToStaticMarkup(
     el(ui.RiderTripCard, {
+      showPay: true,
       trip: { ...trip, km_travelled: 7.8 },
       onPress() {},
     }),
@@ -47,12 +50,15 @@ test("rider distance separates quoted stops from travelled distance and keeps Od
   assert.match(card, /10.3 km dispatch distance/);
   assert.match(card, /KES 437.35/);
   const summary = renderToStaticMarkup(
-    el(ui.RiderStopCard, { stop, index: 0 }),
+    el(ui.RiderStopCard, { showPay: true, stop, index: 0 }),
   );
   assert.match(summary, /6.2 km quoted/);
   assert.match(summary, /KES 150/);
   const incomplete = renderToStaticMarkup(
-    el(ui.RiderTripOverview, { trip: { ...trip, stops: [stop] } }),
+    el(ui.RiderTripOverview, {
+      showPay: true,
+      trip: { ...trip, stops: [stop] },
+    }),
   );
   assert.doesNotMatch(incomplete, /Quoted distance: 6.2/);
   assert.match(incomplete, /not returned by Odoo/);
@@ -87,7 +93,12 @@ test("refresh indicates progress accessibly and prevents repeated presses", () =
 });
 test("rider cards render server counts, pay and accessible progress with a focused action", () => {
   const html = renderToStaticMarkup(
-    el(ui.RiderTripCard, { trip: sample, onPress() {}, featured: true }),
+    el(ui.RiderTripCard, {
+      showPay: true,
+      trip: sample,
+      onPress() {},
+      featured: true,
+    }),
   );
   assert.match(html, /1 of 3 stops complete/);
   assert.match(html, /KES 450/);
@@ -126,4 +137,32 @@ test("rider actions preserve disabled and busy accessibility and support dark ap
   assert.match(html, /aria-busy="true"/);
   assert.match(renderHTML("trips", true), /background:#141016/);
   setDark(false);
+});
+
+test("internal trips keep routes and distance without zero or nonzero rider pay", () => {
+  for (const amount of [0, 450]) {
+    const entry = { ...stop, pay_amount: amount, quoted_km: 5.2 };
+    const trip = {
+      ...sample,
+      stops: [entry],
+      stop_count: 1,
+      done_count: 0,
+      pay_total: amount,
+    };
+    const html = [
+      el(ui.RiderTripList, {
+        trips: [trip],
+        scope: "live",
+        showPay: false,
+        onSelect() {},
+      }),
+      el(ui.RiderTripOverview, { trip, showPay: false }),
+      el(ui.RiderStopCard, { stop: entry, index: 0, showPay: false }),
+    ]
+      .map((n) => renderToStaticMarkup(n))
+      .join("");
+    assert.doesNotMatch(html, /KES|TRIP PAY|Trip pay calculated|Earnings/);
+    assert.match(html, /5\.2 km/);
+    assert.match(html, /View trip/);
+  }
 });

@@ -1,3 +1,4 @@
+from verified_signup import verified_signup
 from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 from concurrent.futures import ThreadPoolExecutor
@@ -17,7 +18,7 @@ def client():
 
 def login(client, role="customer"):
     email=f"{uuid4().hex}@example.com"
-    result=client.post('/v1/auth/mobile/register',json={"email":email,"password":"long-test-password","first_name":"Corporate","last_name":"Test"}).json()
+    result=verified_signup(client, json={"email":email,"password":"long-test-password","first_name":"Corporate","last_name":"Test"}).json()
     with SessionLocal() as db:
         db.get(Customer,result['customer']['id']).role=role
         db.commit()

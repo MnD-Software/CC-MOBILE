@@ -33,6 +33,25 @@ def test_hosted_no_charge_delivery_does_not_leak_into_paid_checkout(system, monk
         assert not db.scalar(select(AppDeliveryZone.id))
 
 
+@pytest.mark.parametrize("method", ["pickup", "delivery"])
+def test_standard_order_requires_destination_and_future_time(system, method):
+    payload = system["payload"]
+    payload.update(fulfilment=method, delivery_zone_id="zone" if method == "delivery" else None)
+    post = system["client"].post
+    path = "/v1/app-checkout/quote"
+    future = payload.pop("requested_at")
+    assert post(path, json=payload).status_code == 422
+    payload["requested_at"] = (datetime.now(UTC) - timedelta(minutes=1)).isoformat()
+    assert post(path, json=payload).status_code == 422
+    payload["requested_at"] = future
+    if method == "pickup":
+        payload.pop("pickup_location_id")
+    else:
+        payload["billing"]["address"] = "   "
+    assert post(path, json=payload).status_code == 422
+    assert not system["calls"]
+
+
 def test_exact_elapsed_day():
     now = datetime(2026, 12, 31, 21, 5, tzinfo=UTC)
     check_time(now + timedelta(hours=24), custom=True, now=now)

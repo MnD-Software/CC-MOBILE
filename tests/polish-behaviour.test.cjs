@@ -25,10 +25,11 @@ test("page colour choices apply only to recognised customer pages", () => {
 });
 test("confetti launches from both sides, followed by a layered metallic shower", () => {
   const pieces = celebrationPieces();
-  assert.equal(pieces.length, 500);
+  assert.equal(pieces.length, 720);
+  assert.equal(celebrationPieces(true).length, 72);
   const first = pieces.filter((p) => !p.shower);
   const shower = pieces.filter((p) => p.shower);
-  assert.equal(new Set(first.map((p) => p.side)).size, 2);
+  assert.equal(first.filter((p) => p.side === 1).length, first.length / 2);
   assert.ok(
     Math.max(...first.map((p) => p.delay)) <
       Math.min(...shower.map((p) => p.delay)),

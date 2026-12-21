@@ -23,6 +23,7 @@ class SessionResponse(BaseModel):
 
 class RegisterRequest(BaseModel):
     email: EmailStr
+    code: str = Field(pattern=r"^[0-9]{6}$")
     password: str = Field(min_length=8, max_length=128)
     first_name: str = Field(min_length=1, max_length=80)
     last_name: str = Field(min_length=1, max_length=80)

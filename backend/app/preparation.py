@@ -30,7 +30,7 @@ def check_time(when, *, custom, now=None):
     if when is None:
         if custom:
             raise HTTPException(422, "Choose a date and time at least 24 hours ahead for your custom cake.")
-        return
+        raise HTTPException(422, "Choose a pickup or delivery date and time.")
     if when.utcoffset() is None:
         raise HTTPException(422, "Choose a date and time with a time zone.")
     now = now or datetime.now(UTC)

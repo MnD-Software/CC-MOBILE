@@ -1,3 +1,4 @@
+from verified_signup import verified_signup
 from uuid import uuid4
 
 import pytest
@@ -13,7 +14,7 @@ from app.security import rotate_refresh_token, token_hash
 
 def test_refresh_token_cannot_be_rotated_from_a_stale_session():
     with TestClient(app) as client:
-        session = client.post('/v1/auth/mobile/register', json={
+        session = verified_signup(client, json={
             'email': f'{uuid4().hex}@example.com', 'password': 'correct-horse-battery-staple',
             'first_name': 'Cake', 'last_name': 'Buyer',
         }).json()
@@ -35,7 +36,13 @@ def test_registration_race_returns_conflict_instead_of_server_error(monkeypatch)
         'first_name': 'Cake', 'last_name': 'Buyer',
     }
     with TestClient(app) as client:
-        assert client.post('/v1/auth/mobile/register', json=payload).status_code == 201
+        assert verified_signup(client, json=payload).status_code == 201
         # The preflight email lookup can miss another transaction's new customer.
         monkeypatch.setattr(routes_auth, 'get_by_email', lambda *args: None)
-        assert client.post('/v1/auth/mobile/register', json=payload).status_code == 409
+        # The first challenge has been consumed. Simulate a second verified request.
+        from app.models import CustomerCode
+        from app.access_codes import subject_for
+        with Session(engine) as db:
+            db.delete(db.get(CustomerCode, subject_for("register", payload["email"])))
+            db.commit()
+        assert verified_signup(client, json=payload).status_code == 409

@@ -141,6 +141,22 @@ function find(tree, predicate) {
   if (predicate(tree)) return tree;
   return find(tree.props?.children, predicate);
 }
+function renderSavedCard(tree) {
+  const card = find(tree, (n) => n.type === "SavedDesignCard");
+  assert.ok(card);
+  const h = hooks();
+  const context = vm.createContext(studioContext(h, {}, []));
+  vm.runInNewContext(
+    extract("src/features/studio/SavedDesignCard.tsx", "SavedDesignCard"),
+    context,
+  );
+  return () => {
+    h.begin();
+    const rendered = context.exports.component(card.props);
+    h.flush();
+    return rendered;
+  };
+}
 test("auth boundary waits for root navigation and does not compete with login role redirect", () => {
   const h = hooks();
   let customer = null,
@@ -204,6 +220,9 @@ function studioContext(h, prefs, cakes, overrides = {}) {
     searchHeight: 44,
     searchStyles: { frame: {}, field: { minHeight: 44 } },
     SavedCakePreview: "SavedCakePreview",
+    SavedDesignCard: "SavedDesignCard",
+    SimbaBadge: "SimbaBadge",
+    CompactTabs: "CompactTabs",
     EMPTY_DESIGNS: [],
     tokens: require("../src/theme/tokens.ts").tokens,
     setTimeout: () => 1,
@@ -356,7 +375,15 @@ test("new DIY sketches preserve prior saves even when the same cake and size are
     (n) => n.props?.accessibilityRole === "tab" && n.key === "saved",
   ).props.onPress();
   render();
-  assert.ok(find(tree, (n) => n.props?.label === "Continue creating"));
+  const card = renderSavedCard(tree);
+  assert.ok(find(card(), (n) => n.props?.label === "Continue creating"));
+  const remove = find(card(), (n) =>
+    n.props?.accessibilityLabel?.startsWith("Remove "),
+  );
+  remove.props.onPress();
+  assert.ok(find(card(), (n) => n.props?.label === "Remove"));
+  find(card(), (n) => n.props?.label === "Keep").props.onPress();
+  assert.ok(find(card(), (n) => n.props?.label === "Continue creating"));
   assert.ok(!find(tree, (n) => n.type === "CakeStage"));
 });
 
@@ -423,7 +450,11 @@ test("a finished saved design requests a fresh quote for its actual cake and dec
       (n) => n.type === "SavedCakePreview" && n.props.draft === draft,
     ),
   );
-  find(saved, (n) => n.props?.label === "Get quote now").props.onPress();
+  const card = renderSavedCard(saved);
+  assert.ok(
+    find(card(), (n) => n.props?.accessibilityLabel === "Edit " + cake.name),
+  );
+  find(card(), (n) => n.props?.label === "Get quote now").props.onPress();
   await new Promise((resolve) => setImmediate(resolve));
   render();
   assert.equal(quotes.length, 1);

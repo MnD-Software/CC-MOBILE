@@ -117,6 +117,10 @@ function rail() {
 test("recent cakes offer Reorder only for a purchased cake and scope the batch lookup to its owner", () => {
   const r = rail(),
     tree = r.render();
+  const recent = tree.props.renderItem({ item: { id: 12 } });
+  assert.equal(recent.props.layout, "recent");
+  assert.ok(recent.props.width < 170);
+  assert.equal(tree.props.snapToInterval, recent.props.width + 13);
   assert.equal(
     typeof tree.props.renderItem({ item: { id: 12 } }).props.onReorder,
     "function",

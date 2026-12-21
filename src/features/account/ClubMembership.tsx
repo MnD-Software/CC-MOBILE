@@ -231,8 +231,20 @@ export function ClubMembership({
             style={{
               flexDirection: "row",
               alignItems: "flex-start",
-              paddingTop: 4,
-              marginBottom: 8,
+              paddingVertical: 10,
+              marginTop: 2,
+              marginBottom: 6,
+              backgroundColor: colors.surface,
+              borderColor: colors.border,
+              borderWidth: 1,
+              borderRadius: 22,
+              borderTopColor: isDark ? "#FFFFFF30" : "#FFFFFF",
+              borderBottomWidth: 2,
+              shadowColor: isDark ? "#000000" : "#432035",
+              shadowOffset: { width: 0, height: 5 },
+              shadowOpacity: isDark ? 0.32 : 0.095,
+              shadowRadius: 10,
+              elevation: 4,
             }}
           >
             {(

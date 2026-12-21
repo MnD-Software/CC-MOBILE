@@ -1,8 +1,20 @@
 import { z } from "zod";
 import { api } from "@/api/client";
 
+export const staffBenefitSchema = z.object({
+  eligible: z.boolean(),
+  remaining_25: z.number().int(),
+  annual_allowance: z.number().int(),
+  year: z.number().int(),
+  initial_percent: z.number(),
+  ongoing_percent: z.number(),
+  employee_id: z.string().nullable(),
+  source: z.enum(["employee", "role", "none"]),
+});
+export type StaffBenefit = z.infer<typeof staffBenefitSchema>;
 export const staffOverviewSchema = z.object({
   role: z.string(),
+  staff_benefit: staffBenefitSchema.optional(),
   department: z.string(),
   generated_at: z.string(),
   timezone: z.string(),

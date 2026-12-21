@@ -18,8 +18,12 @@ test("platform buttons use Android ripple and iOS opacity with accessible target
     const rest = native.StyleSheet.flatten(button.style({ pressed: false }));
     const pressed = native.StyleSheet.flatten(button.style({ pressed: true }));
     assert.equal(rest.backgroundColor, colors.action);
-    assert.equal(rest.minHeight, platform === "android" ? 48 : 44);
-    assert.equal(rest.borderRadius, platform === "android" ? 20 : 12);
+    assert.equal(rest.minHeight, 36);
+    assert.equal(
+      rest.minHeight + button.hitSlop * 2,
+      platform === "android" ? 48 : 44,
+    );
+    assert.equal(rest.borderRadius, platform === "android" ? 18 : 13);
     assert.equal(pressed.opacity, platform === "ios" ? 0.65 : 1);
     assert.equal(!!button.android_ripple, platform === "android");
     assert.equal(rest.transform, undefined);

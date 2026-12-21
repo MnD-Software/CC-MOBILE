@@ -17,7 +17,7 @@ import { plainText } from "@/features/commerce/contracts";
 import { useTheme } from "@/theme/ThemeProvider";
 import { CataloguePicker } from "./CataloguePicker";
 import { campaignExpiry, studioDate, storyProblem } from "./studio";
-import { mediaSource, type Campaign } from "./content";
+import { contentApi, mediaSource, type Campaign } from "./content";
 
 export function CampaignEditor({
   form,
@@ -42,6 +42,13 @@ export function CampaignEditor({
   const [picker, setPicker] = useState(false);
   const [collections, setCollections] = useState(false);
   const busy = uploading || saving;
+  const templates = useQuery({
+    queryKey: ["marketing-templates"],
+    queryFn: ({ signal }) => contentApi.templates(signal),
+    staleTime: 3600000,
+    retry: false,
+  });
+  const theme = templates.data?.find((t) => t.id === form.occasion);
   const linked = useQuery({
     queryKey: ["staff-linked-cakes", form.product_slugs],
     enabled: form.product_slugs.length > 0,
@@ -147,7 +154,85 @@ export function CampaignEditor({
       >
         {step === 0 ? (
           <>
-            <Section title="Make them stop and look." />
+            {templates.data?.length ? (
+              <Disclosure title={theme?.name ?? "Campaign templates"}>
+                <View
+                  style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}
+                >
+                  <Button
+                    label="Standard"
+                    onPress={() =>
+                      change({
+                        occasion: "",
+                        variation: 0,
+                        placement: "story",
+                        creative: undefined,
+                      })
+                    }
+                  />
+                  {templates.data.map((t) => (
+                    <Pressable
+                      key={t.id}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: theme?.id === t.id }}
+                      onPress={() =>
+                        change({
+                          occasion: t.id,
+                          variation: 0,
+                          placement: form.placement ?? "story",
+                          title: form.title || t.title,
+                          description: form.description || t.description,
+                          creative: undefined,
+                        })
+                      }
+                      style={{
+                        backgroundColor: t.ink,
+                        padding: 12,
+                        borderRadius: 15,
+                      }}
+                    >
+                      <Text style={{ color: t.accent, fontWeight: "700" }}>
+                        {t.name}
+                      </Text>
+                    </Pressable>
+                  ))}
+                </View>
+                {theme && (
+                  <>
+                    <Section title="Variation" />
+                    {theme.variations.map((label, i) => (
+                      <Button
+                        key={label}
+                        label={
+                          ((form.variation ?? 0) === i ? "✓ " : "") + label
+                        }
+                        onPress={() => change({ variation: i })}
+                      />
+                    ))}
+                    <Section title="Placement" />
+                    {(["story", "carousel", "invitation"] as const).map(
+                      (placement, i) => (
+                        <Button
+                          key={placement}
+                          label={
+                            ((form.placement ?? "story") === placement
+                              ? "✓ "
+                              : "") +
+                            [
+                              "Story only",
+                              "Home carousel",
+                              "Carousel and pop-up",
+                            ][i]
+                          }
+                          onPress={() => change({ placement })}
+                        />
+                      ),
+                    )}
+                  </>
+                )}
+              </Disclosure>
+            ) : null}
+            <Section title="Campaign artwork" />
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={
@@ -327,7 +412,7 @@ export function CampaignEditor({
                 >
                   <Image
                     source={cake?.images[0]?.src}
-                    contentFit="contain"
+                    contentFit="cover"
                     style={{ width: 48, height: 48 }}
                   />
                   <Text

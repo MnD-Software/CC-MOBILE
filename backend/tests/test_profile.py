@@ -1,3 +1,4 @@
+from verified_signup import verified_signup
 from uuid import uuid4
 
 import pytest
@@ -16,7 +17,7 @@ def client():
 
 
 def register(client, name="Original"):
-    response = client.post("/v1/auth/mobile/register", json={"email": f"{uuid4().hex}@example.com", "password": "profile-test-password", "first_name": name, "last_name": "Owner"})
+    response = verified_signup(client, json={"email": f"{uuid4().hex}@example.com", "password": "profile-test-password", "first_name": name, "last_name": "Owner"})
     assert response.status_code == 201
     value = response.json()
     return value, {"Authorization": "Bearer " + value["access_token"]}

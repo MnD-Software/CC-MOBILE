@@ -125,6 +125,7 @@ export function TypingScrollView({ ref, children, ...props }: Props) {
   }, [reveal]);
   return (
     <ScrollView
+      directionalLockEnabled
       {...props}
       ref={attach}
       scrollEventThrottle={16}

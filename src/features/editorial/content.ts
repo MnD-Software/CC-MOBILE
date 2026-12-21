@@ -10,6 +10,17 @@ const media = z
       /^https:\/\//.test(url) ||
       /^\/v1\/content\/assets\/[a-f0-9]{64}$/.test(url),
   );
+const theme = z.object({
+  name: z.string(),
+  ink: z.string().regex(/^#[0-9a-f]{6}$/i),
+  accent: z.string().regex(/^#[0-9a-f]{6}$/i),
+});
+const templateSchema = theme.extend({
+  id: z.string(),
+  title: z.string(),
+  description: z.string(),
+  variations: z.array(z.string()).length(3),
+});
 export const campaignSchema = z.object({
   id: z.string(),
   revision: z.number().int(),
@@ -26,6 +37,10 @@ export const campaignSchema = z.object({
   member_only: z.boolean(),
   published: z.boolean(),
   template: z.enum(["spotlight", "celebration", "offer"]),
+  occasion: z.string().optional(),
+  variation: z.number().int().min(0).max(2).optional(),
+  placement: z.enum(["story", "carousel", "invitation"]).optional(),
+  creative: theme.extend({ label: z.string() }).optional(),
 });
 export type Campaign = z.infer<typeof campaignSchema>;
 export const productEditorialSchema = z.object({
@@ -64,6 +79,11 @@ export const homeSlideSchema = z.object({
 });
 
 export const contentApi = {
+  async templates(signal?: AbortSignal) {
+    return z
+      .array(templateSchema)
+      .parse(await api.get("/v1/content/templates", { signal }));
+  },
   async home(signal?: AbortSignal) {
     try {
       return z

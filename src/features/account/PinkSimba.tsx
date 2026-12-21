@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { Animated, Easing, View } from "react-native";
 import { Image } from "expo-image";
+import { authArtwork } from "../auth/authArtwork";
 import { useReducedMotion } from "@/design/useReducedMotion";
 import { useScreenActive } from "@/design/useScreenActive";
 
@@ -48,13 +49,32 @@ const face = (wink = false) => `
   <path d="M85 105C82 99 106 99 105 105Q95 118 85 105" fill="#552A30"/>
   <path d="M79 112H80M73 116H74M110 112H111M116 116H117" stroke="#B27446" stroke-width="3" stroke-linecap="round"/>
 `;
-const head = drawing(`${face()}
+const chef = `${face()}
   <path d="M52 59L51 43C24 30 44 5 70 14C78 -1 110 -2 121 14C150 5 166 32 140 44L137 60Q95 49 52 59Z" fill="#FFFDF6" stroke="#DFC6CE" stroke-width="2.7"/>
   <path d="M51 44Q92 34 141 44L137 59Q96 49 52 59Z" fill="#FFE7EE"/>
   <path d="M69 27Q65 18 72 12M119 14Q127 18 125 25" fill="none" stroke="#EAD5D6" stroke-width="3.5" stroke-linecap="round"/>
   <path d="M93 43C86 36 79 46 93 53C107 46 100 36 93 43" fill="#EC2182"/>
-`);
-export function PinkSimbaPortrait({ size }: { size: number }) {
+`;
+const head = drawing(chef);
+const portraits = {
+  default: head,
+  offline: drawing(
+    `${chef}<circle cx="141" cy="123" r="37" fill="#273354" stroke="#FFF" stroke-width="5"/><g fill="none" stroke="#FFF" stroke-linecap="round" stroke-width="6"><path d="M118 117Q141 96 164 117M128 127Q141 114 154 127M141 138h.1"/><path d="M121 101l40 43" stroke="#273354" stroke-width="12"/><path d="M121 101l40 43" stroke="#FF91CA"/></g>`,
+  ),
+  care: drawing(
+    `${chef}<path d="M31 104C12 18 180 16 161 104" stroke="#25355B" stroke-width="8" fill="none"/><rect x="23" y="88" width="24" height="43" rx="10" fill="#11BAE8" stroke="#25355B" stroke-width="5"/><rect x="146" y="88" width="24" height="43" rx="10" fill="#11BAE8" stroke="#25355B" stroke-width="5"/><path d="M158 125Q157 152 118 147" fill="none" stroke="#25355B" stroke-width="6"/><rect x="104" y="140" width="24" height="13" rx="6" fill="#25355B"/>`,
+  ),
+  party: drawing(
+    `${chef}<path d="M30 57l-9 16M147 31l10-14M164 122l12 9" fill="none" stroke="#12BFF0" stroke-width="8"/><path d="M41 21l3 11 12 3-12 4-3 11-4-11-12-4 12-3ZM160 56l4 13 12 3-12 3-4 13-4-13-12-3 12-3Z" fill="#FFBC25"/>`,
+  ),
+};
+export function PinkSimbaPortrait({
+  size,
+  variant = "default",
+}: {
+  size: number;
+  variant?: keyof typeof portraits;
+}) {
   return (
     <View
       accessible={false}
@@ -70,7 +90,7 @@ export function PinkSimbaPortrait({ size }: { size: number }) {
     >
       <Image
         accessible={false}
-        source={head}
+        source={authArtwork(portraits[variant])}
         contentFit="contain"
         style={{
           width: size * 1.12,
@@ -135,6 +155,113 @@ const artistImage = {
   transition: 0,
   style: artistLayer,
 };
+
+// Props have their own silhouettes so the small shortcuts are recognisable without labels.
+const giftPortrait = (wink: boolean) =>
+  drawing(`
+  <g transform="translate(0 14) rotate(-9 93 90)">
+    ${face(wink)}
+    <path d="M51 58 37 17 70 33 92 3 112 33 148 17 136 58Q96 44 51 58Z" fill="#FFCB39" stroke="#863748" stroke-width="5"/>
+    <path d="M51 52Q94 39 137 52" stroke="#FFF1A1" stroke-width="7" fill="none"/>
+    <path d="M92 21l9 11-9 10-9-10Z" fill="#E81776"/>
+  </g>
+  <g transform="rotate(10 149 138)">
+    <path d="M149 126C117 120 122 96 136 103Q146 107 149 126C158 92 180 99 174 113Q171 123 149 126Z" fill="#FFCA42" stroke="#FFE9AB" stroke-width="4"/>
+    <rect x="115" y="130" width="68" height="46" rx="8" fill="#08A8DA" stroke="#FFFBEB" stroke-width="4"/>
+    <rect x="109" y="121" width="80" height="19" rx="5" fill="#43D7F6" stroke="#FFFBEB" stroke-width="4"/>
+    <path d="M142 122h15v53h-15Z" fill="#FFE06A"/>
+  </g>
+`);
+const gifts = giftPortrait(true);
+const awake = giftPortrait(false);
+export const welcomePortraits = [head, awake, gifts];
+
+export function SignupSimba({ size }: { size: number }) {
+  const active = useScreenActive();
+  const reduced = useReducedMotion();
+  const wink = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    wink.setValue(0);
+    if (!active || reduced) return;
+    const frame = (toValue: number) =>
+      Animated.timing(wink, {
+        toValue,
+        duration: 65,
+        useNativeDriver: true,
+        isInteraction: false,
+      });
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.delay(1450),
+        frame(1),
+        Animated.delay(320),
+        frame(0),
+        Animated.delay(3100),
+      ]),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [active, reduced, wink]);
+  const style = { width: size, height: size };
+  return (
+    <View pointerEvents="none" style={style}>
+      <Animated.View
+        style={{
+          position: "absolute",
+          opacity: wink.interpolate({
+            inputRange: [0, 1],
+            outputRange: [1, 0],
+          }),
+        }}
+      >
+        <Image
+          accessible={false}
+          source={authArtwork(awake)}
+          contentFit="contain"
+          transition={0}
+          style={style}
+        />
+      </Animated.View>
+      <Animated.View style={{ opacity: wink }}>
+        <SimbaBadge kind="rewards" size={size} />
+      </Animated.View>
+    </View>
+  );
+}
+
+const decorator = drawing(`
+  <g transform="translate(-7 1) rotate(-7 94 97)">${chef}</g>
+  <path d="M37 180Q45 144 77 143L96 158 115 143Q143 146 152 180Z" fill="#ED187B"/>
+  <g transform="rotate(29 156 87)">
+    <path d="M151 130L155 159 165 131Z" fill="#49617A"/>
+    <path d="M132 52L150 132H165L183 52Q159 32 132 52" fill="#69DCF3" stroke="#126E91" stroke-width="4"/>
+    <path d="M152 43L137 18 176 12 162 45" fill="#1CB7DB"/>
+    <path d="M147 43H167" stroke="#ED187B" stroke-width="9" stroke-linecap="round"/>
+    <path d="M143 58L149 86" stroke="white" stroke-width="6" stroke-linecap="round"/>
+    <path d="M143 91Q164 85 174 98Q180 117 163 120H145Q131 110 143 91" fill="#FFD15B" stroke="#983F39" stroke-width="4"/>
+    <path d="M146 100H156M148 109H158" stroke="#BD662C" stroke-linecap="round" stroke-width="3"/>
+  </g>
+  <path d="M66 180Q57 164 78 163Q73 151 92 150Q86 142 100 140L112 145Q135 144 128 158Q146 165 133 180Z" fill="#FFF7DD" stroke="#ED83AC" stroke-width="4"/>
+  <path d="M80 163Q100 170 124 158M92 150L111 152" stroke="#FFADC7" fill="none" stroke-width="4"/>
+`);
+
+export function SimbaBadge({
+  kind,
+  size,
+}: {
+  kind: "rewards" | "diy";
+  size: number;
+}) {
+  return (
+    <Image
+      accessible={false}
+      source={kind === "rewards" ? authArtwork(gifts) : decorator}
+      contentFit="contain"
+      transition={0}
+      style={{ width: size, height: size }}
+    />
+  );
+}
 
 export function PinkSimbaArtist({
   animate = true,

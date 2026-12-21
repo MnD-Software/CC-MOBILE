@@ -150,6 +150,9 @@ async function request(
 function signedOut() {
   globalThis.clearCakeCityWorkSelection?.();
   staffOverview = null;
+  $("tool-filter").value="";
+  $("fields").replaceChildren();
+  editorSave=null;
   session = null;
   generation++;
   $("workspace").hidden = true;
@@ -256,6 +259,11 @@ const sections = {
   sales: ["↗", "Channel sales", "Track verified app sales and reversals."],
   issues: ["◎", "Issues", "Track app and website issues separately."],
 };
+function filterTools(){
+  const query=($("tool-filter").value||"").toLowerCase().trim();
+  document.querySelectorAll("nav [data-nav]").forEach(button=>{button.hidden=!button.textContent.toLowerCase().includes(query)});
+}
+$("tool-filter").oninput=filterTools;
 function navigation() {
   const allowed = (staffOverview?.modules || [])
     .map((module) => module.id)
@@ -266,6 +274,7 @@ function navigation() {
         `<button data-nav="${key}"><span>${sections[key][0]}</span>${sections[key][1]}</button>`,
     )
     .join("");
+  filterTools();
 }
 function notice(text, error = false) {
   $("notice").hidden = false;
@@ -286,6 +295,11 @@ async function show(next = tab, quiet = false) {
   }
   tab = next;
   const current = ++generation;
+  $("workspace").dataset.area=deskFamily(tab);
+  $("workspace").dataset.page=tab;
+  const departmentArt=$("department-art");
+  departmentArt.hidden=tab==="overview";
+  if(!departmentArt.hidden)departmentArt.src=deskArt(tab);
   $("title").textContent = sections[tab][1];
   $("breadcrumb").textContent = sections[tab][1];
   $("subtitle").textContent = sections[tab][2];
@@ -311,6 +325,7 @@ async function show(next = tab, quiet = false) {
     const html = await views[tab]();
     if (current === generation) {
       $("content").innerHTML = html;
+      if(tab==="marketing")$("content").querySelectorAll(".theme-card").forEach(card=>colorTheme(card,directionFor(card.dataset.theme)));
       if (position)
         requestAnimationFrame(() => {
           if (current === generation)
@@ -523,8 +538,20 @@ const views = {
     );
     products = result.items;
     const categoryRows = await request("/v1/admin/app-categories");
+    const source = session?.customer.role === "admin"
+      ? await request("/v1/admin/catalogue-source")
+      : null;
+    const sourcePanel = source ? `<section class="panel">
+      <h2>Product catalogue</h2>
+      <p>${source.available
+        ? "Prices and delivery fees stay visible. The final test payment is KES 0."
+        : "WooCommerce is available only in test checkout with Odoo disconnected."}</p>
+      <div class="ecosystem-actions">
+        <button role="switch" aria-checked="${source.woocommerce}" data-catalogue-source="${!source.woocommerce}" data-revision="${source.revision}" ${source.available ? "" : "disabled"}>WooCommerce · ${source.woocommerce ? "On" : "Off"}</button>
+        ${source.woocommerce ? `<button data-catalogue-source="true" data-revision="${source.revision}">Refresh ${source.count} products</button>` : "<span>Using app products</span>"}
+      </div></section>` : "";
     const categoryPanel = `<section class="panel"><h2>Category visibility</h2><p>Disable a category to hide its products from the app. Historical orders stay available.</p><div class="ecosystem-actions">${categoryRows.map((c) => `<button role="switch" aria-checked="${c.enabled}" data-category-toggle="${c.id}" data-revision="${c.revision}" data-enable="${!c.enabled}">${esc(c.name)} ? ${c.enabled ? "Enabled ? disable" : "Hidden ? enable"}</button>`).join("")}</div></section>`;
-    return `${categoryPanel}<form id="search-form" class="toolbar"><input name="search" aria-label="Search products" placeholder="Search name, slug or product ID…" value="${esc(search)}"><select name="state" aria-label="Product status">${["all", "enabled", "disabled", "variations"].map((s) => `<option value="${s}" ${state === s ? "selected" : ""}>${s[0].toUpperCase() + s.slice(1)}</option>`).join("")}</select><button>Search</button></form>${
+    return `${sourcePanel}${categoryPanel}<form id="search-form" class="toolbar"><input name="search" aria-label="Search products" placeholder="Search name, slug or product ID…" value="${esc(search)}"><select name="state" aria-label="Product status">${["all", "enabled", "disabled", "variations"].map((s) => `<option value="${s}" ${state === s ? "selected" : ""}>${s[0].toUpperCase() + s.slice(1)}</option>`).join("")}</select><button>Search</button></form>${
       products.length
         ? table(
             [
@@ -537,9 +564,9 @@ const views = {
             ],
             products.map((p) => {
               let image = p.payload.images?.[0]?.src || "";
-              if (/cakecity\.co\.ke|i[012]\.wp\.com/.test(image))
+              if (!p.payload.woo_preview && /cakecity\.co\.ke|i[012]\.wp\.com/.test(image))
                 image = "/v1/app-media/source?url=" + encodeURIComponent(image);
-              return `<tr><td><div class="product-name">${image ? `<img src="${esc(image)}" alt="" loading="lazy">` : '<span class="image-fallback">◇</span>'}<div><strong>${esc(p.payload.name)}</strong><small>#${p.id} · ${esc(p.parent_id ? `Variation of #${p.parent_id}` : p.payload.type || "simple")}</small></div></div></td><td>${money(p.price_minor)}</td><td>${p.order_mode === "made_to_order" ? "Made to order" : p.allocation - p.reserved - p.sold}</td><td>${p.order_mode === "made_to_order" ? "See order history" : `${p.reserved} / ${p.sold}`}</td><td>${pill(p.enabled ? "Enabled" : "Disabled", p.enabled)}</td><td><button data-product="${p.id}">Edit product</button></td></tr>`;
+              return `<tr><td><div class="product-name">${image ? `<img src="${esc(image)}" alt="" loading="lazy">` : '<span class="image-fallback">◇</span>'}<div><strong>${esc(p.payload.name)}</strong><small>#${p.id} · ${esc(p.parent_id ? `Variation of #${p.parent_id}` : p.payload.type || "simple")}</small></div></div></td><td>${money(p.price_minor)}</td><td>${p.order_mode === "made_to_order" ? "Made to order" : p.allocation - p.reserved - p.sold}</td><td>${p.order_mode === "made_to_order" ? "See order history" : `${p.reserved} / ${p.sold}`}</td><td>${pill(p.enabled ? "Enabled" : "Disabled", p.enabled)}</td><td>${p.payload.woo_preview ? "WooCommerce" : `<button data-product="${p.id}">Edit product</button>`}</td></tr>`;
             }),
           )
         : empty(
@@ -549,7 +576,7 @@ const views = {
     }<div class="pagination"><span>${result.total} records · Page ${page} of ${result.pages}</span><button data-page="${page - 1}" ${page <= 1 ? "disabled" : ""}>←</button><button data-page="${page + 1}" ${page >= result.pages ? "disabled" : ""}>→</button></div>`;
   },
   async campaigns() {
-    const items = await request("/v1/admin/content");
+    const [items] = await Promise.all([request("/v1/admin/content"),loadArtDirections()]);
     campaigns = items.filter((c) => c.kind === "campaign");
     simbaSlide = items.find((c) => c.kind === "home_slide" && c.id === "home-pink-simba");
     const preview = simbaSlide ? `<article class="campaign">
@@ -569,7 +596,7 @@ const views = {
                 : Date.parse(c.ends_at) <= Date.now()
                   ? "Ended"
                   : "Live";
-            return `<article class="campaign"><img src="${esc(c.image_url)}" alt="" loading="lazy"><div class="body">${pill(status, status === "Live")}<h2>${esc(c.title)}</h2><p>${esc(c.description)}</p><p>${esc(date(c.starts_at))}<br>to ${esc(date(c.ends_at))}</p><small>${esc(c.product_slugs.join(", ") || `Category #${c.category_id}`)}</small><button data-campaign="${esc(c.id)}">${canWrite() ? "Edit campaign" : "View campaign"}</button></div></article>`;
+            return `<article class="campaign">${c.image_url?'<img src="'+esc(c.image_url)+'" alt="" loading="lazy">':'<p>Awaiting artwork</p>'}<div class="body">${pill(status, status === "Live")}<h2>${esc(c.title)}</h2><p>${esc(c.description)}</p><p>${esc(date(c.starts_at))}<br>to ${esc(date(c.ends_at))}</p><small>${esc(c.product_slugs.join(", ") || (c.category_id ? `Category #${c.category_id}` : "Choose products"))}</small><button data-campaign="${esc(c.id)}">${canWrite() ? "Edit campaign" : "View campaign"}</button>${canWrite()?'<button data-copy-campaign="'+esc(c.id)+'">Duplicate as draft</button>':""}</div></article>`;
           })
           .join("")}</div>`
       : empty(
@@ -659,6 +686,7 @@ const views = {
 };
 function openEditor(title, fields, save, readOnly = false) {
   $("editor-title").textContent = title;
+  $("fields").oninput = $("fields").onchange = null;
   $("fields").innerHTML = fields;
   $("editor-error").textContent = "";
   $("save").hidden = readOnly;
@@ -832,8 +860,8 @@ function simbaEditor(slide) {
 function campaignEditor(c) {
   const now = new Date();
   openEditor(
-    c ? `Campaign · ${c.title}` : "New campaign",
-    `<div class="form-grid">${input("title", "Campaign title", c?.title || "", "text", "required minlength=3 maxlength=100")}${input("template", "Template", c?.template || "spotlight", "text", 'required pattern="spotlight|celebration|offer"')}${area("description", "Campaign description", c?.description || "")}${input("starts_at", "Starts (your local time)", localTime(c?.starts_at || now), "datetime-local", "required")}${input("ends_at", "Ends (your local time)", localTime(c?.ends_at || new Date(now.getTime() + 7 * 86400000)), "datetime-local", "required")}${area("image_url", "Artwork URL", c?.image_url || "")}${uploadField()}${input("video_url", "Optional video URL", c?.video_url || "")}${input("category_id", "Category ID (or link products below)", c?.category_id || "", "number", "min=1")}${area("product_slugs", "Linked product slugs (comma separated, up to 8)", c?.product_slugs?.join(", ") || "")}${area("branch_names", "Branches (comma separated, leave blank for all)", c?.branch_names?.join(", ") || "")}${choices(
+    c?.id ? `Campaign · ${c.title}` : "New campaign",
+    `<div class="form-grid">${input("title", "Campaign title", c?.title || "", "text", "required minlength=3 maxlength=100")}${themeFields(c)}${area("description", "Campaign description", c?.description || "")}${input("starts_at", "Starts (your local time)", localTime(c?.starts_at || now), "datetime-local", "required")}${input("ends_at", "Ends (your local time)", localTime(c?.ends_at || new Date(now.getTime() + 7 * 86400000)), "datetime-local", "required")}${area("image_url", "Artwork URL", c?.image_url || "")}${uploadField()}${input("video_url", "Optional video URL", c?.video_url || "")}${input("category_id", "Category ID (or link products below)", c?.category_id || "", "number", "min=1")}${area("product_slugs", "Linked product slugs (comma separated, up to 8)", c?.product_slugs?.join(", ") || "")}${area("branch_names", "Branches (comma separated, leave blank for all)", c?.branch_names?.join(", ") || "")}${choices(
       "segment",
       "Audience",
       [
@@ -849,8 +877,8 @@ function campaignEditor(c) {
     )}${check("member_only", "Members only", c?.member_only)}${check("published", "Publish on schedule", c?.published)}<p class="help full">For an offer, create its code under Promotions and include that code in the campaign description. Campaigns do not change checkout prices automatically.</p></div>`,
     async (f) => {
       await request(
-        `/v1/admin/content/campaigns${c ? `/${c.id}` : ""}`,
-        c ? "PUT" : "POST",
+        `/v1/admin/content/campaigns${c?.id ? `/${c.id}` : ""}`,
+        c?.id ? "PUT" : "POST",
         {
           revision: c?.revision || 0,
           title: f.get("title"),
@@ -868,16 +896,20 @@ function campaignEditor(c) {
           member_only: f.has("member_only"),
           published: f.has("published"),
           template: f.get("template"),
+          occasion:f.get("occasion"),
+          variation:Number(f.get("variation")),
+          placement:f.get("placement"),
         },
       );
     },
     !canWrite(),
   );
+  installThemePreview();
 }
 function promotionEditor(c) {
   openEditor(
-    c ? `Promotion · ${c.code.toUpperCase()}` : "New promotion",
-    `<div class="form-grid">${input("code", "Promotion code", c?.code || "", "text", `required minlength=3 maxlength=80 pattern="[a-zA-Z0-9][a-zA-Z0-9_-]{2,79}" ${c ? "readonly" : ""}`)}${input("amount", "Discount amount (KES)", (c?.amount_minor || 10000) / 100, "number", "required min=0.01 step=0.01 max=10000000")}${promotionFields(c)}${input("minimum", "Minimum cart subtotal (KES)", (c?.minimum_minor || 0) / 100, "number", "required min=0 step=0.01 max=10000000")}${input("usage_limit", "Total redemption limit", c?.usage_limit || 100, "number", `required min=${Math.max(1, (c?.uses || 0) + (c?.reserved || 0))} max=1000000 step=1`)}${input("expires_at", "Expiry (your local time, optional)", c?.expires_at ? localTime(c.expires_at) : "", "datetime-local")}${check("enabled", "Enable this code", c?.enabled ?? true)}<p class="help full">Discounts apply to the cart subtotal and cannot exceed it. Redeemed and reserved uses are preserved. Disable a code to stop new orders from using it.</p></div>`,
+    c?.code ? `Promotion · ${c.code.toUpperCase()}` : "New promotion",
+    `<div class="form-grid">${input("code", "Promotion code", c?.code || "", "text", `required minlength=3 maxlength=80 pattern="[a-zA-Z0-9][a-zA-Z0-9_-]{2,79}" ${c?.code ? "readonly" : ""}`)}${input("amount", "Discount amount (KES)", (c?.amount_minor || 10000) / 100, "number", "required min=0.01 step=0.01 max=10000000")}${promotionFields(c)}${input("minimum", "Minimum cart subtotal (KES)", (c?.minimum_minor || 0) / 100, "number", "required min=0 step=0.01 max=10000000")}${input("usage_limit", "Total redemption limit", c?.usage_limit || 100, "number", `required min=${Math.max(1, (c?.uses || 0) + (c?.reserved || 0))} max=1000000 step=1`)}${input("expires_at", "Expiry (your local time, optional)", c?.expires_at ? localTime(c.expires_at) : "", "datetime-local")}${check("enabled", "Enable this code", c?.enabled ?? false)}<p class="help full">A 100% delivery discount with no cap covers the full delivery fee. Product discounts apply only to eligible products. Redeemed and reserved uses are preserved. Disable a code to stop new orders from using it.</p></div>`,
     async (f) => {
       await request(
         `/v1/admin/dashboard/promotions/${encodeURIComponent(f.get("code").trim())}`,
@@ -952,6 +984,7 @@ document.addEventListener("change", async (e) => {
       target.name === "images"
         ? [target.value, result.url].filter(Boolean).join("\n")
         : result.url;
+    target.dispatchEvent(new Event("input", {bubbles:true}));
     $("upload-status").textContent =
       "Uploaded. Save the form to apply this artwork.";
   } catch (error) {
@@ -973,6 +1006,25 @@ document.addEventListener("click", async (e) => {
   const b = e.target.closest("button");
   if (!b) return;
   const d = b.dataset;
+  if (d.catalogueSource !== undefined) {
+    const label = b.textContent;
+    b.disabled = true;
+    b.textContent = "Updating catalogue…";
+    try {
+      await request("/v1/admin/catalogue-source", "PUT", {
+        woocommerce: d.catalogueSource === "true",
+        revision: Number(d.revision),
+      });
+      page = 1;
+      await show();
+    } catch (error) {
+      alert(error.message || "Could not update the catalogue.");
+    } finally {
+      b.textContent = label;
+      b.disabled = false;
+    }
+    return;
+  }
   if (d.categoryToggle) {
     b.disabled = true;
     try {

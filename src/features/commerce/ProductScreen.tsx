@@ -1,4 +1,5 @@
 import { catalogueSelectionSize } from "./catalogue-kind";
+import { CakeOptionsIcon } from "@/components/ui/CakeOptionsIcon";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useScreenActive } from "@/design/useScreenActive";
 import { shouldRememberProduct } from "./recently-viewed";
@@ -6,9 +7,13 @@ import { LoadingImage as Image } from "@/components/ui/LoadingImage";
 import { useQuery } from "@tanstack/react-query";
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useRef, useState } from "react";
+import { ProductPhotoMotion, PriceMotion, ZoomPhoto } from "./product-motion";
+import { Disclosure } from "@/components/ui/Disclosure";
+import { useReducedMotion } from "@/design/useReducedMotion";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { Button } from "@/components/ui/Button";
 import {
+  Animated,
   FlatList,
   Modal,
   Platform,
@@ -131,6 +136,10 @@ export function ProductScreen() {
   const { customer } = useAuth();
   const lookup = slug || id;
   const { width, height } = useWindowDimensions();
+  const scrollY = useRef(new Animated.Value(0)).current;
+  const reduced = useReducedMotion();
+  const gallery =
+    useRef<FlatList<{ id: number; src: string; alt?: string | null }>>(null);
   const insets = useSafeAreaInsets();
   const toast = useToast();
   const addBundle = useBag((state) => state.addBundle);
@@ -279,6 +288,15 @@ export function ProductScreen() {
         alt: editorial.data?.photography_notes ?? "Cake City detail photograph",
       })),
   ];
+  function selectImage(index: number) {
+    if (!images.length) return;
+    const next = (index + images.length) % images.length;
+    setActiveImage(next);
+    gallery.current?.scrollToOffset({
+      offset: next * viewportWidth,
+      animated: false,
+    });
+  }
   const description = plainText(
     cake.short_description || cake.description,
   ).trim();
@@ -516,12 +534,13 @@ export function ProductScreen() {
                 onPress={() => setPhotoOpen(false)}
               />
             </View>
-            <Image
-              source={{ uri: images[activeImage]?.src }}
-              contentFit="contain"
-              cachePolicy="memory-disk"
-              style={{ flex: 1, width: "100%" }}
-            />
+            {images[activeImage] ? (
+              <ZoomPhoto
+                key={images[activeImage].src}
+                src={images[activeImage].src}
+                alt={images[activeImage].alt || plainText(cake.name)}
+              />
+            ) : null}
             <View
               style={{
                 flexDirection: "row",
@@ -532,11 +551,7 @@ export function ProductScreen() {
               <IconButton
                 name="arrow-back"
                 label="Previous photo"
-                onPress={() =>
-                  setActiveImage(
-                    (index) => (index - 1 + images.length) % images.length,
-                  )
-                }
+                onPress={() => selectImage(activeImage - 1)}
               />
               <Text
                 style={{ color: colors.muted, flex: 1, paddingHorizontal: 12 }}
@@ -546,77 +561,132 @@ export function ProductScreen() {
               <IconButton
                 name="arrow-forward"
                 label="Next photo"
-                onPress={() =>
-                  setActiveImage((index) => (index + 1) % images.length)
-                }
+                onPress={() => selectImage(activeImage + 1)}
               />
             </View>
           </SafeAreaView>
         </Modal>
-        <ScrollView
+        <Animated.ScrollView
+          directionalLockEnabled
+          scrollEventThrottle={16}
+          onScroll={
+            reduced
+              ? undefined
+              : Animated.event(
+                  [{ nativeEvent: { contentOffset: { y: scrollY } } }],
+                  { useNativeDriver: Platform.OS !== "web" },
+                )
+          }
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
           contentContainerStyle={{ paddingBottom: 18 }}
         >
           <View style={[styles.gallery, { width: viewportWidth }]}>
-            <FlatList
-              key={`${cake.id}:${viewportWidth}`}
-              data={images}
-              horizontal
-              pagingEnabled
-              showsHorizontalScrollIndicator={false}
-              initialNumToRender={1}
-              maxToRenderPerBatch={1}
-              windowSize={3}
-              getItemLayout={(_, index) => ({
-                index,
-                length: viewportWidth,
-                offset: viewportWidth * index,
-              })}
-              keyExtractor={(image) => String(image.id)}
-              onMomentumScrollEnd={({ nativeEvent }) =>
-                setActiveImage(
-                  Math.round(nativeEvent.contentOffset.x / viewportWidth),
-                )
-              }
-              renderItem={({ item: image }) => (
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={`View photo ${images.indexOf(image) + 1} of ${images.length}`}
-                  onPress={() => setPhotoOpen(true)}
-                >
-                  <Image
-                    source={{ uri: image.src }}
-                    cachePolicy="memory-disk"
-                    contentFit="contain"
-                    contentPosition="center"
-                    recyclingKey={`${cake.id}:${image.id}:${image.src}`}
-                    transition={180}
-                    style={{
-                      width: viewportWidth,
-                      height: galleryHeight,
-                    }}
-                  />
-                </Pressable>
-              )}
-              ListEmptyComponent={
-                <View
-                  style={[
-                    styles.imageFallback,
-                    { width: viewportWidth, height: galleryHeight },
-                  ]}
-                >
-                  <Ionicons
-                    name="image-outline"
-                    size={44}
-                    color={colors.cocoa}
-                  />
-                  <Text style={styles.imageFallbackText}>
-                    Photography coming soon
-                  </Text>
-                </View>
-              }
-            />
+            <Animated.View
+              style={{
+                transform: reduced
+                  ? []
+                  : [
+                      {
+                        translateY: scrollY.interpolate({
+                          inputRange: [-galleryHeight, 0, galleryHeight],
+                          outputRange: [
+                            -galleryHeight / 2,
+                            0,
+                            galleryHeight * 0.19,
+                          ],
+                          extrapolate: "clamp",
+                        }),
+                      },
+                      {
+                        scale: scrollY.interpolate({
+                          inputRange: [-galleryHeight, 0],
+                          outputRange: [2, 1],
+                          extrapolate: "clamp",
+                        }),
+                      },
+                    ],
+              }}
+            >
+              <ProductPhotoMotion
+                id={cake.id}
+                width={viewportWidth}
+                height={galleryHeight}
+                top={insets.top}
+              >
+                <FlatList
+                  ref={gallery}
+                  directionalLockEnabled
+                  key={`${cake.id}:${viewportWidth}`}
+                  data={images}
+                  horizontal
+                  pagingEnabled
+                  showsHorizontalScrollIndicator={false}
+                  initialNumToRender={1}
+                  maxToRenderPerBatch={1}
+                  windowSize={3}
+                  getItemLayout={(_, index) => ({
+                    index,
+                    length: viewportWidth,
+                    offset: viewportWidth * index,
+                  })}
+                  keyExtractor={(image) => String(image.id)}
+                  onMomentumScrollEnd={({ nativeEvent }) =>
+                    setActiveImage(
+                      Math.max(
+                        0,
+                        Math.min(
+                          images.length - 1,
+                          Math.round(
+                            nativeEvent.contentOffset.x / viewportWidth,
+                          ),
+                        ),
+                      ),
+                    )
+                  }
+                  renderItem={({ item: image, index }) => (
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={`View photo ${index + 1} of ${images.length}`}
+                      onPress={() => {
+                        setActiveImage(index);
+                        setPhotoOpen(true);
+                      }}
+                    >
+                      <Image
+                        source={{ uri: image.src }}
+                        cachePolicy="memory-disk"
+                        contentFit="cover"
+                        contentPosition="center"
+                        recyclingKey={`${cake.id}:${image.id}:${image.src}`}
+                        transition={180}
+                        style={{
+                          width: viewportWidth,
+                          height: galleryHeight,
+                        }}
+                      />
+                    </Pressable>
+                  )}
+                  ListEmptyComponent={
+                    <View
+                      style={[
+                        styles.imageFallback,
+                        { width: viewportWidth, height: galleryHeight },
+                      ]}
+                    >
+                      <Ionicons
+                        name="image-outline"
+                        size={44}
+                        color={colors.cocoa}
+                      />
+                      <Text style={styles.imageFallbackText}>
+                        Photography coming soon
+                      </Text>
+                    </View>
+                  }
+                />
+              </ProductPhotoMotion>
+            </Animated.View>
             <View style={styles.galleryHeader}>
               <View
                 style={[
@@ -675,14 +745,14 @@ export function ProductScreen() {
                     accessibilityRole="button"
                     accessibilityLabel={`Enlarge photo ${index + 1}`}
                     onPress={() => {
-                      setActiveImage(index);
+                      selectImage(index);
                       setPhotoOpen(true);
                     }}
                   >
                     <Image
                       source={{ uri: image.src }}
                       cachePolicy="memory-disk"
-                      contentFit="contain"
+                      contentFit="cover"
                       style={{
                         width: 46,
                         height: 46,
@@ -709,18 +779,14 @@ export function ProductScreen() {
                       cake.categories[0]?.name || "Cake City",
                     ).toUpperCase()}
               </Text>
-              {cake.is_in_stock ? (
+              {cake.is_in_stock && cake.order_mode !== "made_to_order" ? (
                 <View style={styles.stock}>
                   <Ionicons
                     name="checkmark-circle"
                     size={14}
                     color={colors.success}
                   />
-                  <Text style={styles.stockText}>
-                    {cake.order_mode === "made_to_order"
-                      ? "Made to order"
-                      : "In stock"}
-                  </Text>
+                  <Text style={styles.stockText}>In stock</Text>
                 </View>
               ) : null}
             </View>
@@ -728,7 +794,9 @@ export function ProductScreen() {
               <Text accessibilityRole="header" style={styles.title}>
                 {plainText(cake.name)}
               </Text>
-              <Text style={styles.price}>{priceText}</Text>
+              <PriceMotion value={priceText}>
+                <Text style={styles.price}>{priceText}</Text>
+              </PriceMotion>
             </View>
             {facts.some((fact) => !!fact.value) && (
               <View style={styles.facts}>
@@ -820,6 +888,70 @@ export function ProductScreen() {
                     this cake yet.
                   </Text>
                 </View>
+                {variationRequired &&
+                variations.length > 1 &&
+                variations.length <= 6 &&
+                !liveVariations.isError ? (
+                  <ScrollView
+                    horizontal
+                    directionalLockEnabled
+                    showsHorizontalScrollIndicator={false}
+                    contentContainerStyle={{ gap: 8 }}
+                  >
+                    {variations.map((option) => {
+                      const live = variationById.get(option.id);
+                      const amount = live ? liveVariationPrice(live) : null;
+                      const selected = option.id === selectedVariationId;
+                      const disabled =
+                        !live?.is_in_stock ||
+                        !live.is_purchasable ||
+                        amount === null ||
+                        liveVariations.isFetching;
+                      return (
+                        <Pressable
+                          key={option.id}
+                          disabled={disabled}
+                          accessibilityRole="radio"
+                          accessibilityState={{ checked: selected, disabled }}
+                          onPress={() => setSelectedVariationId(option.id)}
+                          style={({ pressed }) => ({
+                            minHeight: 46,
+                            justifyContent: "center",
+                            paddingVertical: 6,
+                            paddingHorizontal: 13,
+                            borderRadius: 15,
+                            borderWidth: 1,
+                            borderColor: selected
+                              ? colors.brandStrong
+                              : colors.border,
+                            backgroundColor:
+                              selected || pressed
+                                ? colors.brandLight
+                                : colors.surface,
+                            opacity: disabled ? 0.65 : 1,
+                          })}
+                        >
+                          <Text
+                            style={{
+                              fontWeight: "700",
+                              fontSize: 13,
+                              color: selected ? colors.brandStrong : colors.ink,
+                            }}
+                          >
+                            {variationLabel(cake, option)}
+                          </Text>
+                          <Text style={{ fontSize: 12, color: colors.muted }}>
+                            {liveVariations.isFetching
+                              ? "Checking…"
+                              : disabled || amount === null
+                                ? "Unavailable"
+                                : money(amount)}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                  </ScrollView>
+                ) : null}
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel="Refresh cake options"
@@ -1052,10 +1184,9 @@ export function ProductScreen() {
               ))}
 
             {description ? (
-              <View style={styles.descriptionBlock}>
-                <Text style={styles.descriptionTitle}>About this cake</Text>
+              <Disclosure title="About this cake" closeOnChange={cake.id}>
                 <Text style={styles.description}>{description}</Text>
-              </View>
+              </Disclosure>
             ) : null}
             <ProductFacts productId={cake.id} />
 
@@ -1088,6 +1219,9 @@ export function ProductScreen() {
                 </View>
                 <ScrollView
                   horizontal
+                  directionalLockEnabled
+                  decelerationRate="fast"
+                  snapToInterval={120}
                   showsHorizontalScrollIndicator={false}
                   contentContainerStyle={styles.pairingRail}
                 >
@@ -1149,7 +1283,7 @@ export function ProductScreen() {
                           {pairingImage ? (
                             <Image
                               cachePolicy="memory-disk"
-                              contentFit="contain"
+                              contentFit="cover"
                               contentPosition="center"
                               recyclingKey={`${pairing.id}:${pairingImage}`}
                               source={{ uri: pairingImage }}
@@ -1195,13 +1329,13 @@ export function ProductScreen() {
               </View>
             ) : null}
           </View>
-        </ScrollView>
+        </Animated.ScrollView>
 
         <View
           style={[
             styles.footer,
             {
-              marginBottom: insets.bottom + 90,
+              marginBottom: insets.bottom + 78,
               backgroundColor: colors.surface,
               borderColor: colors.border,
               borderWidth: 1,
@@ -1210,9 +1344,11 @@ export function ProductScreen() {
         >
           <View style={styles.footerPrice}>
             <Text style={styles.footerLabel}>{priceCaption}</Text>
-            <Text numberOfLines={1} style={styles.footerValue}>
-              {priceText}
-            </Text>
+            <PriceMotion value={priceText}>
+              <Text numberOfLines={1} style={styles.footerValue}>
+                {priceText}
+              </Text>
+            </PriceMotion>
           </View>
           {canAddToBag ? (
             <Pressable
@@ -1250,11 +1386,11 @@ export function ProductScreen() {
             ]}
           >
             <Text style={styles.purchaseButtonText}>{buyButtonLabel}</Text>
-            <Ionicons
-              name={canAddToBag ? "arrow-forward" : "options-outline"}
-              size={18}
-              color="#FFFFFF"
-            />
+            {canAddToBag ? (
+              <Ionicons name="arrow-forward" size={18} color="#FFFFFF" />
+            ) : (
+              <CakeOptionsIcon images={cake.images} />
+            )}
           </Pressable>
         </View>
       </View>
@@ -1290,7 +1426,7 @@ const baseStyles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "flex-end",
-    gap: 8,
+    gap: 3,
   },
   imageFallback: {
     alignItems: "center",
@@ -1312,9 +1448,9 @@ const baseStyles = StyleSheet.create({
     width: 6,
     height: 6,
     borderRadius: 4,
-    backgroundColor: tokens.color.surface,
+    backgroundColor: tokens.color.borderStrong,
   },
-  dotActive: { width: 20, backgroundColor: "#FFFFFF" },
+  dotActive: { width: 20, backgroundColor: tokens.color.brandStrong },
   details: {
     width: "100%",
     maxWidth: 600,
@@ -1551,17 +1687,6 @@ const baseStyles = StyleSheet.create({
     borderRadius: 4,
     backgroundColor: tokens.color.brandStrong,
   },
-  descriptionBlock: {
-    gap: 5,
-    paddingTop: 12,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: tokens.color.border,
-  },
-  descriptionTitle: {
-    color: tokens.color.ink,
-    fontSize: 15,
-    fontWeight: "800",
-  },
   description: { color: tokens.color.muted, fontSize: 14, lineHeight: 21 },
   pairingGroup: { gap: 10, paddingTop: 3 },
   pairingHeading: {
@@ -1578,9 +1703,9 @@ const baseStyles = StyleSheet.create({
   },
   pairingRail: { gap: 10, paddingRight: 4 },
   pairingCard: {
-    width: 118,
-    gap: 5,
-    padding: 8,
+    width: 110,
+    gap: 4,
+    padding: 7,
     borderRadius: 16,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: tokens.color.border,
@@ -1588,7 +1713,7 @@ const baseStyles = StyleSheet.create({
   },
   pairingImageFrame: {
     width: "100%",
-    height: 78,
+    height: 72,
     alignItems: "center",
     justifyContent: "center",
     overflow: "hidden",
@@ -1614,8 +1739,8 @@ const baseStyles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
-    padding: 10,
-    borderRadius: 28,
+    padding: 8,
+    borderRadius: 24,
   },
   footerPrice: { minWidth: 66, flexShrink: 1, gap: 2 },
   footerLabel: {
@@ -1627,7 +1752,7 @@ const baseStyles = StyleSheet.create({
   footerValue: { color: tokens.color.ink, fontSize: 14, fontWeight: "800" },
   addToBagButton: {
     minWidth: 92,
-    minHeight: 52,
+    minHeight: Platform.OS === "android" ? 48 : 44,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
@@ -1646,7 +1771,7 @@ const baseStyles = StyleSheet.create({
   actionDisabled: { opacity: 0.52 },
   purchaseButton: {
     flex: 1,
-    minHeight: 52,
+    minHeight: Platform.OS === "android" ? 48 : 44,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",

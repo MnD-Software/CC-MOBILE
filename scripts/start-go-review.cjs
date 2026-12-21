@@ -82,7 +82,7 @@ async function saveQr(port, generation) {
         /^(?:localhost|\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}|\[?::1)/i.test(host)
       )
         throw new Error("Tunnel starting");
-      const url = "exp://" + host;
+      const url = "exp://" + host + "?__expo_disable_fab=1&__expo_disable_auto_launch=1";
       const cli = path.join(
         path.dirname(require.resolve("expo/package.json")),
         "node_modules/@expo/cli",

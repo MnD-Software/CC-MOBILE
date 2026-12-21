@@ -92,7 +92,8 @@ def save_purchasing(identity:str,data:PurchasingInput,person=Depends(member),db:
 @router.get("/inventory")
 def inventory(search: str = "", person=Depends(member), db: Session = Depends(get_db)):
     if len(search) > 100: raise HTTPException(422, "Search is too long.")
-    query = select(AppProduct).where(AppProduct.enabled.is_(True), AppProduct.price_minor > 0)
+    from .catalogue_source import active_query
+    query = active_query(db).where(AppProduct.enabled.is_(True), AppProduct.price_minor > 0)
     if search.strip(): query = query.where(AppProduct.payload["name"].as_string().icontains(search.strip(), autoescape=True))
     rows = []
     for p in db.scalars(query.order_by(AppProduct.price_minor, AppProduct.id)):
@@ -269,8 +270,9 @@ def create_document(identity: str, data: DocumentInput, person=Depends(member), 
     if data.kind == "quote":
         if not data.lines: raise HTTPException(422, "Add at least one inventory product.")
         for line in data.lines:
+            from .category_visibility import product_visible
             product = db.get(AppProduct, line.product_id)
-            if not product or not product.enabled or product.price_minor is None or product.payload.get("type") == "variable" or not has_image(db.get(AppProduct,product.parent_id) if product.parent_id else product):
+            if not product or not product_visible(db, product) or not product.enabled or product.price_minor is None or product.payload.get("type") == "variable" or not has_image(db.get(AppProduct,product.parent_id) if product.parent_id else product):
                 raise HTTPException(409, "Select a priced, available product or variation.")
             lines.append({"product_id": product.id, "name": product.payload.get("name", product.slug), "quantity": line.quantity,
                           "unit_minor": product.price_minor, "total_minor": product.price_minor*line.quantity})

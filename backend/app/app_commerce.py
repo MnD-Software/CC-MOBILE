@@ -136,7 +136,9 @@ def calculate(db, customer_id, data):
     use_route = delivery_config.enabled or (
         data.fulfilment == "delivery" and bool(data.delivery_quote_id)
         and app_delivery.preview_routes(db, delivery_config))
-    if not payment_test and data.fulfilment == "delivery" and (not data.billing.address or (not use_route and (not data.billing.area or not data.billing.city))):
+    if not payment_test and data.fulfilment == "pickup" and not use_route and not pickup_branch:
+        raise HTTPException(422, "Choose a pickup branch.")
+    if not payment_test and data.fulfilment == "delivery" and (not data.billing.address.strip() or (not use_route and (not data.billing.area.strip() or not data.billing.city.strip()))):
         raise HTTPException(422, "Complete your delivery address.")
     if data.delivery_quote_id and not use_route and not payment_test:
         raise HTTPException(409, "Delivery settings changed. Confirm your destination again.")
@@ -220,7 +222,9 @@ def calculate(db, customer_id, data):
                                     # Server-calculated tier weights and sizes for the kitchen.
                                     **({"design_plan": design_plan} if design_plan else {})}})
     when = datetime.fromisoformat(fulfilment_window["starts_at"]) if fulfilment_window else data.requested_at
-    check_time(when, custom=needs_prep)
+    # The restricted payment simulator never creates a physical fulfilment.
+    if not payment_test or when is not None:
+        check_time(when, custom=needs_prep)
     subtotal = sum(line["line_minor"] for line in lines)
     fee, zone_revision, zone_name = 0, None, None
     route_snapshot = None

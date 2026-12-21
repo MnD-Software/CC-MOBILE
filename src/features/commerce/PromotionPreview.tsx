@@ -20,6 +20,14 @@ export type PreviewOffer = {
   first_order_only?: boolean;
   expires_at?: string | null;
 };
+function freeDelivery(item: PreviewOffer) {
+  return (
+    item.scope === "delivery" &&
+    item.discount_type === "percentage" &&
+    item.percentage_bps === 10000 &&
+    item.maximum_minor == null
+  );
+}
 function offerDetails(
   item: PreviewOffer,
   format = (value: number) => "KES " + value.toLocaleString("en-KE"),
@@ -69,7 +77,11 @@ export function WalletCouponTicket({
             ? "Delivery coupon"
             : "Your coupon"
       }
-      value={value + (delivery ? " off delivery" : " off")}
+      value={
+        freeDelivery(offer)
+          ? "Free delivery"
+          : value + (delivery ? " off delivery" : " off")
+      }
       detail={terms.join(" · ")}
       action={selected ? "Remove from checkout" : requirement || "Apply coupon"}
       selected={selected}
@@ -166,7 +178,9 @@ export function PromotionPreview({
               lineHeight: 21,
             }}
           >
-            {value} off{item.scope === "delivery" ? " delivery" : ""}
+            {freeDelivery(item)
+              ? "Free delivery"
+              : value + (delivery ? " off delivery" : " off")}
           </Text>
         </View>
         {item.title && item.title !== item.code ? (

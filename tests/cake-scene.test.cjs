@@ -147,3 +147,65 @@ test("erasing or replacing a message keeps every remaining letter visible while 
   assert.ok(append.from > 0.1 && append.from < 0.9);
   assert.equal(context.messageReveal("H", "Ha", 0.1, 0.9, false).progress, 1);
 });
+
+test("dragging the served slice keeps the cake still and locks the target until release", () => {
+  const html = cakeScene({
+    colour: "#EEAACC",
+    slice: true,
+    served: true,
+    reduceMotion: true,
+  });
+  const events = {};
+  const ctx = {
+    canvas: {
+      addEventListener: (kind, fn) => {
+        events[kind] = fn;
+      },
+    },
+    performance: { now: () => 700 },
+    wake() {},
+    poke() {
+      assert.fail("drag triggered tap");
+    },
+  };
+  vm.runInNewContext(
+    html.slice(
+      html.indexOf("var plateAngle="),
+      html.indexOf("// Frames the whole design"),
+    ) +
+      html.slice(
+        html.indexOf("canvas.addEventListener('pointerdown'"),
+        html.indexOf("canvas.addEventListener('wheel'"),
+      ),
+    ctx,
+  );
+  ctx.plateBounds = { left: 210, right: 325, top: 80, bottom: 200 };
+  const point = (type, clientX, clientY = 105, pointerId = 1) =>
+    events[type]({ type, clientX, clientY, pointerId });
+  const { yaw, pitch } = ctx.cam;
+  const initial = ctx.plateAngle;
+  point("pointerdown", 238);
+  point("pointermove", 112, 146);
+  point("pointerup", 112, 146);
+  assert.notEqual(ctx.plateAngle, initial);
+  assert.equal(ctx.cam.yaw, yaw);
+  assert.equal(ctx.cam.pitch, pitch);
+  const rotated = ctx.plateAngle;
+  point("pointerdown", 105);
+  point("pointermove", 268);
+  point("pointercancel", 268);
+  assert.notEqual(ctx.cam.yaw, yaw);
+  assert.equal(ctx.plateAngle, rotated);
+  assert.ok(
+    Math.abs(ctx.sliceTurn(ctx.cam.yaw, rotated, 1) - ctx.cam.yaw - rotated) <
+      1e-8,
+  );
+  point("pointerdown", 250);
+  point("pointerdown", 110, 105, 2);
+  point("pointermove", 310);
+  assert.notEqual(ctx.cam.zoom, 1);
+  assert.equal(ctx.plateAngle, rotated);
+  point("pointercancel", 310);
+  point("pointercancel", 110, 105, 2);
+  assert.equal(ctx.plateDrag, null);
+});

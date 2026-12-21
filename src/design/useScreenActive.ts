@@ -3,7 +3,7 @@ import { AppState } from "react-native";
 import { useFocusEffect } from "expo-router";
 
 /** Decorative work pauses when a route loses focus or the app is backgrounded. */
-export function useScreenActive() {
+export function useScreenActive(persistent = false) {
   const [focused, setFocused] = useState(false);
   const [foreground, setForeground] = useState(
     AppState.currentState !== "background",
@@ -20,5 +20,5 @@ export function useScreenActive() {
     );
     return () => listener.remove();
   }, []);
-  return focused && foreground;
+  return (persistent || focused) && foreground;
 }

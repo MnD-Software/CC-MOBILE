@@ -1,3 +1,4 @@
+import { WorkspaceArt } from "../staff/WorkspaceArt";
 import { useState } from "react";
 import { TripCodeInput } from "@/features/experience/TripCode";
 import { Linking, View } from "react-native";
@@ -26,7 +27,6 @@ export function RiderScreen() {
   return (
     <Screen
       title="Your deliveries"
-      subtitle="Collection, route and delivery updates"
       back
       right={
         <Button
@@ -37,6 +37,7 @@ export function RiderScreen() {
         />
       }
     >
+      {customer ? <WorkspaceArt id="rider" /> : null}
       {customer ? (
         <Button
           label="Sign out of rider workspace"

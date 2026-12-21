@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { WebView } from "react-native-webview";
 import { cakeSceneUpdate, sceneJson, type CakeSceneConfig } from "./cake-scene";
 import { cakePreviewImage } from "./cake-preview";
@@ -20,6 +20,7 @@ export function ModelScene({
   onPreviewImage?: (uri: string) => void;
 }) {
   const view = useRef<WebView<object>>(null);
+  const source = useMemo(() => ({ html }), [html]);
   const loaded = useRef(false);
   const latest = useRef(config);
   latest.current = config;
@@ -39,7 +40,7 @@ export function ModelScene({
   return (
     <WebView
       ref={view}
-      source={{ html }}
+      source={source}
       originWhitelist={["about:blank"]}
       onShouldStartLoadWithRequest={(r) => r.url === "about:blank"}
       onLoadEnd={() => {

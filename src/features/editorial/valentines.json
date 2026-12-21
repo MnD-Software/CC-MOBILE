@@ -1,0 +1,30 @@
+[
+  {
+    "id": "valentine-2027-love",
+    "recipient": "My love",
+    "title": "Love at first slice",
+    "description": "That first forkful is theirs. Share a Strawberry Gateau, go all in on Chocolate Cone Truffle, or surprise them with Red Velvet Supreme.",
+    "note": "Every slice is sweeter with you.",
+    "product_slugs": [
+      "strawberry-gateau",
+      "chocolate-cone-truffle",
+      "red-velvet-supreme"
+    ]
+  },
+  {
+    "id": "valentine-2027-friends",
+    "recipient": "My bestie",
+    "title": "Partners in cake",
+    "description": "For the friend who knows your order by heart. Make a date for Blueberry Delight or Milky Caramel and save the biggest slice for them.",
+    "note": "Best friends get the biggest slice.",
+    "product_slugs": ["blueberry-delight", "milky-caramel"]
+  },
+  {
+    "id": "valentine-2027-me",
+    "recipient": "Just me",
+    "title": "All for me",
+    "description": "A solo date deserves dessert. Pick Milk Chocolate or Simple Strawberry, put your favourite song on and take your time.",
+    "note": "A little love, from me to me.",
+    "product_slugs": ["milk-chocolate", "simple-strawberry"]
+  }
+]

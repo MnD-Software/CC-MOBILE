@@ -11,11 +11,9 @@ const liteTimes = Array.from({ length: 9 }, (_, i) => i / 8);
 export const CompactConfettiBurst = memo(function CompactConfettiBurst({
   motion,
   testID,
-  compact = false,
 }: {
   motion: Animated.Value;
   testID: string;
-  compact?: boolean;
 }) {
   const { width, height } = useWindowDimensions();
   const tier = useDeviceTier();
@@ -33,7 +31,7 @@ export const CompactConfettiBurst = memo(function CompactConfettiBurst({
           outputRange: [0, 1],
           extrapolate: "clamp",
         });
-        const velocity = width * (0.12 + ((piece.index * 13) % 78) / 100);
+        const velocity = width * (0.1 + ((piece.index * 31) % 81) / 100);
         const rise = piece.shower ? 0 : height * 0.68 * piece.energy;
         const opacity = 0.62 + 0.18 * piece.depth;
         const top = piece.shower ? -24 : height * 0.69;
@@ -43,16 +41,20 @@ export const CompactConfettiBurst = memo(function CompactConfettiBurst({
             style={{
               position: "absolute",
               left: piece.shower
-                ? (piece.index * 43) % Math.max(1, width)
+                ? width * ((piece.index * 0.61803398875) % 1)
                 : piece.side
                   ? width - 12
                   : 12,
               top,
               width: piece.size,
-              height: piece.size * (piece.index % 8 === 0 ? 2.65 : 1.7),
+              height: piece.size * (piece.index % 9 === 0 ? 2.65 : 1.7),
               borderRadius: 1,
               borderLeftWidth: 1,
               borderLeftColor: "rgba(255,255,255,0.68)",
+              borderTopWidth: 1,
+              borderTopColor: "rgba(255,255,255,0.94)",
+              borderRightWidth: StyleSheet.hairlineWidth,
+              borderRightColor: piece.reverse,
               backgroundColor: piece.color,
               opacity: time.interpolate({
                 inputRange: samples,
@@ -72,8 +74,10 @@ export const CompactConfettiBurst = memo(function CompactConfettiBurst({
                         (piece.shower ? 0 : piece.side ? -1 : 1) *
                           velocity *
                           (1 - Math.exp(-6 * t)) +
-                        Math.sin(t * piece.flutter + piece.phase) *
-                          (12 + piece.depth * 7) *
+                        (Math.sin(t * piece.flutter + piece.phase) +
+                          0.42 *
+                            Math.sin(t * piece.flutter * 0.53 + piece.phase)) *
+                          (14 + piece.depth * 8) *
                           Math.min(1, t / 0.18),
                     ),
                   }),
@@ -81,14 +85,18 @@ export const CompactConfettiBurst = memo(function CompactConfettiBurst({
                 {
                   translateY: time.interpolate({
                     inputRange: samples,
-                    outputRange: samples.map((t) =>
-                      gracefulFall(
-                        t,
-                        rise,
-                        height + 28 - top,
-                        piece.drag,
-                        piece.shower,
-                      ),
+                    outputRange: samples.map(
+                      (t) =>
+                        gracefulFall(
+                          t,
+                          rise,
+                          height + 28 - top,
+                          piece.drag,
+                          piece.shower,
+                        ) +
+                        (3 + piece.depth) *
+                          Math.sin(2 * t * piece.flutter + piece.phase) *
+                          Math.sin(Math.PI * t),
                     ),
                   }),
                 },

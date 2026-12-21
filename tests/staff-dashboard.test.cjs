@@ -83,6 +83,32 @@ test("web department overview uses shared metrics, escapes names and omits unaut
   await vm.runInContext('show("products")', ctx);
   assert.match(element("notice").textContent, /outside your workspace/);
 });
+test("staff benefits share the dashboard balance and the team editor escapes account metadata", async () => {
+  const fixture = overview("admin");
+  fixture.staff_benefit = {
+    eligible: true,
+    year: 2026,
+    annual_allowance: 5,
+    remaining_25: 2,
+    initial_percent: 25,
+    ongoing_percent: 10,
+    source: "role",
+  };
+  fixture.modules.push({ id: "team", label: "Team" });
+  const { ctx } = harness(fixture);
+  const html = await vm.runInContext("workspaceOverview()", ctx);
+  assert.match(html, /2 of 5 cakes left at 25% off/);
+  assert.match(html, /1 Jan 2027/);
+  vm.runInContext(
+    'request=async()=>[{id:"abc",plants:[],role:"staff",name:"<b>Team</b>",staff_benefit:fixture.staff_benefit}]',
+    ctx,
+  );
+  const directory = await vm.runInContext("views.team()", ctx);
+  assert.match(directory, /2 of 5 cakes left at 25% off/);
+  assert.match(directory, /data-edit-benefit/);
+  assert.doesNotMatch(directory, /<b>Team<\/b>/);
+});
+
 test("web sales graph preserves zero days, ledger values and escaped product names", async () => {
   const fixture = overview("admin");
   fixture.sales = {

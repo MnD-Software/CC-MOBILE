@@ -61,9 +61,9 @@ const sizeStyles: Record<
   Size,
   { height: number; fontSize: number; paddingH: number }
 > = {
-  sm: { height: 40, fontSize: 13, paddingH: 14 },
-  md: { height: 48, fontSize: 14, paddingH: 18 },
-  lg: { height: 54, fontSize: 16, paddingH: 22 },
+  sm: { height: 36, fontSize: 12, paddingH: 11 },
+  md: { height: 40, fontSize: 13, paddingH: 14 },
+  lg: { height: 44, fontSize: 14, paddingH: 16 },
 };
 
 export function Button({
@@ -134,7 +134,7 @@ export function Button({
       onPressOut={(event) => {
         onPressOut?.(event);
       }}
-      hitSlop={hitSlop ?? (size === "sm" ? 4 : undefined)}
+      hitSlop={hitSlop ?? Math.max(0, ((android ? 48 : 44) - s.height) / 2)}
       android_ripple={
         android && !isDisabled
           ? {
@@ -155,35 +155,37 @@ export function Button({
             v.border && (variant === "outline" || variant === "secondary")
               ? StyleSheet.hairlineWidth
               : 0,
-          minHeight: Math.max(s.height, android ? 48 : 44),
-          paddingVertical: size === "sm" ? 9 : 12,
+          minHeight: s.height,
+          paddingVertical: size === "sm" ? 6 : 8,
           paddingHorizontal: s.paddingH,
-          borderRadius: android ? 20 : 12,
+          borderRadius: android ? s.height / 2 : 13,
           opacity: pressed && !android && !isDisabled ? 0.65 : 1,
         },
         isDisabled && !loading && styles.disabled,
         style,
       ]}
     >
-      <ButtonContent loading={loading} color={v.text}>
-        {icon}
-        <Text
-          numberOfLines={2}
-          ellipsizeMode="tail"
-          style={[
-            styles.label,
-            {
-              color: v.text,
-              fontFamily: Platform.OS === "ios" ? "System" : undefined,
-              fontWeight: android ? "500" : "600",
-              fontSize: s.fontSize,
-              lineHeight: Math.ceil(s.fontSize * 1.35),
-            },
-          ]}
-        >
-          {label}
-        </Text>
-      </ButtonContent>
+      {({ pressed }) => (
+        <ButtonContent pressed={pressed} loading={loading} color={v.text}>
+          {icon}
+          <Text
+            numberOfLines={2}
+            ellipsizeMode="tail"
+            style={[
+              styles.label,
+              {
+                color: v.text,
+                fontFamily: Platform.OS === "ios" ? "System" : undefined,
+                fontWeight: android ? "500" : "600",
+                fontSize: s.fontSize,
+                lineHeight: Math.ceil(s.fontSize * 1.35),
+              },
+            ]}
+          >
+            {label}
+          </Text>
+        </ButtonContent>
+      )}
     </Pressable>
   );
 }

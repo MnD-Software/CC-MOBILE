@@ -1,7 +1,7 @@
 """App-owned payment and website-outage contracts. All external payment calls are mocked."""
 import json
 from copy import deepcopy
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 from types import SimpleNamespace
 
@@ -55,6 +55,8 @@ def system(monkeypatch):
         raise AssertionError(url)
     monkeypatch.setattr(pesapal,"request_json",transport)
     payload={"items":[{"product_id":12,"quantity":1,"size":"1kg","message":"Happy birthday","add_ons":[]}],"fulfilment":"pickup","billing":{"first_name":"Test","last_name":"Buyer","email":"buyer@example.com","phone":"0712345678","address":"Test street","area":"Test","city":"Nairobi","postcode":"00100"}}
+    payload.update(requested_at=(datetime.now(UTC) + timedelta(days=2)).isoformat(),
+                   pickup_location_id="avenue-house-cbd")
     with TestClient(app) as client:
         s.update(client=client,engine=engine,payload=payload)
         yield s

@@ -10,7 +10,9 @@ import { useEffect, useRef } from "react";
 import { BackHandler, Platform, View, type ViewInstance } from "react-native";
 import { FloatingTabBar } from "@/components/storefront/FloatingTabBar";
 import { LoadingLayer } from "@/components/ui/LoadingBar";
+import { PreloadWelcome } from "@/features/auth/PreloadWelcome";
 import { BrandEntrance } from "@/components/ui/BrandEntrance";
+import { ValentineCampaign } from "@/features/editorial/ValentineSeason";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { AuthProvider } from "@/auth/AuthProvider";
 import { useAuth } from "@/auth/AuthProvider";
@@ -103,6 +105,7 @@ function AppShell() {
       <AppErrorBoundary>
         <QueryProvider>
           <AuthProvider>
+            <PreloadWelcome />
             <BiometricGate>
               <GlassProvider blurTarget={screenRef}>
                 <ToastProvider>
@@ -115,31 +118,33 @@ function AppShell() {
                     <CustomerPageTheme>
                       <LoadingLayer>
                         <StaffRouteBoundary>
-                          <ScreenContent
-                            ref={screenRef}
-                            style={{ flex: 1 }}
-                            collapsable={false}
-                          >
-                            <Stack
-                              screenOptions={{
-                                headerShown: false,
-                                animation: "none",
-                                contentStyle: {
-                                  backgroundColor: colors.background,
-                                },
-                              }}
+                          <ValentineCampaign>
+                            <ScreenContent
+                              ref={screenRef}
+                              style={{ flex: 1 }}
+                              collapsable={false}
                             >
-                              <Stack.Screen name="(tabs)" />
-                              <Stack.Screen
-                                name="branches"
-                                options={{ presentation: "card" }}
-                              />
-                              <Stack.Screen
-                                name="cart"
-                                options={{ presentation: "card" }}
-                              />
-                            </Stack>
-                          </ScreenContent>
+                              <Stack
+                                screenOptions={{
+                                  headerShown: false,
+                                  animation: "none",
+                                  contentStyle: {
+                                    backgroundColor: colors.background,
+                                  },
+                                }}
+                              >
+                                <Stack.Screen name="(tabs)" />
+                                <Stack.Screen
+                                  name="branches"
+                                  options={{ presentation: "card" }}
+                                />
+                                <Stack.Screen
+                                  name="cart"
+                                  options={{ presentation: "card" }}
+                                />
+                              </Stack>
+                            </ScreenContent>
+                          </ValentineCampaign>
                           <FloatingTabBar />
                           <CustomerUpdates />
                           <BrandEntrance />

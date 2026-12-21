@@ -86,11 +86,15 @@ export function RecentlyViewedCakes({
       if (owner.current === customerId) setBusyProduct(null);
     }
   }
+  const tileWidth = Math.round(Math.max(120, Math.min(142, width * 0.79)));
   return (
     <FlatList
       contentContainerStyle={contentContainerStyle}
       data={products}
       horizontal
+      directionalLockEnabled
+      decelerationRate="fast"
+      snapToInterval={tileWidth + 13}
       initialNumToRender={3}
       keyExtractor={(product) => String(product.id)}
       maxToRenderPerBatch={3}
@@ -100,8 +104,9 @@ export function RecentlyViewedCakes({
         return (
           <ProductTile
             compact
+            layout="recent"
             product={item}
-            width={width}
+            width={tileWidth}
             onReorder={
               reference ? () => void reorder(item, reference) : undefined
             }

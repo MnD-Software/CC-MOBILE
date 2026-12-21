@@ -1,6 +1,8 @@
 import { Image } from "expo-image";
 import { StyleProp, StyleSheet, View, ViewStyle } from "react-native";
 import { tokens } from "@/theme/tokens";
+import { useValentines } from "@/features/editorial/ValentineSeason";
+import { ValentineFlowers } from "@/features/editorial/ValentineFlowers";
 
 export const cakeCityBrand = {
   pink: tokens.color.brand,
@@ -30,6 +32,7 @@ export function BrandLogo({
   header = false,
   style,
 }: BrandLogoProps) {
+  const valentines = useValentines();
   return (
     <View
       accessible
@@ -49,6 +52,15 @@ export function BrandLogo({
         cachePolicy="memory-disk"
         style={StyleSheet.absoluteFill}
       />
+      {header &&
+        valentines.length > 0 &&
+        (!valentines[0].story.occasion ||
+          valentines[0].story.occasion === "valentines") && (
+          <ValentineFlowers
+            width={width < 60 ? 22 : 30}
+            style={{ position: "absolute", top: -2, right: -7 }}
+          />
+        )}
     </View>
   );
 }
