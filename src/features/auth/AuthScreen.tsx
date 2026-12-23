@@ -106,6 +106,9 @@ export function AuthScreen({
   const [resendAt, setResendAt] = useState(0);
   const [resendSeconds, setResendSeconds] = useState(0);
   const byCode = mode === "login" && codeLogin;
+  // iOS can offer Keychain authentication from either field in a login pair.
+  const manualSignIn =
+    Platform.OS === "ios" && mode === "login" && !byCode && !auth.customer;
   const verifying = byCode && !!sentTo;
   const collage = (mode === "login" || mode === "register") && !verifying;
   useEffect(() => {
@@ -587,14 +590,20 @@ export function AuthScreen({
                       : "email-address"
                   }
                   autoComplete={
-                    mode === "forgot"
-                      ? "email"
-                      : mode === "register" && Platform.OS === "android"
-                        ? "username-new"
-                        : "username"
+                    manualSignIn
+                      ? "off"
+                      : mode === "forgot"
+                        ? "email"
+                        : mode === "register" && Platform.OS === "android"
+                          ? "username-new"
+                          : "username"
                   }
                   textContentType={
-                    mode === "forgot" ? "emailAddress" : "username"
+                    manualSignIn
+                      ? "none"
+                      : mode === "forgot"
+                        ? "emailAddress"
+                        : "username"
                   }
                   returnKeyType={
                     mode === "forgot" || codeLogin ? "send" : "next"
@@ -726,7 +735,11 @@ export function AuthScreen({
                     }}
                     secureTextEntry={!visible}
                     textContentType={
-                      mode === "login" ? "password" : "newPassword"
+                      manualSignIn
+                        ? "none"
+                        : mode === "login"
+                          ? "password"
+                          : "newPassword"
                     }
                     importantForAutofill="yes"
                     passwordRules={
@@ -737,7 +750,11 @@ export function AuthScreen({
                     autoCapitalize="none"
                     autoCorrect={false}
                     autoComplete={
-                      mode === "login" ? "current-password" : "new-password"
+                      manualSignIn
+                        ? "off"
+                        : mode === "login"
+                          ? "current-password"
+                          : "new-password"
                     }
                     style={{ paddingRight: 54 }}
                     returnKeyType="go"

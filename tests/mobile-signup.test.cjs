@@ -121,6 +121,41 @@ function openForm(OS, result = { channel: "email", resend_after: 60 }) {
   };
 }
 
+test("signed-out iPhone password entry opts both fields out of Keychain suggestions", () => {
+  const form = openForm("ios");
+  const login = form.render("login");
+  for (const label of ["Email or phone number", "Password"]) {
+    const field = login.find((node) => node.props.label === label).props;
+    assert.equal(field.autoComplete, "off");
+    assert.equal(field.textContentType, "none");
+    if (label === "Password") assert.equal(field.secureTextEntry, true);
+  }
+  login
+    .find((node) => node.props.children?.props?.children === "Use email code")
+    .props.onPress();
+  const codeLogin = form.render("login");
+  assert.equal(
+    codeLogin.find((node) => node.props.label === "Email address").props
+      .textContentType,
+    "username",
+  );
+});
+
+test("other password forms keep their password manager hints", () => {
+  for (const [platform, mode, hint] of [
+    ["ios", "register", "new-password"],
+    ["ios", "reset", "new-password"],
+    ["android", "login", "current-password"],
+    ["web", "login", "current-password"],
+  ]) {
+    const password = openForm(platform)
+      .render(mode)
+      .find((node) => node.props.label === "Password").props;
+    assert.equal(password.autoComplete, hint);
+    assert.equal(password.secureTextEntry, true);
+  }
+});
+
 for (const platform of ["android", "ios"]) {
   test(
     platform +
