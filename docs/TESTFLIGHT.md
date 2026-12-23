@@ -10,6 +10,15 @@ An individual membership uses the person's legal name as the App Store seller. I
 
 The GitHub push supplies source code and the hosting template. It does not create the sandbox service, supply merchant credentials, activate Apple membership or upload an iOS build. Complete sections 2 and 3 once before building; after the sandbox check passes, the remaining steps are Apple signing, building, uploading and inviting testers.
 
+## Preparation check: 23 December 2026
+
+- The release source is on GitHub branch `testflight/0.3.5-20261223`.
+- TypeScript validation, the three focused beta configuration tests and 44 focused backend tests passed locally.
+- Expo authentication succeeded for the existing project owner.
+- The hosted preflight stopped with: `Set EXPO_PUBLIC_API_URL as plain text in the Expo project's preview environment. See docs/TESTFLIGHT.md.` It could not read exactly one API setting in the required format. Set or correct that variable using section 3, then rerun the check. Sandbox deployment, checkout readiness and policy content were not verified by this failed check.
+- No signed iOS build, Apple submission or TestFlight installation was performed during this preparation.
+- Unused local UI experiments, retired WooCommerce integration files, marketing downloads and old binaries remain outside this release. No active app dependency was identified in those files.
+
 ## 1. Get the computer ready
 
 1. Free several GB on the Windows drive for temporary files. During preparation this machine had under 200 MB available. Keep the repository, its dependencies and credentials intact.
