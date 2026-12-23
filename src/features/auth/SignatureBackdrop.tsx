@@ -69,6 +69,9 @@ export function SignatureBackdrop({ mode }: { mode: keyof typeof photos }) {
   );
 }
 
+const cycle = Array.from({ length: 49 }, (_, index) => index / 48);
+const positions = cycle.map((t) => Math.sin(t * Math.PI * 2));
+
 // Overscan the rotated grid so tall phones and shorter code-login forms
 // always reveal photography directly behind the edges of the cards.
 const CakeCollage = memo(function CakeCollage({
@@ -98,22 +101,24 @@ const CakeCollage = memo(function CakeCollage({
       drift.setValue(0);
       return;
     }
-    const glide = (toValue: number, duration: number) =>
+    // One native loop starts in motion and rolls through each change of direction.
+    const animation = Animated.loop(
       Animated.timing(drift, {
-        toValue,
-        duration,
-        easing: Easing.inOut(Easing.sin),
+        toValue: 1,
+        duration: 24000,
+        easing: Easing.linear,
         useNativeDriver: Platform.OS !== "web",
         isInteraction: false,
-      });
-    const animation = Animated.loop(
-      Animated.sequence([glide(1, 8500), glide(-1, 17000), glide(0, 8500)]),
+      }),
     );
     animation.start();
     return () => animation.stop();
   }, [active, reduced, drift]);
-  const forward = Animated.multiply(drift, travel);
-  const reverse = Animated.multiply(drift, -travel);
+  const forward = drift.interpolate({
+    inputRange: cycle,
+    outputRange: positions.map((x) => x * travel),
+  });
+  const reverse = Animated.multiply(forward, -1);
   return (
     <View
       style={{

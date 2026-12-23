@@ -43,9 +43,9 @@ export function PrivacyRights() {
       <Disclosure title="Offers & checkout reminders">
         <View style={{ gap: 12 }}>
           <Text style={{ color: colors.muted }}>
-            Choose whether Cake City may send promotional offers and a reminder
-            when you leave checkout. You can change this at any time. Order
-            updates remain separate.
+            Allow offers, unfinished bag and checkout reminders, and reminders 7
+            and 2 days before saved birthdays and anniversaries. You can change
+            this at any time. Order updates remain separate.
           </Text>
           <Button
             label={

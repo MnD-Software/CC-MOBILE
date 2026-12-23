@@ -248,8 +248,8 @@ export function cakeScene(design: CakeDesign) {
 }
 
 /** The page for an already-resolved config, so a new view opens on the current design. */
-export function sceneHtml(config: CakeSceneConfig) {
-  return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><style>*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:${config.backdrop[1]}}canvas{width:100%;height:100%;display:block;touch-action:none}#note{position:absolute;bottom:8px;left:10px;right:10px;text-align:center;font:600 11px system-ui,-apple-system,sans-serif;color:#71515b;pointer-events:none}#guide{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;overflow:visible;font:700 11px system-ui,-apple-system,sans-serif}#guide line{stroke:#3B2A33;stroke-width:1.5;stroke-linecap:round}#guide text{fill:#3B2A33;stroke:#fff;stroke-width:3.5px;paint-order:stroke;stroke-linejoin:round}</style></head><body><canvas id="c" role="img" aria-label="Interactive three dimensional cake design illustration"></canvas><svg id="guide" aria-hidden="true"></svg><div id="note"></div><script>var BOARD_LOGO=${JSON.stringify(RECEIPT_LOGO)};var BOARD_COLOURS=${JSON.stringify(tokens.gradient.primary)};var INITIAL=${sceneJson(config)};${SCENE_SCRIPT}</script></body></html>`;
+export function sceneHtml(config: CakeSceneConfig, camera = false) {
+  return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><style>*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:${camera ? "transparent" : config.backdrop[1]}}canvas{width:100%;height:100%;display:block;touch-action:none}#note{position:absolute;bottom:8px;left:10px;right:10px;text-align:center;font:600 11px system-ui,-apple-system,sans-serif;color:#71515b;pointer-events:none}#guide{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;overflow:visible;font:700 11px system-ui,-apple-system,sans-serif}#guide line{stroke:#3B2A33;stroke-width:1.5;stroke-linecap:round}#guide text{fill:#3B2A33;stroke:#fff;stroke-width:3.5px;paint-order:stroke;stroke-linejoin:round}</style></head><body><canvas id="c" role="img" aria-label="Interactive three dimensional cake design illustration"></canvas><svg id="guide" aria-hidden="true"></svg><div id="note"></div><script>var BOARD_LOGO=${JSON.stringify(RECEIPT_LOGO)};var BOARD_COLOURS=${JSON.stringify(tokens.gradient.primary)};var CAMERA_MODE=${camera};var INITIAL=${sceneJson(config)};${SCENE_SCRIPT}</script></body></html>`;
 }
 
 // The renderer is plain WebGL 1 so it runs in every Android/iOS WebView offline.
@@ -260,7 +260,7 @@ var lite=INITIAL.quality==='lite',Q=lite?.6:1;
 // Tell the app so it can switch to the real photo instead of a dead canvas.
 function fail(text){note.textContent=text;try{if(window.ReactNativeWebView)window.ReactNativeWebView.postMessage('cake-webgl-unavailable');else if(window.parent!==window)window.parent.postMessage({type:'cake-webgl-unavailable'},'*')}catch(e){}}
 try{
-var gl=canvas.getContext('webgl',{antialias:!lite,alpha:false,preserveDrawingBuffer:false,powerPreference:lite?'low-power':'default'});
+var gl=canvas.getContext('webgl',{antialias:!lite,alpha:CAMERA_MODE,preserveDrawingBuffer:false,powerPreference:lite?'low-power':'default'});
 if(!gl){fail('Restarting the cake preview…');return;}
 canvas.addEventListener('webglcontextlost',function(e){e.preventDefault();fail('Restoring your design…')});
 var hp=gl.getShaderPrecisionFormat&&gl.getShaderPrecisionFormat(gl.FRAGMENT_SHADER,gl.HIGH_FLOAT);
@@ -421,7 +421,8 @@ if(cfg.sprinkles){var rs=rng(3),pal=['#EC008C','#F4C95D','#51C4DC','#A7E2B8','#B
 var yTop=decoTop,extra=[];
 if(cfg.balloons){var bcol=['#EC6FA9','#F3C958','#51C4DC'];for(var bi=0;bi<3;bi++){var ba=PI*1.1+bi*.36,bd=Rb*sfMax+.3+bi*.1,bx=Math.cos(ba)*bd,bz=Math.sin(ba)*bd,by=y*.7+.85+(bi===1?.36:bi*.14),br2=.3,g=grp('balloon','b'+bi,null,null,bi*2.1),c=lin(bcol[bi]),tie=Math.cos(ba)*(Rb-.06)*sf(ba),tiz=Math.sin(ba)*(Rb-.06)*sf(ba);sphere(g,bx,by,bz,br2,c,[0,0],1.2,lite?8:12,lite?12:20);sphere(g,bx,by-br2*1.2-.02,bz,.034,c,[0,0],1,4,6);tube(g,[bx,by-br2*1.2-.04,bz],[tie,.01,tiz],.004,lin('#D9D2D8'),[0,0],4);yTop=Math.max(yTop,by+br2*1.25);extra.push([bx-br2,by+br2*1.2,bz],[bx+br2,by,bz],[bx,by,bz-br2],[bx,by,bz+br2])}}
 // A 20 cm dessert plate shows the real size; it is placed beside the cake each frame.
-if(cfg.guide||cfg.served)lathe(grp('plate','main',null,null),function(u){var pts=[[0,.012],[.62,.012],[.78,.03],[.98,.07],[1,.068],[.99,.058],[.8,.022],[.6,0]];var f=u*(pts.length-1),i=Math.min(pts.length-2,Math.floor(f)),t=f-i;return[pts[i][0]+(pts[i+1][0]-pts[i][0])*t,pts[i][1]+(pts[i+1][1]-pts[i][1])*t]},0,TAU,21,72,function(u){return u>.34&&u<.62?lin('#C9C0D3'):lin('#F6F3EE')},[0,0],{refY:-.4});
+// Prepare the plate with the cut meshes. Serving only changes transforms.
+if(cfg.guide||cfg.slice)lathe(grp('plate','main',null,null),function(u){var pts=[[0,.012],[.62,.012],[.78,.03],[.98,.07],[1,.068],[.99,.058],[.8,.022],[.6,0]];var f=u*(pts.length-1),i=Math.min(pts.length-2,Math.floor(f)),t=f-i;return[pts[i][0]+(pts[i+1][0]-pts[i][0])*t,pts[i][1]+(pts[i+1][1]-pts[i][1])*t]},0,TAU,21,72,function(u){return u>.34&&u<.62?lin('#C9C0D3'):lin('#F6F3EE')},[0,0],{refY:-.4});
 state.yTop=yTop;state.extra=extra;
 for(var key in groups){var gr=groups[key],mat=MATS[gr.kind]||(gr.kind==='body'&&hard?FONDANT:CREAM);upload(gr.g,mat,gr.kind,gr.piece,gr.tint,gr.tier,gr.seed)}
 drawMessage(cfg);drawDigits(cfg);drawTopper(cfg);buildGuide(cfg);}
@@ -519,7 +520,7 @@ function poke(){if(cur&&!cur.reduceMotion){anim.pop=0;sparkle(10)}}
 function sparkle(n){if(cur&&cur.reduceMotion)return;var r=rng((performance.now()|0)+n);for(var i=0;i<n;i++){var a=r()*TAU,d=(state.R||1)*(.4+r()*.8);anim.sparks.push({p:[Math.cos(a)*d,(state.H||.9)*(.3+r()*.9),Math.sin(a)*d],t:-r()*.25,c:[[1,.86,.45],[1,1,1],[1,.5,.78]][i%3]})}}
 
 // ---------- updates from the app ----------
-function layout(c){return JSON.stringify([c.sizeKg,c.slice,c.served,c.candleStyle,c.sprinkles,c.look,c.shape,c.icing,c.border,c.tiers.map(function(t){return[t.w,t.h]}),c.digits,c.topper!==null,c.flower,c.balloons,c.guide,!!c.message])}
+function layout(c){return JSON.stringify([c.sizeKg,c.slice,c.candleStyle,c.sprinkles,c.look,c.shape,c.icing,c.border,c.tiers.map(function(t){return[t.w,t.h]}),c.digits,c.topper!==null,c.flower,c.balloons,c.guide,!!c.message])}
 function describe(c){var n=c.tiers.length;return'Interactive 3D cake illustration: '+n+'-tier '+c.shape+' cake, '+(c.icing==='hard'?'hard fondant':'soft cream')+' icing'+(c.message?', message '+c.message:'')+(c.candleStyle?', with candles':'')+(c.digits?', number '+c.digits:'')+(c.topper!==null?', topper':'')+(c.slice?', slice view':'')}
 // Animate appended letters only; deleting or replacing text keeps the remainder visible.
 function messageReveal(oldText,text,x0,x1,motion){if(!motion||!text||(oldText&&text.indexOf(oldText)!==0))return{from:x1,to:x1,progress:1};return{from:oldText?x0+(x1-x0)*oldText.length/Math.max(1,text.length):x0,to:x1,progress:0}}
@@ -576,7 +577,12 @@ if(anim.grow<1){anim.grow=reduce?1:Math.min(1,anim.grow+dt/.7);busy=true}
 for(i=0;i<3;i++)if(anim.drop[i]<1){anim.drop[i]=reduce?1:Math.min(1,anim.drop[i]+dt/.85);busy=true}
 if(anim.pop<1.4){anim.pop+=dt;busy=true}
 if(anim.reveal<1){anim.reveal=Math.min(1,anim.reveal+dt/Math.max(.35,Math.min(1.5,(anim.revealTo-anim.revealFrom)*3)));busy=true}
-if(Math.abs(anim.sliceT-anim.slice)>.001){anim.sliceT+=(anim.slice-anim.sliceT)*(reduce?1:1-Math.exp(-dt*5));busy=true}else anim.sliceT=anim.slice;
+// Apply a single easing curve to the cut instead of easing an already eased offset.
+if(anim.sliceT!==anim.slice){
+ var step=reduce?1:dt/.52;
+ anim.sliceT=anim.slice?Math.min(1,anim.sliceT+step):Math.max(0,anim.sliceT-step);
+ if(anim.sliceT!==anim.slice)busy=true;
+}
 anim.sparks=anim.sparks.filter(function(s){s.t+=dt;return s.t<.9});if(anim.sparks.length)busy=true;
 var pt=anim.pop,sq=reduce||pt>=1.4?0:Math.sin(pt*PI*3.2)*Math.exp(-pt*3.6)*.07,squash=[1+sq*.5,1-sq,-.06];
 var E=eye(),L=look(E.e,E.t),projection=persp(.52,w/h,.1,90);
@@ -589,7 +595,9 @@ var topDrop=dropY(state.T.length-1);
 var plateR=plateRadius();if(cur.guide||cur.served)state.platePos=add(scl(right,(state.Rb||1.2)*(state.sfMax||1)+plateR+.25),[toward[0]*.12,-.06,toward[2]*.12]);
 // Backdrop
 gl.disable(gl.DEPTH_TEST);gl.depthMask(false);gl.disable(gl.BLEND);gl.useProgram(SPRITE.p);gl.bindBuffer(gl.ARRAY_BUFFER,quad);gl.enableVertexAttribArray(SPRITE.a.aUV);gl.vertexAttribPointer(SPRITE.a.aUV,2,gl.FLOAT,false,0,0);
+if(CAMERA_MODE){gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT)}else{
 var bg=cur.backdrop;gl.uniform1f(SPRITE.u.uScreen,1);gl.uniform1f(SPRITE.u.uMode,4);gl.uniform1f(SPRITE.u.uAspect,w/h);gl.uniform3fv(SPRITE.u.uCol,lin(bg[0]).map(function(c){return Math.pow(c,1/2.2)}));gl.uniform3fv(SPRITE.u.uCol2,lin(bg[1]).map(function(c){return Math.pow(c,1/2.2)}));gl.drawArrays(gl.TRIANGLES,0,6);
+}
 gl.uniform1f(SPRITE.u.uScreen,0);gl.uniformMatrix4fv(SPRITE.u.uVP,false,VP);gl.uniform3fv(SPRITE.u.uSquash,squash);
 // Contact shadows
 gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);var Rs=(state.Rb||1.3)*(state.sfMax||1)*1.3*gs[0];gl.uniform1f(SPRITE.u.uMode,2);gl.uniform1f(SPRITE.u.uA,.42);gl.uniform3fv(SPRITE.u.uC,[0,-.062,0]);gl.uniform3fv(SPRITE.u.uAx,[Rs,0,0]);gl.uniform3fv(SPRITE.u.uAy,[0,0,Rs]);gl.drawArrays(gl.TRIANGLES,0,6);
@@ -597,7 +605,7 @@ if((cur.guide||cur.served)&&state.platePos){gl.uniform1f(SPRITE.u.uA,.5);gl.unif
 gl.disable(gl.BLEND);gl.enable(gl.DEPTH_TEST);gl.depthMask(true);gl.clear(gl.DEPTH_BUFFER_BIT);
 // Cake
 gl.useProgram(MESH.p);gl.uniformMatrix4fv(MESH.u.uVP,false,VP);gl.uniform3fv(MESH.u.uEye,E.e);gl.uniform3fv(MESH.u.uSquash,squash);
-var st=ease(anim.sliceT),off=[Math.cos(state.wc||0)*.42*(state.R||1)*st,.05*st,Math.sin(state.wc||0)*.42*(state.R||1)*st];
+var st=anim.sliceT*anim.sliceT*(3-2*anim.sliceT),off=[Math.cos(state.wc||0)*.42*(state.R||1)*st,.05*st,Math.sin(state.wc||0)*.42*(state.R||1)*st];
 // Lift the actual cut meshes, carry them across, and settle the base on the porcelain.
 var turnC=1,turnS=0;
 if(cur.served&&state.platePos){
@@ -614,7 +622,7 @@ if(cur.served&&state.platePos){
  off=add(scl(off,1-carry),scl(landing,carry));off[1]+=Math.sin(Math.PI*carry)*.42;
 }
 meshes.forEach(function(m){var T=m.piece==='slice'?off.slice():[0,0,0],S=[gs[0],gs[1],gs[0]];
- if(m.kind==='plate'){T=state.platePos.slice();S=[plateR,1,plateR]}
+ if(m.kind==='plate'){if(!cur.guide&&!cur.served)return;T=state.platePos.slice();S=[plateR,1,plateR]}
  else if(m.kind==='balloon'){if(!reduce){T[1]+=Math.sin(time*1.3+m.seed)*.04;busy=true}}
  T[1]+=dropY(m.tier);
  if(m.kind==='candle'||m.kind==='wire')T[1]+=(1-bounce(anim.candle))*.9;if(m.kind==='sprinkle')T[1]+=(1-ease(anim.sprinkle))*.7;if(m.kind==='fruit')T[1]+=(1-bounce(anim.fruit))*.6;if(m.kind==='flower')T[1]+=(1-bounce(anim.deco))*.7;

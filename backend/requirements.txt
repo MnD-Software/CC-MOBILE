@@ -11,4 +11,5 @@ httpx[http2]==0.28.1
 pytest==9.0.3
 redis==5.2.1
 qrcode==8.2
+Pillow==13.0.0
 cryptography==49.0.0

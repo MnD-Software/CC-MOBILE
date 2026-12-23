@@ -12,6 +12,7 @@ from .models import RefreshToken
 from .security import token_hash
 from .routes_club import member
 from .notification_models import AccountNotification, NotificationPreference, PushDevice, OrderReview
+from .review_photos import ReviewPhoto, REVIEWERS
 from .commerce_models import AppOrder
 from .app_commerce import utc
 from .routes_enquiries import staff
@@ -50,14 +51,18 @@ def push_status(actor=Depends(staff), db: Session = Depends(get_db)):
 
 @router.get("/v1/admin/order-reviews")
 def reviews(before: int | None = Query(default=None, gt=0), limit: int = Query(default=30, ge=1, le=100),
-            actor=Depends(member), db: Session = Depends(get_db)):
-    if actor.role not in {"admin", "staff", "ecommerce_manager", "customer_service"}:
+            photos_only: bool = False, actor=Depends(member), db: Session = Depends(get_db)):
+    if actor.role not in REVIEWERS:
         raise HTTPException(403, "Customer feedback access required.")
-    query = select(OrderReview, AppOrder.reference).join(AppOrder, OrderReview.order_id == AppOrder.id)
+    query = select(OrderReview, AppOrder.reference, ReviewPhoto.order_id).join(
+        AppOrder, OrderReview.order_id == AppOrder.id).outerjoin(ReviewPhoto, ReviewPhoto.order_id == OrderReview.order_id)
+    if photos_only:
+        query = query.where(ReviewPhoto.order_id.is_not(None))
     if before:
         query = query.where(OrderReview.order_id < before)
-    return [{"reference": ref, "order_id": row.order_id, **review_view(row)}
-            for row, ref in db.execute(query.order_by(OrderReview.order_id.desc()).limit(limit))]
+    return [{"reference": ref, "order_id": row.order_id, **review_view(row),
+             **({"has_photo": True} if photo else {})}
+            for row, ref, photo in db.execute(query.order_by(OrderReview.order_id.desc()).limit(limit))]
 
 
 class DeviceInput(BaseModel):
@@ -166,7 +171,10 @@ def review_view(row):
 @router.get("/v1/app-orders/{reference}/review")
 def review(reference: str, actor=Depends(member), db: Session = Depends(get_db)):
     order = owned_order(db, reference, actor)
-    return review_view(db.get(OrderReview, order.id))
+    result = review_view(db.get(OrderReview, order.id))
+    if result and db.scalar(select(ReviewPhoto.order_id).where(ReviewPhoto.order_id == order.id)):
+        result["has_photo"] = True
+    return result
 
 
 @router.post("/v1/app-orders/{reference}/review")

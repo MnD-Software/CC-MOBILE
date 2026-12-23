@@ -1,4 +1,6 @@
 import { useMemo, useRef, useState } from "react";
+import { CameraView, useCameraPermissions } from "expo-camera";
+import { useToast } from "@/components/ui/Commerce";
 import {
   Pressable,
   TextInput,
@@ -105,6 +107,11 @@ export function CakeStage({
   const [slice, setSlice] = useState(false);
   const [served, setServed] = useState(false);
   const [expanded, setExpanded] = useState(false);
+  const [camera, setCamera] = useState(false);
+  const [permission, requestPermission] = useCameraPermissions();
+  const toast = useToast();
+  const cameraOpen =
+    camera && expanded && active && permission?.granted === true;
   const [guide, setGuide] = useState(false);
   const [topView, setTopView] = useState(false);
   const tier = useDeviceTier();
@@ -167,7 +174,10 @@ export function CakeStage({
   // The document is created once per mount; later changes stream into it.
   // Each view (compact or enlarged) opens on the design as it is now, then
   // later changes stream in, so closing the sheet never replays the build.
-  const html = useMemo(() => sceneHtml(config), [expanded, attempt]);
+  const html = useMemo(
+    () => sceneHtml(config, cameraOpen),
+    [expanded, attempt, cameraOpen],
+  );
   const fingerprint = JSON.stringify([
     designKey,
     name,
@@ -221,7 +231,9 @@ export function CakeStage({
               numberOfLines={1}
               style={{ color: colors.ink, fontWeight: "800", fontSize: 12 }}
             >
-              {name || "Your cake studio"}
+              {cameraOpen
+                ? "Camera preview · approximate scale"
+                : name || "Your cake studio"}
             </Text>
           </View>
         ) : null}
@@ -237,6 +249,16 @@ export function CakeStage({
               : { height: h }
           }
         >
+          {cameraOpen && !fallback ? (
+            <CameraView
+              facing="back"
+              style={{ position: "absolute", inset: 0 }}
+              onMountError={() => {
+                setCamera(false);
+                toast("Camera unavailable. Showing your studio preview.");
+              }}
+            />
+          ) : null}
           {fallback ? (
             <>
               {still ? (
@@ -260,15 +282,51 @@ export function CakeStage({
             </>
           ) : (
             <ModelScene
-              key={attempt}
+              key={attempt + "-" + cameraOpen}
               html={html}
+              transparent={cameraOpen}
               config={config}
-              onPreviewImage={remember}
-              onUnavailable={() => setAttempt(attempt + 1)}
+              onPreviewImage={cameraOpen ? undefined : remember}
+              onUnavailable={() => {
+                setCamera(false);
+                setAttempt(attempt + 1);
+              }}
             />
           )}
           {onSearch && !large && !writing && !reviewHeight ? (
             <FlavourSearchButton onPress={onSearch} />
+          ) : null}
+          {large && !fallback && !reviewHeight ? (
+            <View style={{ position: "absolute", top: 6, left: 6 }}>
+              <StageControl
+                icon={cameraOpen ? "camera-reverse-outline" : "camera-outline"}
+                label={
+                  cameraOpen
+                    ? "Close camera preview"
+                    : "Preview cake with camera"
+                }
+                active={cameraOpen}
+                onPress={async () => {
+                  if (cameraOpen) {
+                    setCamera(false);
+                    return;
+                  }
+                  try {
+                    if (
+                      permission?.granted ||
+                      (await requestPermission()).granted
+                    )
+                      setCamera(true);
+                    else
+                      toast(
+                        "Allow camera access to preview your cake in the room.",
+                      );
+                  } catch {
+                    toast("Camera preview is unavailable on this device.");
+                  }
+                }}
+              />
+            </View>
           ) : null}
           <View
             style={{
@@ -358,6 +416,7 @@ export function CakeStage({
               active={large}
               onPress={() => {
                 onFinishWriting?.();
+                setCamera(false);
                 setExpanded((v) => !v);
               }}
             />
@@ -559,6 +618,7 @@ export function CakeStage({
         title="Your cake preview"
         onClose={() => {
           onInteracting?.(false);
+          setCamera(false);
           setExpanded(false);
         }}
       >

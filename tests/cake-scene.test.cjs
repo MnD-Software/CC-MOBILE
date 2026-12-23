@@ -6,10 +6,27 @@ const {
   cakeLook,
   cakeWeightKg,
   cakeSceneConfig,
+  sceneHtml,
   cakeSceneUpdate,
   cakeScene,
   sceneJson,
 } = require("../src/features/studio/cake-scene.ts");
+
+test("only camera mode renders the scene over a transparent canvas", () => {
+  const config = cakeSceneConfig({
+    name: "Vanilla",
+    colour: "#FCEDEE",
+    message: "",
+    candles: false,
+  });
+  assert.match(sceneHtml(config), /CAMERA_MODE=false/);
+  const html = sceneHtml(config, true);
+  assert.match(html, /background:transparent/);
+  assert.match(html, /CAMERA_MODE=true/);
+  assert.doesNotThrow(
+    () => new vm.Script(html.split("<script>")[1].split("</script>")[0]),
+  );
+});
 
 test("flavour names choose an illustrative look without inventing products", () => {
   assert.equal(cakeLook("Black Forest Gateau").fruit, "cherry");

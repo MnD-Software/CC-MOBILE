@@ -1,6 +1,7 @@
 import { Image as Artwork } from "expo-image";
 import { useReducedMotion } from "@/design/useReducedMotion";
 import { CustomCakeBudget } from "./CustomCakeBudget";
+import { DesignIdea } from "./DesignIdea";
 import { DEFAULT_BUDGET, validCakeBudget } from "./custom-budget";
 import { router } from "expo-router";
 import Ionicons from "@expo/vector-icons/Ionicons";
@@ -230,6 +231,13 @@ export function CustomCakeBrief({
       ) : null}
       <RequestedTime label="Cake date & time" value={date} onChange={setDate} />
       <CustomCakeBudget onChange={setBudget} value={budget} />
+      <DesignIdea
+        key={occasion + budget}
+        occasion={occasion}
+        budget={budget}
+        notes={notes}
+        onChange={setNotes}
+      />
       <Input
         disableFullscreenUI
         label="Your design notes"

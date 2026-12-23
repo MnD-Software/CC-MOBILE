@@ -1,4 +1,5 @@
 import { RideFeedback } from "./RideFeedback";
+import { ReviewPhoto } from "@/features/celebrations/ReviewPhotos";
 import { useState } from "react";
 import { View } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
@@ -17,6 +18,7 @@ import { useAcknowledgeOrder } from "./useHomeOrders";
 import type { AppOrder } from "./app-orders";
 
 const reviewSchema = z.object({
+  has_photo: z.boolean().optional(),
   rating: z.number().int().min(1).max(5),
   comment: z.string(),
   simulated: z.boolean(),
@@ -174,12 +176,19 @@ export function DeliveryComplete({
               : "How was your experience?"}
           </Text>
           {review.data || submitted ? (
-            <Text style={{ color: colors.muted }}>
-              Your {review.data?.rating ?? rating}-star rating has been saved.
-              {order.payment_test && !order.review_checkout
-                ? " This is test feedback."
-                : " Your feedback helps our team improve."}
-            </Text>
+            <>
+              <Text style={{ color: colors.muted }}>
+                Your {review.data?.rating ?? rating}-star rating has been saved.
+                {order.payment_test && !order.review_checkout
+                  ? " This is test feedback."
+                  : " Your feedback helps our team improve."}
+              </Text>
+              <ReviewPhoto
+                reference={order.reference}
+                saved={!!review.data?.has_photo}
+                refresh={() => void review.refetch()}
+              />
+            </>
           ) : review.isPending ? (
             <Text style={{ color: colors.muted }}>Loading your feedback…</Text>
           ) : review.isError ? (

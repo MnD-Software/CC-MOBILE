@@ -347,7 +347,9 @@ export function PixelSimba({
   welcome?: boolean;
 }) {
   const active = useScreenActive(royal);
-  const reduced = useReducedMotion();
+  // The navbar pet is explicitly enabled by the member. Other appearances
+  // continue to follow the device's motion and battery preferences.
+  const reduced = useReducedMotion() && !royal;
   const [distance, setDistance] = useState(0);
   const clock = useRef(new Animated.Value(0)).current;
   const motion = useMemo(

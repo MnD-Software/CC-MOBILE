@@ -14,11 +14,14 @@ export function OrderDateField({
   value,
   onChange,
   clearable,
+  minimumDate,
 }: OrderDateProps) {
   const { colors, isDark } = useTheme();
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState(new Date());
-  const selected = value ? new Date(value + "T12:00:00") : new Date();
+  const selected = value
+    ? new Date(value + "T12:00:00")
+    : (minimumDate ?? new Date());
   return (
     <View style={{ flexGrow: 1, flexShrink: 1, minWidth: 0 }}>
       <Button
@@ -28,14 +31,18 @@ export function OrderDateField({
         onPress={() => {
           if (Platform.OS === "android")
             DateTimePickerAndroid.open({
-              value: selected,
+              minimumDate,
+              value:
+                minimumDate && selected < minimumDate ? minimumDate : selected,
               mode: "date",
               onChange: (event, date) => {
                 if (event.type === "set" && date) onChange(calendarDate(date));
               },
             });
           else {
-            setDraft(selected);
+            setDraft(
+              minimumDate && selected < minimumDate ? minimumDate : selected,
+            );
             setOpen(true);
           }
         }}
@@ -65,6 +72,7 @@ export function OrderDateField({
         >
           <DateTimePicker
             value={draft}
+            minimumDate={minimumDate}
             mode="date"
             display="spinner"
             themeVariant={isDark ? "dark" : "light"}

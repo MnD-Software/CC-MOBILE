@@ -36,10 +36,16 @@ def export(response: Response, actor=Depends(member), db: Session = Depends(get_
     from .compliance import PrivacyRequest,TaxInvoiceRequest
     from .marketing_crm import MarketingConsent,CheckoutActivity
     from .experience import DiscoveryPreference,my_care,SlotWaitlist
+    from .celebration_plans import RepeatPlan
+    from .review_photos import ReviewPhoto
+    import base64
     from .journey import JourneyConsent,JourneySignal,DesignProof
     response.headers["Cache-Control"] = "private, no-store"
     response.headers["Content-Disposition"] = 'attachment; filename="cake-city-account.json"'
     return {"version": 1, "exported_at": datetime.now(UTC), "profile": customer_payload(actor),
+        "repeat_plans": rows(db, RepeatPlan, actor.id, ["order_id", "start", "frequency"]),
+        "review_photos": [{"order_id": photo.order_id, "jpeg": base64.b64encode(photo.jpeg).decode("ascii")}
+                          for photo in db.scalars(select(ReviewPhoto).where(ReviewPhoto.customer_id == actor.id))],
         "discovery_preferences": rows(db,DiscoveryPreference,actor.id,["payload"]),
         "slot_waitlist": rows(db,SlotWaitlist,actor.id,["slot_id","state"]),
         "journey_consent": rows(db,JourneyConsent,actor.id,["enabled"]),
@@ -103,7 +109,10 @@ def close(data: Closure, actor=Depends(member), db: Session = Depends(get_db)):
     from .experience import DiscoveryPreference
     from .experience import SlotWaitlist
     from .journey import JourneyConsent,JourneySignal
-    for model in [SlotWaitlist,JourneyConsent,JourneySignal]:
+    from .celebration_plans import RepeatPlan
+    from .celebration_gifts import Surprise
+    from .review_photos import ReviewPhoto
+    for model in [SlotWaitlist,JourneyConsent,JourneySignal,RepeatPlan,Surprise,ReviewPhoto]:
         db.execute(delete(model).where(model.customer_id==owner.id))
     db.execute(delete(DiscoveryPreference).where(DiscoveryPreference.customer_id==owner.id))
     db.execute(delete(ClubProfile).where(ClubProfile.customer_id == owner.id))

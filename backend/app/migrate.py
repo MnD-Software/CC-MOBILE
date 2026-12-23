@@ -14,6 +14,7 @@ from . import promotions
 from . import service_desk
 from . import marketing_crm
 from . import experience
+from . import celebration_plans, celebration_gifts, review_photos
 from . import journey
 from . import compliance
 from . import notification_models

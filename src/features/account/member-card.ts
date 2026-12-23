@@ -64,7 +64,7 @@ export function clubLayout(width: number, height: number) {
   return {
     compact,
     tight,
-    logoWidth: size(42, 58),
+    logoWidth: size(48, 68),
     detail: size(11, 12),
     medal: size(21, 24),
     gutter: tight ? 9 : compact ? 11 : 14,

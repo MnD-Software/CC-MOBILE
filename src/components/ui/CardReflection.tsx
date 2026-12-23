@@ -1,51 +1,55 @@
 import { LinearGradient } from "expo-linear-gradient";
 import { useEffect, useRef, useState } from "react";
 import { Animated, Easing, Platform, StyleSheet, View } from "react-native";
-import { useReducedMotion } from "@/design/useReducedMotion";
+import { useMotionAccessibilityPreference } from "@/design/useReducedMotion";
 import { useScreenActive } from "@/design/useScreenActive";
 
 // Kept behind the lettering. Only the fine rim remains in reduced motion.
 export function CardReflection({
   active = true,
-  pressScale,
+  turn,
+  radius,
 }: {
   active?: boolean;
-  pressScale?: Animated.Value;
+  turn: Animated.Value;
+  radius: number;
 }) {
   const focused = useScreenActive();
-  const reduced = useReducedMotion();
+  const { reduceMotion } = useMotionAccessibilityPreference();
+  const period = 5400;
   const [width, setWidth] = useState(0);
   const phase = useRef(new Animated.Value(0)).current;
-  const enabled = active && focused && !reduced && width > 0;
+  const enabled = active && focused && !reduceMotion && width > 0;
   useEffect(() => {
     phase.setValue(0);
     if (!enabled) return;
-    const sweep = Animated.timing(phase, {
-      toValue: 1,
-      delay: 240,
-      duration: 1350,
-      easing: Easing.inOut(Easing.quad),
-      useNativeDriver: Platform.OS !== "web",
-      isInteraction: false,
-    });
+    const sweep = Animated.loop(
+      Animated.timing(phase, {
+        toValue: 1,
+        duration: period,
+        easing: Easing.linear,
+        useNativeDriver: Platform.OS !== "web",
+        isInteraction: false,
+      }),
+    );
     sweep.start();
     return () => sweep.stop();
-  }, [enabled, phase]);
+  }, [enabled, period, phase]);
 
   return (
     <View
       pointerEvents="none"
       accessible={false}
-      style={styles.rim}
+      style={[styles.rim, { borderRadius: radius }]}
       onLayout={({ nativeEvent }) => setWidth(nativeEvent.layout.width)}
     >
       <LinearGradient
         colors={[
-          "rgba(255,255,255,0.21)",
+          "rgba(255,255,255,0.44)",
           "rgba(255,255,255,0)",
           "rgba(255,255,255,0.09)",
         ]}
-        locations={[0, 0.34, 1]}
+        locations={[0, 0.24, 1]}
         style={StyleSheet.absoluteFill}
       />
       {enabled && (
@@ -53,11 +57,23 @@ export function CardReflection({
           style={[
             styles.light,
             {
+              opacity: phase.interpolate({
+                inputRange: [
+                  0,
+                  240 / period,
+                  650 / period,
+                  2100 / period,
+                  2600 / period,
+                  1,
+                ],
+                outputRange: [0, 0, 1, 1, 0, 0],
+              }),
               transform: [
                 {
                   translateX: phase.interpolate({
-                    inputRange: [0, 1],
-                    outputRange: [-width * 0.65, width * 1.1],
+                    inputRange: [240 / period, 2600 / period],
+                    outputRange: [-width * 0.72, width * 1.24],
+                    extrapolate: "clamp",
                   }),
                 },
                 { skewX: "-23deg" },
@@ -68,26 +84,27 @@ export function CardReflection({
           <LinearGradient
             colors={[
               "rgba(255,255,255,0)",
-              "rgba(255,255,255,0.24)",
+              "rgba(255,255,255,0.22)",
+              "rgba(255,255,255,0.58)",
               "rgba(255,255,255,0.04)",
-              "rgba(255,255,255,0.13)",
+              "rgba(255,255,255,0.21)",
               "rgba(255,255,255,0)",
             ]}
-            locations={[0, 0.45, 0.48, 0.57, 1]}
+            locations={[0, 0.39, 0.44, 0.47, 0.58, 1]}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 0 }}
             style={StyleSheet.absoluteFill}
           />
         </Animated.View>
       )}
-      {enabled && pressScale && (
+      {!reduceMotion && (
         <Animated.View
           style={[
             StyleSheet.absoluteFill,
             {
-              opacity: pressScale.interpolate({
-                inputRange: [0.975, 1],
-                outputRange: [0.42, 0],
+              opacity: turn.interpolate({
+                inputRange: [0, 0.24, 0.5, 0.76, 1],
+                outputRange: [0, 0.32, 0.65, 0.32, 0],
                 extrapolate: "clamp",
               }),
             },
@@ -108,7 +125,6 @@ export function CardReflection({
 const styles = StyleSheet.create({
   rim: {
     ...StyleSheet.absoluteFill,
-    borderRadius: 20,
     overflow: "hidden",
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: "rgba(255,255,255,0.24)",

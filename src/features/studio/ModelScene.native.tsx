@@ -9,11 +9,13 @@ import { cakePreviewImage } from "./cake-preview";
  */
 export function ModelScene({
   html,
+  transparent = false,
   config,
   onUnavailable,
   onPreviewImage,
 }: {
   html: string;
+  transparent?: boolean;
   config: CakeSceneConfig;
   /** WebGL could not start or the GPU dropped the context. */
   onUnavailable?: () => void;
@@ -75,7 +77,10 @@ export function ModelScene({
       bounces={false}
       allowsInlineMediaPlayback={false}
       setSupportMultipleWindows={false}
-      style={{ flex: 1, backgroundColor: config.backdrop[1] }}
+      style={{
+        flex: 1,
+        backgroundColor: transparent ? "transparent" : config.backdrop[1],
+      }}
     />
   );
 }

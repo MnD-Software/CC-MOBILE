@@ -18,6 +18,7 @@ from .db import get_db
 from .models import Customer
 from .pesapal import PREFIX, Provider, account, configured, public_url
 from .routes_club import member
+from .stock_check import check_stock
 
 router = APIRouter(tags=["independent-app-payments"])
 
@@ -69,7 +70,8 @@ def options(db: Session = Depends(get_db), product_ids: str = ""):
 
 
 @router.post("/v1/app-checkout/quote")
-def quote(data: commerce.CheckoutData, customer: Customer = Depends(member), db: Session = Depends(get_db)):
+async def quote(data: commerce.CheckoutData, customer: Customer = Depends(member), db: Session = Depends(get_db)):
+    await check_stock(db, data.items)
     return commerce.quote(db, customer.id, data)
 
 
@@ -81,6 +83,10 @@ async def create_order(data: commerce.PlaceOrder,
         from .review_checkout import place
         return place(data, idempotency_key, customer, db)
     saved = db.get(AppQuote, data.quote_id)
+    if (get_settings().odoo_enabled and saved and saved.customer_id == customer.id
+            and not db.scalar(select(AppOrder.id).where(AppOrder.customer_id == customer.id,
+                                                        AppOrder.request_key == idempotency_key))):
+        await check_stock(db, commerce.CheckoutData.model_validate(saved.snapshot["checkout"]).items)
     if saved and saved.snapshot.get("hosted_test_checkout"):
         raise HTTPException(409, "Checkout settings changed. Review a new total before continuing.")
     simulated = bool(saved and saved.customer_id == customer.id and saved.snapshot.get("payment_test"))

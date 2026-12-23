@@ -351,9 +351,7 @@ export default function CelebrationBuilder() {
             variant="ghost"
             onPress={() => setStep(0)}
           />
-          {cakes.isPending ? (
-            <Notice message="Finding real Cake City cakes for your moment…" />
-          ) : null}
+          {cakes.isPending ? <Notice message="Finding cakes…" /> : null}
           <Feedback
             error={cakes.error}
             empty={

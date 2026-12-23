@@ -37,6 +37,7 @@ function component(file, name, globals) {
     Text,
     Pressable,
     useState: React.useState,
+    useLabel: () => (label) => label,
     Ionicons: () => null,
     GlossSheen: () => null,
     ...globals,

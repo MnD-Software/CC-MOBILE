@@ -52,6 +52,20 @@ export function OrderUpdateBanner() {
     refetchInterval: foreground ? 12_000 : false,
     retry: false,
   });
+  // Free hosts can sleep through the morning worker run. Catch up once when
+  // the member opens the app, without blocking the existing inbox or checkout.
+  const day = new Date(Date.now() + 3 * 3600000).toISOString().slice(0, 10);
+  useQuery({
+    queryKey: ["check-celebrations", customer?.id, day],
+    enabled: !!customer && foreground,
+    retry: false,
+    staleTime: 86400000,
+    gcTime: 86400000,
+    queryFn: async ({ signal }) => {
+      await api.post("/v1/experience/plans/check", {}, { auth: true, signal });
+      return true;
+    },
+  });
 
   const owner = customer?.id;
   const offline = useConnectivityState() === "offline";

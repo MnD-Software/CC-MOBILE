@@ -49,6 +49,10 @@ REQUIRED_ROUTES = {
     "/v1/app-orders": {"get", "post"},
     "/v1/app-orders/{reference}": {"get"},
     "/v1/app-orders/{reference}/receipt": {"get"},
+    "/v1/app-orders/{reference}/review/photo": {"put", "delete"},
+    "/v1/experience/plans": {"get"},
+    "/v1/experience/orders/{reference}/plan": {"put", "delete"},
+    "/v1/experience/orders/{reference}/surprise": {"post", "delete"},
     "/v1/payments/pesapal/config": {"get"},
     "/v1/payments/pesapal/orders/{reference}/start": {"post"},
     "/v1/payments/pesapal/orders/{reference}/verify": {"post"},
@@ -83,7 +87,7 @@ def verify(base, payment_environment="live"):
         raise ValueError("Expected payment environment must be live or sandbox.")
     base = base.rstrip("/")
     origin = urlsplit(base)
-    if payment_environment == "sandbox" and origin.hostname == "cc-mobile-1.onrender.com":
+    if payment_environment == "sandbox" and (origin.hostname or "").rstrip(".") == "cc-mobile-1.onrender.com":
         raise RuntimeError("Use an isolated sandbox backend, not the live API host.")
     local = origin.hostname in ("localhost", "127.0.0.1", "::1")
     if (origin.scheme != "https" and not (local and origin.scheme == "http")) or (

@@ -205,13 +205,15 @@ export function FloatingTabBar() {
       highlightX.stopAnimation();
       lens.stopAnimation();
       if (reduceMotion) {
+        currentX.current = position;
         highlightX.setValue(position);
         lens.setValue(0);
         return;
       }
       const distance =
         Math.abs(position - currentX.current) / Math.max(1, tabWidth + 2);
-      const duration = Math.round(255 + Math.min(3, distance) * 29);
+      const duration = Math.round(190 + Math.min(3, distance) * 22);
+      currentX.current = position;
       const driver = {
         useNativeDriver: Platform.OS !== "web",
         isInteraction: false,
@@ -262,8 +264,11 @@ export function FloatingTabBar() {
       dragging.current = true;
       glideTarget.current = null;
       lens.stopAnimation();
-      highlightX.stopAnimation();
       dragStart.current = currentX.current;
+      // Sample the actual pill position only when a finger interrupts a glide.
+      highlightX.stopAnimation((position) => {
+        if (dragging.current) dragStart.current = position;
+      });
       Animated.timing(lens, {
         toValue: reduceMotion ? 0 : 1,
         duration: 130,
@@ -305,13 +310,6 @@ export function FloatingTabBar() {
   });
 
   useEffect(() => {
-    const listener = highlightX.addListener(({ value }) => {
-      currentX.current = value;
-    });
-    return () => highlightX.removeListener(listener);
-  }, [highlightX]);
-
-  useEffect(() => {
     if (reduceMotion) {
       lens.stopAnimation();
       lens.setValue(0);
@@ -326,6 +324,7 @@ export function FloatingTabBar() {
     previousRailWidth.current = railWidth;
     if (reduceMotion || geometryChanged) {
       glideTarget.current = nextPosition;
+      currentX.current = nextPosition;
       highlightX.stopAnimation();
       lens.stopAnimation();
       lens.setValue(0);
@@ -409,9 +408,7 @@ export function FloatingTabBar() {
           },
         ]}
       >
-        {!reduceMotion && page !== "account" && !!customer && (
-          <NavbarCompanion />
-        )}
+        {page !== "account" && !!customer && <NavbarCompanion />}
         <View
           style={[
             styles.dock,

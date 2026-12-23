@@ -3,6 +3,8 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const ts = require("typescript");
 const vm = require("node:vm");
+require("./register.cjs");
+const phoneHelpers = require("../src/features/auth/signup-phone.ts");
 
 function compile(path) {
   return ts.transpileModule(fs.readFileSync(path, "utf8"), {
@@ -26,6 +28,8 @@ function openForm(OS, result = { channel: "email", resend_after: 60 }) {
   const jsx = (type, props) => ({ type, props });
   class ApiError extends Error {}
   const modules = {
+    "./signup-phone": phoneHelpers,
+    "./SignupCountryPicker": { SignupCountryPicker: "country-picker" },
     react: {
       useState(initial) {
         const i = index++;
@@ -163,7 +167,9 @@ for (const platform of ["android", "ios"]) {
 }
 test("sign-up accepts local and international contact numbers", async () => {
   for (const [raw, expected] of [
-    ["0712 345 678", "0712345678"],
+    ["0712 345 678", "+254712345678"],
+    ["712345678", "+254712345678"],
+    ["254712345678", "+254712345678"],
     ["+1 (202) 555-0142", "+12025550142"],
     ["0044 7700 900123", "+447700900123"],
     ["+91 98765 43210", "+919876543210"],
@@ -176,6 +182,40 @@ test("sign-up accepts local and international contact numbers", async () => {
     assert.equal(f.registrations[0].phone, expected);
   }
 });
+test("the country picker is sign-up only and switches the dialling code without losing digits", async () => {
+  for (const platform of ["ios", "android", "web"]) {
+    const f = openForm(platform);
+    const picker = (mode) =>
+      f.render(mode).find((n) => n.type === "country-picker")?.props;
+    assert.equal(picker("login"), undefined);
+    assert.equal(picker("register").country, "KE");
+    f.fill();
+    f.field("Phone number").onChangeText("07700 900123");
+    picker("register").onChange("GB");
+    assert.equal(f.field("Phone number").value, "07700 900123");
+    f.field("Create account").onPress();
+    await settle();
+    assert.equal(f.registrations[0].phone, "+447700900123");
+  }
+});
+
+test("country search and pasted numbers use the correct region and prefix", () => {
+  const { findCountries, splitSignupPhone, signupPhone } = phoneHelpers;
+  assert.equal(findCountries("kenya")[0].prefix, "+254");
+  assert.ok(findCountries("+44").some((item) => item.id === "GB"));
+  assert.equal(findCountries("254")[0].id, "KE");
+  for (const [number, region] of [
+    ["+14165550199", "CA"],
+    ["+12025550142", "US"],
+    ["+390612345678", "IT"],
+    ["+447700900123", "GB"],
+  ]) {
+    const { country, phone } = splitSignupPhone(number, "KE");
+    assert.equal(country, region);
+    assert.equal(signupPhone(phone, country), number);
+  }
+});
+
 test("required phone and valid email are checked before creating an account", async () => {
   for (const [label, value] of [
     ["Phone number", ""],

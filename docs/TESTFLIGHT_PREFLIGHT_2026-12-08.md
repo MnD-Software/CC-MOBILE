@@ -49,9 +49,8 @@ artifacts/release-preflight-2026-12-08/website-pages.json and website-privacy-pa
 
 ## Provision the isolated beta backend
 
-1. Review `backend/render-beta.yaml`. It describes a paid Starter web service;
-   importing/applying it creates billable infrastructure. This preflight does
-   not apply it. Select the current Git branch containing this preparation.
+1. For current free Render setup and iPhone installation follow
+   [the TestFlight guide](TESTFLIGHT.md). This file records the earlier preflight.
 2. Provision a separate persistent PostgreSQL database and separate Redis
    instance. Use distinct credentials and a lifecycle that covers the entire
    beta. Do not copy production customers, orders, payment profiles, or secrets.
@@ -65,13 +64,12 @@ artifacts/release-preflight-2026-12-08/website-pages.json and website-privacy-pa
    integrations when the sandbox guard is enabled.
 5. Set APP_PUBLIC_URL to the actual beta HTTPS origin. Confirm callbacks and
    redirects use that origin. RENDER_EXTERNAL_URL is an automatic fallback.
-6. Populate approved public catalogue assets using `python -m app.setup_store
-   --if-empty` in the beta service shell. This copies public source material;
+6. The beta build command now runs `python -m app.setup_store --if-empty`.
+   This copies public source material;
    it must not import production accounts or orders. Configure approved beta
    pickup/fulfilment rules and dedicated staff/reviewer accounts in the beta
    admin. Do not let beta orders trigger real kitchen or dispatch work.
-   Register a new beta account, then grant its role from the beta service shell
-   using `python -m app.manage_staff --email <beta-operator-email> --role admin`.
+   Follow the free-service operator steps in [the current guide](TESTFLIGHT.md).
    Sign out and back in. Never run that command against the live database for
    this preparation.
 7. Publish an owner-approved app privacy policy and support information on a

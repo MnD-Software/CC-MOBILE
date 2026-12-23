@@ -27,6 +27,24 @@ class CheckoutActivity(Base):
     updated_at:Mapped[datetime]=mapped_column(DateTime(timezone=True))
     payload:Mapped[dict]=mapped_column(JSON,default=dict)
 
+class BagPresence(BaseModel):
+    has_items: bool = Field(strict=True)
+
+
+@router.put("/v1/account/bag-activity", status_code=204)
+def bag_activity(data: BagPresence, actor=Depends(member), db: Session = Depends(get_db)):
+    consent = db.get(MarketingConsent, actor.id)
+    if not consent or not consent.enabled:
+        return
+    row = db.get(CheckoutActivity, actor.id)
+    if not row:
+        row = CheckoutActivity(customer_id=actor.id)
+        db.add(row)
+    row.updated_at = datetime.now(UTC)
+    row.payload = {"has_items": data.has_items, "converted": False}
+    db.commit()
+
+
 class CheckoutPresence(BaseModel):
     product_ids:list[int]=Field(max_length=30)
 @router.put('/v1/account/checkout-activity')
@@ -93,15 +111,19 @@ def configure(data:RecoverySettings,actor=Depends(staff),db:Session=Depends(get_
     if not row:row=AppPolicy(id='marketing-crm');db.add(row)
     row.payload=data.model_dump();audit(db,actor.id,'marketing.settings_updated','marketing-crm');db.commit();return settings(db)
 
-def _recover(db):
+def _recover(db, owner=None):
     cfg=settings(db)
     if not cfg['reminders_enabled']:return 0
     now=datetime.now(UTC);count=0
     # One reminder per customer per day; never try to charge or replay an expired quote.
-    for person in db.scalars(select(Customer).join(MarketingConsent,MarketingConsent.customer_id==Customer.id).where(MarketingConsent.enabled.is_(True),Customer.role.in_(['customer','corporate_client'])).with_for_update(skip_locked=True)):
+    query = select(Customer).join(MarketingConsent,MarketingConsent.customer_id==Customer.id).where(
+        MarketingConsent.enabled.is_(True), Customer.role.in_(['customer','corporate_client']))
+    if owner:
+        query = query.where(Customer.id == owner)
+    for person in db.scalars(query.with_for_update(skip_locked=True)):
         activity=db.get(CheckoutActivity,person.id)
         if activity:
-            if activity.payload.get('converted') or not activity.payload.get('product_ids'):continue
+            if activity.payload.get('converted') or not (activity.payload.get('product_ids') or activity.payload.get("has_items")):continue
             at=activity.updated_at.replace(tzinfo=UTC) if activity.updated_at.tzinfo is None else activity.updated_at
             if at<now-timedelta(days=1):continue
         else:
@@ -114,7 +136,8 @@ def _recover(db):
         from .notification_models import AccountNotification
         key='checkout-reminder:'+person.id+':'+now.strftime('%Y-%m-%d')
         if db.scalar(select(AccountNotification.id).where(AccountNotification.event_key==key)):continue
-        enqueue(db,person.id,key,'checkout_reminder','Your celebration is waiting','Your bag is waiting. Open Cake City to review availability and complete your order.',{'url':'/cart','marketing':True})
+        enqueue(db,person.id,key,'checkout_reminder','Your celebration is waiting','Review current prices and availability in your bag.',{'url':'/cart','marketing':True},
+                remote=not owner and not (activity and "has_items" in activity.payload))
         count+=1
     db.commit();return count
 
@@ -143,9 +166,9 @@ def funnel(actor=Depends(member),db:Session=Depends(get_db)):
     return {'stages':[{'id':key,'label':label,'count':value} for key,label,value in stages],'definition':'Independent app operational totals, including local review. These are workload counts, not conversion rates or collected revenue. Website orders are excluded.'}
 
 
-def recover(db):
+def recover(db, owner=None):
     from sqlalchemy.exc import IntegrityError
-    try:return _recover(db)
+    try:return _recover(db, owner)
     except IntegrityError:
         # Concurrent SQLite/retry workers may race the unique inbox event key.
         # The winning transaction owns the reminder; the worker can continue.

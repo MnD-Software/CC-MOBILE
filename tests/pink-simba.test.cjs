@@ -427,9 +427,14 @@ test("the profile pet walks, runs and sleeps without resizing the Club card", ()
   PixelSimba({ animate: false });
   reduced = true;
   PixelSimba({ animate: true });
+  assert.equal(loops, 3);
+  PixelSimba({ animate: true, royal: true });
+  assert.equal(loops, 4);
+  cleanup();
   reduced = false;
   focused = false;
   PixelSimba({ animate: true });
-  assert.equal(loops, 3);
-  assert.equal(stops, 3);
+  PixelSimba({ animate: true, royal: true });
+  assert.equal(loops, 4);
+  assert.equal(stops, 4);
 });

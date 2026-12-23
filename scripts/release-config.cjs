@@ -44,7 +44,13 @@ function releaseProblems(
     try {
       const productionApi =
         require("../eas.json").build.production.env.EXPO_PUBLIC_API_URL;
-      if (new URL(api).hostname === new URL(productionApi).hostname) {
+      const target = new URL(api);
+      if (target.pathname !== "/") {
+        problems.push("Use the beta API origin without a path such as /v1.");
+      }
+      if (
+        target.hostname.replace(/\.+$/, "") === new URL(productionApi).hostname
+      ) {
         problems.push(
           "The beta profile requires an isolated sandbox API; the live API host is forbidden.",
         );

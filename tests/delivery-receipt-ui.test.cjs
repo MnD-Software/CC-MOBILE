@@ -11,6 +11,7 @@ function render(received) {
   let reviewEnabled;
   const modules = {
     "./RideFeedback": { RideFeedback: () => null },
+    "@/features/celebrations/ReviewPhotos": { ReviewPhoto: () => null },
     react: React,
     "react/jsx-runtime": require("react/jsx-runtime"),
     "react-native": { View },

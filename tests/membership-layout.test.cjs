@@ -45,9 +45,10 @@ test("compact Gold cards keep the logo centred and use less vertical space", () 
     assert.ok(layout.minHeight >= previous && layout.minHeight < 200);
     assert.ok(layout.barcodeHeight >= 58);
     assert.ok(layout.points >= 18 && layout.points <= 22);
-    assert.ok(layout.logoWidth >= 42 && layout.logoWidth <= 58);
+    assert.ok(layout.logoWidth >= 48 && layout.logoWidth <= 68);
+    if (width === 430) assert.equal(layout.logoWidth, 68);
     assert.ok(layout.medal >= 21 && layout.medal <= 24);
-    if (width < 390) assert.ok(layout.points <= 22 && layout.logoWidth <= 54);
+    if (width < 390) assert.ok(layout.points <= 22 && layout.logoWidth < 60);
     previous = layout.minHeight;
   }
 });
@@ -139,9 +140,28 @@ test("Club centres the original 68 by 49 engraving between equal width columns",
     assert.equal(group.props.pointerEvents, "none");
     assert.equal(group.children.length, 3);
     assert.ok(
-      group.children.every((image) => image.props.resizeMode === "contain"),
+      group.children.every(
+        (image) =>
+          image.props.contentFit === "contain" && image.props.source === "logo",
+      ),
     );
-    assert.equal(group.children.at(-1).props.style.tintColor, ink);
+    const face = group.children.at(-1).props;
+    assert.equal(face.tintColor, ink);
+    assert.equal(face.style.opacity, 1);
+    assert.equal(face.style.position, "relative");
+    const [backLeft, backMark, backRight] = render({
+      ink,
+      tier,
+      scan: true,
+      logoWidth: 36,
+    }).children;
+    assert.deepEqual(backLeft.props.style[0], backRight.props.style[0]);
+    assert.equal(backMark.children.at(-1).props.source, "logo");
+    assert.equal(backMark.props.style.width, 36);
+    assert.equal(
+      backRight.children[0].children.at(-1).children[0],
+      "Scan at the till",
+    );
     assert.equal(left.children.at(-1).children[0], tier);
     assert.equal(
       right.children[0].children.at(-1).children.join(""),
@@ -433,6 +453,94 @@ test("membership measures natural content without a growing minimum-height feedb
       "card can shrink after a narrower layout or larger text is removed",
     );
   }
+});
+
+test("Club turns once per tap, settles before another flip and respects Reduce Motion", () => {
+  const turns = [],
+    hooks = [];
+  let index,
+    reduced = false;
+  const render = cardComponent("MembershipCard", "MembershipCard", {
+    ...require("../src/features/account/member-card.ts"),
+    Platform: { OS: "android" },
+    PixelRatio: { get: () => 3 },
+    StyleSheet: { hairlineWidth: 1 / 3 },
+    useWindowDimensions: () => ({ width: 360, height: 740, fontScale: 1 }),
+    useTheme: () => ({}),
+    useMotionAccessibilityPreference: () => ({
+      reduceMotion: reduced,
+    }),
+    useMemo: (fn) => fn(),
+    useEffect: () => {},
+    useState(initial) {
+      const i = index++;
+      return [
+        (hooks[i] ??= initial),
+        (value) => {
+          hooks[i] = value;
+        },
+      ];
+    },
+    useRef: (current) => (hooks[index++] ??= { current }),
+    money: String,
+    Pressable: "button",
+    ClubCardHeader: "header",
+    CardFiligree: "art",
+    CardReflection: "shine",
+    MilestoneProgressBar: "progress",
+    CardMilestones: "medals",
+    Easing: { inOut: (fn) => fn },
+    Animated: {
+      View: "face",
+      Value: class {
+        interpolate(range) {
+          return range;
+        }
+        setValue(v) {
+          this.value = v;
+        }
+      },
+      timing: (value, options) => ({
+        start(finish) {
+          turns.push({ value, options, finish });
+        },
+      }),
+    },
+  });
+  function card() {
+    index = 0;
+    return render({
+      id: "01234567-89ab-cdef-0123-456789abcdef",
+      name: "Test",
+      tier: "Gold",
+      points: 50,
+      pointValue: 1,
+      rewards: 0,
+    }).children[0];
+  }
+  const lights = () =>
+    card().children.map(
+      (face) =>
+        face.children[0].children.find((child) => child.type === "shine").props
+          .active,
+    );
+  assert.deepEqual(Array.from(lights()), [true, false]);
+  card().props.onPress();
+  card().props.onPress();
+  assert.equal(turns.length, 1);
+  assert.equal(turns[0].options.duration, 480);
+  assert.equal(turns[0].options.useNativeDriver, true);
+  assert.equal(turns[0].options.toValue, 1);
+  assert.deepEqual(Array.from(lights()), [false, false]);
+  turns[0].finish({ finished: true });
+  assert.deepEqual(Array.from(lights()), [false, true]);
+  card().props.onPress();
+  assert.equal(turns[1].options.toValue, 0);
+  turns[1].finish({ finished: true });
+  reduced = true;
+  card().props.onPress();
+  assert.equal(turns.length, 2);
+  assert.equal(turns[0].value.value, 1);
 });
 
 test("issued rewards and Club artwork use valid characters and bundled icons", () => {

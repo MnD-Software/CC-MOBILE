@@ -201,6 +201,27 @@ Never request passwords, API keys or card details. Do not ask for payment or bil
 Keep answers under 120 words. No subscription or premium access is sold by this assistant."""
 
 
+class DesignIdea(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    occasion: str = Field(pattern="^(Birthday|Wedding|Anniversary|Other)$")
+    budget: int = Field(strict=True, ge=7400)
+
+
+@router.post("/design")
+async def design(data: DesignIdea, customer: Customer = Depends(member), db: Session = Depends(get_db)):
+    reserve_turn(db, customer.id)
+    result = await provider({"model": get_settings().concierge_model, "store": False,
+        "instructions": ("Propose one original cake design in under 70 words. Describe a colour palette, "
+                         "icing finish and a decorative detail. Write only editable notes for a baker. "
+                         "Avoid prices, promises, allergens and licensed characters. Write in English."),
+        "input": f"{data.occasion} cake, budget KES {data.budget}", "max_output_tokens": 600})
+    idea = " ".join(part.get("text", "") for item in result.get("output", []) if item.get("type") == "message"
+                    for part in item.get("content", []) if part.get("type") == "output_text").strip()
+    if not idea:
+        raise HTTPException(503, "No design returned. Please try again.")
+    return {"idea": idea[:1000]}
+
+
 @router.post("/chat")
 async def chat(data: Chat, customer: Customer = Depends(member), db: Session = Depends(get_db)):
     reserve_turn(db, customer.id)

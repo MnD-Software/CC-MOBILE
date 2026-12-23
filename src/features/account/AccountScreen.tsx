@@ -36,8 +36,8 @@ import {
 import { Button } from "@/components/ui/Button";
 import { ProfileDetailsForm } from "./ProfileDetailsForm";
 import { StorageSettings } from "./StorageSettings";
+import { CelebrationTools } from "@/features/celebrations/ReviewPhotos";
 import { SquashSwitch } from "@/components/ui/InteractionMotion";
-import { useReducedMotion } from "@/design/useReducedMotion";
 import {
   selectWalkingSimba,
   selectSavedSlugs,
@@ -277,14 +277,11 @@ function WalkingSimbaSetting() {
   const hasOwner = usePreferences((s) => !!s.owner);
   const enabled = usePreferences(selectWalkingSimba);
   const setEnabled = usePreferences((s) => s.setWalkingSimba);
-  const paused = useReducedMotion();
   const hint = !hasOwner
     ? "Sign in to enable Simba on your navigation bar."
-    : enabled && paused
-      ? "Paused by your device’s motion or power settings."
-      : Platform.OS === "web"
-        ? "Let Simba stroll along the bottom navigation bar."
-        : "Tilt your phone on Home, Shop, Club or Orders.";
+    : Platform.OS === "web"
+      ? "Let Simba stroll along the bottom navigation bar."
+      : "Tilt your phone on Home, Shop, Club or Orders.";
   return (
     <View
       style={{
@@ -1010,6 +1007,7 @@ export function AccountScreen() {
             />
           </View>
 
+          <CelebrationTools />
           <AppearanceSelector>
             <WalkingSimbaSetting />
           </AppearanceSelector>

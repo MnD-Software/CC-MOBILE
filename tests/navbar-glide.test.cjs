@@ -6,7 +6,7 @@ const ts = require("typescript");
 const web = require("react-native-web");
 
 // Drive the real navbar's tap and route handlers without waiting for device frames.
-function navbar(os = "web", isDark = false, bottom = 20) {
+function navbar(os = "web", isDark = false, bottom = 20, member = null) {
   const gradients = [];
   const refs = [],
     effects = [],
@@ -17,6 +17,8 @@ function navbar(os = "web", isDark = false, bottom = 20) {
     reduced = false,
     width = 358;
   const jsx = (type, props) => {
+    if (type?.name === "NavbarCompanion") return type(props);
+    if (type === "NavbarSimba") companion = true;
     if (type === "Gradient") gradients.push(props);
     if (props.accessibilityRole === "tab")
       tabs[props.accessibilityLabel] = props;
@@ -73,7 +75,9 @@ function navbar(os = "web", isDark = false, bottom = 20) {
       useThemedStyles: (styles) => styles,
     },
     "@/theme/tokens": { tokens: { color: {} } },
-    "@/auth/AuthProvider": { useAuth: () => ({}) },
+    "@/auth/AuthProvider": { useAuth: () => ({ customer: member }) },
+    "@/features/commerce/store": { usePreferences: () => member?.enabled },
+    "@/features/account/NavbarSimba": { NavbarSimba: "NavbarSimba" },
     "@/auth/staff-routing": { isStaffRole: () => false },
     "@/design/useReducedMotion": { useReducedMotion: () => reduced },
     "@/design/GlassProvider": { useGlassSettings: () => ({ solid: false }) },
@@ -81,7 +85,9 @@ function navbar(os = "web", isDark = false, bottom = 20) {
   };
   const context = { exports: {}, require: (id) => modules[id] ?? {} };
   vm.runInNewContext(source, context);
+  let companion = false;
   function render(route, reduce = false, railWidth = 358) {
+    companion = false;
     path = route;
     reduced = reduce;
     width = railWidth;
@@ -89,9 +95,26 @@ function navbar(os = "web", isDark = false, bottom = 20) {
     effects.length = 0;
     context.exports.FloatingTabBar({});
     for (const effect of effects) effect();
+    return companion;
   }
   return { render, tabs, glides, gradients };
 }
+
+test("Walking Simba follows the member switch even when device motion is reduced", () => {
+  for (const platform of ["ios", "android", "web"]) {
+    const member = { enabled: false };
+    const { render } = navbar(platform, false, 20, member);
+    assert.equal(render("/", true), false);
+    member.enabled = true;
+    for (const route of ["/", "/shop", "/rewards", "/orders"]) {
+      assert.equal(render(route, true), true);
+      assert.equal(render(route, false), true);
+    }
+    assert.equal(render("/account", true), false);
+    member.enabled = false;
+    assert.equal(render("/shop"), false);
+  }
+});
 
 test("Android selection stays coloured over glass with gesture or button navigation", () => {
   for (const dark of [false, true])

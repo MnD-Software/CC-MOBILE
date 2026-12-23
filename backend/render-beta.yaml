@@ -1,17 +1,19 @@
-# Deployment template only. Creating this service incurs hosting costs.
+# Internal TestFlight pilot only. Check free quotas and the database expiry.
 # Supply a NEW beta database and Redis instance; never reuse the live data stores.
 services:
   - type: web
     name: cakecity-beta-api
     runtime: python
-    plan: starter
+    plan: free
     rootDir: backend
-    buildCommand: pip install -r requirements.txt
+    buildCommand: pip install -r requirements.txt && python -m app.setup_store --if-empty
     startCommand: python -m app.start
     healthCheckPath: /ready/db
     envVars:
       - key: ENVIRONMENT
         value: production
+      - key: PYTHON_VERSION
+        value: "3.12.12"
       - key: BETA_SANDBOX_ONLY
         value: "true"
       - key: PESAPAL_ENVIRONMENT

@@ -48,11 +48,26 @@ def test_sandbox_preflight_requires_sandbox_payments(responses):
     assert checker.verify("https://beta.example.com", "sandbox")["configuration_blockers"] == []
 
 
-def test_sandbox_preflight_refuses_live_api_before_any_requests(responses):
+@pytest.mark.parametrize("host", ["cc-mobile-1.onrender.com", "CC-Mobile-1.onrender.com."])
+def test_sandbox_preflight_refuses_live_api_before_any_requests(responses, host):
     _, calls = responses
     with pytest.raises(RuntimeError, match="isolated sandbox"):
-        checker.verify("https://cc-mobile-1.onrender.com", "sandbox")
+        checker.verify(f"https://{host}", "sandbox")
     assert calls == []
+
+
+@pytest.mark.parametrize("route", [
+    "/v1/app-orders/{reference}/review/photo",
+    "/v1/experience/plans",
+    "/v1/experience/orders/{reference}/plan",
+    "/v1/experience/orders/{reference}/surprise",
+])
+def test_beta_detects_missing_celebration_features(responses, route):
+    payloads, calls = responses
+    del payloads["/openapi.json"]["paths"][route]
+    with pytest.raises(RuntimeError, match="missing routes"):
+        checker.verify("https://beta.example.com", "sandbox")
+    assert calls == ["/health", "/openapi.json"]
 
 
 @pytest.mark.parametrize("endpoint", ["code", "code-login", "register"])

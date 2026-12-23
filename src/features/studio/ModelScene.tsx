@@ -11,6 +11,7 @@ export function ModelScene({
   onPreviewImage,
 }: {
   html: string;
+  transparent?: boolean;
   config: CakeSceneConfig;
   onUnavailable?: () => void;
   onPreviewImage?: (uri: string) => void;

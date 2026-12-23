@@ -60,3 +60,19 @@ After deployment, run `python verify_deployment.py https://cc-mobile-1.onrender.
 These features require deployment and the applicable WooCommerce/Redis configuration. Google identity, password email delivery, authoritative delivery slots, quote deposits, remote push campaigns and native payment-provider calls are not implemented by this release. Website checkout remains the payment authority.
 
 See [the release checklist](../docs/ENHANCEMENT_RELEASE.md) for defaults, server environment variables, API operations, validation limits and unfinished roadmap work.
+
+## Celebration features for the app checkout
+
+Deploy the API before distributing the updated app. Install the pinned backend requirements including Pillow. The existing `python -m app.start` command creates the additional tables. Keep hosted test checkout isolated from live Odoo and payment credentials.
+
+| Area | Behaviour and verification |
+| --- | --- |
+| Orders → Plan another order | Complete an order, choose a reminder date and frequency, then open My usual. Review in bag rechecks current products and prices. The customer confirms each purchase. Scheduling never places an order or bills a card. |
+| Gift order → Send a surprise | A paid gift with a message can generate a link that expires in seven days. Creating another link or disabling the link invalidates the old one. Anyone with the link can read the message. Keep gift paths out of analytics and redact them from access logs. |
+| Profile → Issue a gift card | Admins issue a single-use voucher to an existing customer email with a unique approval reference. Retrying that reference cannot issue a second voucher. Customers choose it from checkout offers. The merchandise subtotal must cover the entire value. Delivery is separate. This does not sell or recharge stored value. |
+| Order feedback | After receipt confirmation and a rating, attach a cake photo. The customer can replace or remove it. Authorised staff can inspect photos under Profile → Customer cake photos. Images are re-encoded without metadata and are excluded from public product galleries. |
+| Reminders | The notification worker and signed-in app check due reminders using Nairobi dates. Saved birthdays and anniversaries use seven-day and two-day notices with marketing consent and Club reminders enabled. Bag recovery also requires consent. The app checks when opened. Delivery while the app is closed requires a running worker and a separately configured notification channel. |
+| Stock | For individual stock items only, include the integer Odoo product variant ID in the Odoo product feed as `stock_product_id`. The integration user needs read access to `product.product.free_qty`. Quotes and new orders check company availability. Leave the field absent on made-to-order cakes. This is a live read, with no remote stock reservation. |
+| Cake Studio | Inspiration offers editable design suggestions when the existing concierge is configured. Only the chosen occasion category and budget go to the design service. The expanded DIY preview can layer a 3D cake on the camera. The scale is approximate. No camera frames are submitted. |
+
+Run `python -m pytest tests/test_celebration_upgrades.py -q` using the isolated test database. Before release, verify the camera, date pickers, sharing and photo selection on physical Android and iOS devices. Check stock changes against the Odoo test company before enabling stock checks in production.

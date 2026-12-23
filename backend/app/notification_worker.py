@@ -138,8 +138,10 @@ async def main(loop):
             recover(db)
             if datetime.now(UTC) >= next_loyalty:
                 from .loyalty_program import automate
+                from .celebration_plans import reminders
                 from sqlalchemy.exc import IntegrityError
                 try:
+                    reminders(db)
                     automate(db)
                 except IntegrityError:
                     db.rollback()

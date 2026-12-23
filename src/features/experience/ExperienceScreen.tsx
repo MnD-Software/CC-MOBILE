@@ -30,6 +30,7 @@ import {
 } from "@/features/commerce/contracts";
 import { useBag } from "@/features/commerce/store";
 import { CelebrationDashboard } from "@/features/celebrations/CelebrationDashboard";
+import { PlannedOrders } from "@/features/celebrations/OrderPlans";
 import { MomentHero } from "@/components/storefront/MomentHero";
 import { JourneyConsentControl } from "./JourneyMeasurement";
 import { trackCommerceEvent } from "@/observability/commerce-events";
@@ -302,6 +303,7 @@ export function ExperienceScreen() {
         ) : null}
         {tab === "usual" ? (
           <>
+            <PlannedOrders again={again} busy={busy} />
             {query.isPending ? (
               <Feedback loading />
             ) : query.isError ? (

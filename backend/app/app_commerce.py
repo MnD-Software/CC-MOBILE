@@ -289,7 +289,7 @@ def calculate(db, customer_id, data):
         except HTTPException:
             pass
     reward_order = bool(total == 0 and coupon_code and coupon.customer_id == customer_id and
-                        coupon_code.startswith(("birthdaycake-", "stamp-", "ccclub-")))
+                        coupon_code.startswith(("birthdaycake-", "stamp-", "ccclub-", "gift-")))
     if not (0 < total <= 1_000_000_000 or zero_review or reward_order):
         raise HTTPException(409, "This order total needs staff assistance.")
     pickup_instructions = "Simulated order. No money charged or physical fulfilment required." if payment_test else (policy.get("pickup_instructions", "") if data.fulfilment == "pickup" else "")

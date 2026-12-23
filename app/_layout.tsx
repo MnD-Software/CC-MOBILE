@@ -31,6 +31,7 @@ import {
 import { observeNativeConnectivity } from "@/platform/connectivity-observer";
 import { ThemeProvider, useTheme } from "@/theme/ThemeProvider";
 import { OrderUpdateBanner } from "@/features/account/OrderUpdates";
+import { BagRecovery } from "@/features/commerce/BagRecovery";
 import { ConfettiLayerProvider } from "@/components/ui/ConfettiLayer";
 import { MilestoneCelebrationObserver } from "@/features/account/MilestoneCelebration";
 import { CustomerPageTheme } from "@/features/account/ClubAppearance";
@@ -174,6 +175,9 @@ function CustomerUpdates() {
         key={`milestones:${customer?.id || "guest"}`}
       />
       <OrderUpdateBanner key={`updates:${customer?.id || "guest"}`} />
+      {customer?.role === "customer" ? (
+        <BagRecovery owner={customer.id} />
+      ) : null}
     </>
   );
 }

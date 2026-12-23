@@ -26,6 +26,10 @@ import { OrderItems } from "./OrderItems";
 import { downloadReceipt, receiptWindow } from "./receipt-export";
 import { DeliveryComplete } from "./DeliveryComplete";
 import { OrderDesign } from "@/features/experience/OrderDesign";
+import {
+  ScheduleOrder,
+  SurpriseLink,
+} from "@/features/celebrations/OrderPlans";
 import { DeliveryCodes } from "@/features/experience/TripCode";
 
 export { OrdersHistoryScreen as AppOrdersScreen } from "./OrdersHistoryScreen";
@@ -194,6 +198,20 @@ export function AppOrderScreen() {
           )}
           <OrderDesign reference={reference} />
           <DeliveryComplete key={value.reference} order={value} />
+          {value.status === "completed" &&
+          value.payment_state === "completed" &&
+          (!value.payment_test || value.review_checkout) ? (
+            <ScheduleOrder key={value.reference} reference={value.reference} />
+          ) : null}
+          {value.payment_state === "completed" &&
+          value.status !== "cancelled" &&
+          (!value.payment_test || value.review_checkout) &&
+          Boolean(value.snapshot?.checkout.gift_message) ? (
+            <SurpriseLink
+              key={"gift-" + value.reference}
+              reference={value.reference}
+            />
+          ) : null}
           {value.paid_at ||
           (isPastOrder(value) && value.snapshot?.fulfilment_window) ? (
             <Disclosure

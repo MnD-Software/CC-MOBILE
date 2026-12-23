@@ -30,6 +30,8 @@ class Change(BaseModel):
 
 class ProductPayload(BaseModel):
     model_config = ConfigDict(extra="forbid")
+    # Only set this for items sold in individual units with physical stock.
+    stock_product_id: int | None = Field(default=None, strict=True, gt=0)
     name: str = Field(min_length=1, max_length=240)
     sku: str = Field(default="", max_length=160)
     parent_id: str | None = Field(default=None, max_length=160)
@@ -101,6 +103,8 @@ def project_product(db, data, link):
                    "sale_price": "", "currency_code": "KES", "currency_minor_unit": 2,
                    "currency_symbol": "KSh", "currency_prefix": "KSh ", "currency_suffix": "",
                    "currency_decimal_separator": ".", "currency_thousand_separator": ","}}
+    if product.stock_product_id:
+        payload["stock_product_id"] = product.stock_product_id
     if row:
         row.payload, row.price_minor, row.enabled = payload, product.price_minor, product.enabled
         row.parent_id = int(parent.local_id) if parent else None

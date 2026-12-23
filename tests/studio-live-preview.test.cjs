@@ -72,6 +72,12 @@ function studio() {
     useWindowDimensions: () => ({ height: 844 }),
     useMotionAccessibilityPreference: () => ({ reduceMotion: false }),
     useScreenActive: () => active,
+    useCameraPermissions: () => [
+      { granted: true },
+      async () => ({ granted: true }),
+    ],
+    useToast: () => () => {},
+    CameraView: "CameraView",
     useDeviceTier: () => "full",
     useState: (v) => {
       const n = index++;
@@ -120,6 +126,23 @@ function studio() {
     },
   };
 }
+test("camera preview keeps the model interactive, excludes snapshots and stops off screen", async () => {
+  const s = studio();
+  const control = (label) =>
+    findAll(s.render(), (n) => n.props?.label === label)[0].props;
+  assert.equal(findAll(s.render(), (n) => n.type === "CameraView").length, 0);
+  control("Enlarge preview").onPress();
+  await control("Preview cake with camera").onPress();
+  const tree = s.render();
+  assert.equal(findAll(tree, (n) => n.type === "CameraView").length, 1);
+  const scenes = findAll(tree, (n) => n.type === "ModelScene");
+  assert.equal(scenes.length, 1);
+  assert.equal(scenes[0].props.transparent, true);
+  assert.equal(scenes[0].props.onPreviewImage, undefined);
+  s.inactive();
+  assert.equal(findAll(s.render(), (n) => n.type === "CameraView").length, 0);
+});
+
 test("DIY is live 3D only, with scissors and enlarge controls and no Real cake option", () => {
   const s = studio();
   let tree = s.render();

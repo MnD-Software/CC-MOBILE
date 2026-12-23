@@ -1,6 +1,9 @@
 import { CompactTabs } from "@/components/ui/CompactTabs";
 import { searchHeight } from "@/components/ui/search-styles";
-import { contactPhone, validContactPhone } from "@/auth/contact-phone";
+import { validContactPhone } from "@/auth/contact-phone";
+import type { CountryCode } from "libphonenumber-js/min";
+import { SignupCountryPicker } from "./SignupCountryPicker";
+import { signupPhone, splitSignupPhone } from "./signup-phone";
 import { unifiedLogin } from "@/auth/unified-login";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { PixelSimba } from "@/features/account/PixelSimba";
@@ -92,6 +95,7 @@ export function AuthScreen({
   const [name, setName] = useState("");
   const [last, setLast] = useState("");
   const [phone, setPhone] = useState("");
+  const [country, setCountry] = useState<CountryCode>("KE");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
@@ -127,7 +131,6 @@ export function AuthScreen({
     .replace(/[\u200B-\u200D\uFEFF]/g, "")
     .trim()
     .toLowerCase();
-  const contactNumber = contactPhone(phone);
   const remaining =
     mode === "login" && !codeLogin
       ? Math.max(
@@ -245,9 +248,10 @@ export function AuthScreen({
       if (mode === "register") {
         if (!name.trim()) throw new Error("Enter your first name.");
         if (!last.trim()) throw new Error("Enter your last name.");
-        if (!validContactPhone(contactNumber))
+        const contactNumber = signupPhone(phone, country);
+        if (!contactNumber)
           throw new Error(
-            "Enter a valid phone number. Include + and your country code outside Kenya.",
+            "Enter a valid phone number for the selected country.",
           );
         await auth.register({
           email: loginKey,
@@ -477,28 +481,49 @@ export function AuthScreen({
                     />
                   </View>
                 </View>
-                <Input
-                  label="Phone number"
-                  ref={phoneField}
-                  leading={
-                    <Ionicons
-                      name="call-outline"
-                      size={18}
-                      color={colors.muted}
+                <View
+                  style={{
+                    flexDirection: "row",
+                    alignItems: "flex-end",
+                    gap: 8,
+                  }}
+                >
+                  <SignupCountryPicker
+                    country={country}
+                    onChange={setCountry}
+                    disabled={busy}
+                  />
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <Input
+                      label="Phone number"
+                      ref={phoneField}
+                      leading={
+                        <Ionicons
+                          name="call-outline"
+                          size={18}
+                          color={colors.muted}
+                        />
+                      }
+                      placeholder={
+                        country === "KE" ? "712 345 678" : "Mobile number"
+                      }
+                      value={phone}
+                      onChangeText={(raw) => {
+                        const next = splitSignupPhone(raw, country);
+                        setPhone(next.phone);
+                        setCountry(next.country);
+                      }}
+                      editable={!busy}
+                      returnKeyType="next"
+                      onSubmitEditing={() => emailField.current?.focus()}
+                      keyboardType="phone-pad"
+                      autoComplete="tel"
+                      importantForAutofill="yes"
+                      textContentType="telephoneNumber"
+                      maxLength={40}
                     />
-                  }
-                  placeholder="+44 7700 900123"
-                  value={phone}
-                  onChangeText={setPhone}
-                  editable={!busy}
-                  returnKeyType="next"
-                  onSubmitEditing={() => emailField.current?.focus()}
-                  keyboardType="phone-pad"
-                  autoComplete="tel"
-                  importantForAutofill="yes"
-                  textContentType="telephoneNumber"
-                  maxLength={40}
-                />
+                  </View>
+                </View>
               </>
             ) : null}
             {!verifying && mode !== "reset" ? (

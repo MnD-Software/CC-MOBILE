@@ -141,7 +141,7 @@ export function MilestoneProgressBar({
         {fraction > 0 && (
           <View style={[styles.tip, { backgroundColor: color }]}>
             <View style={styles.pearl} />
-            {shimmer && (
+            {shimmer ? (
               <Animated.View
                 style={{
                   position: "absolute",
@@ -158,6 +158,13 @@ export function MilestoneProgressBar({
               >
                 <Ionicons name="sparkles" color="#FFFFFF" size={16} />
               </Animated.View>
+            ) : (
+              <Ionicons
+                name="sparkles"
+                color="#FFFFFF"
+                size={12}
+                style={{ position: "absolute" }}
+              />
             )}
           </View>
         )}
