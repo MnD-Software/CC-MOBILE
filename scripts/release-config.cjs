@@ -20,7 +20,8 @@ function releaseProblems(
     );
   }
   const api = environment.EXPO_PUBLIC_API_URL?.trim() || "";
-  if (api || profile === "production" || profile === "beta") {
+  const storeBuild = ["testflight", "production", "beta"].includes(profile);
+  if (api || storeBuild) {
     try {
       const url = new URL(api);
       if (
@@ -39,6 +40,14 @@ function releaseProblems(
         "Set a deployed HTTPS EXPO_PUBLIC_API_URL without credentials, query parameters or fragments.",
       );
     }
+  }
+  if (
+    profile === "testflight" &&
+    api !== require("../eas.json").build.preview.env.EXPO_PUBLIC_API_URL
+  ) {
+    problems.push(
+      "TestFlight must use the same Render API as the Android preview.",
+    );
   }
   if (profile === "beta" && api) {
     try {
@@ -61,10 +70,7 @@ function releaseProblems(
   }
   const projectId =
     environment.EXPO_PUBLIC_EAS_PROJECT_ID?.trim() || committedProjectId;
-  if (
-    (profile === "production" || profile === "beta") &&
-    !EAS_PROJECT_ID.test(projectId)
-  ) {
+  if (storeBuild && !EAS_PROJECT_ID.test(projectId)) {
     problems.push(
       "Set the real EXPO_PUBLIC_EAS_PROJECT_ID for production push/build identity.",
     );

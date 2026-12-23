@@ -26,6 +26,17 @@
         "EXPO_PUBLIC_ODOO_RIDER_API_URL": "https://test.cakecity.co.ke/cake/api/rider/v1"
       }
     },
+    "testflight": {
+      "extends": "preview",
+      "distribution": "store",
+      "channel": "testflight",
+      "env": {
+        "CAKECITY_BUILD_PROFILE": "testflight"
+      },
+      "ios": {
+        "simulator": false
+      }
+    },
     "ios-simulator": {
       "extends": "preview",
       "autoIncrement": false,
@@ -74,6 +85,9 @@
     }
   },
   "submit": {
+    "testflight": {
+      "ios": {}
+    },
     "production": {},
     "beta": {}
   }

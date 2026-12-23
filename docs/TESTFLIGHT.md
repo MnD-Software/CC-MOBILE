@@ -1,5 +1,23 @@
 # Cake City · iPhone TestFlight guide
 
+## Build with Android's existing Render service
+
+Use this route for the shared Cake City app. Open PowerShell in the project folder. If Expo is already signed in to the project, run just this command.
+
+```powershell
+npm.cmd run build:ios:testflight
+```
+
+If Expo asks for a login, use the Expo account with Cake City project access. When EAS asks for Apple authentication, the CEO signs in with the Apple Developer account, completes two-factor authentication and selects the correct team. Accept authorized signing and submission setup for `ke.co.cakecity.mobile` and its widget. The first upload may require accepting Apple agreements, creating the app record or authorizing an App Store Connect key.
+
+EAS builds the signed iOS app and automatically uploads it for TestFlight processing. Open **App Store Connect → Apps → Cake City → TestFlight** once Apple finishes processing, then follow section 6 to invite testers. If only the upload fails, retry that finished build with `eas.cmd submit --platform ios --profile testflight --id BUILD_UUID` after correcting the error.
+
+The `testflight` profile inherits Android preview's Render API and rider configuration. It uses its own update channel. No new Render service, preview variable or sandbox setup is needed. Both platforms share accounts, orders and the server's current payment settings. Treat orders as real and use dedicated test accounts. No cloud build starts until you run the command.
+
+## Optional isolated sandbox
+
+The remaining setup instructions apply only to a separate sandbox using the `beta` profile. Skip them for the shared build above.
+
 This guide takes the first internal pilot from Windows to an installed iPhone app. The build uses Expo project `@marcos_noel23/cakecitymobiledev`, app version `0.3.5`, bundle ID `ke.co.cakecity.mobile`, the `beta` build profile and the `preview` EAS environment. EAS assigns the build number remotely. The CEO signs in to Apple personally. Keep passwords, codes, keys and database URLs out of messages, Git and Expo public variables.
 
 ## Individual Apple Developer membership

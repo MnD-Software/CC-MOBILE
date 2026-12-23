@@ -79,6 +79,7 @@
     "android:release": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/rebuild-apk.ps1",
     "build:android:apk": "npx eas-cli build --platform android --profile preview",
     "build:ios:archive": "npx eas-cli build --platform ios --profile production",
+    "build:ios:testflight": "eas build --platform ios --profile testflight --auto-submit",
     "ios": "expo run:ios",
     "web": "node scripts/expo.cjs start --web",
     "export:web": "node scripts/expo.cjs export --platform web --output-dir artifacts/reference-ui/export",

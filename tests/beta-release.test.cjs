@@ -4,6 +4,33 @@ const { releaseProblems } = require("../scripts/release-config.cjs");
 const projectId = require("../app.json").expo.extra.eas.projectId;
 const { previewOrigin } = require("../scripts/testflight.cjs");
 
+test("shared TestFlight inherits Android's API and submits the matching signed build", () => {
+  const { build, submit } = require("../eas.json");
+  const shared = build.testflight;
+  assert.equal(shared.extends, "preview");
+  assert.equal(shared.distribution, "store");
+  assert.equal(shared.channel, "testflight");
+  assert.equal(shared.ios.simulator, false);
+  assert.equal(shared.env.CAKECITY_BUILD_PROFILE, "testflight");
+  assert.equal(shared.env.EXPO_PUBLIC_API_URL, undefined);
+  assert.ok(submit.testflight.ios);
+  assert.equal(
+    require("../package.json").scripts["build:ios:testflight"],
+    "eas build --platform ios --profile testflight --auto-submit",
+  );
+  const env = { ...build.preview.env, ...shared.env };
+  assert.deepEqual(releaseProblems(env, undefined, projectId), []);
+  for (const url of ["", "https://different.onrender.com"]) {
+    assert.ok(
+      releaseProblems(
+        { ...env, EXPO_PUBLIC_API_URL: url },
+        undefined,
+        projectId,
+      ).length,
+    );
+  }
+});
+
 test("TestFlight reads only the preview origin and refuses ambiguous or live targets", () => {
   const preview = "EXPO_PUBLIC_API_URL=https://pilot.onrender.com/";
   assert.equal(
