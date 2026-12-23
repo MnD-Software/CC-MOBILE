@@ -2,6 +2,14 @@
 
 This guide takes the first internal pilot from Windows to an installed iPhone app. The build uses Expo project `@marcos_noel23/cakecitymobiledev`, app version `0.3.5`, bundle ID `ke.co.cakecity.mobile`, the `beta` build profile and the `preview` EAS environment. EAS assigns the build number remotely. The CEO signs in to Apple personally. Keep passwords, codes, keys and database URLs out of messages, Git and Expo public variables.
 
+## Individual Apple Developer membership
+
+Use the paid Apple Developer Program membership, with two-factor authentication enabled. For an individual membership, only the Account Holder can generate the initial signing credentials. An invitation to App Store Connect does not grant this permission. The Account Holder enters Apple credentials directly in the signing prompts; `eas login` uses an Expo account instead. Once valid credentials are stored in EAS, authorized Expo collaborators can reuse them for later builds.
+
+An individual membership uses the person's legal name as the App Store seller. If Cake City must appear as the seller, arrange an organization membership with Apple before a public release. This does not prevent TestFlight testing under the individual membership.
+
+The GitHub push supplies source code and the hosting template. It does not create the sandbox service, supply merchant credentials, activate Apple membership or upload an iOS build. Complete sections 2 and 3 once before building; after the sandbox check passes, the remaining steps are Apple signing, building, uploading and inviting testers.
+
 ## 1. Get the computer ready
 
 1. Free several GB on the Windows drive for temporary files. During preparation this machine had under 200 MB available. Keep the repository, its dependencies and credentials intact.
