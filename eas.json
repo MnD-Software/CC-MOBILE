@@ -34,7 +34,8 @@
         "CAKECITY_BUILD_PROFILE": "testflight"
       },
       "ios": {
-        "simulator": false
+        "simulator": false,
+        "env": { "CAKECITY_ACTIVITY_PUSH": "1" }
       }
     },
     "ios-simulator": {
@@ -62,7 +63,8 @@
         "buildType": "app-bundle"
       },
       "ios": {
-        "simulator": false
+        "simulator": false,
+        "env": { "CAKECITY_ACTIVITY_PUSH": "1" }
       },
       "env": {
         "CAKECITY_BUILD_PROFILE": "production",

@@ -86,7 +86,27 @@ function BarGlass({
         intensity={78}
         tint={isDark ? "systemMaterialDark" : "systemMaterialLight"}
         style={StyleSheet.absoluteFill}
-      />
+      >
+        {/* A static reflection along the rim keeps a single live blur layer. */}
+        <LinearGradient
+          pointerEvents="none"
+          colors={
+            isDark
+              ? [
+                  "rgba(255,255,255,0.16)",
+                  "rgba(255,255,255,0)",
+                  "rgba(0,0,0,0.07)",
+                ]
+              : [
+                  "rgba(255,255,255,0.68)",
+                  "rgba(255,255,255,0)",
+                  "rgba(255,255,255,0.15)",
+                ]
+          }
+          locations={[0, 0.32, 1]}
+          style={StyleSheet.absoluteFill}
+        />
+      </BlurView>
     );
   const blur =
     Platform.OS !== "android" ||
@@ -212,7 +232,7 @@ export function FloatingTabBar() {
       }
       const distance =
         Math.abs(position - currentX.current) / Math.max(1, tabWidth + 2);
-      const duration = Math.round(190 + Math.min(3, distance) * 22);
+      const duration = Math.round(172 + Math.min(3, distance) * 23);
       currentX.current = position;
       const driver = {
         useNativeDriver: Platform.OS !== "web",
@@ -223,12 +243,12 @@ export function FloatingTabBar() {
           ...driver,
           toValue: position,
           duration,
-          easing: Easing.bezier(0.22, 0.72, 0.21, 1),
+          easing: Easing.bezier(0.2, 0.76, 0.26, 1),
         }),
         Animated.sequence([
           Animated.timing(lens, {
             ...driver,
-            toValue: Math.min(1, distance * 0.72),
+            toValue: Math.min(1, 0.5 + distance * 0.23),
             duration: Math.round(duration * 0.3),
             easing: Easing.out(Easing.quad),
           }),
@@ -245,8 +265,12 @@ export function FloatingTabBar() {
   );
   const navigateTo = (index: number) => {
     const destination = destinations[index];
-    settle(index * (tabWidth + 2));
-    if (activeIndex !== index || page !== destination.name) {
+    const target = index * (tabWidth + 2);
+    // A second tap can return to the source tab before the first route commits.
+    const interrupted =
+      glideTarget.current !== null && glideTarget.current !== target;
+    settle(target);
+    if (interrupted || activeIndex !== index || page !== destination.name) {
       router.navigate(
         destination.name === "index"
           ? "/(tabs)"
@@ -437,12 +461,14 @@ export function FloatingTabBar() {
           {!docked && (
             <BarGlass solid={solid} docked={false} blurTarget={blurTarget} />
           )}
-          {translucent && !ios && !docked && (
+          {translucent && !docked && (
             <LinearGradient
               pointerEvents="none"
               colors={[
                 "rgba(255,255,255,0)",
-                "rgba(255,255,255,0.88)",
+                ios && isDark
+                  ? "rgba(255,255,255,0.4)"
+                  : "rgba(255,255,255,0.88)",
                 "rgba(255,255,255,0.08)",
               ]}
               start={{ x: 0, y: 0 }}
@@ -473,14 +499,14 @@ export function FloatingTabBar() {
                       {
                         scaleX: lens.interpolate({
                           inputRange: [-0.25, 0, 1],
-                          outputRange: [0.97, 1, 1.19],
+                          outputRange: [0.98, 1, 1.11],
                           extrapolate: "clamp",
                         }),
                       },
                       {
                         scaleY: lens.interpolate({
                           inputRange: [-0.25, 0, 1],
-                          outputRange: [1.03, 1, 0.94],
+                          outputRange: [1.02, 1, 0.955],
                           extrapolate: "clamp",
                         }),
                       },
@@ -488,64 +514,115 @@ export function FloatingTabBar() {
                   },
                 ]}
               >
-                {ios ? (
-                  <View
-                    style={{
-                      flex: 1,
-                      borderRadius: 28,
-                      backgroundColor: translucent
+                {/* Move a single translucent lens across the bar's native material.
+                    The rim and reflection share the transform, with no second blur. */}
+                <LinearGradient
+                  colors={
+                    !translucent
+                      ? [androidPill, androidPill]
+                      : android
                         ? isDark
-                          ? "rgba(0,0,0,0.52)"
-                          : "rgba(22,19,24,0.09)"
+                          ? ["#793353", androidPill, "#46132D"]
+                          : ["#FFF3FA", androidPill, "#FFCEE4"]
                         : isDark
-                          ? "#381F2C"
-                          : "#FFEDF6",
-                    }}
-                  />
-                ) : (
-                  <LinearGradient
-                    colors={
-                      android
-                        ? isDark
-                          ? ["#61193E", androidPill]
-                          : ["#FFE2EF", androidPill]
-                        : translucent
-                          ? isDark
-                            ? [
-                                "rgba(255,160,210,0.26)",
-                                "rgba(241,32,144,0.15)",
-                              ]
-                            : [
-                                "rgba(255,195,225,0.47)",
-                                "rgba(241,36,141,0.14)",
-                              ]
-                          : isDark
-                            ? ["#381F2C", "#381F2C"]
-                            : ["#FFEDF6", "#FFEDF6"]
-                    }
-                    start={{ x: 0.35, y: 0 }}
-                    end={{ x: 0.65, y: 1 }}
-                    style={{
-                      flex: 1,
-                      borderRadius: 28,
-                      backgroundColor: android ? androidPill : undefined,
-                      overflow: "hidden",
-                      borderWidth: translucent ? StyleSheet.hairlineWidth : 1,
-                      borderColor: translucent
-                        ? isDark
-                          ? "rgba(255,187,222,0.28)"
-                          : "rgba(177,0,98,0.15)"
+                          ? [
+                              "rgba(255,255,255,0.13)",
+                              "rgba(0,0,0,0.39)",
+                              "rgba(0,0,0,0.46)",
+                              "rgba(255,199,225,0.08)",
+                            ]
+                          : [
+                              "rgba(255,255,255,0.78)",
+                              "rgba(216,210,218,0.31)",
+                              "rgba(181,173,184,0.24)",
+                              "rgba(255,255,255,0.58)",
+                            ]
+                  }
+                  start={{ x: 0.42, y: 0 }}
+                  end={{ x: 0.58, y: 1 }}
+                  style={{
+                    flex: 1,
+                    borderRadius: 28,
+                    overflow: "hidden",
+                    backgroundColor:
+                      android || !translucent
+                        ? androidPill
                         : isDark
-                          ? "#854363"
-                          : "#F6B8D7",
-                      borderTopColor: translucent
-                        ? isDark
-                          ? "rgba(255,215,236,0.52)"
-                          : "#FFF6FB"
-                        : undefined,
-                    }}
-                  />
-                )}
+                          ? "rgba(6,4,9,0.31)"
+                          : "rgba(255,245,250,0.22)",
+                    borderWidth: translucent ? StyleSheet.hairlineWidth : 1,
+                    borderColor: highContrast
+                      ? colors.brandStrong
+                      : isDark
+                        ? "rgba(255,255,255,0.19)"
+                        : "rgba(53,31,48,0.13)",
+                    borderTopColor: translucent
+                      ? isDark
+                        ? "rgba(255,255,255,0.46)"
+                        : "rgba(255,255,255,0.98)"
+                      : undefined,
+                  }}
+                >
+                  {translucent ? (
+                    <>
+                      <LinearGradient
+                        colors={[
+                          "rgba(255,255,255,0)",
+                          isDark
+                            ? "rgba(255,255,255,0.31)"
+                            : "rgba(255,255,255,0.97)",
+                          "rgba(255,255,255,0)",
+                        ]}
+                        start={{ x: 0, y: 0 }}
+                        end={{ x: 1, y: 0 }}
+                        style={{
+                          position: "absolute",
+                          top: 0,
+                          left: "12%",
+                          right: "12%",
+                          height: 1,
+                        }}
+                      />
+                      <Animated.View
+                        style={[
+                          StyleSheet.absoluteFill,
+                          {
+                            opacity: lens.interpolate({
+                              inputRange: [0, 1],
+                              outputRange: [0, 1],
+                              extrapolate: "clamp",
+                            }),
+                            transform: [
+                              {
+                                translateX: lens.interpolate({
+                                  inputRange: [0, 1],
+                                  outputRange: [
+                                    -tabWidth * 0.7,
+                                    tabWidth * 0.24,
+                                  ],
+                                }),
+                              },
+                            ],
+                          },
+                        ]}
+                      >
+                        <LinearGradient
+                          colors={[
+                            "rgba(255,255,255,0)",
+                            isDark
+                              ? "rgba(255,255,255,0.14)"
+                              : "rgba(255,255,255,0.52)",
+                            "rgba(255,255,255,0)",
+                          ]}
+                          locations={[0.24, 0.48, 0.72]}
+                          start={{ x: 0, y: 0.25 }}
+                          end={{ x: 1, y: 0.75 }}
+                          style={{ flex: 1 }}
+                        />
+                      </Animated.View>
+                    </>
+                  ) : null}
+                </LinearGradient>
               </Animated.View>
             ) : null}
             {destinations.map((destination) => {
@@ -602,12 +679,12 @@ export function FloatingTabBar() {
                     <Text
                       style={[
                         styles.label,
-                        ios && { fontSize: 10.5, lineHeight: 13 },
+                        ios && { fontSize: 11, lineHeight: 14 },
                         { color: colors.ink },
                         contrast,
                         focused && styles.activeLabel,
                         isClub && styles.clubIdleLabel,
-                        android && focused && { color: colors.brandStrong },
+                        focused && { color: colors.brandStrong },
                         ios && { fontWeight: focused ? "700" : "600" },
                       ]}
                     >
@@ -681,6 +758,14 @@ const baseStyles = StyleSheet.create({
     shadowOpacity: 0.25,
     shadowRadius: 12,
     shadowOffset: { width: 0, height: 0 },
+    ...(Platform.OS === "ios" && {
+      width: 30,
+      height: 30,
+      borderRadius: 15,
+      backgroundColor: tokens.color.brand,
+      shadowOpacity: 0.48,
+      shadowRadius: 8,
+    }),
   },
   clubJewel: {
     width: 30,

@@ -1,7 +1,6 @@
 import { svgUri } from "./svg-uri";
 import { LinearGradient } from "expo-linear-gradient";
 import { Image } from "expo-image";
-import { StatusBar } from "expo-status-bar";
 import { StyleSheet, View, useWindowDimensions } from "react-native";
 const red = "#660017";
 const clearRed = "#66001700";
@@ -27,7 +26,6 @@ export function BrandSplash() {
       accessible
       accessibilityLabel="Cake City. Celebrate with love."
     >
-      <StatusBar style="light" />
       <LinearGradient
         colors={["#3E0012", red]}
         style={[styles.blend, { top: 0, height: top + 1 }]}

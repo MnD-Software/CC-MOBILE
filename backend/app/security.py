@@ -59,6 +59,9 @@ def create_session(db: Session, customer: Customer, previous_hash: str | None = 
         db.execute(update(PushDevice).where(PushDevice.session_hash == previous_hash, PushDevice.customer_id == customer.id)
                    .values(session_hash=token_hash(raw_refresh)))
         from .rider_tracking import TrackingGrant
+        from .live_activities import Activity
+        db.execute(update(Activity).where(Activity.session_hash == previous_hash, Activity.customer_id == customer.id)
+                   .values(session_hash=token_hash(raw_refresh)))
         db.execute(update(TrackingGrant).where(TrackingGrant.session_hash == previous_hash, TrackingGrant.customer_id == customer.id)
                    .values(session_hash=token_hash(raw_refresh)))
     db.commit()

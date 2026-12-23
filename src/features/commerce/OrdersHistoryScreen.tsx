@@ -121,6 +121,7 @@ export function OrdersHistoryScreen() {
     try {
       const lines = await repeatOrder(reference);
       if (!customerId || owner.current !== customerId) return;
+      if (!lines.length) return;
       if (!useBag.getState().addBundle(lines))
         throw Error("Your bag is full. Review it before adding more.");
       router.push("/cart");

@@ -1,5 +1,6 @@
 import { forwardRef, useState } from "react";
 import {
+  Platform,
   StyleSheet,
   TextInput,
   type TextInputInstance,
@@ -37,7 +38,7 @@ export const Input = forwardRef<TextInputInstance, Props>(function Input(
   ref,
 ) {
   const styles = useThemedStyles(baseStyles);
-  const { colors, isDark } = useTheme();
+  const { colors, isDark, highContrast } = useTheme();
   const [focused, setFocused] = useState(false);
   const disabled = rest.editable === false;
   const radius = multiline ? 18 : searchStyles.frame.borderRadius;
@@ -71,6 +72,15 @@ export const Input = forwardRef<TextInputInstance, Props>(function Input(
                   : 0.055,
             elevation: disabled ? 0 : focused ? 2 : 1,
           },
+          Platform.OS === "ios" &&
+            focused &&
+            !disabled &&
+            !highContrast && {
+              borderWidth: 1,
+              shadowOffset: { width: 0, height: 0 },
+              shadowRadius: 6,
+              shadowOpacity: isDark ? 0.28 : 0.19,
+            },
         ]}
       >
         {leading ? (

@@ -2,6 +2,7 @@ import { ConfettiBurst } from "@/components/ui/ConfettiBurst";
 import { CELEBRATION_DURATION } from "@/components/ui/celebration-motion";
 import { useConfettiLayer } from "@/components/ui/ConfettiLayer";
 import { useEffect, useRef } from "react";
+import { performHaptic } from "@/design/haptics";
 import { Animated, Easing, Platform } from "react-native";
 import { useMotionAccessibilityPreference } from "@/design/useReducedMotion";
 
@@ -11,6 +12,12 @@ export function PaymentConfetti({ onComplete }: { onComplete: () => void }) {
     useMotionAccessibilityPreference();
   const motion = useRef(new Animated.Value(0)).current;
   const register = useConfettiLayer();
+  const acknowledged = useRef(false);
+  useEffect(() => {
+    if (acknowledged.current) return;
+    acknowledged.current = true;
+    void performHaptic("success");
+  }, []);
   useEffect(() => {
     if (!isResolved || reduce || !register) return;
     return register(motion);

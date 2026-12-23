@@ -52,6 +52,8 @@ test("cold product links use targeted lookups and subsequent taps reuse validate
           rememberLiveCatalogueProducts() {},
           cachedLiveCatalogueProducts: async () => null,
         };
+      if (name === "./shopping-tools")
+        return require("../src/features/commerce/shopping-tools.ts");
       if (name === "./shop-browse")
         return require("../src/features/commerce/shop-browse.ts");
       throw new Error(name);

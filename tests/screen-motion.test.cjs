@@ -21,6 +21,133 @@ function load(file, modules, globals = {}) {
   return context.exports;
 }
 
+test("native screen and shell agree on contrast at launch, on navigation and after theme changes", () => {
+  const config = require("../app.json").expo;
+  assert.equal(
+    config.ios.infoPlist.UIViewControllerBasedStatusBarAppearance,
+    true,
+  );
+  for (const OS of ["ios", "android"]) {
+    let opening = 0,
+      isDark = false,
+      path = "/",
+      onState,
+      nativeStyle;
+    const theme = {
+      useTheme: () => ({
+        isDark,
+        colors: { background: isDark ? "#121214" : "#F8F9FB" },
+      }),
+    };
+    const status = load(
+      "src/components/ui/SystemStatusBar.tsx",
+      {
+        react: { useEffect: (fn) => fn() },
+        "react/jsx-runtime": { jsx: (_, props) => props },
+        "react-native": {
+          Platform: { OS },
+          AppState: {
+            addEventListener: (event, listener) => {
+              assert.equal(event, "change");
+              onState = listener;
+              return { remove() {} };
+            },
+          },
+        },
+        "expo-router": { usePathname: () => path },
+        "expo-status-bar": {
+          StatusBar: {
+            setStyle: (value) => {
+              nativeStyle = value;
+            },
+          },
+        },
+        "@/theme/ThemeProvider": theme,
+        "./app-opening": { useAppOpening: () => opening },
+      },
+      { requestAnimationFrame: (fn) => fn() },
+    );
+    // Render the actual navigator options. A shell-only assertion missed
+    // the white-on-white icons when the iOS controller took over.
+    const layout = fs.readFileSync("app/_layout.tsx", "utf8");
+    const stack = ts
+      .createSourceFile(
+        "_layout.tsx",
+        layout,
+        ts.ScriptTarget.Latest,
+        true,
+        ts.ScriptKind.TSX,
+      )
+      .statements.find(
+        (node) =>
+          ts.isFunctionDeclaration(node) && node.name?.text === "AppStack",
+      );
+    const context = {
+      exports: {},
+      Platform: { OS },
+      ...theme,
+      ...status,
+      Stack: { Screen: "Screen" },
+      require: () => ({ jsx: (_, props) => props, jsxs: (_, props) => props }),
+    };
+    vm.runInNewContext(
+      ts.transpileModule(stack.getText(), {
+        compilerOptions: {
+          jsx: ts.JsxEmit.ReactJSX,
+          module: ts.ModuleKind.CommonJS,
+          target: ts.ScriptTarget.ES2022,
+        },
+      }).outputText,
+      context,
+    );
+    const check = (expected) => {
+      const bar = status.SystemStatusBar();
+      assert.equal(bar.hidden, false);
+      assert.equal(bar.style, expected);
+      const options = context.AppStack().screenOptions;
+      assert.equal(
+        options.contentStyle.backgroundColor,
+        theme.useTheme().colors.background,
+      );
+      if (OS === "ios") {
+        assert.equal(options.statusBarStyle, expected);
+        assert.equal(options.statusBarHidden, false);
+        assert.equal(options.statusBarAnimation, "none");
+        assert.equal(nativeStyle, undefined);
+      } else {
+        assert.equal(options.statusBarStyle, undefined);
+        assert.equal(nativeStyle, expected);
+      }
+    };
+    check("light");
+    opening = 1;
+    for (path of [
+      "/",
+      "/shop",
+      "/cart",
+      "/orders",
+      "/account",
+      "/sign-in",
+      "/rider",
+    ])
+      check("dark");
+    path = "/splash-preview";
+    check("light");
+    path = "/";
+    check("dark");
+    isDark = true;
+    check("light");
+    isDark = false;
+    check("dark");
+    if (OS === "android") {
+      onState("background");
+      nativeStyle = "light";
+      onState("active");
+      assert.equal(nativeStyle, "dark");
+    }
+  }
+});
+
 test("battery saver does not disable app motion, accessibility changes still take effect", async () => {
   let change,
     release,
@@ -111,17 +238,28 @@ test("both account backdrops start moving immediately and opposite rows join wit
       "@/theme/ThemeProvider": { useTheme: () => ({ isDark: false }) },
       "@/design/useReducedMotion": { useReducedMotion: () => false },
       "@/design/useScreenActive": { useScreenActive: () => active },
+      "react-native-safe-area-context": {
+        useSafeAreaInsets: () => ({ top: 59 }),
+      },
       "./authArtwork": { authArtwork: (asset) => asset },
     },
   );
   for (const mode of ["login", "register"]) {
-    const rows = SignatureBackdrop({ mode }).props.children[0].props.children;
+    const [collage, , protection] = SignatureBackdrop({ mode }).props.children;
+    assert.equal(protection.props.style.height, 89);
+    assert.ok(protection.props.colors[0].endsWith("F5"));
+    const rows = collage.props.children;
     const [first, second] = rows.map(
       (row) => row.props.style.transform[0].translateX,
     );
     assert.ok(first[1] > 0);
     assert.equal(first[1], -second[1]);
-    assert.ok(Math.abs(first[0] - first.at(-1)) < 1e-6);
+    const tiles = rows[0].props.children;
+    const cycleWidth =
+      3 * (tiles[0].props.style.width + rows[0].props.style.gap);
+    assert.equal(first[1] - first[0], cycleWidth);
+    assert.equal(tiles[0].props.source, tiles[3].props.source);
+    assert.equal(tiles[1].props.source, tiles[4].props.source);
     cleanup();
   }
   active = false;

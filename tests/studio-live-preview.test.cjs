@@ -391,6 +391,7 @@ test("the navbar keeps its glass behind the controls and respects accessibility 
         isLiquidGlassAvailable: () => Version >= 26 && enabled,
         isGlassEffectAPIAvailable: () => api,
         BlurView: "BlurView",
+        LinearGradient: "Gradient",
       },
     );
     const tree = BarGlass({
@@ -423,7 +424,9 @@ test("the navbar keeps its glass behind the controls and respects accessibility 
           tree.props.tint,
           isDark ? "systemMaterialDark" : "systemMaterialLight",
         );
-        assert.equal(tree.props.children, undefined);
+        assert.equal(tree.props.children.type, "Gradient");
+        assert.equal(tree.props.children.props.pointerEvents, "none");
+        assert.equal(tree.props.children.props.colors[1], "rgba(255,255,255,0)");
       }
       if (OS === "android") assert.equal(effects[0].props.blurTarget, target);
     }

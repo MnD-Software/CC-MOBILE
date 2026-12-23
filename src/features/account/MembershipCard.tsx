@@ -364,6 +364,15 @@ export function MembershipCard({
             shadowOpacity: isDark ? 0.46 : 0.21,
             shadowRadius: 12,
             shadowOffset: { width: 0, height: 8 },
+            ...(Platform.OS === "ios" &&
+              isDark &&
+              !highContrast &&
+              !turning && {
+                shadowColor: palette.gradient[1],
+                shadowOpacity: 0.26,
+                shadowRadius: 13,
+                shadowOffset: { width: 0, height: 4 },
+              }),
           }),
         }}
       >

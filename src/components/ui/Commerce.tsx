@@ -823,7 +823,7 @@ export const ProductTile = memo(function ProductTile({
   const tight = shop && !!width && width < 146;
   const narrowPrice = shop && !!width && width < 120;
   const price = productPrice(product);
-  const addToBag = useBag((state) => state.add);
+  const addToBag = useBag((state) => state.addBundle);
   const toast = useToast();
   const category = product.categories[0]?.name
     ? plainText(product.categories[0].name)
@@ -837,11 +837,12 @@ export const ProductTile = memo(function ProductTile({
     product.is_purchasable &&
     price !== null;
   const quickAddSize = catalogueSelectionSize(product);
+  const measureArtwork = () => {
+    artworkRef.current?.measureInWindow((x, y, w) =>
+      rememberTile(product.id, x, y, w),
+    );
+  };
   const openProduct = (chooseOptions = false) => {
-    if (!chooseOptions)
-      artworkRef.current?.measureInWindow((x, y, w) =>
-        rememberTile(product.id, x, y, w),
-      );
     trackCommerceEvent("product_viewed", {
       product_id: product.id,
       source: compact ? "product_rail" : "product_grid",
@@ -863,7 +864,7 @@ export const ProductTile = memo(function ProductTile({
   };
   const quickAdd = () => {
     if (!quickAddAllowed || price === null) return;
-    addToBag({
+    const added = addToBag([{
       key: "",
       product_id: product.id,
       slug: product.slug,
@@ -876,7 +877,11 @@ export const ProductTile = memo(function ProductTile({
         message: "",
         add_ons: [],
       },
-    });
+    }]);
+    if (!added) {
+      toast("Your bag is full. Review it before adding more.");
+      return;
+    }
     trackCommerceEvent("quick_add", { product_id: product.id });
     void performHaptic("addToCart");
     toast("Added to your bag.");
@@ -903,6 +908,7 @@ export const ProductTile = memo(function ProductTile({
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={name + ", " + priceLabel}
+          onPressIn={measureArtwork}
           onPress={() => openProduct()}
           style={({ pressed }) => ({ opacity: pressed ? 0.81 : 1 })}
         >
@@ -1037,6 +1043,7 @@ export const ProductTile = memo(function ProductTile({
         accessibilityLabel={
           plainText(product.name) + (price !== null ? ", " + money(price) : "")
         }
+        onPressIn={measureArtwork}
         onPress={() => openProduct()}
         style={({ pressed }) => ({
           opacity: pressed ? 0.86 : 1,

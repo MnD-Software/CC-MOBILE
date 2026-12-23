@@ -3,9 +3,13 @@ import "@/native/rider-background";
 import "@/native/odoo-rider-location";
 import { Image } from "expo-image";
 import { BlurTargetView } from "expo-blur";
+import { ReorderReview } from "@/features/commerce/ReorderReview";
 import { GlassProvider } from "@/design/GlassProvider";
 import { router, Stack, usePathname } from "expo-router";
-import { StatusBar } from "expo-status-bar";
+import {
+  SystemStatusBar,
+  useSystemStatusBarStyle,
+} from "@/components/ui/SystemStatusBar";
 import { useEffect, useRef } from "react";
 import { BackHandler, Platform, View, type ViewInstance } from "react-native";
 import { FloatingTabBar } from "@/components/storefront/FloatingTabBar";
@@ -31,6 +35,7 @@ import {
 import { observeNativeConnectivity } from "@/platform/connectivity-observer";
 import { ThemeProvider, useTheme } from "@/theme/ThemeProvider";
 import { OrderUpdateBanner } from "@/features/account/OrderUpdates";
+import { OrderLiveActivity } from "@/native/OrderLiveActivity";
 import { BagRecovery } from "@/features/commerce/BagRecovery";
 import { ConfettiLayerProvider } from "@/components/ui/ConfettiLayer";
 import { MilestoneCelebrationObserver } from "@/features/account/MilestoneCelebration";
@@ -85,9 +90,36 @@ const ScreenContent =
     ? BlurTargetView
     : View;
 
+function AppStack() {
+  const { colors } = useTheme();
+  const statusBarStyle = useSystemStatusBarStyle();
+  return (
+    <Stack
+      screenOptions={{
+        headerShown: false,
+        animation: "none",
+        contentStyle: { backgroundColor: colors.background },
+        ...(Platform.OS === "ios" && {
+          statusBarStyle,
+          statusBarHidden: false,
+          statusBarAnimation: "none" as const,
+        }),
+      }}
+    >
+      <Stack.Screen name="(tabs)" />
+      <Stack.Screen name="branches" options={{ presentation: "card" }} />
+      <Stack.Screen name="cart" options={{ presentation: "card" }} />
+    </Stack>
+  );
+}
+
+function LaunchArtwork() {
+  const { restoring, restoreWaiting } = useAuth();
+  return <BrandEntrance hold={restoring && !restoreWaiting} />;
+}
+
 function AppShell() {
   const screenRef = useRef<ViewInstance | null>(null);
-  const { colors, isDark } = useTheme();
   useEffect(() => {
     trackCommerceEvent("app_open", { platform: Platform.OS });
     // JS-shell timing is a development signal, not a replacement for native
@@ -106,6 +138,7 @@ function AppShell() {
       <AppErrorBoundary>
         <QueryProvider>
           <AuthProvider>
+            {Platform.OS === "ios" ? <OrderLiveActivity /> : null}
             <PreloadWelcome />
             <BiometricGate>
               <GlassProvider blurTarget={screenRef}>
@@ -114,7 +147,7 @@ function AppShell() {
                   <ConciergeIntents />
                   <InAppCelebrationReminders />
                   <AndroidBackNavigator />
-                  <StatusBar style={isDark ? "light" : "dark"} />
+                  <SystemStatusBar />
                   <ConfettiLayerProvider>
                     <CustomerPageTheme>
                       <LoadingLayer>
@@ -125,30 +158,13 @@ function AppShell() {
                               style={{ flex: 1 }}
                               collapsable={false}
                             >
-                              <Stack
-                                screenOptions={{
-                                  headerShown: false,
-                                  animation: "none",
-                                  contentStyle: {
-                                    backgroundColor: colors.background,
-                                  },
-                                }}
-                              >
-                                <Stack.Screen name="(tabs)" />
-                                <Stack.Screen
-                                  name="branches"
-                                  options={{ presentation: "card" }}
-                                />
-                                <Stack.Screen
-                                  name="cart"
-                                  options={{ presentation: "card" }}
-                                />
-                              </Stack>
+                              <AppStack />
                             </ScreenContent>
                           </ValentineCampaign>
                           <FloatingTabBar />
                           <CustomerUpdates />
-                          <BrandEntrance />
+                          <ReorderReview />
+                          <LaunchArtwork />
                         </StaffRouteBoundary>
                       </LoadingLayer>
                     </CustomerPageTheme>

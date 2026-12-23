@@ -1,5 +1,12 @@
 type OrderIdentity = { reference: string; order_number?: string };
 
+export function isOrderReference(value: unknown): value is string {
+  return (
+    typeof value === "string" &&
+    /^(?:APP-[A-Za-z0-9-]{1,46}|CC\d{6,10})$/.test(value)
+  );
+}
+
 /** Only server-issued numbers are routable. A shortened legacy label is display-only. */
 export function orderLink(order: OrderIdentity) {
   return order.order_number && /^CC\d{6,10}$/.test(order.order_number)

@@ -1,6 +1,6 @@
 import { tokens } from "@/theme/tokens";
 import { useEffect, useRef } from "react";
-import { Animated, Pressable, StyleSheet, View } from "react-native";
+import { Animated, Platform, Pressable, StyleSheet } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { LinearGradient } from "expo-linear-gradient";
 import { router, usePathname } from "expo-router";
@@ -66,7 +66,7 @@ export function NeonDiyShortcut({ compact = false }: { compact?: boolean }) {
           {
             opacity: glow.interpolate({
               inputRange: [0, 1],
-              outputRange: [0.16, 0.38],
+              outputRange: Platform.OS === "ios" ? [0.52, 0.82] : [0.16, 0.38],
             }),
           },
         ]}
@@ -137,6 +137,12 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.5,
     shadowRadius: 6,
     shadowOffset: { width: 0, height: 2 },
+    ...(Platform.OS === "ios" && {
+      left: 1,
+      right: 1,
+      shadowRadius: 7,
+      shadowOpacity: 0.56,
+    }),
     elevation: 2,
   },
   face: {

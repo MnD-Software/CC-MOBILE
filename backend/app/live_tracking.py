@@ -32,7 +32,7 @@ def assigned(db, actor, identity):
     return task
 
 
-def publish(db, actor, identity, data):
+def publish(db, actor, identity, data, background=None):
     task = assigned(db, actor, identity)
     order = db.get(AppOrder, task.order_id)
     if task.status not in MOVING or order.payment_state != "completed" or order.state in {"completed", "cancelled", "review_required"}:
@@ -51,6 +51,10 @@ def publish(db, actor, identity, data):
     row.rider_id, row.latitude, row.longitude = actor.id, data.latitude, data.longitude
     row.accuracy, row.recorded_at, row.received_at = data.accuracy, captured, now
     db.commit()
+    from .config import get_settings
+    if background is not None and get_settings().live_eta_enabled:
+        from .delivery_eta import refresh_estimate
+        background.add_task(refresh_estimate, db.get_bind(), identity)
     return {"status": "shared", "received_at": now.isoformat()}
 
 

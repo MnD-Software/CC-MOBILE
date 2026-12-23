@@ -7,6 +7,17 @@ export type OrderActivityState = {
 /** Status comes from a fresh Cake City response; never infer an ETA or kitchen progress. */
 export function orderActivityState(status: string): OrderActivityState | null {
   const states: Record<string, OrderActivityState> = {
+    paid: { label: "Order confirmed", compact: "Confirmed", terminal: false },
+    "payment-failed": {
+      label: "Payment unsuccessful",
+      compact: "Check app",
+      terminal: true,
+    },
+    reversed: {
+      label: "Payment reversed",
+      compact: "Reversed",
+      terminal: true,
+    },
     pending: { label: "Awaiting payment", compact: "Payment", terminal: false },
     processing: {
       label: "Order confirmed",

@@ -34,14 +34,13 @@ test("the year-round splash restores the original red heart cake and burgundy bl
         "expo-image": {},
         "./svg-uri": require("../src/components/ui/svg-uri.ts"),
         "expo-linear-gradient": {},
-        "expo-status-bar": {},
       }[name];
     },
   };
   vm.runInNewContext(artwork, context);
   const view = context.exports.BrandSplash();
   assert.equal(view.style.backgroundColor, red);
-  const [, backdrop, cake] = view.children;
+  const [backdrop, cake] = view.children;
   assert.equal(backdrop.colors.join(), "#3E0012,#660017");
   assert.equal(cake.style.top, (844 - 390 * 1.075) * 0.86);
   const [, top, bottom] = cake.children;
@@ -69,29 +68,17 @@ const source = ts.transpileModule(
   },
 ).outputText;
 
-function mount({ reduceMotion = false, os = "android" } = {}) {
+function mount({ reduceMotion = false, os = "android", hold = false } = {}) {
   const effects = [];
   let ready = false;
   const durations = [];
   const timers = [];
-  let visible,
-    listener,
-    opening,
-    removed = false;
+  let visible;
   const modules = {
     react: {
       useEffect: (fn) => effects.push(fn),
       useRef: (value) => ({ current: value }),
       useState: (value) => {
-        if (typeof value === "number") {
-          opening = value;
-          return [
-            value,
-            (update) => {
-              opening = update(opening);
-            },
-          ];
-        }
         visible = value;
         return [
           value,
@@ -101,21 +88,13 @@ function mount({ reduceMotion = false, os = "android" } = {}) {
         ];
       },
     },
-    "react/jsx-runtime": { jsx: (type, props) => ({ type, props }) },
+    "react/jsx-runtime": {
+      jsx: (type, props) => ({ type, props }),
+      jsxs: (type, props) => ({ type, props }),
+    },
+    "./CakeCityLoader": { CakeCityLoader: "Progress" },
     "react-native": {
       Platform: { OS: os },
-      AppState: {
-        currentState: "active",
-        addEventListener: (event, fn) => {
-          assert.equal(event, "change");
-          listener = fn;
-          return {
-            remove() {
-              removed = true;
-            },
-          };
-        },
-      },
       StyleSheet: {},
       Animated: {
         Value: class {
@@ -139,6 +118,7 @@ function mount({ reduceMotion = false, os = "android" } = {}) {
     },
     "./BrandSplashArtwork": {},
     "./app-opening": {
+      currentOpening: () => (ready ? 1 : 0),
       beginOpening: () => () => {
         ready = true;
       },
@@ -151,7 +131,7 @@ function mount({ reduceMotion = false, os = "android" } = {}) {
     clearTimeout() {},
   };
   vm.runInNewContext(source, context);
-  const view = context.exports.BrandEntrance();
+  const view = context.exports.BrandEntrance({ hold });
   view.type(view.props);
   const cleanups = effects.map((fn) => fn());
   return {
@@ -159,11 +139,9 @@ function mount({ reduceMotion = false, os = "android" } = {}) {
     ready: () => ready,
     timers,
     durations,
-    listener,
-    opening: () => opening,
+    remount: () => context.exports.BrandEntrance(),
     unmount: () => {
       cleanups.forEach((fn) => fn?.());
-      return removed;
     },
   };
 }
@@ -173,7 +151,7 @@ test("cold launch shows the cake even with a ready session and respects reduced 
     const ready = mount({ os });
     assert.equal(ready.visible(), true);
     assert.equal(ready.ready(), false);
-    assert.equal(ready.timers[0].ms, 4320);
+    assert.equal(ready.timers[0].ms, 1070);
     ready.timers[0].fn();
     assert.deepEqual(ready.durations, [180]);
     assert.equal(ready.visible(), false);
@@ -181,7 +159,7 @@ test("cold launch shows the cake even with a ready session and respects reduced 
     const reduced = mount({ os, reduceMotion: true });
     reduced.timers[0].fn();
     assert.equal(reduced.visible(), true);
-    assert.equal(reduced.timers[0].ms + reduced.timers[1].ms, 4500);
+    assert.equal(reduced.timers[0].ms + reduced.timers[1].ms, 1250);
     reduced.timers[1].fn();
     assert.deepEqual(reduced.durations, []);
     assert.equal(reduced.visible(), false);
@@ -189,20 +167,30 @@ test("cold launch shows the cake even with a ready session and respects reduced 
   }
 });
 
-test("only an actual background cycle replays the 4.5 second welcome", () => {
+test("the welcome stays dismissed on resume and shell remount until a fresh launch", () => {
   for (const os of ["ios", "android"]) {
     const app = mount({ os });
     app.timers[0].fn();
-    assert.equal(app.timers[0].ms + app.durations[0], 4500);
-    for (const state of ["inactive", "active", "active"]) app.listener(state);
-    assert.equal(app.opening(), 1);
-    for (const state of ["background", "inactive", "active", "active"])
-      app.listener(state);
-    assert.equal(app.opening(), 2);
-    app.listener("background");
-    app.listener("active");
-    assert.equal(app.opening(), 3);
-    assert.equal(app.unmount(), true);
+    assert.equal(app.timers[0].ms + app.durations[0], 1250);
+    assert.equal(app.remount(), null);
+    app.unmount();
+    assert.equal(app.remount(), null);
+    assert.equal(app.timers.length, 1);
+    assert.equal(mount({ os }).visible(), true);
   }
-  assert.equal(mount({ os: "web" }).listener, undefined);
+});
+
+test("session restoration holds a single opening but cannot trap users behind it", () => {
+  const app = mount({ hold: true });
+  app.timers[0].fn();
+  assert.equal(app.visible(), true);
+  assert.equal(app.ready(), false);
+  assert.equal(app.timers[1].ms, 2250);
+  app.timers[1].fn();
+  assert.equal(app.ready(), true);
+  assert.equal(app.remount(), null);
+  assert.doesNotMatch(
+    fs.readFileSync("src/auth/StaffRouteBoundary.tsx", "utf8"),
+    /Connecting to Cake City/,
+  );
 });

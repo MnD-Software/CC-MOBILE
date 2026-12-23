@@ -1,27 +1,40 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  queryOptions,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { z } from "zod";
 import { api } from "@/api/client";
 import { useAuth } from "@/auth/AuthProvider";
 import { useScreenActive } from "@/design/useScreenActive";
 import { appOrderSchema } from "./app-orders";
 
-export function useHomeOrders() {
-  const { customer } = useAuth();
-  const active = useScreenActive();
-  return useQuery({
-    queryKey: ["app-orders", customer?.id, "home-milestones"],
-    queryFn: async () =>
+export function homeOrdersOptions(owner: string | undefined) {
+  return queryOptions({
+    queryKey: ["app-orders", owner, "home-milestones"],
+    queryFn: async ({ signal }) =>
       z
         .object({
           data: z.array(appOrderSchema.extend({ fulfilment: z.string() })),
           total: z.number().int().nonnegative().optional(),
           awaiting_receipt_count: z.number().int().nonnegative().optional(),
         })
-        .parse(await api.get("/v1/account/home-orders", { auth: true })),
-    enabled: !!customer && active,
+        .parse(
+          await api.get("/v1/account/home-orders", { auth: true, signal }),
+        ),
     staleTime: 5_000,
-    refetchInterval: active ? 10_000 : false,
     retry: false,
+  });
+}
+
+export function useHomeOrders() {
+  const { customer } = useAuth();
+  const active = useScreenActive();
+  return useQuery({
+    ...homeOrdersOptions(customer?.id),
+    enabled: !!customer && active,
+    refetchInterval: active ? 10_000 : false,
   });
 }
 

@@ -1,3 +1,4 @@
+import { performHaptic } from "@/design/haptics";
 import { LinearGradient } from "expo-linear-gradient";
 import { ClubArtwork } from "@/components/ui/ClubArtwork";
 import { SimbaBadge } from "@/features/account/PinkSimba";
@@ -39,7 +40,13 @@ const offer = z.object({
   expires_at: z.string().nullable().optional(),
   first_order_only: z.boolean().optional(),
 });
-export function PromotionsShelf({ floating = false }: { floating?: boolean }) {
+export function PromotionsShelf({
+  floating = false,
+  collapsed = false,
+}: {
+  floating?: boolean;
+  collapsed?: boolean;
+}) {
   const { customer } = useAuth();
   const { colors } = useTheme();
   const toast = useToast();
@@ -88,6 +95,7 @@ export function PromotionsShelf({ floating = false }: { floating?: boolean }) {
       if (wallet.selected === item.code)
         await selectCouponCode(wallet.scope, null);
       else await saveCouponCode(wallet.scope, item.code, true);
+      void performHaptic("selection");
       toast(
         wallet.selected === item.code ? "Coupon removed." : "Coupon selected.",
       );
@@ -170,28 +178,33 @@ export function PromotionsShelf({ floating = false }: { floating?: boolean }) {
                 alignItems: "center",
                 minHeight: 46,
                 paddingLeft: 2,
-                paddingRight: 10,
-                gap: 5,
+                paddingRight: collapsed ? 2 : 10,
+                gap: collapsed ? 0 : 5,
                 borderRadius: 26,
                 borderColor: "#FFFFFF4D",
                 borderWidth: 1,
               }}
             >
               <SimbaBadge kind="rewards" size={44} />
-              <Text
-                style={{
-                  color: "#FFFFFF",
-                  fontWeight: "700",
-                  fontSize: 13,
-                  flexShrink: 1,
-                  paddingVertical: 5,
-                }}
-              >
-                Your rewards
-              </Text>
+              {!collapsed ? (
+                <Text
+                  style={{
+                    color: "#FFFFFF",
+                    fontWeight: "700",
+                    fontSize: 13,
+                    flexShrink: 1,
+                    paddingVertical: 5,
+                  }}
+                >
+                  Your rewards
+                </Text>
+              ) : null}
               {selected || offers.length ? (
                 <View
                   style={{
+                    ...(collapsed
+                      ? { position: "absolute" as const, right: -3, top: -4 }
+                      : {}),
                     minWidth: 22,
                     minHeight: 22,
                     borderRadius: 14,

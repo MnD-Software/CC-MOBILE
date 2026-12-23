@@ -26,7 +26,10 @@ export function QueryProvider({ children }: PropsWithChildren) {
             // Screens opt in where fresh foreground data is genuinely useful. This
             // prevents background tab switches from replaying read requests.
             refetchOnWindowFocus: false,
-            refetchOnReconnect: true,
+            // A failed refresh can still have fresh cached data. Retry the
+            // visible read once on reconnection without replaying checkout.
+            refetchOnReconnect: (query) =>
+              query.state.status === "error" ? "always" : true,
           },
           mutations: { retry: false },
         },

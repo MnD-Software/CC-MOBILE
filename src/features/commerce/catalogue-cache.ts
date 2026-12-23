@@ -27,6 +27,27 @@ type CacheQuery = {
 let inMemoryCache: CachedCatalogue | null = null;
 let writeFlight: Promise<void> | null = null;
 let writeQueued = false;
+let clearing: Promise<void> | null = null;
+let generation = 0;
+
+// Account storage and the bag live under separate keys. Drain an in-flight
+// snapshot before removal so a late write cannot restore the cleared entry.
+export function clearCatalogueCache() {
+  if (clearing) return clearing;
+  generation++;
+  inMemoryCache = null;
+  writeQueued = false;
+  clearing = Promise.resolve(writeFlight)
+    .then(() => AsyncStorage.removeItem(CATALOGUE_CACHE_KEY))
+    .then(async () => {
+      if ((await AsyncStorage.getItem(CATALOGUE_CACHE_KEY)) != null)
+        throw new Error("Catalogue cache still present.");
+    })
+    .finally(() => {
+      clearing = null;
+    });
+  return clearing;
+}
 
 function isFresh(cache: CachedCatalogue) {
   const age = Date.now() - cache.savedAt;
@@ -56,6 +77,8 @@ function mergeProducts(
 }
 
 async function readCache() {
+  if (clearing) return null;
+  const started = generation;
   if (inMemoryCache && isFresh(inMemoryCache)) {
     recordPerformanceMetric("cache_hit", 1, { source: "catalogue_memory" });
     return inMemoryCache;
@@ -63,6 +86,9 @@ async function readCache() {
   inMemoryCache = null;
   try {
     const raw = await AsyncStorage.getItem(CATALOGUE_CACHE_KEY);
+    if (started !== generation) return null;
+    // A server response may have arrived while the disk read was pending.
+    if (inMemoryCache && isFresh(inMemoryCache)) return inMemoryCache;
     if (!raw) {
       recordPerformanceMetric("cache_miss", 1, { source: "catalogue_disk" });
       return null;
@@ -90,7 +116,7 @@ async function readCache() {
  * cannot hold up first paint or scrolling.
  */
 export function rememberLiveCatalogueProducts(products: StoreProduct[]) {
-  if (!products.length) return;
+  if (clearing || !products.length) return;
   const next: CachedCatalogue = {
     savedAt: Date.now(),
     products: mergeProducts(inMemoryCache?.products ?? [], products),
@@ -147,4 +173,14 @@ export async function cachedLiveCatalogueProducts(query: CacheQuery) {
       (product) => isAppProductVisible(product) && matches(product, query),
     )
     .slice(0, query.perPage);
+}
+
+export async function recentCatalogueProducts(slugs: readonly string[]) {
+  if (!slugs.length) return [];
+  const cache = await readCache();
+  if (!cache) return [];
+  const products = new Map(
+    cache.products.filter(isAppProductVisible).map((p) => [p.slug, p]),
+  );
+  return slugs.slice(0, 6).flatMap((slug) => products.get(slug) ?? []);
 }

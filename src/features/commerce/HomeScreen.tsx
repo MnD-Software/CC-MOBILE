@@ -1,3 +1,5 @@
+import { discoveryHome } from "../experience/ExperienceScreen";
+import { storeProductSchema } from "./contracts";
 import { SimbaSlide } from "@/features/editorial/SimbaSlide";
 import {
   ValentineSeason,
@@ -18,6 +20,10 @@ import { useScreenActive } from "@/design/useScreenActive";
 import { HomeWelcome } from "./HomeWelcome";
 import { PromotionsShelf } from "./PromotionsShelf";
 import { RecentlyViewedCakes } from "./RecentlyViewedCakes";
+import {
+  cachedLiveCatalogueProducts,
+  recentCatalogueProducts,
+} from "./catalogue-cache";
 import { useHomeOrders } from "./useHomeOrders";
 import { appMedia } from "./app-media";
 import { HeaderActions } from "@/components/storefront/HeaderActions";
@@ -202,7 +208,9 @@ function HomeContent() {
       ? (state.recentSlugsByOwner?.[ownerKey] ?? EMPTY_RECENT_SLUGS)
       : EMPTY_RECENT_SLUGS,
   );
-  const { width } = useWindowDimensions();
+  const { width, fontScale } = useWindowDimensions();
+  const [collapsed, setCollapsed] = useState(false);
+  const pauseUntil = useRef(0);
   const insets = useSafeAreaInsets();
   const [activeSlide, setActiveSlide] = useState(0);
   const carouselRef = useRef<FlatList<CarouselItem>>(null);
@@ -231,12 +239,29 @@ function HomeContent() {
     Math.max(134, contentWidth * 0.435),
   );
   const productCardWidth = Math.max(
-    142,
-    Math.min(183, (contentWidth - 14) / 2.1),
+    Math.min(contentWidth, fontScale > 1.25 ? 174 : 132),
+    Math.min(190, (contentWidth - 14) / (fontScale > 1.25 ? 1.7 : 2.1)),
   );
+  // Show saved public photos while refreshing the two independent Home rails.
+  // Never put the disk snapshot into the live query cache as a fresh response.
+  const preview = useQuery({
+    queryKey: ["catalogue", "home", "offline-preview"],
+    queryFn: () => cachedLiveCatalogueProducts({ page: 1, perPage: 72 }),
+    staleTime: 60_000,
+    networkMode: "always",
+    retry: false,
+  });
+  const previewRows = useMemo(() => {
+    const category = (id: number) =>
+      preview.data
+        ?.filter((p) => p.categories.some((c) => c.id === id))
+        .slice(0, 6);
+    return { deals: category(206), signatures: category(229) };
+  }, [preview.data]);
   const catalogue = useQuery({
     queryKey: ["catalogue", "home", "deals-and-steals", 206],
     queryFn: ({ signal }) => shopApi.productsByCategory(206, signal),
+    placeholderData: previewRows.deals?.length ? previewRows.deals : undefined,
     staleTime: CATALOGUE_STALE_TIME_MS,
     gcTime: CATALOGUE_GC_TIME_MS,
     // Permit the query function to reach its read-only cached-catalogue
@@ -249,6 +274,9 @@ function HomeContent() {
   const signatures = useQuery({
     queryKey: ["catalogue", "home", "category", 229],
     queryFn: ({ signal }) => shopApi.productsByCategory(229, signal),
+    placeholderData: previewRows.signatures?.length
+      ? previewRows.signatures
+      : undefined,
     // This rail owns its small, category-specific live request, so it can
     // begin alongside the carousel without delaying either first paint.
     staleTime: CATALOGUE_STALE_TIME_MS,
@@ -334,7 +362,12 @@ function HomeContent() {
     )
       return;
     const timer = setInterval(() => {
-      if (touchingCarousel.current || scrollEnd.current !== undefined) return;
+      if (
+        Date.now() < pauseUntil.current ||
+        touchingCarousel.current ||
+        scrollEnd.current !== undefined
+      )
+        return;
       const next = activeSlide + 2;
       carouselRef.current?.scrollToOffset({
         offset: next * contentWidth,
@@ -359,6 +392,34 @@ function HomeContent() {
   const carouselLayoutKey = `${contentWidth}:${carouselItems
     .map((item) => item.id)
     .join("|")}`;
+  const discovery = useQuery({
+    queryKey: ["experience", customer?.id],
+    queryFn: discoveryHome,
+    enabled: !!customer && screenActive && !restoring && !catalogue.isPending,
+    staleTime: 60000,
+    retry: false,
+  });
+  const picks = useMemo(() => {
+    const home = discovery.data;
+    if (
+      !home?.preferences.personalised ||
+      !(
+        home.personal_match ||
+        home.preferences.flavours.length ||
+        home.preferences.budget_minor
+      )
+    )
+      return [];
+    return home.products.flatMap((value) => {
+      const result = storeProductSchema.safeParse(value);
+      return result.success &&
+        result.data.is_in_stock &&
+        result.data.is_purchasable &&
+        !result.data.payment_test
+        ? [result.data]
+        : [];
+    });
+  }, [discovery.data]);
   const signatureProducts = useMemo(
     () =>
       (signatures.data ?? [])
@@ -371,19 +432,42 @@ function HomeContent() {
         .slice(0, 6),
     [signatures.data],
   );
-  // This rail only contains products the customer actually opened and that we
-  // still hold as live records in this app run. It never invents a personal
-  // recommendation or downloads another home-blocking payload to fill space.
+  const recent = useQuery({
+    queryKey: ["recent-cakes", ownerKey, recentSlugs.slice(0, 6)],
+    enabled: !!ownerKey && screenActive && recentSlugs.length > 0,
+    staleTime: 120_000,
+    retry: false,
+    queryFn: ({ signal }) =>
+      shopApi.productsByIdentifier(recentSlugs.slice(0, 6), signal),
+  });
+  const recentPreview = useQuery({
+    queryKey: ["recent-previews", ownerKey, recentSlugs.slice(0, 6)],
+    enabled:
+      !!ownerKey && screenActive && recentSlugs.length > 0 && !recent.data,
+    networkMode: "always",
+    queryFn: () => recentCatalogueProducts(recentSlugs),
+    staleTime: 60_000,
+  });
   const continueShopping = useMemo(() => {
     const visibleProducts = new Map<string, StoreProduct>(
-      [...products, ...signatureProducts].map(
-        (product) => [product.slug, product] as const,
-      ),
+      [
+        ...(recent.data ?? recentPreview.data ?? []),
+        ...products,
+        ...signatureProducts,
+      ].map((product) => [product.slug, product] as const),
     );
     return recentSlugs
       .flatMap((slug) => {
         const product =
-          visibleProducts.get(slug) ?? shopApi.cachedProduct(slug);
+          visibleProducts.get(slug) ??
+          (recent.data ? undefined : shopApi.cachedProduct(slug));
+        const source = products[0] ?? signatureProducts[0];
+        if (
+          source &&
+          source.slug.startsWith("woo-preview-") !==
+            slug.startsWith("woo-preview-")
+        )
+          return [];
         return product &&
           product.is_in_stock &&
           product.is_purchasable &&
@@ -392,7 +476,13 @@ function HomeContent() {
           : [];
       })
       .slice(0, 6);
-  }, [products, recentSlugs, signatureProducts]);
+  }, [
+    products,
+    recentSlugs,
+    signatureProducts,
+    recent.data,
+    recentPreview.data,
+  ]);
 
   useEffect(() => {
     const urls = dealsAndSteals
@@ -438,8 +528,15 @@ function HomeContent() {
       carouselItems.length,
     );
     setActiveSlide(index);
-    if (reset !== null)
-      carouselRef.current?.scrollToOffset({ offset: reset, animated: false });
+    const aligned =
+      reset ?? (carouselItems.length > 1 ? (index + 1) * contentWidth : 0);
+    if (Math.abs(offset - aligned) > 0.5)
+      carouselRef.current?.scrollToOffset({ offset: aligned, animated: false });
+  };
+  const finishPageScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const y = event.nativeEvent.contentOffset.y;
+    setCollapsed(y > 12 || (event.nativeEvent.velocity?.y ?? 0) > 0.2);
+    setOffscreen(y > 190);
   };
   const trackSlide = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
     // Web and some programmatic scrolls don't send a momentum-end event.
@@ -476,12 +573,13 @@ function HomeContent() {
         </View>
         <ScrollView
           style={{ flex: 1 }}
-          onScrollEndDrag={(event) =>
-            setOffscreen(event.nativeEvent.contentOffset.y > 190)
-          }
-          onMomentumScrollEnd={(event) =>
-            setOffscreen(event.nativeEvent.contentOffset.y > 190)
-          }
+          onScrollBeginDrag={() => setCollapsed(true)}
+          onScrollEndDrag={finishPageScroll}
+          onMomentumScrollEnd={finishPageScroll}
+          onScrollToTop={() => {
+            setCollapsed(false);
+            setOffscreen(false);
+          }}
           directionalLockEnabled
           contentContainerStyle={[
             styles.content,
@@ -528,6 +626,7 @@ function HomeContent() {
                       initialScrollIndex={carouselItems.length > 1 ? 1 : 0}
                       ref={carouselRef}
                       onTouchStart={() => {
+                        pauseUntil.current = Date.now() + 10000;
                         touchingCarousel.current = true;
                         if (seasonal) setManual(true);
                       }}
@@ -732,6 +831,7 @@ function HomeContent() {
                       <Section compact title="Recently viewed" />
                     </View>
                     <RecentlyViewedCakes
+                      previewOnly={!recent.data && !!recentPreview.data?.length}
                       contentContainerStyle={styles.productRail}
                       products={continueShopping}
                       width={productCardWidth}
@@ -745,19 +845,28 @@ function HomeContent() {
                       compact
                       action="See all"
                       onPress={() =>
-                        router.push({
-                          pathname: "/(tabs)/shop",
-                          params: {
-                            categoryName: "signature cakes",
-                            department: "Signature Cakes",
-                          },
-                        })
+                        picks.length
+                          ? router.push("/for-you")
+                          : router.push({
+                              pathname: "/(tabs)/shop",
+                              params: {
+                                categoryName: "signature cakes",
+                                department: "Signature Cakes",
+                              },
+                            })
                       }
-                      title="Signature Cakes"
+                      title={
+                        picks.length
+                          ? discovery.data?.reason ===
+                            "For your upcoming celebration"
+                            ? "For your celebration"
+                            : "Picked for you"
+                          : "Signature Cakes"
+                      }
                     />
                   </View>
                   <SkeletonHandoff
-                    pending={signatures.isPending}
+                    pending={signatures.isPending && !picks.length}
                     placeholder={
                       <View style={styles.signatureLoading}>
                         <Skeleton
@@ -773,7 +882,7 @@ function HomeContent() {
                       </View>
                     }
                   >
-                    {signatureProducts.length ? (
+                    {picks.length || signatureProducts.length ? (
                       <Animated.FlatList
                         directionalLockEnabled
                         decelerationRate="fast"
@@ -794,7 +903,7 @@ function HomeContent() {
                               )
                         }
                         contentContainerStyle={styles.productRail}
-                        data={signatureProducts}
+                        data={picks.length ? picks : signatureProducts}
                         horizontal
                         initialNumToRender={3}
                         keyExtractor={(product) => String(product.id)}
@@ -854,7 +963,7 @@ function HomeContent() {
             )}
           </SkeletonHandoff>
         </ScrollView>
-        <PromotionsShelf floating />
+        <PromotionsShelf floating collapsed={collapsed} />
       </Screen>
       {invitation.showing ? (
         <Invitation

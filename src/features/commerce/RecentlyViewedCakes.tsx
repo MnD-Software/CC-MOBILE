@@ -6,6 +6,7 @@ import { z } from "zod";
 import { useAuth } from "@/auth/AuthProvider";
 import { api } from "@/api/client";
 import { useScreenActive } from "@/design/useScreenActive";
+import { performHaptic } from "@/design/haptics";
 import { ProductTile, useToast } from "@/components/ui/Commerce";
 import { repeatOrder } from "@/features/experience/ExperienceScreen";
 import { useBag } from "./store";
@@ -21,10 +22,12 @@ export function RecentlyViewedCakes({
   products,
   width,
   contentContainerStyle,
+  previewOnly = false,
 }: {
   products: StoreProduct[];
   width: number;
   contentContainerStyle?: StyleProp<ViewStyle>;
+  previewOnly?: boolean;
 }) {
   const { customer } = useAuth();
   const active = useScreenActive();
@@ -46,7 +49,7 @@ export function RecentlyViewedCakes({
     .join(",");
   const purchases = useQuery({
     queryKey: ["app-orders", customer?.id, "recently-purchased", ids],
-    enabled: !!customer && active && !!ids,
+    enabled: !!customer && active && !!ids && !previewOnly,
     staleTime: 30_000,
     retry: false,
     queryFn: async ({ signal }) =>
@@ -71,8 +74,10 @@ export function RecentlyViewedCakes({
     try {
       const lines = await repeatOrder(reference, product.id);
       if (owner.current !== customerId) return;
+      if (!lines.length) return;
       if (!useBag.getState().addBundle(lines))
         throw Error("Your bag is full. Review it before adding more.");
+      void performHaptic("addToCart");
       router.push("/cart");
     } catch (error) {
       if (owner.current === customerId)
@@ -111,7 +116,7 @@ export function RecentlyViewedCakes({
               reference ? () => void reorder(item, reference) : undefined
             }
             reordering={busyProduct === item.id}
-            reorderDisabled={busyProduct !== null}
+            reorderDisabled={previewOnly || busyProduct !== null}
           />
         );
       }}

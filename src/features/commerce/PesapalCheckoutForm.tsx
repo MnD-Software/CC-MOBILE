@@ -1,3 +1,5 @@
+import { checkoutPlan, useCakePlan } from "./cake-plan";
+import { performHaptic } from "@/design/haptics";
 import { OrderConfirmationCard } from "./OrderConfirmationCard";
 import { AppState } from "react-native";
 import { SquashSwitch as Switch } from "@/components/ui/InteractionMotion";
@@ -144,8 +146,11 @@ function AppCheckout({
     city: "Nairobi",
     postcode: "",
   });
+  const [plan] = useState(() =>
+    corporateQuoteId ? undefined : checkoutPlan(owner),
+  );
   const [fulfilment, setFulfilment] = useState<"pickup" | "delivery" | null>(
-    null,
+    plan?.mode ?? null,
   );
   const [zone, setZone] = useState("");
   const [pickupLocation, setPickupLocation] = useState("");
@@ -159,8 +164,10 @@ function AppCheckout({
   const [notes, setNotes] = useState("");
   const [recipient, setRecipient] = useState("");
   const [recipientPhone, setRecipientPhone] = useState("");
-  const [deliverySlot, setDeliverySlot] = useState("");
-  const [requestedAt, setRequestedAt] = useState("");
+  const [deliverySlot, setDeliverySlot] = useState(plan?.slot ?? "");
+  const [requestedAt, setRequestedAt] = useState(
+    plan && !plan.slot ? plan.time : "",
+  );
   const [giftMessage, setGiftMessage] = useState("");
   const [hideGiftPrices, setHideGiftPrices] = useState(false);
   const [quote, setQuote] = useState<z.infer<typeof quoteSchema> | null>(null);
@@ -289,6 +296,14 @@ function AppCheckout({
   }, [options.data, deliveryAvailable, fulfilment]);
   function missingDetails() {
     if (!fulfilment) return "Choose pickup or delivery.";
+    if (
+      (giftMessage.trim() ||
+        hideGiftPrices ||
+        recipient.trim() ||
+        recipientPhone.trim()) &&
+      (!recipient.trim() || !recipientPhone.trim())
+    )
+      return "Add the recipient’s name and phone for your gift.";
     if (useRoute && !deliveryQuote)
       return fulfilment === "pickup"
         ? "Choose your pickup branch above and wait for its transport fee to be confirmed."
@@ -565,6 +580,8 @@ function AppCheckout({
       const bagFingerprint = await bagDigest();
       if (!alive.current || latestFingerprint.current !== fingerprint) return;
       setQuote(result);
+      if (coupon.trim() && result.discount_minor > 0)
+        void performHaptic("success");
       void saveBillingProfile(owner, valid, requirements).catch(() => {});
       quotedDetails.current = fingerprint;
       attempt.current = {
@@ -597,6 +614,8 @@ function AppCheckout({
       );
       if (!alive.current) return;
       setOrder(current);
+      if (plan && useCakePlan.getState().plan === plan)
+        useCakePlan.setState({ plan: undefined });
       setUnresolvedCreation(false);
       setRestored(true);
       recoveryFailed.current = false;
@@ -679,6 +698,8 @@ function AppCheckout({
         );
         if (alive.current) {
           setOrder(current);
+          if (plan && useCakePlan.getState().plan === plan)
+            useCakePlan.setState({ plan: undefined });
           setUnresolvedCreation(false);
         }
         await setStorageItem(
@@ -1231,7 +1252,55 @@ function AppCheckout({
               onRequest={setRequestedAt}
             />
           ) : null}
-          <Disclosure title="Sending a gift? Make it personal">
+          <Disclosure title="Send a cake as a gift">
+            <View
+              style={{
+                padding: 18,
+                borderRadius: 22,
+                backgroundColor: colors.brandLight,
+                gap: 8,
+                alignItems: "center",
+              }}
+            >
+              <Ionicons
+                name="gift-outline"
+                size={26}
+                color={colors.brandStrong}
+              />
+              <Text
+                style={{
+                  fontSize: 11,
+                  letterSpacing: 1.4,
+                  fontWeight: "800",
+                  color: colors.brandStrong,
+                }}
+              >
+                JUST FOR YOU
+              </Text>
+              <Text
+                style={{
+                  color: colors.ink,
+                  fontWeight: "800",
+                  fontSize: 20,
+                  textAlign: "center",
+                }}
+              >
+                {recipient.trim() || "Someone special"}
+              </Text>
+              <Text
+                style={{
+                  color: colors.ink,
+                  textAlign: "center",
+                  lineHeight: 21,
+                }}
+              >
+                {giftMessage.trim() || "Made with love. Enjoy every moment."}
+              </Text>
+            </View>
+            <Text style={{ color: colors.muted, fontSize: 13, lineHeight: 18 }}>
+              Use the time selected above. After payment you can share this card
+              from Orders without prices.
+            </Text>
             <Input
               label="Recipient name (for a gift)"
               value={recipient}
@@ -1239,9 +1308,28 @@ function AppCheckout({
             />
             <Input
               label="Recipient phone"
+              keyboardType="phone-pad"
               value={recipientPhone}
               onChangeText={setRecipientPhone}
             />
+            {!giftMessage ? (
+              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+                {["Happy birthday!", "With love", "Congratulations!"].map(
+                  (message) => (
+                    <Button
+                      key={message}
+                      size="sm"
+                      variant="outline"
+                      label={message}
+                      onPress={() => {
+                        setGiftMessage(message);
+                        setHideGiftPrices(true);
+                      }}
+                    />
+                  ),
+                )}
+              </View>
+            ) : null}
             <Input label="Order notes" value={notes} onChangeText={setNotes} />
             <Input
               label="Your gift message"

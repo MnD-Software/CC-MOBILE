@@ -58,6 +58,15 @@ test("offline catalogue expires in memory as well as on disk, including future t
   };
   vm.runInNewContext(source, context);
   const cache = context.exports;
+  cache.rememberLiveCatalogueProducts([product]);
+  const purge = cache.clearCatalogueCache();
+  assert.equal(cache.clearCatalogueCache(), purge);
+  await purge;
+  assert.equal(saved, null);
+  assert.equal(
+    await cache.cachedLiveCatalogueProducts({ page: 1, perPage: 24 }),
+    null,
+  );
   cache.rememberLiveCatalogueProducts([
     product,
     { ...product, id: 36035, slug: "christmas-themed-log-cake" },

@@ -97,6 +97,8 @@ def test_reorder_uses_current_prices_and_never_copies_message_or_places_order(sy
     assert r.status_code==200,r.text
     line=r.json()['lines'][0]
     assert line['price']==3200 and line['selection']['message']==''
+    assert r.json()['review'][0]['previous_unit_minor']==250000
+    assert 'recipient_phone' not in r.json()['review'][0]
     assert line['selection'].get('variation_id','missing')=='missing'
     with Session(s['engine']) as db: assert db.scalar(select(func.count()).select_from(AppOrder))==1
     actor('other','customer');assert c.post(f'/v1/experience/orders/{ref}/reorder',json={}).status_code==404
@@ -169,6 +171,8 @@ def test_gift_note_is_private_escaped_and_price_free(system):
     row=place(s);assert row.status_code==200,row.text;ref=row.json()['reference']
     note=c.get(f'/v1/experience/orders/{ref}/gift-note')
     assert note.status_code==200 and 'data:image/png;base64,' in note.text
+    assert 'no-store' in note.headers['cache-control'] and '0712345678' not in note.text
+    assert ref not in note.text
     assert '&lt;script&gt;' in note.text and '<script>' not in note.text and 'KES' not in note.text and '2500' not in note.text
     actor('other','customer');assert c.get(f'/v1/experience/orders/{ref}/gift-note').status_code==404
 
@@ -255,3 +259,17 @@ def test_no_preferred_window_cannot_bypass_configured_capacity(system):
     actor('buyer','customer')
     response=c.post('/v1/app-checkout/quote',json=s['payload'])
     assert response.status_code==409 and 'Choose an available time slot' in response.text
+
+
+def test_discovery_prefers_upcoming_occasions_then_frequently_ordered_cakes():
+    from datetime import date
+    from types import SimpleNamespace
+    from app.experience import rank_discovery
+    cakes = [SimpleNamespace(id=i, payload={"name": name}) for i, name in
+             enumerate(["Lemon Cake", "Strawberry Cake", "Birthday Cake"])]
+    orders = [SimpleNamespace(snapshot={"lines": [{"product_id": 1}]})]
+    reason = rank_discovery(cakes, orders, [("birthday", 1, 6)], date(2026, 12, 23))
+    assert [cake.id for cake in cakes] == [2, 1, 0]
+    assert reason == "For your upcoming celebration"
+    assert rank_discovery(cakes, orders, [("birthday", 2, 29)], date(2026, 12, 23)) == "Based on your past orders"
+    assert cakes[0].id == 1

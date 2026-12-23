@@ -3,6 +3,7 @@ import {
   cancelCelebrationReminder,
 } from "@/native/celebration-reminders";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { performHaptic } from "@/design/haptics";
 import { randomUUID } from "expo-crypto";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Share, View, Pressable } from "react-native";
@@ -119,8 +120,12 @@ export function ClubMembership({
       // Never put another member's code into the current wallet after a switch.
       if (identity.current.scope !== customer?.id) return;
       if (result.code) await saveCouponCode(walletScope, result.code);
-      if (result.code) setCelebrationTrigger((value) => value + 1);
-      if (result.code) trackCommerceEvent("reward_redeemed");
+      if (identity.current.scope !== customer?.id) return;
+      if (result.code) {
+        void performHaptic("success");
+        setCelebrationTrigger((value) => value + 1);
+        trackCommerceEvent("reward_redeemed");
+      }
       setNotice(
         result.code
           ? "Reward saved to your coupon wallet. Checkout verifies eligibility."

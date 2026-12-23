@@ -52,6 +52,7 @@ from .promotions import router as promotions_router
 from .service_desk import router as service_desk_router
 from .compliance import router as compliance_router
 from .order_home import router as order_home_router
+from . import live_activities
 from .staff_workspace import router as staff_workspace_router
 from .concierge import router as concierge_router
 from .rider_earnings import router as rider_earnings_router
@@ -83,10 +84,15 @@ async def lifespan(_: FastAPI):
             await asyncio.sleep(3600)
 
     task = asyncio.create_task(retention())
+    activities = asyncio.create_task(live_activities.worker()) if live_activities.enabled() else None
     try:
         yield
     finally:
         task.cancel()
+        if activities:
+            activities.cancel()
+            with suppress(asyncio.CancelledError):
+                await activities
         with suppress(asyncio.CancelledError):
             await task
         await catalogue.close()
@@ -134,6 +140,7 @@ app.include_router(promotions_router)
 app.include_router(service_desk_router)
 app.include_router(compliance_router)
 app.include_router(order_home_router)
+app.include_router(live_activities.router)
 app.include_router(staff_workspace_router)
 app.include_router(notifications_router)
 app.include_router(ride_feedback_router)

@@ -1,5 +1,5 @@
 import { OrderJourney } from "./OrderJourney";
-import { receiptLabel } from "./customer-reference";
+import { isOrderReference, receiptLabel } from "./customer-reference";
 import { repeatOrder } from "@/features/experience/ExperienceScreen";
 import { useBag } from "./store";
 import { shareBusinessDocument } from "@/features/staff/report-export";
@@ -38,9 +38,7 @@ export function AppOrderScreen() {
   const { reference: routeReference } = useLocalSearchParams<{
     reference: string;
   }>();
-  const validReference =
-    typeof routeReference === "string" &&
-    /^(?:APP-[A-Za-z0-9-]{1,46}|CC\d{6,10})$/.test(routeReference);
+  const validReference = isOrderReference(routeReference);
   const { customer } = useAuth();
   const active = useScreenActive();
   const { colors } = useTheme();
@@ -233,6 +231,7 @@ export function AppOrderScreen() {
                     setError("");
                     void repeatOrder(value.reference)
                       .then((lines) => {
+                        if (!lines.length) return;
                         if (!useBag.getState().addBundle(lines))
                           throw Error(
                             "Your bag is full. Review it before adding more.",

@@ -9,6 +9,7 @@ from . import models
 from . import commerce_models
 from . import odoo_models
 from . import logistics_models
+from . import live_activities, delivery_eta
 from . import ecosystem_models
 from . import promotions
 from . import service_desk

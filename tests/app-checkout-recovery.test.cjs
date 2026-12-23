@@ -118,6 +118,8 @@ function checkout(optionOverrides = {}, queryState = {}, recovered = null) {
   };
   const jsx = (type, props) => ({ type, props });
   const modules = {
+    "./cake-plan": require("../src/features/commerce/cake-plan.ts"),
+    "@/design/haptics": { performHaptic() {} },
     "@/components/storefront/GlassSurface": { GlassSurface: "View" },
     "./preparation": require("../src/features/commerce/preparation.ts"),
     "@/features/experience/FulfilmentSlots": {

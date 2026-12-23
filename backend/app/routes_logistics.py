@@ -222,12 +222,13 @@ def rider_progress(identity: str, data: service.TaskUpdate, actor: Customer = De
 
 
 from .live_tracking import Position
+from fastapi import BackgroundTasks
 
 
 @router.put("/v1/rider/tasks/{identity}/location")
-def rider_location(identity: str, data: Position, actor: Customer = Depends(rider), db: Session = Depends(get_db)):
+def rider_location(identity: str, data: Position, background: BackgroundTasks, actor: Customer = Depends(rider), db: Session = Depends(get_db)):
     from .live_tracking import publish
-    return publish(db, actor, identity, data)
+    return publish(db, actor, identity, data, background)
 
 
 @router.delete("/v1/rider/tasks/{identity}/location", status_code=204)

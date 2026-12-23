@@ -205,6 +205,34 @@ def usual_photos(lines, products):
             fallback = photos[:3]
     return fallback
 
+def rank_discovery(rows, orders, occasions, today):
+    """Rank only the visible range already filtered by customer preferences."""
+    from calendar import monthrange
+    from datetime import date
+    from collections import Counter
+    bought = Counter(line.get("product_id") for order in orders
+                     for line in order.snapshot.get("lines", []))
+    upcoming = set()
+    for occasion, month, day in occasions:
+        if not 1 <= month <= 12 or not 1 <= day <= monthrange(2000, month)[1]:
+            continue
+        for year in (today.year, today.year + 1):
+            event = date(year, month, min(day, monthrange(year, month)[1]))
+            if 0 <= (event - today).days <= 30 and occasion and occasion != "other":
+                upcoming.add(occasion.lower().replace("_", " "))
+    def score(product):
+        text = " ".join([str(product.payload.get("name", ""))] +
+                        [str(c.get("name", "")) for c in product.payload.get("categories", [])]).lower()
+        return (any(term in text for term in upcoming), bought[product.id])
+    # Equal scores retain the existing price and identifier ordering.
+    rows.sort(key=score, reverse=True)
+    if rows and score(rows[0])[0]:
+        return "For your upcoming celebration"
+    if rows and bought[rows[0].id]:
+        return "Based on your past orders"
+    return None
+
+
 @router.get('/home')
 def home(response: Response, actor=Depends(member), db: Session = Depends(get_db)):
     response.headers['Cache-Control'] = 'private, no-store'
@@ -222,7 +250,15 @@ def home(response: Response, actor=Depends(member), db: Session = Depends(get_db
         if prefs['flavours']:
             import re
             rows = [p for p in rows if any(re.search(r'\b'+re.escape(f)+r'\b', str(p.payload.get('name','')), re.I) for f in prefs['flavours'])]
-    orders = recent_orders(db, actor.id)[:3]
+    orders = recent_orders(db, actor.id)
+    ranking = None
+    if prefs["personalised"]:
+        from .models import Celebration
+        from .preparation import NAIROBI
+        occasions = db.execute(select(Celebration.occasion, Celebration.month, Celebration.day)
+                               .where(Celebration.customer_id == actor.id))
+        ranking = rank_discovery(rows, orders, occasions, datetime.now(NAIROBI).date())
+    orders = orders[:3]
     ids = {line[key] for order in orders for line in order.snapshot.get('lines', [])
            for key in ('product_id', 'sku_id') if line.get(key)}
     products = {p.id: p for p in db.scalars(select(AppProduct).where(AppProduct.id.in_(ids)))} if ids else {}
@@ -240,7 +276,12 @@ def home(response: Response, actor=Depends(member), db: Session = Depends(get_db
             'image': photos[0] if photos else None,
             'alternate_images': photos[1:],
         })
-    return {'preferences': prefs, 'usual': summaries, 'products': [product_view(p) for p in rows[:6]], 'reason': 'Your selected flavours and budget' if prefs['personalised'] and (prefs['flavours'] or prefs['budget_minor']) else 'Whole cakes, starting with lower prices'}
+    tailored = prefs["personalised"] and bool(prefs["flavours"] or prefs["budget_minor"])
+    return {
+        "preferences": prefs, "usual": summaries, "products": [product_view(p) for p in rows[:6]],
+        "personal_match": bool(ranking or tailored),
+        "reason": ranking or ("Your selected flavours and budget" if tailored else "Whole cakes, starting with lower prices"),
+    }
 
 @router.get('/purchased-products')
 def purchased_products(response: Response, product_ids: str = Query(max_length=500), actor=Depends(member), db: Session = Depends(get_db)):
@@ -279,6 +320,7 @@ def reorder(reference: str, product_id: int | None = Query(default=None, gt=0), 
     from .app_catalogue import product_view
     from .category_visibility import product_visible
     proposal = []
+    review = []
     quantities = {}
     for line in order.snapshot.get('lines', []):
         if product_id is not None and line.get('product_id') != product_id:
@@ -300,12 +342,14 @@ def reorder(reference: str, product_id: int | None = Query(default=None, gt=0), 
         # Tier sizes are recalculated at checkout; topper wording is personal like the message.
         selection.pop('design_plan',None)
         if isinstance(selection.get('design_spec'),dict): selection['design_spec']={**selection['design_spec'],'topper_text':''}
+        review.append({"previous_unit_minor": line.get("unit_minor"),
+                       "previous_message": (line.get("selection") or {}).get("message") or ""})
         proposal.append({'key':'','product_id':product.id,'slug':product.slug,'name':product.payload.get('name',product.slug),
             'image':images[0].get('src') if images else None,'price':sku.price_minor/100,'quantity':line['quantity'],'selection':selection,
             'diy_extra':kind(product)=='decor'})
     if not proposal: raise HTTPException(409,'This order has no repeatable items.')
     # A fresh occasion needs an explicit message/design review; never copy recipient details.
-    return {'lines': proposal, 'notice': 'Current prices and availability. Review your message, design and delivery details before ordering.'}
+    return {'lines': proposal, 'review': review, 'notice': 'Current prices and availability. Review your message, design and delivery details before ordering.'}
 
 def slot_view(slot):
     return {'id': slot.id, 'label': slot.label, 'fulfilment': slot.fulfilment, 'starts_at': utc(slot.starts_at),
@@ -522,11 +566,23 @@ def exceptions(actor=Depends(member),db:Session=Depends(get_db)):
     return {'items':items[:100],'thresholds':{'kitchen_assignment_minutes':15,'trip_update_minutes':60,'care_response_hours':24}}
 
 @router.get('/orders/{reference}/gift-note',response_class=HTMLResponse)
-def gift_note(reference:str,actor=Depends(member),db:Session=Depends(get_db)):
+def gift_note(reference:str,response:Response,actor=Depends(member),db:Session=Depends(get_db)):
     from html import escape
     order=owned(db,actor,reference)
+    response.headers['Cache-Control'] = 'private, no-store'
+    response.headers['Content-Security-Policy'] = "default-src 'none'; img-src data:; style-src 'unsafe-inline'"
     data=order.snapshot.get('checkout',{})
     import base64
     from pathlib import Path
     logo='data:image/png;base64,'+base64.b64encode((Path(__file__).parent/'dashboard'/'cake-city-logo.png').read_bytes()).decode()
-    return '<!doctype html><html><head><meta name="viewport" content="width=device-width"><title>Your celebration</title></head><body style="font-family:Arial;padding:36px;max-width:560px;margin:auto;color:#3b1830"><img style="width:130px" alt="Cake City" src="'+logo+'"><h1>A little happiness, just for you.</h1><h2>'+escape(data.get('recipient_name') or 'Enjoy your celebration')+'</h2><p>'+escape(data.get('gift_message') or 'Made with love. Enjoy every moment.')+'</p><hr><p>'+escape(', '.join(l.get('name','Cake') for l in order.snapshot.get('lines',[])))+'</p><small>'+escape(order.reference)+'</small></body></html>'
+    name = escape(data.get('recipient_name') or 'Enjoy your celebration')
+    message = escape(data.get('gift_message') or 'Made with love. Enjoy every moment.')
+    return f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>A gift from Cake City</title>
+<style>
+body{{margin:0;padding:6vw 5vw;background:#fff6f9;color:#43152e;text-align:center;font:17px/1.6 system-ui}}
+main{{margin:auto;max-width:480px;background:#fff;padding:36px 22px;border:1px solid #f4c5da;border-radius:32px;overflow-wrap:anywhere}}
+img{{width:110px}}h1{{font: bold 32px Georgia,serif;margin:14px 0}}p{{white-space:pre-wrap}}
+small{{color:#ac075a;font-weight:700;letter-spacing:2px}}
+</style></head><body><main><img src="{logo}" alt="Cake City"><br><small>♥ &nbsp; JUST FOR YOU &nbsp; ♥</small>
+<h1>{name}</h1><p>{message}</p><small>CAKE CITY</small></main></body></html>"""

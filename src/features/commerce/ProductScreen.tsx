@@ -659,7 +659,7 @@ export function ProductScreen() {
                         contentFit="cover"
                         contentPosition="center"
                         recyclingKey={`${cake.id}:${image.id}:${image.src}`}
-                        transition={180}
+                        transition={index === 0 ? 0 : 100}
                         style={{
                           width: viewportWidth,
                           height: galleryHeight,

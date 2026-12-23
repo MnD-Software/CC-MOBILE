@@ -1,3 +1,4 @@
+import { reviewOrder } from "../commerce/ReorderReview";
 import { PinkSimbaPortrait } from "@/features/account/PinkSimba";
 import { CompactTabs, TabSwipeArea } from "@/components/ui/CompactTabs";
 import { CakeArtwork } from "@/components/ui/ReferenceArtwork";
@@ -40,14 +41,16 @@ export async function repeatOrder(
   productId?: number,
 ): Promise<BagLine[]> {
   trackCommerceEvent("reorder_started");
-  const result = await api.post<{ lines: unknown[] }>(
+  const owner = useBag.getState().owner;
+  const result = await api.post<{ lines: unknown[]; review?: unknown }>(
     `/v1/experience/orders/${encodeURIComponent(reference)}/reorder${productId === undefined ? "" : `?product_id=${productId}`}`,
     {},
     { auth: true },
   );
   const lines = bagLineSchema.array().min(1).parse(result.lines);
-  trackCommerceEvent("reorder_completed");
-  return lines;
+  const accepted = await reviewOrder(owner, lines, result.review);
+  if (accepted.length) trackCommerceEvent("reorder_completed");
+  return accepted;
 }
 
 /** A compact Home doorway; the larger collections stay on their own screen. */
@@ -89,7 +92,8 @@ type Prefs = {
   budget_minor: number | null;
   personalised: boolean;
 };
-type Home = {
+export type Home = {
+  personal_match?: boolean;
   preferences: Prefs;
   usual: {
     reference: string;
@@ -138,16 +142,7 @@ export function ExperienceScreen() {
     [busy, setBusy] = useState(false);
   const query = useQuery({
     queryKey: ["experience", customer?.id],
-    queryFn: async () => {
-      const home = await api.get<Home>("/v1/experience/home", { auth: true });
-      return {
-        ...home,
-        products: home.products.filter((value) => {
-          const parsed = storeProductSchema.safeParse(value);
-          return parsed.success && isAppProductVisible(parsed.data);
-        }),
-      };
-    },
+    queryFn: discoveryHome,
     enabled: !!customer,
   });
   const care = useQuery({
@@ -184,6 +179,7 @@ export function ExperienceScreen() {
     setError("");
     try {
       const lines = await repeatOrder(reference);
+      if (!lines.length) return;
       if (!useBag.getState().addBundle(lines))
         throw Error("Your bag is full. Review it before adding this order.");
       router.push("/cart");
@@ -542,4 +538,15 @@ export function ExperienceScreen() {
       </BottomSheet>
     </Screen>
   );
+}
+
+export async function discoveryHome() {
+  const home = await api.get<Home>("/v1/experience/home", { auth: true });
+  return {
+    ...home,
+    products: home.products.filter((value) => {
+      const parsed = storeProductSchema.safeParse(value);
+      return parsed.success && isAppProductVisible(parsed.data);
+    }),
+  };
 }

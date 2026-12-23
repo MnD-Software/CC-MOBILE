@@ -492,6 +492,8 @@ def order_view(order, private=True):
 def tracked_order_view(db, order):
     """Customer-safe progress history; never expose internal event details."""
     result = order_view(order)
+    from .delivery_eta import arrival_fields
+    result.update(arrival_fields(db, order))
     from .compliance import tax_view
     result['tax_invoice']=tax_view(db,order)
     from .order_home import OrderAcknowledgement

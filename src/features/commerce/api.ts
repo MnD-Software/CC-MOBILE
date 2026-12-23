@@ -22,6 +22,7 @@ import {
   cachedLiveCatalogueProducts,
   rememberLiveCatalogueProducts,
 } from "./catalogue-cache";
+import { browseSnapshot } from "./shopping-tools";
 import { shopBrowseQuery, type ShopBrowseParams } from "./shop-browse";
 
 async function validated<T>(
@@ -43,6 +44,9 @@ export const CATALOGUE_STALE_TIME_MS = 5 * 60_000;
 export const CATALOGUE_GC_TIME_MS = 30 * 60_000;
 
 const productCache = new Map<string, StoreProduct>();
+export function clearProductLookup() {
+  productCache.clear();
+}
 
 function rememberProducts(products: StoreProduct[]) {
   products = products.filter(isAppProductVisible);
@@ -286,10 +290,31 @@ export const shopApi = {
   // The deployed mobile proxy does not forward price filters yet. This public,
   // read-only Store API boundary preserves server ordering across every page.
   browseProducts: async (params: ShopBrowseParams, signal?: AbortSignal) => {
-    const result = await publicStoreRead(
-      `products?${shopBrowseQuery(params)}`,
-      signal,
-    );
+    let result;
+    try {
+      result = await publicStoreRead(
+        `products?${shopBrowseQuery(params)}`,
+        signal,
+      );
+    } catch (error) {
+      if (
+        signal?.aborted ||
+        !isApiError(error) ||
+        !["NETWORK_ERROR", "REQUEST_TIMEOUT"].includes(error.code ?? "")
+      )
+        throw error;
+      const snapshot = await cachedLiveCatalogueProducts({
+        page: params.page ?? 1,
+        perPage: 100,
+        search: params.search,
+      });
+      if (!snapshot?.length) throw error;
+      return {
+        data: rememberProducts(browseSnapshot(snapshot, params)),
+        offline: true,
+        nextPage: undefined,
+      };
+    }
     const raw = await validated(
       Promise.resolve(result.body),
       z.array(storeProductSchema),
@@ -300,6 +325,7 @@ export const shopApi = {
     const totalPages = result.pages === null ? NaN : Number(result.pages);
     return {
       data,
+      offline: false,
       nextPage:
         Number.isSafeInteger(totalPages) && totalPages >= 0
           ? page < totalPages

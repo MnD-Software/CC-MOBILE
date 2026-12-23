@@ -52,9 +52,10 @@ module.exports = ({ config }) => {
         (Array.isArray(plugin) ? plugin[0] : plugin) === "expo-widgets",
     )
   ) {
-    // The library generates its own Live Activity extension. No widgets[]
-    // entry is needed; push delivery is not enabled without a backend sender.
-    plugins.push(["expo-widgets", { enablePushNotifications: false }]);
+    // Only signed distribution builds request per-activity APNs tokens.
+    plugins.push(["expo-widgets", {
+      enablePushNotifications: process.env.CAKECITY_ACTIVITY_PUSH === "1",
+    }]);
   }
   if (
     !plugins.some(

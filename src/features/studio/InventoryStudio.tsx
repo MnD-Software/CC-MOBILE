@@ -1,5 +1,6 @@
 import { SimbaBadge } from "@/features/account/PinkSimba";
 import { SavedDesignCard } from "./SavedDesignCard";
+import { readPreviews, savePreviews, warmPreviews } from "./design-previews";
 import { SearchIcon } from "@/components/ui/SearchIcon";
 import { searchHeight, searchStyles } from "@/components/ui/search-styles";
 import { SuccessBurst } from "@/components/ui/Delight";
@@ -337,7 +338,21 @@ export function InventoryEditor({
   // Generate gallery images one at a time so a full sketchbook never opens 20 WebViews.
   const [thumbnails, setThumbnails] = useState<
     Record<string, { at: string; uri: string | null }>
-  >({});
+  >(() => warmPreviews(owner, drafts));
+  const [previewsLoaded, setPreviewsLoaded] = useState(false);
+  useEffect(() => {
+    if (!drafts.length || previewsLoaded) return;
+    let here = true;
+    void readPreviews(owner, drafts).then((cached) => {
+      if (!here) return;
+      setThumbnails((current) => ({ ...cached, ...current }));
+      setPreviewsLoaded(true);
+    });
+    return () => { here = false; };
+  }, [owner, drafts, previewsLoaded]);
+  useEffect(() => {
+    if (previewsLoaded) savePreviews(owner, drafts, thumbnails);
+  }, [owner, drafts, thumbnails, previewsLoaded]);
   const [galleryFilter, setGalleryFilter] = useState<
     "all" | "drafts" | "ready"
   >("all");
@@ -1377,7 +1392,7 @@ export function InventoryEditor({
                   <SavedCakePreview
                     key={d.updated_at}
                     draft={d}
-                    active={nextPreview?.id === d.id}
+                    active={previewsLoaded && nextPreview?.id === d.id}
                     uri={
                       thumbnails[d.id]?.at === d.updated_at
                         ? thumbnails[d.id].uri

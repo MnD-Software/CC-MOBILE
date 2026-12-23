@@ -82,7 +82,7 @@ export function Button({
   onPressOut,
   ...rest
 }: Props) {
-  const { colors } = useTheme();
+  const { colors, isDark, highContrast } = useTheme();
   const baseVariant = variantStyles[variant];
   const v =
     variant === "primary"
@@ -148,6 +148,15 @@ export function Button({
       }
       style={({ pressed }) => [
         styles.base,
+        Platform.OS === "ios" &&
+          !highContrast &&
+          !isDisabled &&
+          !pressed &&
+          variant === "primary" && {
+            boxShadow: isDark
+              ? "0px 2px 7px rgba(236,0,140,0.22), inset 0px 1px 0px rgba(255,255,255,0.20)"
+              : "0px 2px 5px rgba(173,0,99,0.15), inset 0px 1px 0px rgba(255,255,255,0.22)",
+          },
         {
           backgroundColor: v.bg,
           borderColor: v.border ?? "transparent",

@@ -279,7 +279,9 @@ test("search, account identity and checkout location stay customer-controlled", 
   assert.match(shop, /rememberSearch\(search\.trim\(\)\)/);
   assert.match(shop, /shopApi\.browseProducts/);
   assert.match(shop, /getNextPageParam:.*last\.nextPage/);
-  assert.match(shop, /numColumns=\{2\}/);
+  assert.match(shop, /numColumns=\{columns\}/);
+  assert.match(shop, /columnWrapperStyle=\{columns > 1/);
+  assert.match(shop, /key=\{columns\}/);
   assert.match(shop, /styles\.sidebar/);
   assert.match(shop, /ShopOptionsSheet/);
   assert.match(shop, /initialNumToRender=\{6\}/);

@@ -9,6 +9,7 @@ from .db import Base, get_db
 from .models import Customer, RefreshToken
 from .routes_logistics import rider
 from .live_tracking import Position, assigned, publish, stop, MOVING
+from fastapi import BackgroundTasks
 from .security import token_hash
 from .app_commerce import utc
 
@@ -62,9 +63,9 @@ def credential(authorization: str | None = Header(default=None), db: Session = D
 
 
 @router.put("/v1/rider/tracking/location")
-def location(data: Position, context=Depends(credential), db: Session = Depends(get_db)):
+def location(data: Position, background: BackgroundTasks, context=Depends(credential), db: Session = Depends(get_db)):
     grant, actor = context
-    return publish(db, actor, grant.task_id, data)
+    return publish(db, actor, grant.task_id, data, background)
 
 
 @router.delete("/v1/rider/tracking/location", status_code=204)

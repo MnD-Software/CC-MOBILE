@@ -1,7 +1,13 @@
 import { Platform } from "react-native";
 import { getNativeNotifications } from "./notification-runtime";
 import { orderActivityState } from "./order-activity-state";
-import type { OrderActivitySnapshot } from "./order-activity-controller";
+
+export type OrderActivitySnapshot = {
+  id: number;
+  number: string;
+  status: string;
+  checkedAt: number;
+};
 
 export const ANDROID_ORDER_TRACKING_CHANNEL = "order-tracking";
 

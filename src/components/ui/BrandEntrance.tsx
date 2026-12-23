@@ -1,38 +1,31 @@
 import { useEffect, useRef, useState } from "react";
-import { Animated, AppState, Platform, StyleSheet } from "react-native";
+import { Animated, Platform, StyleSheet } from "react-native";
 import * as SplashScreen from "expo-splash-screen";
 import { useMotionAccessibilityPreference } from "@/design";
-import { beginOpening } from "./app-opening";
+import { beginOpening, currentOpening } from "./app-opening";
 
 if (Platform.OS !== "web")
   SplashScreen.setOptions({ duration: 240, fade: true });
 
 export { BrandSplash } from "./BrandSplashArtwork";
 import { BrandSplash } from "./BrandSplashArtwork";
+import { CakeCityLoader } from "./CakeCityLoader";
 
-// Only a real background transition is a reopen. iOS also reports "inactive"
-// while showing system sheets, which should leave the current screen alone.
-export function BrandEntrance() {
-  const [opening, setOpening] = useState(1);
-  useEffect(() => {
-    if (Platform.OS === "web") return;
-    let background = AppState.currentState === "background";
-    const subscription = AppState.addEventListener("change", (state) => {
-      if (state === "background") background = true;
-      if (state === "active" && background) {
-        background = false;
-        setOpening((n) => n + 1);
-      }
-    });
-    return () => subscription.remove();
-  }, []);
-  return <Opening key={opening} />;
+// The completed opening lives for this JS session, even if navigation remounts.
+export function BrandEntrance({ hold = false }: { hold?: boolean } = {}) {
+  return currentOpening() ? null : <Opening hold={hold} />;
 }
 
-const SPLASH_MS = 4500;
+const SPLASH_MS = 1250;
 const FADE_MS = 180;
 
-function Opening() {
+function Opening({ hold }: { hold: boolean }) {
+  const waiting = useRef(hold);
+  const release = useRef<(() => void) | null>(null);
+  useEffect(() => {
+    waiting.current = hold;
+    if (!hold) release.current?.();
+  }, [hold]);
   const preference = useMotionAccessibilityPreference();
   const motion = useRef(preference);
   motion.current = preference;
@@ -46,7 +39,12 @@ function Opening() {
       ready();
     };
     let stillTimer: ReturnType<typeof setTimeout> | undefined;
-    const timer = setTimeout(() => {
+    // Hold the original frame during session restoration. Never restart its timer
+    // when auth resolves, and always release to recovery controls on a slow launch.
+    let limit: ReturnType<typeof setTimeout> | undefined;
+    const leave = () => {
+      release.current = null;
+      clearTimeout(limit);
       if (!motion.current.isResolved || motion.current.reduceMotion) {
         stillTimer = setTimeout(finish, FADE_MS);
         return;
@@ -60,8 +58,18 @@ function Opening() {
       animation.start(({ finished }) => {
         if (finished) finish();
       });
+    };
+    const timer = setTimeout(() => {
+      if (!waiting.current) {
+        leave();
+        return;
+      }
+      release.current = leave;
+      limit = setTimeout(leave, 2250);
     }, SPLASH_MS - FADE_MS);
     return () => {
+      release.current = null;
+      clearTimeout(limit);
       clearTimeout(timer);
       clearTimeout(stillTimer);
       animation?.stop();
@@ -97,6 +105,14 @@ function Opening() {
         }}
       >
         <BrandSplash />
+        {hold ? (
+          <CakeCityLoader
+            size={26}
+            color="#FFFFFF"
+            accessibilityLabel="Opening Cake City"
+            style={{ position: "absolute", bottom: "5%" }}
+          />
+        ) : null}
       </Animated.View>
     </Animated.View>
   );

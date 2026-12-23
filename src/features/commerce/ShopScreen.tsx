@@ -1,3 +1,10 @@
+import type { Slot } from "../experience/FulfilmentSlots";
+import { api } from "@/api/client";
+import { useAuth } from "@/auth/AuthProvider";
+import { useCakePlan } from "./cake-plan";
+import { fitsPlan } from "./shopping-tools";
+import { PlanSheet, CompareSheet, ShopTools } from "./ShopTools";
+import { performHaptic } from "@/design/haptics";
 import { BakeryArt } from "@/components/ui/BakeryArt";
 import { useScreenActive } from "@/design/useScreenActive";
 import {
@@ -88,7 +95,46 @@ function ShopContent({ searchOnly }: { searchOnly: boolean }) {
   const active = useScreenActive();
   const invite = useInvitation(false, active && entries.length > 0);
   const styles = useThemedStyles(baseStyles);
-  const compactHeader = useWindowDimensions().width < 400;
+  const { width: screenWidth, fontScale } = useWindowDimensions();
+  const compactHeader = screenWidth < 400 || fontScale > 1.2;
+  const { customer } = useAuth();
+  const plan = useCakePlan((s) =>
+    s.owner === customer?.id ? s.plan : undefined,
+  );
+  const capacity = useQuery({
+    queryKey: ["fulfilment-slots", customer?.id, plan?.mode],
+    queryFn: ({ signal }) =>
+      api.get<Slot[]>("/v1/experience/slots?fulfilment=" + plan?.mode, {
+        auth: true,
+        signal,
+      }),
+    enabled: !!customer && !!plan && active,
+    staleTime: 15000,
+    refetchInterval: active && plan ? 30000 : false,
+    retry: false,
+  });
+  const [planning, setPlanning] = useState(false);
+  const [comparing, setComparing] = useState(false);
+  const [pair, setPair] = useState<StoreProduct[]>([]);
+  const [showPair, setShowPair] = useState(false);
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    if (!plan || !active) return;
+    setNow(Date.now());
+    const timer = setInterval(() => setNow(Date.now()), 30000);
+    return () => clearInterval(timer);
+  }, [plan, active]);
+  const choosePair = useCallback(
+    (p: StoreProduct) => {
+      const next = pair.some((x) => x.id === p.id)
+        ? pair.filter((x) => x.id !== p.id)
+        : [...pair.slice(-1), p];
+      setPair(next);
+      void performHaptic("selection");
+      if (next.length === 2) setShowPair(true);
+    },
+    [pair],
+  );
   const { colors, isDark } = useTheme();
   const params = useLocalSearchParams<{
     category?: string;
@@ -162,6 +208,8 @@ function ShopContent({ searchOnly }: { searchOnly: boolean }) {
         ? [category]
         : selection.categories;
   const products = useInfiniteQuery({
+    networkMode: "always",
+    refetchOnReconnect: "always",
     queryKey: [
       "catalogue",
       "shop-browse",
@@ -208,7 +256,7 @@ function ShopContent({ searchOnly }: { searchOnly: boolean }) {
     }
     return Array.from(unique.values());
   }, [products.data]);
-  const rows = useMemo(
+  const collectionRows = useMemo(
     () =>
       debounced
         ? catalogue
@@ -217,16 +265,80 @@ function ShopContent({ searchOnly }: { searchOnly: boolean }) {
           ),
     [catalogue, department, subfilter, debounced],
   );
+  const closed =
+    !!plan &&
+    !!capacity.data &&
+    (plan.slot
+      ? !capacity.data.some(
+          (s) =>
+            s.id === plan.slot &&
+            s.enabled &&
+            !s.full &&
+            !s.booking_closed &&
+            Date.parse(s.cutoff_at) > now &&
+            Date.parse(s.starts_at) === Date.parse(plan.time),
+        )
+      : !!capacity.data.length);
+  const rows = useMemo(
+    () =>
+      closed
+        ? []
+        : plan
+          ? collectionRows.filter((p) => fitsPlan(p, plan, now))
+          : collectionRows,
+    [closed, plan, collectionRows, now],
+  );
+  const offline = products.data?.pages[0]?.offline;
+  useEffect(() => {
+    if (
+      active &&
+      plan &&
+      !closed &&
+      rows.length < 4 &&
+      products.hasNextPage &&
+      !products.isFetching &&
+      !products.isError
+    )
+      void products.fetchNextPage();
+  }, [
+    active,
+    plan,
+    rows.length,
+    closed,
+    products.hasNextPage,
+    products.isFetching,
+    products.isError,
+    products.fetchNextPage,
+  ]);
   const collection = debounced
     ? "Search results"
     : (categoryList.data?.find((item) => item.id === category)?.name ??
       selection.name);
-  const tileWidth = Math.max(0, (paneWidth - 30) / 2);
+  const columns =
+    paneWidth > 0 && (paneWidth < 235 || (fontScale > 1.35 && paneWidth < 375))
+      ? 1
+      : paneWidth >= 530
+        ? 3
+        : 2;
+  const tileWidth = Math.max(
+    0,
+    (paneWidth - 20 - (columns - 1) * 10) / columns,
+  );
   const renderProduct = useCallback(
     ({ item }: { item: StoreProduct }) => (
-      <ProductTile product={item} compact layout="shop" width={tileWidth} />
+      <View style={{ width: tileWidth }}>
+        <ProductTile product={item} compact layout="shop" width={tileWidth} />
+        {comparing ? (
+          <Button
+            size="sm"
+            variant={pair.some((p) => p.id === item.id) ? "primary" : "outline"}
+            label={pair.some((p) => p.id === item.id) ? "Remove" : "Compare"}
+            onPress={() => choosePair(item)}
+          />
+        ) : null}
+      </View>
     ),
-    [tileWidth],
+    [tileWidth, comparing, pair, choosePair],
   );
   const hasBudget =
     budget.minimumKes !== undefined || budget.maximumKes !== undefined;
@@ -236,7 +348,7 @@ function ShopContent({ searchOnly }: { searchOnly: boolean }) {
   const suggestion = suggestedSearchTerm(debounced);
   useEffect(() => {
     listRef.current?.scrollToOffset({ offset: 0, animated: false });
-  }, [department, category, subfilter, debounced, budget, sort]);
+  }, [department, category, subfilter, debounced, budget, sort, plan]);
 
   const selectDepartment = (id: ShopDepartmentId) => {
     setDepartment(id);
@@ -631,13 +743,63 @@ function ShopContent({ searchOnly }: { searchOnly: boolean }) {
                 ) : null}
               </View>
             </View>
+            <ShopTools
+              plan={plan}
+              comparing={comparing}
+              count={pair.length}
+              open={() => setPlanning(true)}
+              compare={() => {
+                if (pair.length === 2) {
+                  setShowPair(true);
+                  return;
+                }
+                setComparing(!comparing);
+                setPair([]);
+              }}
+            />
+            {planning ? (
+              <PlanSheet plan={plan} close={() => setPlanning(false)} />
+            ) : null}
+            {showPair ? (
+              <CompareSheet
+                pair={pair}
+                close={() => setShowPair(false)}
+                clear={() => {
+                  setPair([]);
+                  setShowPair(false);
+                  setComparing(false);
+                }}
+              />
+            ) : null}
+            {closed || (plan && capacity.isError) ? (
+              <Button
+                size="sm"
+                variant="outline"
+                label={
+                  closed ? "Time unavailable · Choose another" : "Recheck time"
+                }
+                onPress={() => setPlanning(true)}
+              />
+            ) : null}
+            {offline ? (
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => void products.refetch()}
+                style={{ paddingHorizontal: 12, paddingVertical: 6 }}
+              >
+                <Text style={{ color: colors.muted, fontSize: 12 }}>
+                  Saved cakes · Reconnect to check prices and stock. Retry
+                </Text>
+              </Pressable>
+            ) : null}
             <FlatList
+              key={columns}
               testID="shop-products"
               ref={listRef}
               style={{ flex: 1 }}
               data={rows}
-              numColumns={2}
-              columnWrapperStyle={{ gap: 10 }}
+              numColumns={columns}
+              columnWrapperStyle={columns > 1 ? { gap: 10 } : undefined}
               keyExtractor={(item) => String(item.id)}
               renderItem={renderProduct}
               contentContainerStyle={[
@@ -659,6 +821,7 @@ function ShopContent({ searchOnly }: { searchOnly: boolean }) {
               onEndReachedThreshold={0.5}
               onEndReached={() => {
                 if (
+                  !closed &&
                   products.hasNextPage &&
                   !products.isFetching &&
                   !products.isError
@@ -666,7 +829,7 @@ function ShopContent({ searchOnly }: { searchOnly: boolean }) {
                   void products.fetchNextPage();
               }}
               ListEmptyComponent={
-                products.isPending ? (
+                products.isPending || (plan && products.isFetchingNextPage) ? (
                   <SearchLoading />
                 ) : products.isError ? (
                   <Feedback
@@ -684,16 +847,19 @@ function ShopContent({ searchOnly }: { searchOnly: boolean }) {
                           : "No cakes in this selection"}
                     </Text>
                     <Text style={styles.sortLabel}>
-                      {department === "cheesecakes" && subfilter !== "all"
-                        ? "No cakes have this preparation time listed yet. Browse All cheesecakes or contact us."
-                        : department === "cupcakes" && subfilter === "filled"
-                          ? "No filled cupcakes are currently listed. Try Plain or Frosted."
-                          : "Try a wider budget or another collection."}
+                      {plan
+                        ? "Try another time or set guests to Any to see cakes without listed servings."
+                        : department === "cheesecakes" && subfilter !== "all"
+                          ? "No cakes have this preparation time listed yet. Browse All cheesecakes or contact us."
+                          : department === "cupcakes" && subfilter === "filled"
+                            ? "No filled cupcakes are currently listed. Try Plain or Frosted."
+                            : "Try a wider budget or another collection."}
                     </Text>
                     <Button
                       label="Reset filters"
                       variant="outline"
                       onPress={() => {
+                        useCakePlan.setState({ plan: undefined });
                         setBudget({});
                         selectDepartment("all");
                       }}

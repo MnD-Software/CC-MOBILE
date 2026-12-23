@@ -55,6 +55,7 @@ function rail() {
     "@/auth/AuthProvider": { useAuth: () => ({ customer }) },
     "@/api/client": { api: {} },
     "@/design/useScreenActive": { useScreenActive: () => true },
+    "@/design/haptics": { performHaptic() {} },
     "@/components/ui/Commerce": {
       ProductTile: "ProductTile",
       useToast: () => () => {},

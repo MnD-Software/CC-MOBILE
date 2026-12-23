@@ -74,6 +74,22 @@ function loadTabs(
   return context.exports;
 }
 
+test("iPhone sliding tabs retain a coloured selection and top edge on narrow and wide screens", () => {
+  for (const width of [280, 335, 390, 430]) {
+    for (const dark of [true, false]) {
+      const { TabRail } = loadTabs("src/components/ui/CompactTabs.tsx", false, {
+        os: "ios", width, dark,
+      });
+      const rail = TabRail({index: 1, count: 3, onSlide() {}});
+      const indicator = rail.props.children[0].props.children;
+      const style = Object.assign({}, ...indicator.props.children.props.style);
+      assert.equal(style.backgroundColor, dark ? "#65153D" : "#FFCAE3");
+      assert.ok(style.borderTopColor);
+      assert.equal(style.shadowColor, (dark ? darkColors : tokens.color).brand);
+    }
+  }
+});
+
 test("Android tabs show a pink selection and contrasting text before and after layout", () => {
   for (const dark of [false, true]) {
     const colors = dark ? darkColors : tokens.color;
@@ -100,7 +116,7 @@ test("Android tabs show a pink selection and contrasting text before and after l
         assert.equal(indicator.props.style.left, width ? 0 : "50%");
         assert.notEqual(indicator.props.style.opacity, 0);
         assert.equal(
-          indicator.props.children.props.style[1].backgroundColor,
+          Object.assign({}, ...indicator.props.children.props.style).backgroundColor,
           colors.action,
         );
         assert.equal(

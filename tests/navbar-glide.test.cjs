@@ -7,7 +7,8 @@ const web = require("react-native-web");
 
 // Drive the real navbar's tap and route handlers without waiting for device frames.
 function navbar(os = "web", isDark = false, bottom = 20, member = null) {
-  const gradients = [];
+  const gradients = [],
+    routes = [];
   const refs = [],
     effects = [],
     glides = [],
@@ -65,7 +66,11 @@ function navbar(os = "web", isDark = false, bottom = 20, member = null) {
     "expo-linear-gradient": { LinearGradient: "Gradient" },
     "expo-router": {
       usePathname: () => path,
-      useRouter: () => ({ navigate() {} }),
+      useRouter: () => ({
+        navigate(path) {
+          routes.push(path);
+        },
+      }),
     },
     "react-native-safe-area-context": {
       useSafeAreaInsets: () => ({ left: 0, right: 0, bottom }),
@@ -97,7 +102,7 @@ function navbar(os = "web", isDark = false, bottom = 20, member = null) {
     for (const effect of effects) effect();
     return companion;
   }
-  return { render, tabs, glides, gradients };
+  return { render, tabs, glides, gradients, routes };
 }
 
 test("Walking Simba follows the member switch even when device motion is reduced", () => {
@@ -159,4 +164,18 @@ test("rapid taps glide immediately, route confirmation does not restart, and bac
   render("/account", false, 408);
   assert.equal(glides.length, 3);
   assert.equal(tabs.Profile["aria-selected"], true);
+});
+
+test("returning to Home before a route commits cancels the pending destination", () => {
+  for (const os of ["ios", "android"]) {
+    const { render, tabs, routes, glides, gradients } = navbar(os);
+    render("/");
+    tabs.Orders.onPress();
+    tabs.Home.onPress();
+    assert.deepEqual(routes, ["/(tabs)/orders", "/(tabs)"]);
+    assert.equal(glides.at(-1).travel.toValue, 0);
+    assert.equal(glides.at(-1).travel.useNativeDriver, true);
+    assert.ok(glides.every((g) => g.travel.duration <= 245));
+    assert.ok(gradients.some((g) => g.locations?.[1] === 0.48));
+  }
 });

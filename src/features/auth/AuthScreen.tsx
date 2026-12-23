@@ -1,3 +1,4 @@
+import { AuthFeedback } from "./AuthFeedback";
 import { CompactTabs } from "@/components/ui/CompactTabs";
 import { searchHeight } from "@/components/ui/search-styles";
 import { validContactPhone } from "@/auth/contact-phone";
@@ -23,7 +24,6 @@ import {
   Keyboard,
   Platform,
   Pressable,
-  type ScrollViewInstance,
   useWindowDimensions,
   View,
   type TextInputInstance,
@@ -81,7 +81,7 @@ export function AuthScreen({
   const auth = useAuth();
   const navigation = useRootNavigationState();
   const submitting = useRef(false);
-  const scroll = useRef<ScrollViewInstance>(null);
+  const firstField = useRef<TextInputInstance>(null);
   const lastField = useRef<TextInputInstance>(null);
   const phoneField = useRef<TextInputInstance>(null);
   const emailField = useRef<TextInputInstance>(null);
@@ -148,13 +148,33 @@ export function AuthScreen({
     }, 1000);
     return () => clearInterval(timer);
   }, [cooldowns.size]);
+  const invalidField =
+    error === "Enter your first name."
+      ? "first"
+      : error === "Enter your last name."
+        ? "last"
+        : error === "Enter a valid phone number for the selected country."
+          ? "phone"
+          : /^Enter (a valid email address|your email address or phone number)/.test(
+                error,
+              )
+            ? "email"
+            : /^(Enter your password|Use a password between)/.test(error)
+              ? "password"
+              : null;
   useEffect(() => {
-    if (Platform.OS === "web" || !error) return;
-    const frame = requestAnimationFrame(() =>
-      scroll.current?.scrollToEnd({ animated: false }),
-    );
-    return () => cancelAnimationFrame(frame);
-  }, [error]);
+    if (!invalidField || busy) return;
+    const field = {
+      first: firstField,
+      last: lastField,
+      phone: phoneField,
+      email: emailField,
+      password: passwordField,
+    }[invalidField];
+    field.current?.focus();
+  }, [invalidField, busy]);
+  const feedback = (field: string) =>
+    invalidField === field ? <AuthFeedback error message={error} /> : null;
   function requestSubmit() {
     if (form.current?.requestSubmit) form.current.requestSubmit();
     else void submit();
@@ -207,10 +227,19 @@ export function AuthScreen({
   async function submit(resend = false) {
     if (submitting.current || auth.restoring || remaining > 0) return;
     submitting.current = true;
-    if (Platform.OS !== "web") Keyboard.dismiss();
     setError("");
     setBusy(true);
     try {
+      const contactNumber =
+        mode === "register" ? signupPhone(phone, country) : null;
+      if (mode === "register") {
+        if (!name.trim()) throw new Error("Enter your first name.");
+        if (!last.trim()) throw new Error("Enter your last name.");
+        if (!contactNumber)
+          throw new Error(
+            "Enter a valid phone number for the selected country.",
+          );
+      }
       if (byCode && (!verifying || resend)) {
         if (validContactPhone(loginKey))
           throw new Error(
@@ -233,6 +262,7 @@ export function AuthScreen({
         if (!email.trim())
           throw new Error("Enter your email address or phone number.");
         if (!password) throw new Error("Enter your password.");
+        Keyboard.dismiss();
         const rider = await import("@/features/logistics/odoo-rider-api");
         const result = await unifiedLogin(email, password, {
           customer: auth.login,
@@ -245,14 +275,8 @@ export function AuthScreen({
         }
         // The account effect routes once the authenticated role is available.
       }
-      if (mode === "register") {
-        if (!name.trim()) throw new Error("Enter your first name.");
-        if (!last.trim()) throw new Error("Enter your last name.");
-        const contactNumber = signupPhone(phone, country);
-        if (!contactNumber)
-          throw new Error(
-            "Enter a valid phone number for the selected country.",
-          );
+      if (mode === "register" && contactNumber) {
+        Keyboard.dismiss();
         await auth.register({
           email: loginKey,
           password,
@@ -330,7 +354,6 @@ export function AuthScreen({
   }
   return (
     <Screen
-      scrollRef={scroll}
       backdrop={collage ? <SignatureBackdrop mode={mode} /> : undefined}
       header={
         <View
@@ -453,9 +476,13 @@ export function AuthScreen({
                 <View style={ui.row}>
                   <View style={{ flex: 1 }}>
                     <Input
+                      ref={firstField}
                       label="First name"
                       value={name}
-                      onChangeText={setName}
+                      onChangeText={(value) => {
+                        setName(value);
+                        setError("");
+                      }}
                       editable={!busy}
                       autoCapitalize="words"
                       autoCorrect={false}
@@ -464,13 +491,17 @@ export function AuthScreen({
                       autoComplete="given-name"
                       maxLength={80}
                     />
+                    {feedback("first")}
                   </View>
                   <View style={{ flex: 1 }}>
                     <Input
                       label="Last name"
                       value={last}
                       ref={lastField}
-                      onChangeText={setLast}
+                      onChangeText={(value) => {
+                        setLast(value);
+                        setError("");
+                      }}
                       editable={!busy}
                       autoCapitalize="words"
                       autoCorrect={false}
@@ -479,6 +510,7 @@ export function AuthScreen({
                       autoComplete="family-name"
                       maxLength={80}
                     />
+                    {feedback("last")}
                   </View>
                 </View>
                 <View
@@ -490,7 +522,10 @@ export function AuthScreen({
                 >
                   <SignupCountryPicker
                     country={country}
-                    onChange={setCountry}
+                    onChange={(next) => {
+                      setError("");
+                      setCountry(next);
+                    }}
                     disabled={busy}
                   />
                   <View style={{ flex: 1, minWidth: 0 }}>
@@ -509,6 +544,7 @@ export function AuthScreen({
                       }
                       value={phone}
                       onChangeText={(raw) => {
+                        setError("");
                         const next = splitSignupPhone(raw, country);
                         setPhone(next.phone);
                         setCountry(next.country);
@@ -522,50 +558,59 @@ export function AuthScreen({
                       textContentType="telephoneNumber"
                       maxLength={40}
                     />
+                    {feedback("phone")}
                   </View>
                 </View>
               </>
             ) : null}
             {!verifying && mode !== "reset" ? (
-              <Input
-                label={
-                  mode === "login" && !codeLogin
-                    ? "Email or phone number"
-                    : "Email address"
-                }
-                ref={emailField}
-                value={email}
-                nativeID={mode === "forgot" ? "email" : "username"}
-                onChangeText={(value) => {
-                  if (!submitting.current) setEmail(value);
-                }}
-                autoCapitalize="none"
-                keyboardType={
-                  Platform.OS === "web" && mode === "login"
-                    ? "default"
-                    : "email-address"
-                }
-                autoComplete={
-                  mode === "forgot"
-                    ? "email"
-                    : mode === "register" && Platform.OS === "android"
-                      ? "username-new"
-                      : "username"
-                }
-                textContentType={
-                  mode === "forgot" ? "emailAddress" : "username"
-                }
-                returnKeyType={mode === "forgot" || codeLogin ? "send" : "next"}
-                onSubmitEditing={() =>
-                  mode === "forgot" || codeLogin
-                    ? requestSubmit()
-                    : passwordField.current?.focus()
-                }
-                autoCorrect={false}
-                editable={!busy || Platform.OS === "android"}
-                importantForAutofill="yes"
-                maxLength={320}
-              />
+              <>
+                <Input
+                  label={
+                    mode === "login" && !codeLogin
+                      ? "Email or phone number"
+                      : "Email address"
+                  }
+                  ref={emailField}
+                  value={email}
+                  nativeID={mode === "forgot" ? "email" : "username"}
+                  onChangeText={(value) => {
+                    if (!submitting.current) {
+                      setEmail(value);
+                      setError("");
+                    }
+                  }}
+                  autoCapitalize="none"
+                  keyboardType={
+                    Platform.OS === "web" && mode === "login"
+                      ? "default"
+                      : "email-address"
+                  }
+                  autoComplete={
+                    mode === "forgot"
+                      ? "email"
+                      : mode === "register" && Platform.OS === "android"
+                        ? "username-new"
+                        : "username"
+                  }
+                  textContentType={
+                    mode === "forgot" ? "emailAddress" : "username"
+                  }
+                  returnKeyType={
+                    mode === "forgot" || codeLogin ? "send" : "next"
+                  }
+                  onSubmitEditing={() =>
+                    mode === "forgot" || codeLogin
+                      ? requestSubmit()
+                      : passwordField.current?.focus()
+                  }
+                  autoCorrect={false}
+                  editable={!busy || Platform.OS === "android"}
+                  importantForAutofill="yes"
+                  maxLength={320}
+                />
+                {feedback("email")}
+              </>
             ) : null}
             {mode === "reset" && !params.token && !success ? (
               <Input
@@ -674,7 +719,10 @@ export function AuthScreen({
                     label="Password"
                     value={password}
                     onChangeText={(value) => {
-                      if (!submitting.current) setPassword(value);
+                      if (!submitting.current) {
+                        setPassword(value);
+                        setError("");
+                      }
                     }}
                     secureTextEntry={!visible}
                     textContentType={
@@ -725,6 +773,7 @@ export function AuthScreen({
                 </View>
               </>
             ) : null}
+            {feedback("password")}
             {auth.restoreWaiting ? (
               <View style={{ gap: 8 }}>
                 <Notice
@@ -743,23 +792,11 @@ export function AuthScreen({
                 icon="time-outline"
                 message={`Too many sign-in attempts. Try again in ${remaining}s.`}
               />
-            ) : error ? (
-              <View accessibilityLiveRegion="polite">
-                <Notice
-                  error
-                  icon={
-                    /^enter |^choose |^add |^use a password/i.test(error)
-                      ? "create-outline"
-                      : mode === "login"
-                        ? "lock-closed-outline"
-                        : "alert-circle-outline"
-                  }
-                  message={error}
-                />
-              </View>
+            ) : error && !invalidField ? (
+              <AuthFeedback error message={error} />
             ) : null}
             {success ? (
-              <Notice message={success} />
+              <AuthFeedback message={success} />
             ) : (
               <Button
                 loading={busy}

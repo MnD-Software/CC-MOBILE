@@ -1,3 +1,4 @@
+import { deliveryEstimate } from "@/native/order-activity-controller";
 import { OrderRefreshButton } from "./OrderRefreshButton";
 import { orderLabel } from "./customer-reference";
 import { useEffect, useState } from "react";
@@ -64,6 +65,8 @@ export function OrderJourney({
       : null;
   const completed = order.status === "completed";
   const summary = trackingSummary(order);
+  const estimate =
+    point && !point.stale ? deliveryEstimate(order, now) : undefined;
   const current = steps.reduce(
     (last, step, index) => (step.at ? index : last),
     -1,
@@ -232,6 +235,33 @@ export function OrderJourney({
       </View>
       {summary.showMap && point ? (
         <View style={{ gap: 8 }}>
+          {estimate ? (
+            <View
+              style={{
+                backgroundColor: colors.brandLight,
+                borderRadius: 18,
+                paddingHorizontal: 16,
+                paddingVertical: 12,
+                gap: 2,
+              }}
+            >
+              <Text
+                style={{
+                  color: colors.brandStrong,
+                  fontSize: 12,
+                  fontWeight: "700",
+                }}
+              >
+                Estimated arrival
+              </Text>
+              <Text
+                accessibilityLiveRegion="polite"
+                style={{ color: colors.ink, fontSize: 21, fontWeight: "800" }}
+              >
+                {estimate.label}
+              </Text>
+            </View>
+          ) : null}
           <LiveDeliveryMap position={point} destination={destination} />
           <View style={styles.row}>
             <View

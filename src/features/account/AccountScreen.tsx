@@ -36,6 +36,7 @@ import {
 import { Button } from "@/components/ui/Button";
 import { ProfileDetailsForm } from "./ProfileDetailsForm";
 import { StorageSettings } from "./StorageSettings";
+import { AppVersion } from "./AppVersion";
 import { CelebrationTools } from "@/features/celebrations/ReviewPhotos";
 import { SquashSwitch } from "@/components/ui/InteractionMotion";
 import {
@@ -1102,6 +1103,7 @@ export function AccountScreen() {
               }
             }}
           />
+          {Platform.OS !== "web" ? <AppVersion /> : null}
         </Animated.ScrollView>
         <Animated.View
           testID="profile-pinned-identity"

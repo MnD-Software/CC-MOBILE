@@ -36,6 +36,8 @@ export const appOrderSchema = z.object({
     )
     .optional(),
   paid_at: z.string().nullable(),
+  estimated_arrival_at: z.string().nullish(),
+  eta_valid_until: z.string().nullish(),
   payment_url: z.string().nullable().optional(),
   tracking_id: z.string().nullable().optional(),
   dispatch: z

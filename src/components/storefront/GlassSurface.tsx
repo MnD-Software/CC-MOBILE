@@ -1,4 +1,4 @@
-import { StyleSheet, View, type ViewProps } from "react-native";
+import { Platform, StyleSheet, View, type ViewProps } from "react-native";
 import { CakeCityLoader as ActivityIndicator } from "@/components/ui/CakeCityLoader";
 import { Text } from "@/components/ui/Typography";
 import { tokens } from "@/theme/tokens";
@@ -6,7 +6,7 @@ import { useTheme, useThemedStyles } from "@/theme/ThemeProvider";
 
 /** A single opaque layer keeps controls legible over photos and scrolling content. */
 export function GlassSurface({ style, ...props }: ViewProps) {
-  const { colors } = useTheme();
+  const { colors, isDark, highContrast } = useTheme();
   return (
     <View
       {...props}
@@ -14,6 +14,7 @@ export function GlassSurface({ style, ...props }: ViewProps) {
         baseStyles.surface,
         { backgroundColor: colors.surface, borderColor: colors.border },
         style,
+        !highContrast && (isDark ? baseStyles.darkEdge : baseStyles.lightEdge),
       ]}
     />
   );
@@ -31,6 +32,22 @@ export function GlassLoading({ label = "Loading" }: { label?: string }) {
 }
 
 const baseStyles = StyleSheet.create({
+  // A border-box shadow follows the actual curve even on clipped photo cards.
+  lightEdge:
+    Platform.OS === "ios"
+      ? {
+          shadowOpacity: 0,
+          boxShadow: "0px 2px 6px rgba(44,23,37,0.065)",
+        }
+      : {},
+  darkEdge:
+    Platform.OS === "ios"
+      ? {
+          shadowOpacity: 0,
+          boxShadow:
+            "0px 2px 7px rgba(0,0,0,0.23), inset 0px 1px 0px rgba(255,255,255,0.055)",
+        }
+      : {},
   surface: {
     overflow: "hidden",
     borderCurve: "continuous",

@@ -7,6 +7,7 @@ from .db import Base, get_db
 from .routes_club import member
 from .commerce_models import AppOrder
 from .app_commerce import order_view
+from .delivery_eta import arrival_fields
 
 
 class OrderAcknowledgement(Base):
@@ -30,7 +31,7 @@ def home_orders(response: Response, actor=Depends(member), db: Session = Depends
     awaiting_receipt = db.scalar(select(func.count()).select_from(
         query.where(AppOrder.state == "completed").subquery()))
     rows = db.scalars(query.order_by(AppOrder.id.desc()).limit(5))
-    return {"data": [{**order_view(order, private=False),
+    return {"data": [{**order_view(order, private=False), **arrival_fields(db, order),
         "fulfilment": order.snapshot.get("checkout", {}).get("fulfilment", "delivery")} for order in rows],
         "total": total, "awaiting_receipt_count": awaiting_receipt}
 

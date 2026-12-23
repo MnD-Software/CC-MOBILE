@@ -1,0 +1,99 @@
+import { plainText, productPrice, type StoreProduct } from "./contracts";
+import { catalogueKind } from "./catalogue-kind";
+import type { ShopBrowseParams } from "./shop-browse";
+import { confirmedServings } from "../celebrations/planning";
+import { validRequestTime } from "./preparation";
+
+export type CakePlan = {
+  mode: "pickup" | "delivery";
+  time: string;
+  slot: string;
+  guests: number;
+};
+
+export function needsDay(product: StoreProduct) {
+  return product.categories.some(
+    (c) =>
+      c.id === 123 ||
+      /(?:custom(?:ised|ized)?|inspiration|inspo|diy)[\s_-]*cakes?/i.test(
+        c.slug + " " + c.name,
+      ),
+  );
+}
+
+export function fitsPlan(
+  product: StoreProduct,
+  plan: CakePlan,
+  now = Date.now(),
+) {
+  if (
+    !product.is_purchasable ||
+    !product.is_in_stock ||
+    product.payment_test ||
+    catalogueKind(product) !== "cake" ||
+    !validRequestTime(plan.time, needsDay(product), now)
+  )
+    return false;
+  if (!plan.guests) return true;
+  const counts = confirmedServings(product)?.match(/\d+/g)?.map(Number) ?? [];
+  return counts.some((count) => count >= plan.guests);
+}
+
+export function cakeFacts(product: StoreProduct) {
+  const attr = (match: RegExp) =>
+    product.attributes
+      .filter((a) => match.test(a.name))
+      .flatMap((a) => a.terms.map((t) => plainText(t.name)))
+      .join(", ");
+  const flavour = attr(/flavou?r|recipe|sponge/i);
+  return {
+    flavour:
+      flavour ||
+      plainText(product.name).replace(/\s*[-?]?\s*\d+(\.\d+)?\s*kg$/i, ""),
+    sizes:
+      attr(/size|weight|kilogram/i) ||
+      plainText(product.name).match(/\d+(?:\.\d+)?\s*kg/i)?.[0] ||
+      "Ask bakery",
+    serves: confirmedServings(product) || "Ask bakery",
+    prep: needsDay(product) ? "24 h minimum" : "Check time",
+  };
+}
+
+// A cached selection is a snapshot of the last visit, never a stock reservation.
+export function browseSnapshot(
+  products: StoreProduct[],
+  params: ShopBrowseParams,
+) {
+  const rows = products.filter((p) => {
+    const kind = catalogueKind(p);
+    const price = productPrice(p);
+    return (
+      (!params.categories?.length ||
+        p.categories.some((c) => params.categories!.includes(c.id))) &&
+      (!params.onSale || p.on_sale) &&
+      (!params.excludeAccessories || kind !== "accessory") &&
+      (!params.accessoriesOnly || kind === "accessory") &&
+      (!params.excludeCookies || kind !== "cookie") &&
+      (!params.cookiesOnly || kind === "cookie") &&
+      (!params.excludeCupcakes || kind !== "cupcake") &&
+      (params.minimumKes === undefined ||
+        (price !== null && price >= params.minimumKes)) &&
+      (params.maximumKes === undefined ||
+        (price !== null && price <= params.maximumKes))
+    );
+  });
+  if (params.sort === "name") rows.sort((a, b) => a.name.localeCompare(b.name));
+  if (params.sort === "price-asc" || params.sort === "price-desc") {
+    const direction = params.sort === "price-asc" ? 1 : -1;
+    rows.sort((a, b) => {
+      const x = productPrice(a),
+        y = productPrice(b);
+      return x === null
+        ? Number(y !== null)
+        : y === null
+          ? -1
+          : direction * (x - y);
+    });
+  }
+  return rows;
+}

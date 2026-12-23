@@ -81,7 +81,7 @@ export function TabRail({
   vivid?: boolean;
   children: ReactNode;
 }) {
-  const { colors, isDark } = useTheme();
+  const { colors, isDark, highContrast } = useTheme();
   const { isResolved, reduceMotion } = useMotionAccessibilityPreference();
   const [width, setWidth] = useState(0);
   const position = useRef(new Animated.Value(index)).current;
@@ -174,6 +174,15 @@ export function TabRail({
             <View
               style={[
                 styles.pill,
+                Platform.OS === "ios" &&
+                  !highContrast && {
+                    shadowColor: tinted ? colors.brand : "#21131B",
+                    shadowRadius: tinted ? 4 : 2,
+                    shadowOpacity: tinted ? 0.2 : 0.13,
+                    borderTopColor: isDark
+                      ? "rgba(255,255,255,0.2)"
+                      : "rgba(255,255,255,0.84)",
+                  },
                 {
                   backgroundColor: vivid
                     ? colors.action
@@ -267,7 +276,11 @@ export function CompactTabs<T extends string>({
                 textAlign: "center",
                 color: ink,
                 fontSize: items.length > 3 ? 12 : 13,
-                fontWeight: selected ? "700" : "500",
+                fontWeight: selected
+                  ? "700"
+                  : Platform.OS === "ios"
+                    ? "600"
+                    : "500",
               }}
             >
               {item.label}

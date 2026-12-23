@@ -1,10 +1,9 @@
 import { CakeCityLoader as ActivityIndicator } from "@/components/ui/CakeCityLoader";
+import { RestoreGallery } from "./RestoreGallery";
 import { publicEntryRoute } from "./route-access";
 import { rememberCustomerRoute } from "./post-login";
 import { useEffect, useState, type PropsWithChildren } from "react";
 import { View } from "react-native";
-import { Button } from "@/components/ui/Button";
-import { Text } from "@/components/ui/Typography";
 import { router, usePathname, useRootNavigationState } from "expo-router";
 import { useAuth } from "./AuthProvider";
 import { isStaffRole, staffRouteAllowed } from "./staff-routing";
@@ -15,10 +14,17 @@ export function StaffRouteBoundary({ children }: PropsWithChildren) {
   const { customer, restoring, restoreWaiting, retryRestore } = useAuth();
   const [slow, setSlow] = useState(false);
   useEffect(() => {
-    if (!restoring) return;
-    const timer = setTimeout(() => setSlow(true), 3500);
+    if (!restoring) {
+      setSlow(false);
+      return;
+    }
+    if (restoreWaiting) {
+      setSlow(true);
+      return;
+    }
+    const timer = setTimeout(() => setSlow(true), 3200);
     return () => clearTimeout(timer);
-  }, [restoring]);
+  }, [restoring, restoreWaiting]);
   const { colors } = useTheme();
   const path = usePathname();
   const navigation = useRootNavigationState();
@@ -64,46 +70,14 @@ export function StaffRouteBoundary({ children }: PropsWithChildren) {
             gap: 16,
           }}
         >
-          {restoring && restoreWaiting ? (
-            <>
-              <Text
-                accessibilityLiveRegion="polite"
-                style={{
-                  color: colors.ink,
-                  fontSize: 18,
-                  fontWeight: "700",
-                  textAlign: "center",
-                }}
-              >
-                Unable to connect to Cake City
-              </Text>
-              <Text
-                style={{
-                  color: colors.muted,
-                  textAlign: "center",
-                  lineHeight: 21,
-                }}
-              >
-                Your sign-in is saved. We’ll retry automatically.
-              </Text>
-              <Button label="Retry now" onPress={retryRestore} />
-            </>
+          {restoring && (slow || restoreWaiting) ? (
+            <RestoreGallery waiting={restoreWaiting} retry={retryRestore} />
           ) : (
-            <>
-              <ActivityIndicator
-                size={44}
-                accessibilityLabel="Opening Cake City"
-                color={colors.brandStrong}
-              />
-              {restoring && slow ? (
-                <Text
-                  accessibilityLiveRegion="polite"
-                  style={{ color: colors.muted, textAlign: "center" }}
-                >
-                  Connecting to Cake City…
-                </Text>
-              ) : null}
-            </>
+            <ActivityIndicator
+              size={36}
+              accessibilityLabel="Opening Cake City"
+              color={colors.brandStrong}
+            />
           )}
         </View>
       ) : null}

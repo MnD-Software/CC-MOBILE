@@ -36,18 +36,21 @@ export function ProductPhotoMotion({
     origin?.id === id && Date.now() - origin.at < 950 ? origin : undefined,
   );
   const reduced = useReducedMotion();
-  const progress = useRef(new Animated.Value(1)).current;
+  const progress = useRef(new Animated.Value(start && !reduced ? 0 : 1)).current;
   const ran = useRef(false);
   useEffect(() => {
-    if (!start || ran.current || reduced || Date.now() - start.at > 950) return;
+    if (!start || ran.current || reduced || Date.now() - start.at > 950) {
+      progress.setValue(1);
+      return;
+    }
     ran.current = true;
     if (origin === start) origin = undefined;
     progress.setValue(0);
     const enter = Animated.timing(progress, {
       ...driver,
       toValue: 1,
-      duration: 285,
-      easing: Easing.bezier(0.17, 0.83, 0.23, 1),
+      duration: 220,
+      easing: Easing.bezier(0.2, 0.78, 0.22, 1),
     });
     enter.start();
     return () => {
@@ -65,11 +68,11 @@ export function ProductPhotoMotion({
         transform:
           start && !reduced
             ? [
-                { translateX: move((start.x - width / 2) * 0.42) },
+                { translateX: move(Math.max(-width * 0.16, Math.min(width * 0.16, (start.x - width / 2) * 0.3))) },
                 {
                   translateY: move(
                     Math.min(
-                      height * 0.34,
+                      height * 0.22,
                       Math.max(
                         -height * 0.22,
                         (start.y - top - height / 2) * 0.28,
@@ -79,7 +82,7 @@ export function ProductPhotoMotion({
                 },
                 {
                   scale: move(
-                    Math.max(0.65, Math.min(0.95, start.width / height)),
+                    Math.max(0.78, Math.min(0.96, start.width / height)),
                     1,
                   ),
                 },

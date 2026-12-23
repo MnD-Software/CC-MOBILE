@@ -12,6 +12,11 @@ class Settings(BaseSettings):
     jwt_secret: str = "development-only-change-me"
     access_token_minutes: int = 15
     refresh_token_days: int = 30
+    live_activities_enabled: bool = False
+    live_eta_enabled: bool = False
+    apns_team_id: str = ""
+    apns_key_id: str = ""
+    apns_private_key: str = ""
     cors_origins: str = "*"
     woocommerce_store_url: str = "https://cakecity.co.ke/wp-json/wc/store/v1"
     environment: str = "development"

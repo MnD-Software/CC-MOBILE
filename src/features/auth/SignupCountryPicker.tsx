@@ -1,3 +1,4 @@
+import { performHaptic } from "@/design/haptics";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import type { CountryCode } from "libphonenumber-js/min";
 import { useState } from "react";
@@ -43,6 +44,7 @@ export function SignupCountryPicker({
         accessibilityState={{ disabled, expanded: open }}
         onPress={() => {
           Keyboard.dismiss();
+          void performHaptic("selection");
           setQuery("");
           setOpen(true);
         }}
@@ -100,6 +102,7 @@ export function SignupCountryPicker({
               accessibilityLabel={item.name + " " + item.prefix}
               accessibilityState={{ selected: item.id === country }}
               onPress={() => {
+                if (item.id !== country) void performHaptic("selection");
                 onChange(item.id);
                 close();
               }}

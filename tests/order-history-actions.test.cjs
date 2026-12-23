@@ -169,7 +169,8 @@ function history(status = "completed", order_number, overrides = {}) {
     render,
     all,
     buttons: () => all().filter((n) => n.type === "Button"),
-    resolve: () => resolveRequest([]),
+    resolve: (lines = [{ product_id: 12, quantity: 1 }]) =>
+      resolveRequest(lines),
     stats: () => ({ requests, added, routes }),
   };
 }
@@ -294,4 +295,15 @@ test("history tiles show Nairobi dates and only offer rating after receipt confi
   const review = canRate.all().find((n) => n.type === "Review");
   assert.equal(review.props.order.reference, "APP-TEST");
   assert.equal(review.props.reviewOnly, true);
+});
+
+test("cancelling the reorder review leaves the bag and route unchanged", async () => {
+  const h = history();
+  h.buttons()
+    .find((b) => b.props.label === "Reorder")
+    .props.onPress();
+  h.resolve([]);
+  await pause();
+  assert.equal(h.stats().added, 0);
+  assert.deepEqual(h.stats().routes, []);
 });
