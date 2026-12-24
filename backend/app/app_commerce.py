@@ -96,7 +96,9 @@ class PlaceOrder(BaseModel):
 
 
 def calculate(db, customer_id, data):
+    from .config import get_settings
     from .experience import validate_slot
+    settings = get_settings()
     if data.delivery_slot_id and data.requested_at is not None:
         raise HTTPException(422, "Choose a published window or a requested time, not both.")
     fulfilment_window = validate_slot(db, data)
@@ -171,17 +173,13 @@ def calculate(db, customer_id, data):
                 raise HTTPException(422, 'Custom cake creations start at 2 kg. Choose a whole cake of at least 2 kg.')
             if item.design_spec:
                 design_plan = check_spec(item.design_spec, cake_weight(product, parent))
-        from .config import get_settings
-        settings = get_settings()
         if (settings.odoo_enabled and settings.odoo_require_mapped_products and not payment_test
                 and not product.payload.get("odoo_source")):
             raise HTTPException(409, "This cake must be mapped to Odoo before orders can be accepted.")
         if payment_test and (not product.payload.get("payment_test") or product.price_minor != 100):
             raise HTTPException(409, "The test product must remain priced at exactly KES 1.")
         if product.payload.get("odoo_source"):
-            from .config import get_settings
             from .odoo_models import OdooCursor
-            settings = get_settings()
             cursor = db.get(OdooCursor, settings.odoo_source_id)
             if (not settings.odoo_enabled or product.payload["odoo_source"] != settings.odoo_source_id
                     or not cursor or not cursor.last_success
@@ -245,6 +243,9 @@ def calculate(db, customer_id, data):
     if data.coupon_code:
         from .promotions import eligibility, rules as promotion_rules, saving
         coupon_code = data.coupon_code.strip().casefold()
+        if coupon_code.startswith("gift-paid-") and (payment_test or settings.hosted_test_checkout_enabled
+                or settings.beta_sandbox_only):
+            raise HTTPException(409, "Save this gift card for a paid checkout.")
         coupon = db.get(AppCoupon, coupon_code)
         if coupon_code.startswith("welcome-") and db.scalar(select(AppOrder.id).where(AppOrder.customer_id == customer_id, AppOrder.payment_state == "completed").limit(1)):
             raise HTTPException(409, "Your welcome coupon is for your first order only.")
@@ -297,10 +298,10 @@ def calculate(db, customer_id, data):
         pickup_instructions = f"Collect from {pickup_branch.name}, {pickup_branch.address}, once your cake is ready. Present your order reference."
     if route_snapshot and data.fulfilment == "pickup" and route_snapshot.get("pickup_location_id") != "hq":
         pickup_instructions = f"Collect from {route_snapshot['destination_name']}, {route_snapshot['destination_address']}, after your order is marked ready. Present your APP order reference."
-    from .config import get_settings
-    return {**({"reward_order": True} if reward_order else {}), **({'hosted_test_checkout': True} if get_settings().hosted_test_checkout_enabled else {}), **({'fulfilment_window':fulfilment_window} if fulfilment_window else {}), **({"payment_test": True} if payment_test else {}), "lines": lines, "quantities": {str(k): v for k, v in quantities.items()}, "subtotal_minor": subtotal,
+    return {**({"reward_order": True} if reward_order else {}), **({'hosted_test_checkout': True} if settings.hosted_test_checkout_enabled else {}), **({'fulfilment_window':fulfilment_window} if fulfilment_window else {}), **({"payment_test": True} if payment_test else {}), "lines": lines, "quantities": {str(k): v for k, v in quantities.items()}, "subtotal_minor": subtotal,
             "delivery_minor": fee, "discount_minor": discount, "staff_benefit": staff_benefit, "tax_minor": tax, "prices_include_tax": included,
             "total_minor": total, "currency": "KES", "coupon_code": coupon_code, "zone_revision": zone_revision,
+            **({"pickup_branch": {"name": pickup_branch.name, "address": pickup_branch.address}} if pickup_branch else {}),
             "zone_name": zone_name, "route": route_snapshot, "policy_digest": digest(policy), "checkout": data.model_dump(mode="json", exclude={"requested_at"} if data.requested_at is None else set()), "pickup_instructions": pickup_instructions}
 
 

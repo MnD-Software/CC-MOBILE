@@ -188,9 +188,9 @@ test("Home shows a compact Simba rewards capsule independently of Club coupons",
   const home = entry(offers);
   const gradient = home.nodes.find((n) => n.type === "Gradient");
   assert.deepEqual(Array.from(gradient.props.colors), [
-    "#84084E",
-    "#BD0569",
-    "#D81677",
+    "#D91479",
+    "#B40060",
+    "#850340",
   ]);
   assert.equal(gradient.props.style.minHeight, 46);
   const action = home.nodes.find((n) => n.type === "Pressable");

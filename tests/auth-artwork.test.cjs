@@ -107,3 +107,19 @@ test("memory pressure or sign in during preload prevents a late cache refill", a
   await task;
   assert.equal(cache.authArtwork(1), 1);
 });
+
+test("late artwork becomes available in one batch and repeated tiles decode once", async () => {
+  const calls = [];
+  const cache = prepare(async (id) => {
+    calls.push(id);
+    return { id };
+  });
+  let changes = 0;
+  const unsubscribe = cache.onArtworkReady(() => changes++);
+  await cache.preloadAuthArt([1, 2, 1, 1, 2]);
+  assert.deepEqual(calls, [1, 2]);
+  assert.equal(changes, 1);
+  unsubscribe();
+  cache.clearAuthArt();
+  assert.equal(changes, 1);
+});

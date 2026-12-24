@@ -34,7 +34,13 @@ export const photos = {
   ],
 };
 
-export function SignatureBackdrop({ mode }: { mode: keyof typeof photos }) {
+export function SignatureBackdrop({
+  mode,
+  artVersion,
+}: {
+  mode: keyof typeof photos;
+  artVersion?: number;
+}) {
   const { width, height } = useWindowDimensions();
   const { isDark } = useTheme();
   const login = mode === "login";
@@ -53,6 +59,7 @@ export function SignatureBackdrop({ mode }: { mode: keyof typeof photos }) {
     >
       <CakeCollage
         pictures={photos[mode]}
+        artVersion={artVersion}
         width={width}
         height={height}
         side={side}
@@ -91,6 +98,7 @@ const CakeCollage = memo(function CakeCollage({
   height,
   side,
 }: {
+  artVersion?: number;
   pictures: readonly number[];
   width: number;
   height: number;
@@ -159,6 +167,8 @@ const CakeCollage = memo(function CakeCollage({
               source={authArtwork(
                 pictures[(row * 5 + (col % repeat)) % pictures.length],
               )}
+              priority={row < 2 ? "high" : "normal"}
+              cachePolicy="memory"
               accessible={false}
               contentFit="cover"
               transition={0}

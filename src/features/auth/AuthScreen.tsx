@@ -30,7 +30,7 @@ import {
 } from "react-native";
 import { finishPasswordEntry } from "./password-manager";
 import { SignatureBackdrop } from "./SignatureBackdrop";
-import { authArtwork } from "./authArtwork";
+import { authArtwork, onArtworkReady } from "./authArtwork";
 import { Text } from "@/components/ui/Typography";
 import { z } from "zod";
 import { ApiError } from "@/api/client";
@@ -80,6 +80,8 @@ export function AuthScreen({
   const { colors } = useTheme();
   const { width, height } = useWindowDimensions();
   const auth = useAuth();
+  const [artVersion, setArtVersion] = useState(0);
+  useEffect(() => onArtworkReady(() => setArtVersion((v) => v + 1)), []);
   const navigation = useRootNavigationState();
   const submitting = useRef(false);
   const firstField = useRef<TextInputInstance>(null);
@@ -365,7 +367,11 @@ export function AuthScreen({
   }
   return (
     <Screen
-      backdrop={collage ? <SignatureBackdrop mode={mode} /> : undefined}
+      backdrop={
+        collage ? (
+          <SignatureBackdrop mode={mode} artVersion={artVersion} />
+        ) : undefined
+      }
       header={
         <View
           style={{

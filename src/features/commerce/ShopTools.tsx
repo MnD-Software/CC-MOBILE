@@ -13,6 +13,7 @@ import { performHaptic } from "@/design/haptics";
 import { FulfilmentSlots, type Slot } from "../experience/FulfilmentSlots";
 import { type StoreProduct, money, plainText, productPrice } from "./contracts";
 import { useCakePlan } from "./cake-plan";
+import { cakeSizes } from "../celebrations/planning";
 import { cakeFacts, type CakePlan } from "./shopping-tools";
 import { requestTimeLabel, validRequestTime } from "./preparation";
 import { RequestedTime } from "./RequestedTime";
@@ -271,6 +272,11 @@ export function CompareSheet({
 }) {
   const { colors } = useTheme();
   const facts = pair.map(cakeFacts);
+  const options = pair.map(cakeSizes);
+  const [expanded, setExpanded] = useState(false);
+  const distinctFlavour = facts.some(
+    (f, i) => f.flavour.toLowerCase() !== plainText(pair[i].name).toLowerCase(),
+  );
   const [after, setAfter] = useState<null | (() => void)>(null);
   return (
     <BottomSheet
@@ -408,62 +414,157 @@ export function CompareSheet({
               ["serves", "Servings", "people-outline"],
               ["prep", "Preparation", "time-outline"],
             ] as const
-          ).map(([key, label, icon]) => (
-            <View key={key}>
-              <View
-                style={{
-                  flexDirection: "row",
-                  alignItems: "center",
-                  gap: 6,
-                  paddingVertical: 6,
-                  justifyContent: "center",
-                  backgroundColor: colors.surfaceRaised,
-                }}
-              >
-                <Ionicons name={icon} size={15} color={colors.brandStrong} />
-                <Text
+          )
+            .filter(([key]) => key !== "flavour" || distinctFlavour)
+            .map(([key, label, icon]) => (
+              <View key={key}>
+                <View
                   style={{
-                    fontSize: 12,
-                    fontWeight: "600",
-                    color: colors.muted,
+                    flexDirection: "row",
+                    alignItems: "center",
+                    gap: 6,
+                    paddingVertical: 6,
+                    justifyContent: "center",
+                    backgroundColor: colors.surfaceRaised,
                   }}
                 >
-                  {label}
-                </Text>
-              </View>
-              <View style={{ flexDirection: "row" }}>
-                {facts.map((f, i) => (
-                  <View
-                    key={pair[i].id}
+                  <Ionicons name={icon} size={15} color={colors.brandStrong} />
+                  <Text
                     style={{
-                      flex: 1,
-                      padding: 10,
-                      justifyContent: "center",
-                      borderLeftWidth: i ? 1 : 0,
-                      borderColor: colors.border,
+                      fontSize: 12,
+                      fontWeight: "600",
+                      color: colors.muted,
                     }}
                   >
-                    <Text
-                      accessibilityLabel={`${plainText(pair[i].name)}, ${label}, ${f[key]}`}
+                    {label}
+                  </Text>
+                </View>
+                <View style={{ flexDirection: "row" }}>
+                  {facts.map((f, i) => (
+                    <View
+                      key={pair[i].id}
                       style={{
-                        textAlign: "center",
-                        fontSize: 13,
-                        lineHeight: 18,
-                        fontWeight: "600",
-                        color:
-                          f[key] === "Ask bakery" ? colors.muted : colors.ink,
+                        flex: 1,
+                        padding: 10,
+                        justifyContent: "center",
+                        borderLeftWidth: i ? 1 : 0,
+                        borderColor: colors.border,
                       }}
                     >
-                      {key === "prep" && f[key] === "Check time"
-                        ? "Confirm at checkout"
-                        : f[key]}
+                      <Text
+                        accessibilityLabel={`${plainText(pair[i].name)}, ${label}, ${f[key]}`}
+                        style={{
+                          textAlign: "center",
+                          fontSize: 13,
+                          lineHeight: 18,
+                          fontWeight: "600",
+                          color:
+                            f[key] === "Ask bakery" ? colors.muted : colors.ink,
+                        }}
+                      >
+                        {key === "prep" && f[key] === "Check time"
+                          ? "Confirm at checkout"
+                          : f[key]}
+                      </Text>
+                    </View>
+                  ))}
+                </View>
+              </View>
+            ))}
+        </View>
+        {options.some((rows) => rows.length > 1) && (
+          <View
+            style={{
+              borderRadius: 16,
+              backgroundColor: colors.surfaceRaised,
+              paddingHorizontal: 12,
+            }}
+          >
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ expanded }}
+              onPress={() => setExpanded((v) => !v)}
+              style={{
+                minHeight: 44,
+                flexDirection: "row",
+                alignItems: "center",
+                gap: 8,
+              }}
+            >
+              <Ionicons
+                name="layers-outline"
+                size={17}
+                color={colors.brandStrong}
+              />
+              <Text
+                style={{
+                  color: colors.brandStrong,
+                  fontSize: 13,
+                  fontWeight: "700",
+                  flex: 1,
+                }}
+              >
+                {expanded ? "Hide sizes" : "See each size & servings"}
+              </Text>
+              <Ionicons
+                name={expanded ? "chevron-up" : "chevron-down"}
+                size={16}
+                color={colors.brandStrong}
+              />
+            </Pressable>
+            {expanded && (
+              <View
+                style={{ flexDirection: "row", gap: 14, paddingBottom: 10 }}
+              >
+                {options.map((rows, i) => (
+                  <View key={pair[i].id} style={{ flex: 1, gap: 5 }}>
+                    <Text
+                      style={{
+                        fontSize: 12,
+                        color: colors.ink,
+                        fontWeight: "700",
+                      }}
+                    >
+                      {plainText(pair[i].name)}
                     </Text>
+                    {rows.length ? (
+                      rows.map((r, j) => (
+                        <View
+                          key={j}
+                          style={{
+                            flexDirection: "row",
+                            flexWrap: "wrap",
+                            justifyContent: "space-between",
+                            borderTopWidth: 1,
+                            borderColor: colors.border,
+                            paddingTop: 5,
+                          }}
+                        >
+                          <Text
+                            style={{
+                              fontSize: 12,
+                              color: colors.ink,
+                              fontWeight: "600",
+                            }}
+                          >
+                            {r.size}
+                          </Text>
+                          {r.serves && (
+                            <Text style={{ fontSize: 12, color: colors.muted }}>
+                              Serves {r.serves}
+                            </Text>
+                          )}
+                        </View>
+                      ))
+                    ) : (
+                      <Text style={{ color: colors.muted }}>Ask bakery</Text>
+                    )}
                   </View>
                 ))}
               </View>
-            </View>
-          ))}
-        </View>
+            )}
+          </View>
+        )}
         <Button
           variant="outline"
           label="Done comparing"

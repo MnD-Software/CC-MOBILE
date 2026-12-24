@@ -73,30 +73,41 @@ function RewardsCapsule({
   const badge = useAnimatedStyle(() => ({
     opacity: count || selected ? 1 : progress.value,
     transform: [
-      { translateX: 14 * (1 - progress.value) },
-      { translateY: -17 * (1 - progress.value) },
+      { translateX: 15 * (1 - progress.value) },
+      { translateY: -18 * (1 - progress.value) },
       { scale: 0.88 + 0.12 * progress.value },
     ],
   }));
   return (
     <Animated.View style={frame} pointerEvents="none">
       <LinearGradient
-        colors={["#84084E", "#BD0569", "#D81677"]}
+        colors={["#D91479", "#B40060", "#850340"]}
         start={{ x: 0, y: 0.35 }}
         end={{ x: 1, y: 0.85 }}
         style={{
           minHeight: 46,
           height: 48,
           borderRadius: 26,
-          borderColor: "#FFFFFF4D",
+          borderColor: "#FFFFFFA6",
           borderWidth: 1,
           overflow: "hidden",
           flexDirection: "row",
           alignItems: "center",
-          paddingLeft: 1,
+          paddingLeft: 4,
         }}
       >
-        <SimbaBadge kind="rewards" size={44} />
+        <View
+          style={{
+            width: 38,
+            height: 38,
+            alignItems: "center",
+            justifyContent: "center",
+            backgroundColor: "#FFF3DF",
+            borderRadius: 19,
+          }}
+        >
+          <SimbaBadge kind="rewards" size={35} />
+        </View>
         <Animated.View
           style={[
             { position: "absolute", left: 50, overflow: "hidden" },
@@ -131,6 +142,8 @@ function RewardsCapsule({
             alignItems: "center",
             justifyContent: "center",
             backgroundColor: selected || count ? "#FFF1CE" : "transparent",
+            borderColor: "#FFFFFF",
+            borderWidth: count || selected ? 1.5 : 0,
           },
           badge,
         ]}
@@ -181,7 +194,9 @@ export function PromotionsShelf({
   const wallet = useCouponWallet(customer?.id);
   const insets = useSafeAreaInsets();
   const [open, setOpen] = useState(false);
-  const destination = useRef<"/sign-in" | "/loyalty" | null>(null);
+  const destination = useRef<
+    "/sign-in" | "/loyalty" | "/loyalty?gifts=open" | null
+  >(null);
   const closeWallet = (next: typeof destination.current = null) => {
     destination.current ??= next;
     setOpen(false);
@@ -255,8 +270,8 @@ export function PromotionsShelf({
           floating
             ? {
                 position: "absolute",
-                right: 16,
-                bottom: Math.max(112, insets.bottom + 96),
+                right: 10,
+                bottom: Math.max(102, insets.bottom + 84),
                 zIndex: 12,
                 alignItems: "flex-end",
                 maxWidth: "75%",
@@ -276,9 +291,14 @@ export function PromotionsShelf({
             floating
               ? {
                   borderRadius: 26,
-                  backgroundColor: "#A50962",
+                  paddingRight: 8,
+                  paddingTop: 8,
+                  overflow: "visible",
                   transform: [{ scale: pressed ? 0.97 : 1 }],
                   ...tokens.shadow.floating,
+                  shadowRadius: 9,
+                  shadowOffset: { width: 0, height: 4 },
+                  shadowColor: "#740539",
                 }
               : {
                   flexDirection: "row",
@@ -407,6 +427,16 @@ export function PromotionsShelf({
               <Text style={{ color: colors.muted }}>No coupons available.</Text>
             </View>
           )}
+          {floating ? (
+            <Button
+              label="Send or use a gift card"
+              variant="outline"
+              size="sm"
+              onPress={() =>
+                closeWallet(customer ? "/loyalty?gifts=open" : "/sign-in")
+              }
+            />
+          ) : null}
           {floating ? (
             <Button
               label="View my Club card"

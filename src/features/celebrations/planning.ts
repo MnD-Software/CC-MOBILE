@@ -24,11 +24,93 @@ export function nextCelebration(month: number, day: number, now = new Date()) {
   const thisYear = date(now.getFullYear());
   return thisYear >= today ? thisYear : date(now.getFullYear() + 1);
 }
-export function confirmedServings(product: StoreProduct) {
-  const attribute = product.attributes.find((item) =>
-    /serving|portion|people/i.test(item.name),
+// Parse only stated portions. A weight alone never establishes a guest count.
+export function servingRange(value: string, explicit = false) {
+  const text = plainText(value).replace(/[_–—]/g, "-");
+  const match =
+    text.match(
+      /\b(?:serves?|servings?|portions?|feeds?)\s*[:\-]?\s*(?:up to\s*)?(\d+)(?:\s*(?:-|to)\s*(\d+))?\b/i,
+    ) ??
+    text.match(
+      /\b(\d+)(?:\s*(?:-|to)\s*(\d+))?[\s-]*(?:guests?|people|servings?|portions?|pax)\b/i,
+    ) ??
+    (explicit
+      ? text.match(/^\s*(\d+)(?:\s*(?:-|to)\s*(\d+))?\s*\+?\s*$/i)
+      : null);
+  if (!match || !Number(match[1])) return null;
+  const min = Number(match[1]),
+    max = Number(match[2] ?? match[1]);
+  return max >= min
+    ? { min, max, label: min === max ? String(min) : min + "–" + max }
+    : null;
+}
+
+function sizeLabels(product: StoreProduct) {
+  const groups = product.attributes.filter((a) =>
+    /size|weight|kilogram/i.test(a.name),
   );
-  return attribute ? attribute.terms.map((term) => term.name).join(", ") : null;
+  const labels = groups
+    .flatMap((a) => a.terms.map((t) => plainText(t.name).trim()))
+    .filter(Boolean);
+  // Some imported options only carry the serving information in the variant slug.
+  for (const variant of product.variations ?? []) {
+    for (const a of variant.attributes) {
+      if (!a.value || !/size|weight|kilogram/i.test(a.name)) continue;
+      const term = groups
+        .flatMap((g) => g.terms)
+        .find((t) => t.slug === a.value);
+      if (!term || (!servingRange(term.name) && servingRange(a.value)))
+        labels.push(a.value);
+    }
+  }
+  return [...new Set(labels)];
+}
+export function cakeSizes(product: StoreProduct) {
+  const labels = sizeLabels(product);
+  if (!labels.length) labels.push(plainText(product.name));
+  const rows = labels
+    .map((label) => {
+      const weight = label.match(/\b(\d+(?:\.\d+)?)\s*(kgs?|g)\b/i);
+      const kg = weight
+        ? Number(weight[1]) / (weight[2].toLowerCase() === "g" ? 1000 : 1)
+        : null;
+      return {
+        kg,
+        size: weight ? weight[1] + weight[2].toLowerCase() : label,
+        serves: servingRange(label)?.label,
+      };
+    })
+    .filter((row) => row.kg !== null || row.size !== plainText(product.name));
+  return [
+    ...new Map(
+      rows
+        .filter(
+          (r) =>
+            r.serves ||
+            !rows.some((other) => other.size === r.size && other.serves),
+        )
+        .map((r) => [r.size + "|" + r.serves, r]),
+    ).values(),
+  ].sort((a, b) => (a.kg ?? Infinity) - (b.kg ?? Infinity));
+}
+
+export function confirmedServings(product: StoreProduct) {
+  const counts = product.attributes
+    .filter((a) => !/size|weight|kilogram/i.test(a.name))
+    .flatMap((a) =>
+      a.terms.map((t) =>
+        servingRange(t.name, /serving|portion|people|guest|pax/i.test(a.name)),
+      ),
+    );
+  counts.push(
+    servingRange(product.name),
+    ...sizeLabels(product).map((label) => servingRange(label)),
+  );
+  const known = counts.filter((c) => c !== null);
+  if (!known.length) return null;
+  const low = Math.min(...known.map((c) => c.min)),
+    high = Math.max(...known.map((c) => c.max));
+  return low === high ? String(low) : low + "–" + high;
 }
 export function planningRecommendations(
   products: StoreProduct[],

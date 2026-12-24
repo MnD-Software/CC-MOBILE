@@ -127,6 +127,8 @@ class SharedRateLimit(BaseHTTPMiddleware):
                 pass
         subject = hashlib.sha256(identity.encode()).hexdigest()
         action, limit = _AUTH_LIMITS.get(request.url.path, ("auth", 20)) if auth_route else ("api", 180)
+        if request.method == "POST" and request.url.path == "/v1/account/gift-cards":
+            action, limit = "gift-purchase", 5
         if request.url.path == "/v1/account/email-code":
             action, limit = "email-change", 5
         bucket, headers = _bucket(action, subject)

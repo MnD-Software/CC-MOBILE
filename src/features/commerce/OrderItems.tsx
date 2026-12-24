@@ -1,3 +1,4 @@
+import { readableOptions } from "./pickup-details";
 import { useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
@@ -12,9 +13,10 @@ function options(selection: Record<string, unknown>) {
   const parts = new Map<string, string>();
   function add(raw: unknown) {
     if (typeof raw !== "string") return;
-    const part = plainText(raw).trim();
-    const key = part.toLowerCase().replace(/\s/g, "");
-    if (key && key !== "item" && !parts.has(key)) parts.set(key, part);
+    for (const part of readableOptions(plainText(raw))) {
+      const key = part.toLowerCase().replace(/\s/g, "");
+      if (key && key !== "item" && !parts.has(key)) parts.set(key, part);
+    }
   }
   add(selection.size);
   if (Array.isArray(selection.variation_attributes)) {
@@ -251,7 +253,7 @@ export function OrderItems({
               fontSize: 13,
             }}
           >
-            {expanded ? "Show less" : "Show all " + rows.length + " lines"}
+            {expanded ? "Show less" : "View all cakes & extras"}
           </Text>
           <Ionicons
             name={expanded ? "chevron-up" : "chevron-down"}

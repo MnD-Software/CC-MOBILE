@@ -1,7 +1,7 @@
 from . import staff_benefits, loyalty_program, loyalty_wallet
 from .marketing_crm import router as marketing_crm_router
 from .experience import router as experience_router
-from . import celebration_plans, celebration_gifts, review_photos
+from . import celebration_plans, celebration_gifts, gift_purchases, review_photos
 from .journey import router as journey_router
 from contextlib import asynccontextmanager
 from contextlib import suppress
@@ -160,6 +160,7 @@ app.include_router(marketing_crm_router)
 app.include_router(experience_router)
 app.include_router(celebration_plans.router)
 app.include_router(celebration_gifts.router)
+app.include_router(gift_purchases.router)
 app.include_router(review_photos.router)
 
 app.include_router(staff_benefits.router)

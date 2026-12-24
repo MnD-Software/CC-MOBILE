@@ -2,6 +2,7 @@ import type { Slot } from "../experience/FulfilmentSlots";
 import { api } from "@/api/client";
 import { useAuth } from "@/auth/AuthProvider";
 import { useCakePlan } from "./cake-plan";
+import { cakeSizes, confirmedServings } from "../celebrations/planning";
 import { fitsPlan } from "./shopping-tools";
 import { validRequestTime } from "./preparation";
 import { PlanSheet, CompareSheet, ShopTools } from "./ShopTools";
@@ -266,6 +267,11 @@ function ShopContent({ searchOnly }: { searchOnly: boolean }) {
           ),
     [catalogue, department, subfilter, debounced],
   );
+  const [matchTarget, setMatchTarget] = useState(12);
+  useEffect(
+    () => setMatchTarget(12),
+    [department, category, subfilter, debounced, budget, sort, plan],
+  );
   const expired = !!plan && !validRequestTime(plan.time, false, now);
   const closed =
     expired ||
@@ -296,7 +302,7 @@ function ShopContent({ searchOnly }: { searchOnly: boolean }) {
       active &&
       plan &&
       !closed &&
-      rows.length < 4 &&
+      rows.length < matchTarget &&
       products.hasNextPage &&
       !products.isFetching &&
       !products.isError
@@ -306,6 +312,7 @@ function ShopContent({ searchOnly }: { searchOnly: boolean }) {
     active,
     plan,
     rows.length,
+    matchTarget,
     closed,
     products.hasNextPage,
     products.isFetching,
@@ -330,6 +337,19 @@ function ShopContent({ searchOnly }: { searchOnly: boolean }) {
     ({ item }: { item: StoreProduct }) => (
       <View style={{ width: tileWidth }}>
         <ProductTile product={item} compact layout="shop" width={tileWidth} />
+        {plan && (
+          <Text
+            style={{
+              fontSize: 11,
+              fontWeight: "600",
+              color: colors.brandStrong,
+              textAlign: "center",
+              paddingVertical: 4,
+            }}
+          >
+            {plan.guests ? suggestedSize(item, plan.guests) : "Fits your date"}
+          </Text>
+        )}
         {comparing ? (
           <Button
             size="sm"
@@ -340,7 +360,7 @@ function ShopContent({ searchOnly }: { searchOnly: boolean }) {
         ) : null}
       </View>
     ),
-    [tileWidth, comparing, pair, choosePair],
+    [tileWidth, comparing, pair, choosePair, plan, colors.brandStrong],
   );
   const hasBudget =
     budget.minimumKes !== undefined || budget.maximumKes !== undefined;
@@ -816,7 +836,12 @@ function ShopContent({ searchOnly }: { searchOnly: boolean }) {
                     lineHeight: 17,
                   }}
                 >
-                  {plan.mode === "pickup" ? "Pickup" : "Delivery"}
+                  {rows.length}
+                  {products.hasNextPage ? "+" : ""}{" "}
+                  {rows.length === 1 && !products.hasNextPage
+                    ? "match"
+                    : "matches"}{" "}
+                  · {plan.mode === "pickup" ? "Pickup" : "Delivery"}
                   {plan.guests ? ` · ${plan.guests} guests` : ""}
                   {customer && capacity.isPending
                     ? " · Checking times…"
@@ -863,6 +888,10 @@ function ShopContent({ searchOnly }: { searchOnly: boolean }) {
               }}
               onEndReachedThreshold={0.5}
               onEndReached={() => {
+                if (plan && !closed && products.hasNextPage) {
+                  setMatchTarget(rows.length + 12);
+                  return;
+                }
                 if (
                   !closed &&
                   products.hasNextPage &&
@@ -1100,3 +1129,12 @@ const baseStyles = StyleSheet.create({
     color: tokens.color.muted,
   },
 });
+
+function suggestedSize(item: StoreProduct, guests: number) {
+  const size = cakeSizes(item).find(
+    (row) => row.serves && Number(row.serves.split("–").pop()) >= guests,
+  );
+  return size
+    ? size.size + " · Serves " + size.serves
+    : "Serves " + confirmedServings(item);
+}

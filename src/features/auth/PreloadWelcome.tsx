@@ -31,15 +31,24 @@ export function PreloadWelcome() {
     const stop = watchArtMemory();
     // Decode local artwork behind the splash, in parallel with session restore.
     // Returning members cancel outstanding work via clearAuthArt above.
-    void Ionicons.loadFont().catch(() => {});
-    void preloadAuthArt([
-      require("../../../assets/cake-city-logo.png"),
-      sprites,
-      ...welcomePortraits,
-      ...photos.login,
-      ...photos.register,
-    ]);
+    warmWelcome();
     return stop;
   }, [signedIn]);
   return null;
+}
+
+let font: Promise<void> | undefined;
+export function warmWelcome() {
+  font ??= Ionicons.loadFont()
+    .then(() => {})
+    .catch(() => {
+      font = undefined;
+    });
+  void preloadAuthArt([
+    require("../../../assets/cake-city-logo.png"),
+    sprites,
+    ...welcomePortraits,
+    ...photos.login,
+    ...photos.register,
+  ]);
 }

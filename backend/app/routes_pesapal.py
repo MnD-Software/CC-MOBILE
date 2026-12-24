@@ -329,10 +329,14 @@ async def verify(reference: str, customer: Customer = Depends(member), db: Sessi
 @router.get(PREFIX + "/ipn")
 async def ipn(OrderTrackingId: UUID, OrderMerchantReference: str = Query(max_length=50),
               OrderNotificationType: str = Query(default="IPNCHANGE", max_length=40), db: Session = Depends(get_db)):
-    order = db.scalar(select(AppOrder).where(AppOrder.reference == OrderMerchantReference))
-    if not order:
-        raise HTTPException(404, "Unknown app payment reference.")
-    await reconcile(db, order, str(OrderTrackingId))
+    if OrderMerchantReference.startswith("GIFT-"):
+        from .gift_purchases import reconcile_gift
+        await reconcile_gift(db, OrderMerchantReference, str(OrderTrackingId))
+    else:
+        order = db.scalar(select(AppOrder).where(AppOrder.reference == OrderMerchantReference))
+        if not order:
+            raise HTTPException(404, "Unknown app payment reference.")
+        await reconcile(db, order, str(OrderTrackingId))
     return {"orderNotificationType": OrderNotificationType, "orderTrackingId": str(OrderTrackingId),
             "orderMerchantReference": OrderMerchantReference, "status": 200}
 

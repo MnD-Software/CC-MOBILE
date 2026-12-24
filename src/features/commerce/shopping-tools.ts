@@ -1,7 +1,7 @@
 import { plainText, productPrice, type StoreProduct } from "./contracts";
 import { catalogueKind } from "./catalogue-kind";
 import type { ShopBrowseParams } from "./shop-browse";
-import { confirmedServings } from "../celebrations/planning";
+import { cakeSizes, confirmedServings } from "../celebrations/planning";
 import { validRequestTime } from "./preparation";
 
 export type CakePlan = {
@@ -45,15 +45,19 @@ export function cakeFacts(product: StoreProduct) {
       .filter((a) => match.test(a.name))
       .flatMap((a) => a.terms.map((t) => plainText(t.name)))
       .join(", ");
+  const options = cakeSizes(product);
+  const sizes =
+    options.length > 1 && options.every((o) => o.kg !== null)
+      ? options[0].kg + "–" + options[options.length - 1].kg + " kg"
+      : options.length > 2
+        ? options.length + " sizes"
+        : options.map((o) => o.size).join(" · ");
   const flavour = attr(/flavou?r|recipe|sponge/i);
   return {
     flavour:
       flavour ||
       plainText(product.name).replace(/\s*[-?]?\s*\d+(\.\d+)?\s*kg$/i, ""),
-    sizes:
-      attr(/size|weight|kilogram/i) ||
-      plainText(product.name).match(/\d+(?:\.\d+)?\s*kg/i)?.[0] ||
-      "Ask bakery",
+    sizes: sizes || "Ask bakery",
     serves: confirmedServings(product) || "Ask bakery",
     prep: needsDay(product) ? "24 h minimum" : "Check time",
   };

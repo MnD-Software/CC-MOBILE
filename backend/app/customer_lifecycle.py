@@ -32,6 +32,7 @@ def rows(db, model, owner, fields):
 
 @router.get("/export")
 def export(response: Response, actor=Depends(member), db: Session = Depends(get_db)):
+    from .gift_purchases import GiftPurchase
     from .models import ClubEntry, ClubProfile
     from .compliance import PrivacyRequest,TaxInvoiceRequest
     from .marketing_crm import MarketingConsent,CheckoutActivity
@@ -43,6 +44,9 @@ def export(response: Response, actor=Depends(member), db: Session = Depends(get_
     response.headers["Cache-Control"] = "private, no-store"
     response.headers["Content-Disposition"] = 'attachment; filename="cake-city-account.json"'
     return {"version": 1, "exported_at": datetime.now(UTC), "profile": customer_payload(actor),
+        "gift_purchases": [{"reference": g.reference, "state": g.state, "kes": g.kes,
+                            "created": g.created, "message": g.message, "recipient": g.recipient_hint}
+                           for g in db.scalars(select(GiftPurchase).where(GiftPurchase.sender == actor.id))],
         "repeat_plans": rows(db, RepeatPlan, actor.id, ["order_id", "start", "frequency"]),
         "review_photos": [{"order_id": photo.order_id, "jpeg": base64.b64encode(photo.jpeg).decode("ascii")}
                           for photo in db.scalars(select(ReviewPhoto).where(ReviewPhoto.customer_id == actor.id))],
@@ -84,6 +88,10 @@ def close(data: Closure, actor=Depends(member), db: Session = Depends(get_db)):
     active = db.scalar(select(AppOrder.id).where(AppOrder.customer_id == owner.id,
         ((AppOrder.payment_state.in_(["creating", "pending", "uncertain"])) |
          ((AppOrder.payment_state == "completed") & AppOrder.state.notin_(["completed", "cancelled", "payment_failed"])))).limit(1))
+    from .gift_purchases import GiftPurchase
+    if db.scalar(select(GiftPurchase.reference).where(GiftPurchase.sender == owner.id,
+                 GiftPurchase.state.in_(["creating", "pending", "uncertain", "review"])).limit(1)):
+        raise HTTPException(409, "Please contact Cake City about your outstanding gift payment before closing your account.")
     if active:
         raise HTTPException(409, "An order or payment is still active. Contact order support before deleting your account.")
     if db.get(ClosedAccount, owner.id):
@@ -117,6 +125,8 @@ def close(data: Closure, actor=Depends(member), db: Session = Depends(get_db)):
     db.execute(delete(DiscoveryPreference).where(DiscoveryPreference.customer_id==owner.id))
     db.execute(delete(ClubProfile).where(ClubProfile.customer_id == owner.id))
     db.execute(update(AppCoupon).where(AppCoupon.customer_id == owner.id).values(enabled=False))
+    db.execute(update(GiftPurchase).where(GiftPurchase.recipient == owner.id).values(recipient_hint="Closed account"))
+    db.execute(update(GiftPurchase).where(GiftPurchase.sender == owner.id).values(message=""))
     # Order/payment/loyalty/support history remains for reconciliation and retention obligations.
     owner.email = f"closed-{owner.id}@deleted.invalid"
     owner.first_name, owner.last_name, owner.phone = "Deleted", "customer", None

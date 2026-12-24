@@ -1,3 +1,4 @@
+import { GiftCards } from "./GiftCards";
 import { LoyaltyExtras } from "./LoyaltyExtras";
 import { ClubPageTheme } from "./ClubAppearance";
 import { HeaderActions } from "@/components/storefront/HeaderActions";
@@ -84,6 +85,7 @@ function RewardsContent() {
           revealToken={milestone}
         />
       </View>
+      <GiftCards key={wallet.scope} />
       <LoyaltyExtras />
       {customer && customer.role !== "customer" ? (
         <Button

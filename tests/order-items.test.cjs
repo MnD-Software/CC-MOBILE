@@ -28,6 +28,7 @@ function render(order, summaryOnly = false) {
     "@/components/ui/Typography": { Text: "Text" },
     "@/theme/ThemeProvider": { useTheme: () => ({ colors: {} }) },
     "@/features/studio/diy-spec": { parseSpec: () => null },
+    "./pickup-details": require("../src/features/commerce/pickup-details.ts"),
     "./contracts": { money: (v) => "KSh " + v, plainText: (v) => v },
   };
   const ctx = { exports: {}, require: (n) => modules[n] };

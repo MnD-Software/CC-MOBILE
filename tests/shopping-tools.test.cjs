@@ -134,3 +134,51 @@ test("a guest date follows sign-in once, with no leakage on account switch or lo
   syncPlanOwner("other");
   assert.equal(checkoutPlan("other"), undefined);
 });
+
+test("Compare and Need it by use the same explicit size and serving pairs", () => {
+  const { cakeSizes } = require("../src/features/celebrations/planning.ts");
+  const cake = {
+    ...product,
+    name: "Chocolate Orange",
+    attributes: [
+      {
+        name: "Size",
+        terms: [
+          "1.5kg (serves 15)",
+          "10kg (serves 100)",
+          "1kg (serves 10)",
+          "20kg-serves-200",
+        ].map((name) => ({ name })),
+      },
+    ],
+  };
+  assert.deepEqual(
+    cakeSizes(cake).map((r) => r.kg),
+    [1, 1.5, 10, 20],
+  );
+  assert.equal(cakeFacts(cake).sizes, "1–20 kg");
+  assert.equal(cakeFacts(cake).serves, "10–200");
+  assert.equal(fitsPlan(cake, { ...plan, guests: 200 }, now), true);
+  assert.equal(fitsPlan(cake, { ...plan, guests: 201 }, now), false);
+  assert.equal(
+    fitsPlan(
+      { ...cake, attributes: [{ name: "Size", terms: [{ name: "20kg" }] }] },
+      plan,
+      now,
+    ),
+    false,
+  );
+});
+
+test("variant serving slugs qualify even if the weight term omits the count", () => {
+  const cake = {
+    ...product,
+    attributes: [
+      { name: "Weight", terms: [{ name: "2kg", slug: "2kg-serves-20" }] },
+    ],
+    variations: [{ attributes: [{ name: "Weight", value: "2kg-serves-20" }] }],
+  };
+  assert.equal(fitsPlan(cake, plan, now), true);
+  assert.equal(cakeFacts(cake).serves, "20");
+  assert.equal(cakeFacts(cake).sizes, "2kg");
+});

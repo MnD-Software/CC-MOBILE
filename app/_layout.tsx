@@ -14,7 +14,7 @@ import { useEffect, useRef } from "react";
 import { BackHandler, Platform, View, type ViewInstance } from "react-native";
 import { FloatingTabBar } from "@/components/storefront/FloatingTabBar";
 import { LoadingLayer } from "@/components/ui/LoadingBar";
-import { PreloadWelcome } from "@/features/auth/PreloadWelcome";
+import { PreloadWelcome, warmWelcome } from "@/features/auth/PreloadWelcome";
 import { BrandEntrance } from "@/components/ui/BrandEntrance";
 import { ValentineCampaign } from "@/features/editorial/ValentineSeason";
 import { SafeAreaProvider } from "react-native-safe-area-context";
@@ -89,6 +89,9 @@ const ScreenContent =
   Platform.OS === "android" && Number(Platform.Version) >= 31
     ? BlurTargetView
     : View;
+
+// Begin decoding while the root providers mount, before the first form paints.
+if (Platform.OS !== "web") warmWelcome();
 
 function AppStack() {
   const { colors } = useTheme();

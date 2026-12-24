@@ -1,4 +1,5 @@
 import { deliveryEstimate } from "@/native/order-activity-controller";
+import { pickupDetails } from "./pickup-details";
 import { OrderRefreshButton } from "./OrderRefreshButton";
 import { orderLabel } from "./customer-reference";
 import { useEffect, useState } from "react";
@@ -74,6 +75,7 @@ export function OrderJourney({
   const currentStep = completed ? -1 : current;
   const slot = order.snapshot?.fulfilment_window;
   const route = order.snapshot?.route;
+  const pickup = pickupDetails(order.snapshot);
   const sameDestination =
     !trips.length || trips.every((trip) => trip.destination_matches_checkout);
   const riders = trips.flatMap((trip, index) =>
@@ -156,7 +158,12 @@ export function OrderJourney({
           <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
             <Text
               selectable
-              style={{ fontSize: 12, color: colors.muted, fontWeight: "600" }}
+              style={{
+                fontSize: 12,
+                color: accent,
+                fontWeight: "700",
+                letterSpacing: 0.2,
+              }}
             >
               {service}
               {" \u00b7 "}
@@ -208,9 +215,11 @@ export function OrderJourney({
             style={[
               styles.row,
               {
-                borderTopColor: colors.border,
-                borderTopWidth: StyleSheet.hairlineWidth,
-                paddingTop: 10,
+                backgroundColor: colors.brandLight,
+                borderRadius: 13,
+                paddingHorizontal: 12,
+                paddingVertical: 9,
+                gap: 8,
               },
             ]}
           >
@@ -358,7 +367,7 @@ export function OrderJourney({
         </View>
       ))}
       {sameDestination &&
-      (route || (!delivery && order.snapshot?.pickup_instructions)) ? (
+      (route || (!delivery && (pickup.name || pickup.instruction))) ? (
         <View
           style={{
             backgroundColor: colors.surface,
@@ -397,40 +406,104 @@ export function OrderJourney({
               >
                 {delivery ? "Delivering to" : "Pickup branch"}
               </Text>
-              <Text
-                selectable
-                style={{
-                  fontSize: 16,
-                  fontWeight: "700",
-                  lineHeight: 22,
-                  color: colors.ink,
-                }}
-              >
-                {route?.destination_name || order.snapshot?.pickup_instructions}
-              </Text>
-              {route?.destination_address &&
-              route.destination_address !== route.destination_name ? (
+              {delivery || pickup.name ? (
                 <Text
                   selectable
-                  style={{ fontSize: 13, lineHeight: 19, color: colors.muted }}
+                  style={{
+                    fontSize: 16,
+                    fontWeight: "700",
+                    lineHeight: 21,
+                    color: colors.ink,
+                  }}
                 >
-                  {route.destination_address}
-                </Text>
-              ) : null}
-              {!delivery &&
-              route &&
-              order.snapshot?.pickup_instructions &&
-              ![route.destination_name, route.destination_address].includes(
-                order.snapshot.pickup_instructions,
-              ) ? (
-                <Text
-                  style={{ fontSize: 13, lineHeight: 19, color: colors.muted }}
-                >
-                  {order.snapshot.pickup_instructions}
+                  {delivery ? route?.destination_name : pickup.name}
                 </Text>
               ) : null}
             </View>
+            {!delivery && pickup.mapQuery ? (
+              <Pressable
+                accessibilityRole="link"
+                accessibilityLabel={"Directions to " + pickup.name}
+                onPress={() =>
+                  void Linking.openURL(
+                    "https://www.google.com/maps/dir/?api=1&destination=" +
+                      encodeURIComponent(pickup.mapQuery),
+                  ).catch(() =>
+                    toast("Couldn’t open Maps. Select the address to copy it."),
+                  )
+                }
+                style={({ pressed }) => ({
+                  minWidth: 44,
+                  minHeight: 48,
+                  alignItems: "center",
+                  justifyContent: "center",
+                  gap: 3,
+                  opacity: pressed ? 0.6 : 1,
+                })}
+              >
+                <Ionicons
+                  name="navigate-circle"
+                  size={27}
+                  color={colors.brandStrong}
+                />
+                <Text
+                  style={{
+                    color: colors.brandStrong,
+                    fontWeight: "700",
+                    fontSize: 11,
+                  }}
+                >
+                  Directions
+                </Text>
+              </Pressable>
+            ) : null}
           </View>
+          {delivery &&
+          route?.destination_address &&
+          route.destination_address !== route.destination_name ? (
+            <Text
+              selectable
+              style={{ fontSize: 13, lineHeight: 18, color: colors.muted }}
+            >
+              {route.destination_address}
+            </Text>
+          ) : null}
+          {!delivery && pickup.address ? (
+            <Text
+              selectable
+              style={{ fontSize: 13, lineHeight: 19, color: colors.muted }}
+            >
+              {pickup.address}
+            </Text>
+          ) : null}
+          {!delivery && pickup.instruction && !completed ? (
+            <View
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                gap: 8,
+                borderTopWidth: StyleSheet.hairlineWidth,
+                borderColor: colors.border,
+                paddingTop: 9,
+              }}
+            >
+              <Ionicons
+                name="receipt-outline"
+                size={16}
+                color={colors.brandStrong}
+              />
+              <Text
+                style={{
+                  flex: 1,
+                  fontSize: 12,
+                  lineHeight: 17,
+                  color: colors.muted,
+                }}
+              >
+                {pickup.instruction}
+              </Text>
+            </View>
+          ) : null}
           {delivery && route ? (
             <View
               style={{
@@ -647,15 +720,15 @@ export function OrderJourney({
 const styles = StyleSheet.create({
   hero: { padding: 14, borderRadius: 20, borderWidth: 1, gap: 11 },
   mark: {
-    width: 50,
-    height: 50,
+    width: 54,
+    height: 54,
     borderRadius: 15,
     alignItems: "center",
     justifyContent: "center",
     overflow: "hidden",
   },
   pips: { flexDirection: "row", gap: 5 },
-  pip: { height: 5, flex: 1, borderRadius: 3 },
+  pip: { height: 4, flex: 1, borderRadius: 3 },
   row: { flexDirection: "row", alignItems: "center", gap: 12 },
   panel: { borderWidth: 1, borderRadius: 18, padding: 14 },
   avatar: {

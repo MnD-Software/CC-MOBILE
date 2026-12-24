@@ -106,6 +106,9 @@ export const appOrderSchema = z.object({
       tax_minor: z.number(),
       prices_include_tax: z.boolean().optional(),
       pickup_instructions: z.string().optional(),
+      pickup_branch: z
+        .object({ name: z.string(), address: z.string() })
+        .optional(),
       fulfilment_window: z
         .object({
           id: z.string(),
