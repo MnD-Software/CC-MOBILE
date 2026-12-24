@@ -38,6 +38,7 @@ export type CakeDesign = {
   sizeKg?: number | null;
   slice?: boolean;
   served?: boolean;
+  autoRotate?: boolean;
   reduceMotion: boolean;
   backdrop?: [string, string];
   /** "lite" renders at a lower resolution without antialiasing. */
@@ -71,6 +72,7 @@ export type CakeSceneConfig = {
   sprinkles: boolean;
   slice: boolean;
   served: boolean;
+  autoRotate: boolean;
   reduceMotion: boolean;
   quality: "full" | "lite";
   look: CakeLook;
@@ -199,6 +201,7 @@ export function cakeSceneConfig(design: CakeDesign): CakeSceneConfig {
     sprinkles: !!design.sprinkles,
     slice: !!design.slice,
     served: !!design.slice && !!design.served,
+    autoRotate: design.autoRotate === true,
     reduceMotion: !!design.reduceMotion,
     quality: design.quality === "lite" ? "lite" : "full",
     look: cakeLook(design.flavour),
@@ -478,6 +481,27 @@ function sliceTurn(yaw,angle,carry){
  return carry===1?target:Math.atan2(Math.sin(target),Math.cos(target))*carry;
 }
 var cam={yaw:-.5,pitch:.42,zoom:1,ty:null,tp:null,fit:null},pointers={},pinch=null,lastTap=0,downAt=null;
+// Let the WebView sleep during the pause, even on cakes without candles.
+// Time-based rotation stays at the same speed on 60 Hz and 120 Hz displays.
+var orbitAfter=0,orbitTimer=null;
+function canOrbit(c){
+ return !!(c&&c.autoRotate&&!c.reduceMotion&&!CAMERA_MODE&&c.view==='orbit'&&!c.slice&&!c.served&&!c.guide);
+}
+function pauseOrbit(ms){
+ if(orbitTimer!==null){clearTimeout(orbitTimer);orbitTimer=null}
+ orbitAfter=performance.now()+ms;
+}
+function orbit(now,dt){
+ if(!canOrbit(cur)||document.hidden||cam.ty!=null||anim.sliceT>0||Object.keys(pointers).length)return false;
+ if(now<orbitAfter){
+  if(orbitTimer===null)orbitTimer=setTimeout(function(){orbitTimer=null;wake()},orbitAfter-now);
+  return false;
+ }
+ var ramp=Math.min(1,(now-orbitAfter)/650);
+ cam.yaw=(cam.yaw+dt*.24*ramp*ramp*(3-2*ramp))%TAU;
+ return true;
+}
+function nearestYaw(angle){return angle+Math.round((cam.yaw-angle)/TAU)*TAU}
 // Frames the whole design at any aspect ratio: the silhouette is projected and the
 // closest camera distance that keeps it on screen is found by bisection. The camera
 // eases to it after a size change, so growth is visible before the view settles.
@@ -489,7 +513,14 @@ function controlInset(w,h){
 }
 function fitTarget(asp,inset){var sfm=state.sfMax||1,sh=(state.Rb||1.2)*sfm,T=state.T||[],bot=-.06,top=state.yTop||1,guide=cur&&(cur.guide||cur.served),plate=plateRadius(),off=guide?plate+.12:0,yc=bot+(top-bot)*.46,pts=[[0,top,0]],i,a;
 for(i=0;i<12;i++){a=i/12*TAU;var c=Math.cos(a),s=Math.sin(a);pts.push([c*sh,bot,s*sh]);if(T.length){var t0=T[0],tl=T[T.length-1];pts.push([c*t0.R*sfm,t0.H,s*t0.R*sfm],[c*tl.R*sfm,state.H,s*tl.R*sfm])}}
-(state.extra||[]).forEach(function(p){pts.push(p)});
+// Use a fixed fit for a complete orbit. Include the swept outline of
+// off-centre decorations so the camera does not pump as the cake turns.
+var spinning=canOrbit(cur);
+(state.extra||[]).forEach(function(p){
+ if(!spinning){pts.push(p);return}
+ var r=Math.hypot(p[0],p[2]);
+ for(var j=0;j<16;j++)pts.push([r*Math.cos(j*TAU/16),p[1],r*Math.sin(j*TAU/16)]);
+});
 // Include the pulled-out wedge in the fit, including square edges and upper tiers.
 if(cur.slice&&!cur.served){
  var extent=state.R*(state.sfMax||1),reach=state.R*.42;
@@ -499,7 +530,7 @@ if(cur.slice&&!cur.served){
   pts.push([wx,0,wz],[wx,top+.05,wz]);
  }
 }
-var cy=Math.cos(cam.yaw),sy=Math.sin(cam.yaw);
+var cy=spinning?1:Math.cos(cam.yaw),sy=spinning?0:Math.sin(cam.yaw);
 if(guide){var pc=[cy*(sh+plate+.25),-.06,-sy*(sh+plate+.25)];for(i=0;i<12;i++){a=i/12*TAU;
  var px=pc[0]+Math.cos(a)*plate*1.06,pz=pc[2]+Math.sin(a)*plate*1.06;
  pts.push([px,pc[1],pz]);if(cur.served)pts.push([px,state.H,pz])}}
@@ -511,11 +542,11 @@ function eye(){var f=cam.fit||{d:5,y:.4,off:0},d=f.d*cam.zoom,cy=Math.cos(cam.ya
 function persp(f,a,n,fa){var t=1/Math.tan(f/2),nf=1/(n-fa);return[t/a,0,0,0,0,t,0,0,0,0,(fa+n)*nf,-1,0,0,2*fa*n*nf,0]}
 function look(e,c){var z=nrm(sub(e,c)),x=nrm(cross([0,1,0],z)),y=cross(z,x);return{m:[x[0],y[0],z[0],0,x[1],y[1],z[1],0,x[2],y[2],z[2],0,-dot(x,e),-dot(y,e),-dot(z,e),1],x:x,y:y}}
 function mul(a,b){var o=new Array(16);for(var i=0;i<4;i++)for(var j=0;j<4;j++){var s=0;for(var k=0;k<4;k++)s+=a[k*4+j]*b[i*4+k];o[i*4+j]=s}return o}
-canvas.addEventListener('pointerdown',function(e){canvas.setPointerCapture&&canvas.setPointerCapture(e.pointerId);pointers[e.pointerId]=[e.clientX,e.clientY];cam.ty=null;var ids=Object.keys(pointers);if(ids.length===2){downAt=null;plateDrag=null;var a=pointers[ids[0]],b=pointers[ids[1]];pinch={d:Math.hypot(a[0]-b[0],a[1]-b[1]),z:cam.zoom}}else if(ids.length===1&&overPlate(e.clientX,e.clientY)){plateDrag=e.pointerId;downAt=null}else downAt={x:e.clientX,y:e.clientY,t:performance.now()};wake()});
+canvas.addEventListener('pointerdown',function(e){pauseOrbit(2500);canvas.setPointerCapture&&canvas.setPointerCapture(e.pointerId);pointers[e.pointerId]=[e.clientX,e.clientY];cam.ty=null;var ids=Object.keys(pointers);if(ids.length===2){downAt=null;plateDrag=null;var a=pointers[ids[0]],b=pointers[ids[1]];pinch={d:Math.hypot(a[0]-b[0],a[1]-b[1]),z:cam.zoom}}else if(ids.length===1&&overPlate(e.clientX,e.clientY)){plateDrag=e.pointerId;downAt=null}else downAt={x:e.clientX,y:e.clientY,t:performance.now()};wake()});
 canvas.addEventListener('pointermove',function(e){var p=pointers[e.pointerId];if(!p)return;var ids=Object.keys(pointers);if(ids.length>=2&&pinch){pointers[e.pointerId]=[e.clientX,e.clientY];var a=pointers[ids[0]],b=pointers[ids[1]];cam.zoom=Math.max(.5,Math.min(1.6,pinch.z*pinch.d/Math.max(20,Math.hypot(a[0]-b[0],a[1]-b[1]))));wake();return}var dx=e.clientX-p[0],dy=e.clientY-p[1];pointers[e.pointerId]=[e.clientX,e.clientY];if(plateDrag===e.pointerId){plateAngle+=dx*.018;wake();return}cam.yaw-=dx*.011;cam.pitch=Math.max(.08,Math.min(1.45,cam.pitch+dy*.006));wake()});
-function up(e){delete pointers[e.pointerId];if(plateDrag===e.pointerId)plateDrag=null;if(Object.keys(pointers).length<2)pinch=null;if(e.type==='pointerup'&&downAt&&Math.hypot(e.clientX-downAt.x,e.clientY-downAt.y)<8&&performance.now()-downAt.t<260){var now=performance.now();if(now-lastTap<320){cam.ty=-.5;cam.tp=cur&&cur.view==='top'?1.38:.42;cam.zoom=1}else{poke()}lastTap=now}downAt=null}
-canvas.addEventListener('pointerup',up);canvas.addEventListener('pointercancel',up);
-canvas.addEventListener('wheel',function(e){e.preventDefault();cam.zoom=Math.max(.5,Math.min(1.6,cam.zoom*(1+e.deltaY*.001)));wake()},{passive:false});
+function up(e){if(!pointers[e.pointerId])return;delete pointers[e.pointerId];pauseOrbit(2500);if(plateDrag===e.pointerId)plateDrag=null;if(Object.keys(pointers).length<2)pinch=null;if(e.type==='pointerup'&&downAt&&Math.hypot(e.clientX-downAt.x,e.clientY-downAt.y)<8&&performance.now()-downAt.t<260){var now=performance.now();if(now-lastTap<320){cam.ty=nearestYaw(-.5);cam.tp=cur&&cur.view==='top'?1.38:.42;cam.zoom=1}else{poke()}lastTap=now}downAt=null;wake()}
+canvas.addEventListener('pointerup',up);canvas.addEventListener('pointercancel',up);canvas.addEventListener('lostpointercapture',up);
+canvas.addEventListener('wheel',function(e){e.preventDefault();pauseOrbit(2500);cam.zoom=Math.max(.5,Math.min(1.6,cam.zoom*(1+e.deltaY*.001)));wake()},{passive:false});
 function poke(){if(cur&&!cur.reduceMotion){anim.pop=0;sparkle(10)}}
 function sparkle(n){if(cur&&cur.reduceMotion)return;var r=rng((performance.now()|0)+n);for(var i=0;i<n;i++){var a=r()*TAU,d=(state.R||1)*(.4+r()*.8);anim.sparks.push({p:[Math.cos(a)*d,(state.H||.9)*(.3+r()*.9),Math.sin(a)*d],t:-r()*.25,c:[[1,.86,.45],[1,1,1],[1,.5,.78]][i%3]})}}
 
@@ -525,6 +556,7 @@ function describe(c){var n=c.tiers.length;return'Interactive 3D cake illustratio
 // Animate appended letters only; deleting or replacing text keeps the remainder visible.
 function messageReveal(oldText,text,x0,x1,motion){if(!motion||!text||(oldText&&text.indexOf(oldText)!==0))return{from:x1,to:x1,progress:1};return{from:oldText?x0+(x1-x0)*oldText.length/Math.max(1,text.length):x0,to:x1,progress:0}}
 function apply(cfg){if(!cfg||typeof cfg!=='object'||!Array.isArray(cfg.tiers)||!cfg.tiers.length)return;var prev=cur;cur=cfg;
+if(!prev||canOrbit(prev)!==canOrbit(cfg))pauseOrbit(750);
 var structural=!prev||layout(prev)!==layout(cfg);var motion=!cfg.reduceMotion&&!!prev;
 if(!prev||prev.served!==cfg.served){plateAngle=1.16;plateDrag=plateBounds=null;anim.serve=cfg.served&&motion?0:1;cam.zoom=1}
 if(structural){var old=prev?{R:state.R,H:state.H,n:state.T.length}:null;build(cfg);
@@ -536,12 +568,12 @@ if(structural){var old=prev?{R:state.R,H:state.H,n:state.T.length}:null;build(cf
   if(cfg.sprinkles&&!prev.sprinkles)anim.sprinkle=0;
   if((cfg.digits&&cfg.digits!==prev.digits)||(cfg.topper!==null&&prev.topper===null)||(cfg.flower&&!prev.flower))anim.deco=0;
   if(cfg.look.fruit&&prev.look.fruit!==cfg.look.fruit)anim.fruit=0;if(cfg.look.drip&&prev.look.drip!==cfg.look.drip)anim.drip=0;sparkle(14)}
- if(cfg.slice!==(prev&&prev.slice)){anim.slice=cfg.slice?1:0;if(!motion)anim.sliceT=anim.slice;if(cfg.slice){cam.zoom=1;cam.ty=Math.round(cam.yaw/TAU)*TAU+.32;cam.tp=Math.min(cam.pitch,.5)}}}
+ if(cfg.slice!==(prev&&prev.slice)){anim.slice=cfg.slice?1:0;if(!motion)anim.sliceT=anim.slice;if(cfg.slice){cam.zoom=1;cam.ty=nearestYaw(.32);cam.tp=Math.min(cam.pitch,.5)}}}
 else if(prev.topper!==cfg.topper)drawTopper(cfg);
 if(prev&&prev.message!==cfg.message){if(!structural)drawMessage(cfg);var reveal=messageReveal(prev.message||'',cfg.message,state.msgX0||0,state.msgX1||1,motion);anim.revealTo=reveal.to;anim.revealFrom=reveal.from;anim.reveal=reveal.progress}
 var writing=cfg.view==='message'||cfg.view==='front',pitch=cfg.view==='top'?1.38:cfg.view==='message'?1.16:.42;
 if(!prev){anim.revealFrom=anim.revealTo=1;anim.reveal=1;cam.pitch=pitch;if(writing)cam.yaw=0}
-else if(prev.view!==cfg.view){cam.tp=pitch;cam.ty=writing?0:cam.yaw;cam.zoom=1;if(!motion){cam.pitch=cam.tp;cam.yaw=cam.ty}}
+else if(prev.view!==cfg.view){cam.tp=pitch;cam.ty=writing?nearestYaw(0):cam.yaw;cam.zoom=1;if(!motion){cam.pitch=cam.tp;cam.yaw=cam.ty}}
 tintTarget={t:[0,1,2].map(function(i){return lin((cfg.tiers[i]||cfg.tiers[cfg.tiers.length-1]).colour)}),acc:lin(cfg.accent)};
 if(!motion){tints={t:tintTarget.t.map(function(c){return c.slice()}),acc:tintTarget.acc.slice()}}else if(JSON.stringify(prev.tiers.map(function(t){return t.colour}))!==JSON.stringify(cfg.tiers.map(function(t){return t.colour}))||prev.accent!==cfg.accent)sparkle(8);
 note.textContent='';canvas.setAttribute('aria-label',describe(cfg));wake()}
@@ -553,8 +585,9 @@ var frame=null,last=0,time=0,framing=null;
 // Flames and decorations animate independently of the camera. Only refit
 // after a design update, viewport resize or rotation.
 function cameraTarget(w,h){
- if(!framing||framing.design!==cur||framing.w!==w||framing.h!==h||framing.yaw!==cam.yaw||framing.pitch!==cam.pitch){
-  framing={design:cur,w:w,h:h,yaw:cam.yaw,pitch:cam.pitch,target:fitTarget(w/h,controlInset(w,h))};
+ var yaw=canOrbit(cur)?0:cam.yaw;
+ if(!framing||framing.design!==cur||framing.w!==w||framing.h!==h||framing.yaw!==yaw||framing.pitch!==cam.pitch){
+  framing={design:cur,w:w,h:h,yaw:yaw,pitch:cam.pitch,target:fitTarget(w/h,controlInset(w,h))};
  }
  return framing.target;
 }
@@ -570,6 +603,7 @@ var dpr=Math.min(window.devicePixelRatio||1,lite?1.25:2),w=canvas.clientWidth,h=
 gl.viewport(0,0,canvas.width,canvas.height);
 // Motion state
 if(!Object.keys(pointers).length){if(cam.ty!=null){cam.yaw+=(cam.ty-cam.yaw)*(reduce?1:1-Math.exp(-dt*6));cam.pitch+=(cam.tp-cam.pitch)*(reduce?1:1-Math.exp(-dt*6));if(Math.abs(cam.ty-cam.yaw)<.002&&Math.abs(cam.tp-cam.pitch)<.002){cam.ty=null}busy=true}}
+if(orbit(now,dt))busy=true;
 var inset=controlInset(w,h),target=cameraTarget(w,h);if(!cam.fit||reduce||Object.keys(pointers).length||cur.view==='message'||cur.view==='front')cam.fit={d:target.d,y:target.y,off:target.off};else{var kf=1-Math.exp(-dt*(cur.slice?7:2.4)),moving=false;['d','y','off'].forEach(function(k){var dv=target[k]-cam.fit[k];cam.fit[k]+=dv*kf;if(Math.abs(dv)>.002)moving=true});if(moving)busy=true}
 if(tintTarget){var k=reduce?1:1-Math.exp(-dt*8),diff=0;for(var ti=0;ti<3;ti++)for(var i=0;i<3;i++){tints.t[ti][i]+=(tintTarget.t[ti][i]-tints.t[ti][i])*k;diff+=Math.abs(tintTarget.t[ti][i]-tints.t[ti][i])}for(i=0;i<3;i++){tints.acc[i]+=(tintTarget.acc[i]-tints.acc[i])*k;diff+=Math.abs(tintTarget.acc[i]-tints.acc[i])}if(diff>.004)busy=true}
 ['candle','sprinkle','fruit','drip','flames','deco'].forEach(function(key){if(anim[key]<1){anim[key]=Math.min(1,anim[key]+dt*(key==='drip'?.7:key==='flames'?1.2:1.4));busy=true}});
@@ -648,7 +682,13 @@ gl.depthMask(true);gl.disable(gl.BLEND);
 if(cur.guide)drawGuide(VP,w,h,right,toward,gs);
 if(snapshotKey){try{var capture={type:'cake-preview',key:snapshotKey,uri:canvas.toDataURL('image/png')};if(window.ReactNativeWebView)window.ReactNativeWebView.postMessage(JSON.stringify(capture));else window.parent.postMessage(capture,'*')}catch(captureError){}snapshotKey=null}
 if(busy||Object.keys(pointers).length)frame=requestAnimationFrame(draw)}
-window.addEventListener('resize',wake);if(window.ResizeObserver)new ResizeObserver(wake).observe(canvas);document.addEventListener('visibilitychange',function(){if(document.hidden&&frame){cancelAnimationFrame(frame);frame=null}else wake()});
+window.addEventListener('resize',wake);if(window.ResizeObserver)new ResizeObserver(wake).observe(canvas);document.addEventListener('visibilitychange',function(){
+ pauseOrbit(750);
+ if(document.hidden){
+  if(frame)cancelAnimationFrame(frame);
+  frame=null;pointers={};pinch=plateDrag=downAt=null;
+ }else wake();
+});
 apply(INITIAL);
 }catch(err){fail('Restoring your design…')}
 })();`;

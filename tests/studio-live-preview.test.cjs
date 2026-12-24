@@ -554,3 +554,19 @@ test("iOS floating glass keeps a clear center with reflections only along the ri
     assert.equal(FloatingGlass({solid:true}).props.children[1], false);
   }
 });
+
+test("only the live DIY editor starts auto-rotation, including full screen", () => {
+  const s = studio();
+  const config = () => findAll(s.render(), (n) => n.type === "ModelScene")[0].props.config;
+  assert.equal(config().autoRotate, true);
+  s.props.reviewHeight = 132;
+  assert.equal(config().autoRotate, false);
+  delete s.props.reviewHeight;
+  s.props.writing = true;
+  assert.equal(config().autoRotate, false);
+  s.props.writing = false;
+  findAll(s.render(), (n) => n.props?.label === "Enlarge preview")[0].props.onPress();
+  assert.equal(config().autoRotate, true);
+  s.inactive();
+  assert.equal(config().reduceMotion, true);
+});

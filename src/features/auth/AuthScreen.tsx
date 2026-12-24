@@ -8,7 +8,11 @@ import { signupPhone, splitSignupPhone } from "./signup-phone";
 import { unifiedLogin } from "@/auth/unified-login";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { PixelSimba } from "@/features/account/PixelSimba";
-import { PinkSimba, SignupSimba } from "@/features/account/PinkSimba";
+import {
+  PinkSimba,
+  SignupSimba,
+  SimbaPaws,
+} from "@/features/account/PinkSimba";
 import { LinearGradient } from "expo-linear-gradient";
 import { BrandLogo } from "@/components/BrandLogo";
 import { accountDestination } from "@/auth/route-access";
@@ -491,6 +495,11 @@ export function AuthScreen({
             ) : (
               <PinkSimba size={width < 370 ? 88 : 112} animate={!verifying} />
             )}
+            <View
+              style={{ position: "absolute", bottom: 5, alignSelf: "center" }}
+            >
+              <SimbaPaws size={width < 370 ? 84 : 104} />
+            </View>
           </View>
         </LinearGradient>
         <View

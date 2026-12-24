@@ -20,6 +20,7 @@ import { money } from "@/features/commerce/contracts";
 import { saveCouponCode } from "@/features/commerce/coupon-wallet";
 import { useTheme } from "@/theme/ThemeProvider";
 import { clubApi, type Celebration } from "./club-api";
+import { ClubWelcome } from "./ClubWelcome";
 import { MembershipCard } from "./MembershipCard";
 import { ClubTransactions } from "./ClubTransactions";
 import { OccasionDateField } from "@/components/ui/OccasionDateField";
@@ -192,6 +193,7 @@ export function ClubMembership({
     );
   return (
     <View testID="club-membership" style={{ gap: compact ? 9 : 12 }}>
+      {!data && <ClubWelcome name={customer.first_name} />}
       {!data ? <ClubTools couponWallet={couponWallet} /> : null}
       {query.isPending ? <LoadingBar label="Loading membership" /> : null}
       {query.isError ? (
@@ -213,6 +215,7 @@ export function ClubMembership({
       ) : null}
       {data ? (
         <>
+          <ClubWelcome name={customer.first_name} perched />
           <MembershipCard
             milestones={milestones}
             progress={progress}

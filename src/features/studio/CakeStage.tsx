@@ -145,6 +145,7 @@ export function CakeStage({
               : topView && !reviewHeight && (expanded || !messageEditor)
                 ? "top"
                 : "orbit",
+        autoRotate: !reviewHeight && !writing,
         reduceMotion: reduceMotion || !active || paused,
         backdrop: isDark ? ["#493641", "#211E28"] : ["#FFFDF9", "#F4E3EB"],
         quality: attempt ? "lite" : tier,
@@ -166,6 +167,7 @@ export function CakeStage({
       reduceMotion,
       active,
       paused,
+      writing,
       focusTarget,
       isDark,
       reviewHeight,

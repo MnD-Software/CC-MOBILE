@@ -1,6 +1,22 @@
 export type Side = -1 | 0 | 1;
 type Track = { inputRange: number[]; outputRange: number[] };
 
+// Reanimated supplies screen-relative acceleration on both platforms. Use
+// its direction so the same tilt feels alike in g and m/s?. Discard impacts
+// and filter brief shakes independently of the display refresh rate.
+export function filteredTilt(
+  previous: number,
+  { x, y, z }: { x: number; y: number; z: number },
+  dt: number,
+) {
+  "worklet";
+  const length = Math.sqrt(x * x + y * y + z * z);
+  const valid = (length > 0.7 && length < 1.35) || (length > 7 && length < 13);
+  const target = valid ? (9.81 * x) / length : 0;
+  const alpha = 1 - Math.exp(-Math.min(50, Math.max(0, dt)) / 95);
+  return previous + (target - previous) * alpha;
+}
+
 // Screen-relative gravity, in m/s². Engage near 5°, release near 2.5°.
 // The gap keeps an unsteady hand from repeatedly starting and stopping a slide.
 export function downhill(x: number, previous: Side): Side {

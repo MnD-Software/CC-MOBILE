@@ -26,31 +26,31 @@ const palette: Record<string, string> = {
 // muzzle square, with a pale chin below the nose even at one point per cell.
 const head = [
   ".....kkkkkk.....",
-  "...kkccaayyk....",
-  "..kcckkgyyygk...",
-  ".kcmkgckgggyyk..",
-  ".kmcckkgyyyggk..",
-  "kcmccmgyyykkyk..",
-  "kmccmckgyyebgyk.",
-  ".kmmcckgyyyywwbb",
-  "kmcmccmkgygwwwwk",
-  "kmmcmcckggwwwwk.",
-  ".kmcmmmckkwwkk..",
-  ".kmmkcmmcgyyk...",
-  "..kk.kmmcgak....",
-  "......kkmk......",
-  "........k.......",
+  "...kkcaaggyk....",
+  "..kckkkgyyygk...",
+  ".kcmkwckgyyyyk..",
+  ".kmaakkggygggk..",
+  "kcamccgyyykkkyk.",
+  "kmacmkgyyyewbggk",
+  "kccmckgyyyyywkbk",
+  ".kmackygyggwwwwk",
+  "kmccmckggwwwwkk.",
+  "kmcmkmakgkkkwwk.",
+  ".kmckcmckgyykk..",
+  ".kk.kmcckggk....",
+  ".....kmkkak.....",
+  "......k..k......",
 ];
 const body = [
-  "...kkkkkkkkkkkkkk..",
-  ".kkgyyyggggggggygk.",
-  "kgyyyyyyyyyyyyyyygk",
+  "...kkkkkkk..kkkkkk.",
+  ".kkgyyyyggkkgyyyygk",
+  "kgyywyyyyyyyyyyyygk",
   "kgyyyyyyyyyyyyggggk",
-  "kgyyyggggggggggagak",
-  ".kgggaawwwwwaaggak.",
-  "..kaaakkkkkkkkkkk..",
+  "kgyyygggggggggaagak",
+  ".kgggakwwwwwaaggak.",
+  "..kaak.kkkkkkkkkk..",
 ];
-const crown = ["g..y..g", "gygygyg", "gyypyyg", ".ggggg."];
+const crown = ["g..w..g", "wygygyw", "gyypyyg", ".agwga."];
 // Horizontal paw offset and lift. A planted paw moves back by the same
 // distance the body travels in one frame, keeping it on the card edge.
 type Step = [number, number];
@@ -73,8 +73,8 @@ const run: Step[] = [
   [5, 2],
 ];
 const closed = [...head];
-closed[5] = "kcmccmgyyyyyyk..";
-closed[6] = "kmccmckgyykbgyk.";
+closed[5] = "kcamccgyyyyyygk.";
+closed[6] = "kmacmkgyyykkgggk";
 const still = 0,
   blink = 1,
   crouch = 2,
@@ -149,15 +149,14 @@ function sheet(royal = false) {
       const y = 7 + (frame === crouch ? 2 : 0) - lift;
       const swing = Math.round(Math.sin((tick * 2 * Math.PI) / gait.length));
       // A long curved tail with a distinct dark brush at the tip.
-      draw(0, y - 4 + swing, [
-        "...kkk....",
-        "..kgkgk....",
-        ".kck.kgk...",
-        "kmck.kgk...",
-        "kmk..kgk...",
-        ".k....kgkkk",
-        ".......kggg",
-        "........kkk",
+      draw(0, y - 2 + swing, [
+        ".kkk.......",
+        "kggkk......",
+        "kgkkgk.....",
+        "kmckkgk....",
+        "kcmk.kggkkk",
+        ".kmk..kkggg",
+        "..k.....kkk",
       ]);
       // Far legs first. Hind knees lead into the hock, forelegs hinge back.
       for (const [hip, phase, far] of [
@@ -185,7 +184,7 @@ function sheet(royal = false) {
         draw(
           foot - 2,
           floor - 1,
-          far ? ["kaaak", ".kkkk"] : ["kyyyk", ".kkkk"],
+          far ? ["kaagk", ".kkkk"] : ["kgywk", "kkgkk"],
         );
       }
       draw(8, y, body);

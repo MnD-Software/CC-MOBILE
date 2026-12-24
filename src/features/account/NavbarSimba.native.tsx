@@ -15,6 +15,7 @@ import { navbarPet, navbarRoutine } from "./PixelSimba";
 import {
   advanceBalance,
   initialBalance,
+  filteredTilt,
   rimFall,
   sampleTrack,
   struggleDuration,
@@ -64,9 +65,11 @@ export function NavbarSimba() {
 function Walker({ distance }: { distance: number }) {
   const motion = useMemo(() => navbarRoutine(distance), [distance]);
   const balance = useSharedValue(initialBalance);
-  // No sensor on an older phone leaves x at zero and the walk intact.
-  const { sensor } = useAnimatedSensor(SensorType.GRAVITY, {
-    interval: 50,
+  // Read the hardware accelerometer directly. Some devices have no fused
+  // gravity sensor. Keep the smoothing and motion entirely on the UI thread.
+  const slope = useSharedValue(0);
+  const { sensor } = useAnimatedSensor(SensorType.ACCELEROMETER, {
+    interval: 32,
     adjustToInterfaceOrientation: true,
   });
   useFrameCallback(
@@ -78,16 +81,12 @@ function Walker({ distance }: { distance: number }) {
       }) => {
         "worklet";
         const current = balance.value;
-        const next = advanceBalance(
-          current,
-          sensor.value.x,
-          timeSincePreviousFrame ?? 0,
-          distance,
-          motion,
-        );
+        const dt = timeSincePreviousFrame ?? 0;
+        slope.value = filteredTilt(slope.value, sensor.value, dt);
+        const next = advanceBalance(current, slope.value, dt, distance, motion);
         if (next !== current) balance.value = next;
       },
-      [balance, sensor, distance, motion],
+      [balance, sensor, slope, distance, motion],
     ),
   );
 

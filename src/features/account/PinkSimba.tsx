@@ -1,6 +1,7 @@
 import { svgUri } from "../../components/ui/svg-uri";
 import { useEffect, useRef } from "react";
 import { Animated, Easing, View } from "react-native";
+import { costumes, paws } from "./simba-accessories";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { Image } from "expo-image";
 import { authArtwork } from "../auth/authArtwork";
@@ -31,12 +32,59 @@ function Face({ size }: { size: number }) {
   );
 }
 
+function CostumedFace({
+  size,
+  kind,
+}: {
+  size: number;
+  kind: keyof typeof costumes;
+}) {
+  const crop = kind === "care" ? 0 : Math.round((size * 94) / 448);
+  return (
+    <View
+      pointerEvents="none"
+      accessible={false}
+      style={{ width: size, height: size }}
+    >
+      <View
+        style={{ overflow: "hidden", marginTop: crop, height: size - crop }}
+      >
+        <View style={{ marginTop: -crop }}>
+          <Face size={size} />
+        </View>
+      </View>
+      <Image
+        source={costumes[kind]}
+        accessible={false}
+        transition={0}
+        contentFit="contain"
+        style={{
+          position: "absolute",
+          top: 0,
+          left: 0,
+          width: size,
+          height: size,
+        }}
+      />
+    </View>
+  );
+}
+
+export function SimbaPaws({ size }: { size: number }) {
+  return (
+    <Image
+      source={paws}
+      accessible={false}
+      transition={0}
+      contentFit="contain"
+      style={{ width: size, height: (size * 100) / 448 }}
+    />
+  );
+}
+
 const marks = {
   offline: "cloud-offline",
-  care: "headset",
   party: "sparkles",
-  rewards: "gift",
-  diy: "color-palette",
 } as const;
 
 function Mark({ kind, size }: { kind: keyof typeof marks; size: number }) {
@@ -85,8 +133,14 @@ export function PinkSimbaPortrait({
         backgroundColor: "#FFE1ED",
       }}
     >
-      <Face size={size * 0.96} />
-      {variant !== "default" && <Mark kind={variant} size={size} />}
+      {variant === "care" ? (
+        <CostumedFace kind="care" size={size} />
+      ) : (
+        <Face size={size * 0.96} />
+      )}
+      {(variant === "offline" || variant === "party") && (
+        <Mark kind={variant} size={size} />
+      )}
     </View>
   );
 }
@@ -99,10 +153,7 @@ export function SimbaBadge({
   size: number;
 }) {
   return (
-    <View accessible={false} style={{ width: size, height: size }}>
-      <Face size={size} />
-      <Mark kind={kind} size={size} />
-    </View>
+    <CostumedFace size={size} kind={kind === "diy" ? "artist" : "rewards"} />
   );
 }
 
@@ -161,109 +212,8 @@ export function SignupSimba({ size }: { size: number }) {
   );
 }
 
-export function PinkSimbaArtist({
-  animate = true,
-  pressed = false,
-}: {
-  animate?: boolean;
-  pressed?: boolean;
-}) {
-  const reduced = useReducedMotion();
-  const active = useScreenActive();
-  const pose = useRef(new Animated.Value(0)).current;
-  useEffect(() => {
-    pose.setValue(0);
-    if (!active || reduced || !animate || pressed) return;
-    const beat = (toValue: number, duration: number) =>
-      Animated.timing(pose, {
-        toValue,
-        duration,
-        easing: Easing.inOut(Easing.sin),
-        useNativeDriver: true,
-        isInteraction: false,
-      });
-    // A small dip and lift, then a long quiet pause.
-    const greeting = Animated.loop(
-      Animated.sequence([
-        Animated.delay(620),
-        beat(-0.18, 150),
-        beat(1, 290),
-        Animated.delay(170),
-        beat(0, 390),
-        Animated.delay(3380),
-      ]),
-    );
-    greeting.start();
-    return () => greeting.stop();
-  }, [active, animate, pressed, reduced, pose]);
-
-  const artistLayer = {
-    position: "absolute" as const,
-    top: 0,
-    left: 0,
-    width: 44,
-    height: 44,
-  };
-  return (
-    <View
-      pointerEvents="none"
-      accessibilityElementsHidden
-      importantForAccessibility="no-hide-descendants"
-      style={{
-        width: 44,
-        height: 44,
-        transform: [{ scale: pressed && !reduced ? 0.92 : 1 }],
-      }}
-    >
-      <Animated.View
-        style={[
-          artistLayer,
-          {
-            transform: [
-              {
-                translateY: pose.interpolate({
-                  inputRange: [0, 1],
-                  outputRange: [0, -2],
-                }),
-              },
-              {
-                rotate: pose.interpolate({
-                  inputRange: [0, 1],
-                  outputRange: ["0deg", "-8deg"],
-                }),
-              },
-            ],
-          },
-        ]}
-      >
-        <Face size={44} />
-      </Animated.View>
-      <Animated.View
-        style={[
-          artistLayer,
-          {
-            transformOrigin: "80% 80%",
-            transform: [
-              {
-                translateY: pose.interpolate({
-                  inputRange: [0, 0.4, 1],
-                  outputRange: [0, 0, -3],
-                }),
-              },
-              {
-                rotate: pose.interpolate({
-                  inputRange: [0, 0.4, 1],
-                  outputRange: ["0deg", "-5deg", "13deg"],
-                }),
-              },
-            ],
-          },
-        ]}
-      >
-        <Mark kind="diy" size={44} />
-      </Animated.View>
-    </View>
-  );
+export function PinkSimbaArtist() {
+  return <CostumedFace kind="artist" size={44} />;
 }
 
 export function PinkSimba({

@@ -1,21 +1,34 @@
-﻿import { PinkSimba } from "./PinkSimba";
+﻿import { PinkSimba, SimbaPaws } from "./PinkSimba";
 import { clubLayout } from "./member-card";
 import { View, useWindowDimensions } from "react-native";
 import { Text } from "@/components/ui/Typography";
 import { useTheme } from "@/theme/ThemeProvider";
 import { clubWelcomeCopy } from "./club-welcome-copy";
 
-export function ClubWelcome({ name }: { name?: string }) {
+export function ClubWelcome({
+  name,
+  perched = false,
+}: {
+  name?: string;
+  perched?: boolean;
+}) {
   const { colors } = useTheme();
   const { width, height } = useWindowDimensions();
   const { compact, welcomeSize } = clubLayout(width, height);
   return (
     <View
+      pointerEvents="box-none"
       style={{
         flexDirection: "row",
         alignItems: "center",
         gap: 6,
-        marginBottom: name?.trim() ? (compact ? -12 : -15) : 0,
+        ...(perched && {
+          alignSelf: "center",
+          width: compact ? "98%" : "95%",
+          maxWidth: 396,
+          marginBottom: compact ? -9 : -12,
+          zIndex: 1,
+        }),
       }}
     >
       <View style={{ flex: 1, gap: 5, paddingBottom: 8 }}>
@@ -43,20 +56,33 @@ export function ClubWelcome({ name }: { name?: string }) {
           </Text>
         ) : null}
       </View>
-      <View style={{ alignItems: "center" }}>
+      <View
+        pointerEvents="none"
+        style={{
+          alignSelf: perched ? "flex-end" : "center",
+          marginRight: perched ? 12 : 0,
+        }}
+      >
         <View
-          pointerEvents="none"
-          style={{
-            position: "absolute",
-            bottom: 0,
-            width: welcomeSize * 0.64,
-            height: 7,
-            borderRadius: 36,
-            backgroundColor: colors.ink,
-            opacity: 0.08,
-          }}
-        />
-        <PinkSimba size={welcomeSize} />
+          style={
+            perched
+              ? { height: welcomeSize * 0.81, overflow: "hidden" }
+              : undefined
+          }
+        >
+          <PinkSimba size={welcomeSize} />
+        </View>
+        {perched && (
+          <View
+            style={{
+              position: "absolute",
+              bottom: -welcomeSize * 0.068,
+              left: 0,
+            }}
+          >
+            <SimbaPaws size={welcomeSize} />
+          </View>
+        )}
       </View>
     </View>
   );

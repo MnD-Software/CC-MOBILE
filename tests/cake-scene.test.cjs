@@ -226,3 +226,124 @@ test("dragging the served slice keeps the cake still and locks the target until 
   point("pointercancel", 110, 105, 2);
   assert.equal(ctx.plateDrag, null);
 });
+
+function renderedOrbit() {
+  const config = cakeSceneConfig({
+    colour: "#FFBB99",
+    autoRotate: true,
+    reduceMotion: false,
+  });
+  const html = sceneHtml(config);
+  const events = {};
+  const timers = new Map();
+  let now = 1000,
+    wakeCount = 0;
+  const ctx = {
+    cur: config,
+    CAMERA_MODE: false,
+    TAU: 2 * Math.PI,
+    document: { hidden: false },
+    anim: { sliceT: 0 },
+    performance: { now: () => now },
+    canvas: { addEventListener: (type, fn) => (events[type] = fn) },
+    setTimeout: (cb, ms) => {
+      timers.set(cb, now + ms);
+      return cb;
+    },
+    clearTimeout: (cb) => timers.delete(cb),
+    wake: () => wakeCount++,
+    framing: null,
+    fitTarget: () => ({}),
+    controlInset: () => ({}),
+  };
+  const part = (start, end) =>
+    html.slice(html.indexOf(start), html.indexOf(end, html.indexOf(start)));
+  vm.runInNewContext(
+    part("var plateAngle=", "// Frames the whole design") +
+      part("canvas.addEventListener('pointerdown'", "function poke()") +
+      part("function cameraTarget(", "function wake()"),
+    ctx,
+  );
+  return {
+    ctx,
+    events,
+    timers,
+    wakes: () => wakeCount,
+    step(ms) {
+      now += ms;
+      for (const [fn, at] of timers)
+        if (now >= at) {
+          timers.delete(fn);
+          fn();
+        }
+      return ctx.orbit(now, Math.min(0.05, ms / 1000));
+    },
+  };
+}
+
+test("a plain cake wakes from idle, eases back after drag and keeps a stable fit", () => {
+  const { ctx, step, events, timers, wakes } = renderedOrbit();
+  const fit = () => ctx.cameraTarget(390, 240);
+  const target = fit();
+  const down = { pointerId: 1, clientX: 5, clientY: 5 };
+  ctx.pauseOrbit(750);
+  assert.equal(step(50), false);
+  assert.equal(step(50), false);
+  assert.equal(timers.size, 1);
+  const start = ctx.cam.yaw;
+  assert.equal(step(660), true);
+  assert.equal(wakes(), 1);
+  assert.ok(ctx.cam.yaw > start && ctx.cam.yaw - start < 0.001);
+  events.pointerdown(down);
+  events.pointermove({ ...down, clientX: 45 });
+  const dragged = ctx.cam.yaw;
+  assert.equal(step(5000), false);
+  events.pointerup({ ...down, clientX: 45, type: "pointerup" });
+  assert.equal(step(2499), false);
+  assert.equal(ctx.cam.yaw, dragged);
+  assert.equal(step(20), true);
+  assert.equal(fit(), target);
+  assert.equal(step(700), true);
+  assert.ok(ctx.cam.yaw > dragged);
+  events.wheel({ preventDefault() {}, deltaY: 3 });
+  assert.equal(step(100), false);
+  events.pointerdown(down);
+  assert.equal(timers.size, 0);
+  events.lostpointercapture(down);
+  assert.equal(step(3000), true);
+  ctx.cam.yaw = 2 * Math.PI - 0.1;
+  assert.ok(Math.abs(ctx.nearestYaw(0) - ctx.cam.yaw) < 0.11);
+});
+
+test("one second turns equally at different refresh rates and precision modes stay put", () => {
+  for (const hz of [30, 60, 120]) {
+    const { ctx, step } = renderedOrbit();
+    const yaw = ctx.cam.yaw;
+    for (let i = 0; i < hz; i++) assert.equal(step(1000 / hz), true);
+    assert.ok(Math.abs(ctx.cam.yaw - yaw - 0.24) < 1e-8);
+    const ready = ctx.cur;
+    for (const change of [
+      { autoRotate: false },
+      { reduceMotion: true },
+      { view: "message" },
+      { view: "front" },
+      { view: "top" },
+      { guide: true },
+      { slice: true },
+      { served: true },
+    ]) {
+      ctx.cur = { ...ready, ...change };
+      assert.equal(step(20), false);
+    }
+    ctx.cur = ready;
+    ctx.CAMERA_MODE = true;
+    assert.equal(step(20), false);
+    ctx.CAMERA_MODE = false;
+    ctx.document.hidden = true;
+    assert.equal(step(20), false);
+    ctx.document.hidden = false;
+    ctx.anim.sliceT = 0.45;
+    assert.equal(step(20), false);
+    assert.ok(Math.abs(ctx.cam.yaw - yaw - 0.24) < 1e-8);
+  }
+});

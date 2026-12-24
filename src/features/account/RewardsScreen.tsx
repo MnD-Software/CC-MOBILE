@@ -75,7 +75,7 @@ function RewardsContent() {
         />
       }
     >
-      <ClubWelcome name={customer?.first_name} />
+      {!customer && <ClubWelcome />}
       <View onLayout={(event) => setMemberY(event.nativeEvent.layout.y)}>
         <ClubMembership
           compact={compact}

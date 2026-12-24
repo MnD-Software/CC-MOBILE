@@ -213,7 +213,7 @@ export function ClubAppearanceControl() {
       {colour.canChoose ? (
         <View style={{ gap: 8 }}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-            <PinkSimbaArtist animate={false} />
+            <PinkSimbaArtist />
             <Text
               style={{ color: colors.ink, fontSize: 15, fontWeight: "700" }}
             >
@@ -336,7 +336,7 @@ export function ClubAppearanceControl() {
               {colour.tier || "Cake City"}
             </Text>
           </View>
-          <PinkSimbaArtist animate={false} />
+          <PinkSimbaArtist />
         </LinearGradient>
       )}
       <View style={{ gap: 10 }}>

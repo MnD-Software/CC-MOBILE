@@ -121,7 +121,7 @@ test("Walking Simba follows the member switch even when device motion is reduced
   }
 });
 
-test("Android selection stays coloured over glass with gesture or button navigation", () => {
+test("Android selection keeps a clear glass centre and a brighter rim with both navigation modes", () => {
   for (const dark of [false, true])
     for (const inset of [16, 48]) {
       const { render, tabs, gradients } = navbar("android", dark, inset);
@@ -136,14 +136,17 @@ test("Android selection stays coloured over glass with gesture or button navigat
       assert.ok(
         gradients.some(
           (g) =>
-            g.colors.includes(dark ? "#50193394" : "#FFD5E987") &&
+            g.colors.includes(dark ? "#f6cadd13" : "#ffe8f33b") &&
+            parseInt(g.colors[1].slice(-2), 16) < 64 &&
+            parseInt(g.colors[0].slice(-2), 16) >
+              parseInt(g.colors[1].slice(-2), 16) &&
             g.colors.every(
               (stop) =>
                 /^#[0-9A-F]{8}$/i.test(stop) &&
                 parseInt(stop.slice(-2), 16) < 255,
             ) &&
             g.style.backgroundColor ===
-              (dark ? "rgba(6,4,9,0.19)" : "rgba(255,238,247,0.19)"),
+              (dark ? "rgba(10,4,14,0.12)" : "rgba(255,238,247,0.10)"),
         ),
       );
     }
@@ -184,6 +187,15 @@ test("returning to Home before a route commits cancels the pending destination",
     assert.equal(glides.at(-1).travel.toValue, 0);
     assert.equal(glides.at(-1).travel.useNativeDriver, true);
     assert.ok(glides.every((g) => g.travel.duration <= 245));
+    for (const { lens } of glides) {
+      const [stretch, compression, rebound, rest] = lens;
+      assert.ok(stretch.toValue > 0 && compression.toValue < 0);
+      assert.ok(rebound.toValue > 0 && rebound.toValue < -compression.toValue);
+      assert.equal(rest.toValue, 0);
+      assert.ok(
+        lens.every((step) => step.useNativeDriver && !step.isInteraction),
+      );
+    }
     assert.ok(gradients.some((g) => g.locations?.[1] === 0.48));
   }
 });

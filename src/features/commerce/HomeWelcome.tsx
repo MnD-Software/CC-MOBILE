@@ -54,9 +54,7 @@ export function HomeWelcome() {
           borderRadius: 22,
         }}
       >
-        {({ pressed }) => (
-          <PinkSimbaArtist pressed={pressed} animate={!appearanceOpen} />
-        )}
+        <PinkSimbaArtist />
       </Pressable>
       <BottomSheet
         visible={appearanceOpen}

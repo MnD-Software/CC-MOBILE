@@ -30,7 +30,7 @@ test("gravity sends Simba downhill and ignores small tremors while balancing", (
   );
 });
 
-test("Pink Simba greets every five seconds and pauses for focus, press, sheet and reduced motion", () => {
+test("The Home artist stays still while welcome greetings respect focus and reduced motion", () => {
   let active = true,
     reduced = false,
     cleanup,
@@ -39,6 +39,7 @@ test("Pink Simba greets every five seconds and pauses for focus, press, sheet an
   const jsx = (type, props) => ({ type, props });
   const modules = {
     "../../../assets/simba-chef.png": 77,
+    "./simba-accessories": require("../src/features/account/simba-accessories.ts"),
     react: {
       useRef: (current) => ({ current }),
       useEffect: (effect) => {
@@ -112,12 +113,20 @@ test("Pink Simba greets every five seconds and pauses for focus, press, sheet an
   cleanup();
   assert.equal(stops, 1);
   PinkSimba({ animate: false });
-  PinkSimbaArtist({});
-  assert.equal(starts, 2);
-  cleanup();
-  assert.equal(stops, 2);
-  PinkSimbaArtist({ pressed: true });
-  PinkSimbaArtist({ animate: false });
+  const painter = PinkSimbaArtist();
+  const faceLayers = painter.type(painter.props);
+  assert.equal(painter.props.kind, "artist");
+  assert.equal(faceLayers.props.style.transform, undefined);
+  assert.equal(starts, 1);
+  assert.equal(stops, 1);
+  const { costumes, paws } = modules["./simba-accessories"];
+  const sources = [...Object.values(costumes), paws].map(({ uri }) => uri);
+  assert.equal(new Set(sources).size, 4);
+  for (const source of sources) {
+    const svg = Buffer.from(source.split(",")[1], "base64").toString("utf8");
+    assert.match(svg, /^<svg[\s\S]+<\/svg>$/);
+    assert.doesNotMatch(svg, /undefined|NaN/);
+  }
   active = false;
   PinkSimba({});
   PinkSimbaArtist({});
@@ -126,7 +135,7 @@ test("Pink Simba greets every five seconds and pauses for focus, press, sheet an
   PinkSimba({});
   PinkSimbaArtist({});
   context.exports.SignupSimba({ size: 108 });
-  assert.equal(starts, 2);
+  assert.equal(starts, 1);
   reduced = false;
   const greeting = context.exports.SignupSimba({ size: 108 });
   const [portrait, wink] = greeting.props.children;
@@ -140,9 +149,9 @@ test("Pink Simba greets every five seconds and pauses for focus, press, sheet an
   ).toString("utf8");
   assert.match(overlay, /M244 194Q259 178 281 191/);
   assert.doesNotMatch(overlay, /#FFCB39|#08A8DA/);
-  assert.equal(starts, 3);
+  assert.equal(starts, 2);
   cleanup();
-  assert.equal(stops, 3);
+  assert.equal(stops, 2);
 });
 
 test("the profile pet walks, runs and sleeps without resizing the Club card", () => {
@@ -452,4 +461,86 @@ test("the profile pet walks, runs and sleeps without resizing the Club card", ()
   PixelSimba({ animate: true, royal: true });
   assert.equal(loops, 4);
   assert.equal(stops, 4);
+});
+
+test("accelerometer tilt drives the same downhill motion at different frame rates and sensor scales", () => {
+  const {
+    filteredTilt,
+    downhill,
+  } = require("../src/features/account/simba-balance.ts");
+  for (const hz of [30, 60, 120]) {
+    for (const g of [1, 9.81]) {
+      let slope = 0;
+      const sample = (roll, frames) => {
+        for (let i = 0; i < frames; i++)
+          slope = filteredTilt(
+            slope,
+            { x: g * Math.sin(roll), y: -g * Math.cos(roll), z: 0 },
+            1000 / hz,
+          );
+      };
+      sample(0.15, Math.ceil(0.2 * hz));
+      assert.equal(downhill(slope, 0), 1);
+      sample(-0.4, Math.ceil(0.2 * hz));
+      assert.equal(downhill(slope, 1), -1);
+      sample(0, Math.ceil(0.35 * hz));
+      assert.equal(downhill(slope, -1), 0);
+    }
+  }
+  for (const x of [0, NaN, Infinity, 22])
+    assert.equal(filteredTilt(0, { x, y: 0, z: 0 }, 16), 0);
+});
+
+test("Club paws perch over the rim without covering controls on compact and large phones", () => {
+  let width = 320;
+  const element = (type, props) => ({ type, props });
+  const modules = {
+    "react/jsx-runtime": { jsx: element, jsxs: element },
+    "react-native": {
+      View: "view",
+      useWindowDimensions: () => ({ width, height: width * 2 }),
+    },
+    "./member-card": require("../src/features/account/member-card.ts"),
+    "./PinkSimba": { PinkSimba: "head", SimbaPaws: "paws" },
+    "@/theme/ThemeProvider": { useTheme: () => ({ colors: {} }) },
+    "@/components/ui/Typography": { Text: "text" },
+    "./club-welcome-copy": { clubWelcomeCopy: () => ({ message: "Welcome" }) },
+  };
+  const context = { exports: {}, require: (id) => modules[id] };
+  vm.runInNewContext(
+    ts.transpileModule(
+      fs.readFileSync("src/features/account/ClubWelcome.tsx", "utf8"),
+      {
+        compilerOptions: {
+          jsx: ts.JsxEmit.ReactJSX,
+          module: ts.ModuleKind.CommonJS,
+          target: ts.ScriptTarget.ES2022,
+        },
+      },
+    ).outputText,
+    context,
+  );
+  for (width of [320, 360, 375, 390, 430, 768]) {
+    const { compact, vertical } = modules["./member-card"].clubLayout(
+      width,
+      width * 2,
+    );
+    for (const name of ["", "Alexandra with a very long greeting"]) {
+      const welcome = context.exports.ClubWelcome({ name, perched: true });
+      const perch = welcome.props.children[1];
+      const [portrait, grip] = perch.props.children;
+      assert.equal(welcome.props.style.marginBottom, -(compact ? 9 : 12));
+      assert.equal(perch.props.style.alignSelf, "flex-end");
+      assert.equal(perch.props.pointerEvents, "none");
+      assert.equal(grip.props.children.type, "paws");
+      assert.equal(
+        grip.props.children.props.size,
+        portrait.props.children.props.size,
+      );
+      const overlap = -grip.props.style.bottom;
+      assert.ok(overlap > 4 && overlap <= vertical);
+    }
+    const loading = context.exports.ClubWelcome({ name: "Sam" });
+    assert.equal(loading.props.children[1].props.children[1], false);
+  }
 });

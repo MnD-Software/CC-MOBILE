@@ -135,7 +135,8 @@ export function FloatingTabBar() {
       }
       const distance =
         Math.abs(position - currentX.current) / Math.max(1, tabWidth + 2);
-      const duration = Math.round(172 + Math.min(3, distance) * 23);
+      const duration = Math.round(184 + Math.min(3, distance) * 20);
+      const stretch = Math.min(1, 0.48 + distance * 0.3);
       currentX.current = position;
       const driver = {
         useNativeDriver: Platform.OS !== "web",
@@ -146,19 +147,33 @@ export function FloatingTabBar() {
           ...driver,
           toValue: position,
           duration,
-          easing: Easing.bezier(0.2, 0.76, 0.26, 1),
+          easing: Easing.bezier(0.26, 0.62, 0.26, 1),
         }),
+        // Sign controls deformation only. Stretch in flight, compress on
+        // arrival and let the rim settle independently of the labels.
         Animated.sequence([
           Animated.timing(lens, {
             ...driver,
-            toValue: Math.min(1, 0.5 + distance * 0.23),
-            duration: Math.round(duration * 0.3),
+            toValue: stretch,
+            duration: Math.round(duration * 0.36),
+            easing: Easing.out(Easing.quad),
+          }),
+          Animated.timing(lens, {
+            ...driver,
+            toValue: -0.36 * stretch,
+            duration: Math.round(duration * 0.64),
+            easing: Easing.inOut(Easing.sin),
+          }),
+          Animated.timing(lens, {
+            ...driver,
+            toValue: 0.12 * stretch,
+            duration: 78,
             easing: Easing.out(Easing.quad),
           }),
           Animated.timing(lens, {
             ...driver,
             toValue: 0,
-            duration: Math.round(duration * 0.7),
+            duration: 96,
             easing: Easing.out(Easing.cubic),
           }),
         ]),
@@ -375,15 +390,15 @@ export function FloatingTabBar() {
                       { translateX: highlightX },
                       {
                         scaleX: lens.interpolate({
-                          inputRange: [-0.25, 0, 1],
-                          outputRange: [0.98, 1, 1.11],
+                          inputRange: [-0.36, 0, 1],
+                          outputRange: [0.916, 1, 1.235],
                           extrapolate: "clamp",
                         }),
                       },
                       {
                         scaleY: lens.interpolate({
-                          inputRange: [-0.25, 0, 1],
-                          outputRange: [1.02, 1, 0.955],
+                          inputRange: [-0.36, 0, 1],
+                          outputRange: [1.066, 1, 0.875],
                           extrapolate: "clamp",
                         }),
                       },
@@ -397,24 +412,11 @@ export function FloatingTabBar() {
                   colors={
                     !translucent
                       ? [androidPill, androidPill]
-                      : android
-                        ? isDark
-                          ? ["#B4679080", "#50193394", "#46132D80"]
-                          : ["#FFF3FAC2", "#FFD5E987", "#FFCEE493"]
-                        : isDark
-                          ? [
-                              "rgba(255,255,255,0.13)",
-                              "rgba(0,0,0,0.39)",
-                              "rgba(0,0,0,0.46)",
-                              "rgba(255,199,225,0.08)",
-                            ]
-                          : [
-                              "rgba(255,255,255,0.78)",
-                              "rgba(216,210,218,0.31)",
-                              "rgba(181,173,184,0.24)",
-                              "rgba(255,255,255,0.58)",
-                            ]
+                      : isDark
+                        ? ["#FFFFFF42", "#f6cadd13", "#200c211e", "#ffffff29"]
+                        : ["#FFFFFFA8", "#ffe8f33b", "#9c88992c", "#ffffff80"]
                   }
+                  locations={translucent ? [0, 0.29, 0.72, 1] : undefined}
                   start={{ x: 0.42, y: 0 }}
                   end={{ x: 0.58, y: 1 }}
                   style={{
@@ -424,14 +426,14 @@ export function FloatingTabBar() {
                     backgroundColor: !translucent
                       ? androidPill
                       : isDark
-                        ? "rgba(6,4,9,0.19)"
-                        : "rgba(255,238,247,0.19)",
+                        ? "rgba(10,4,14,0.12)"
+                        : "rgba(255,238,247,0.10)",
                     borderWidth: translucent ? StyleSheet.hairlineWidth : 1,
                     borderColor: highContrast
                       ? colors.brandStrong
                       : isDark
-                        ? "rgba(255,255,255,0.19)"
-                        : "rgba(53,31,48,0.13)",
+                        ? "rgba(255,255,255,0.28)"
+                        : "rgba(67,28,49,0.18)",
                     borderTopColor: translucent
                       ? isDark
                         ? "rgba(255,255,255,0.46)"
@@ -455,6 +457,22 @@ export function FloatingTabBar() {
                           position: "absolute",
                           top: 0,
                           left: "12%",
+                          right: "12%",
+                          height: 1,
+                        }}
+                      />
+                      <LinearGradient
+                        colors={[
+                          "#FFFFFF00",
+                          isDark ? "#FFFFFF69" : "#FFFFFFE0",
+                          "#FFFFFF00",
+                        ]}
+                        start={{ x: 0, y: 0 }}
+                        end={{ x: 1, y: 0 }}
+                        style={{
+                          position: "absolute",
+                          bottom: 1,
+                          left: "24%",
                           right: "12%",
                           height: 1,
                         }}
