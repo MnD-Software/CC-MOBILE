@@ -8,8 +8,16 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useScreenActive } from "@/design/useScreenActive";
 import { tokens } from "@/theme/tokens";
 import { WalletCouponTicket } from "./PromotionPreview";
-import { useState } from "react";
-import { Pressable, View } from "react-native";
+import { useRef, useState } from "react";
+import { Pressable, View, useWindowDimensions } from "react-native";
+import Animated, {
+  Easing,
+  useAnimatedStyle,
+  useDerivedValue,
+  type SharedValue,
+  withTiming,
+} from "react-native-reanimated";
+import { useReducedMotion } from "@/design/useReducedMotion";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useQuery } from "@tanstack/react-query";
 import { router } from "expo-router";
@@ -25,6 +33,126 @@ import {
   selectCouponCode,
   useCouponWallet,
 } from "./coupon-wallet";
+
+function RewardsCapsule({
+  collapsed,
+  count,
+  selected,
+}: {
+  collapsed?: SharedValue<boolean>;
+  count: number;
+  selected: boolean;
+}) {
+  const { width, fontScale } = useWindowDimensions();
+  const reduced = useReducedMotion();
+  const badgeWidth = count > 99 && !selected ? 32 : 24;
+  const labelWidth = Math.min(
+    Math.round(96 * Math.min(fontScale, 1.35)),
+    Math.floor(width * 0.75) - 64 - badgeWidth,
+  );
+  const travel = 16 + labelWidth + badgeWidth;
+  const progress = useDerivedValue(() => {
+    const compact = collapsed?.value;
+    const target = compact ? 0 : 1;
+    return reduced
+      ? target
+      : withTiming(target, {
+          duration: compact ? 210 : 255,
+          easing: Easing.bezier(0.22, 0.78, 0.24, 1),
+        });
+  });
+  // One reversible animation owns the hit area, copy and badge. The right edge
+  // stays fixed while the mascot travels with the leading edge of the capsule.
+  const frame = useAnimatedStyle(() => ({
+    width: 48 + travel * progress.value,
+  }));
+  const label = useAnimatedStyle(() => ({
+    opacity: Math.max(0, (progress.value - 0.68) / 0.32),
+    width: Math.max(0, labelWidth - travel * (1 - progress.value)),
+  }));
+  const badge = useAnimatedStyle(() => ({
+    opacity: count || selected ? 1 : progress.value,
+    transform: [
+      { translateX: 14 * (1 - progress.value) },
+      { translateY: -17 * (1 - progress.value) },
+      { scale: 0.88 + 0.12 * progress.value },
+    ],
+  }));
+  return (
+    <Animated.View style={frame} pointerEvents="none">
+      <LinearGradient
+        colors={["#84084E", "#BD0569", "#D81677"]}
+        start={{ x: 0, y: 0.35 }}
+        end={{ x: 1, y: 0.85 }}
+        style={{
+          minHeight: 46,
+          height: 48,
+          borderRadius: 26,
+          borderColor: "#FFFFFF4D",
+          borderWidth: 1,
+          overflow: "hidden",
+          flexDirection: "row",
+          alignItems: "center",
+          paddingLeft: 1,
+        }}
+      >
+        <SimbaBadge kind="rewards" size={44} />
+        <Animated.View
+          style={[
+            { position: "absolute", left: 50, overflow: "hidden" },
+            label,
+          ]}
+        >
+          <Text
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            maxFontSizeMultiplier={1.35}
+            style={{
+              color: "#FFFFFF",
+              width: labelWidth,
+              fontWeight: "700",
+              fontSize: 13,
+              textAlign: "center",
+            }}
+          >
+            Your rewards
+          </Text>
+        </Animated.View>
+      </LinearGradient>
+      <Animated.View
+        style={[
+          {
+            position: "absolute",
+            right: 9,
+            top: 12,
+            width: badgeWidth,
+            height: 24,
+            borderRadius: 14,
+            alignItems: "center",
+            justifyContent: "center",
+            backgroundColor: selected || count ? "#FFF1CE" : "transparent",
+          },
+          badge,
+        ]}
+      >
+        {selected ? (
+          <Ionicons name="checkmark" size={15} color="#821047" />
+        ) : count ? (
+          <Text
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            maxFontSizeMultiplier={1.15}
+            style={{ fontSize: 12, fontWeight: "800", color: "#821047" }}
+          >
+            {count > 99 ? "99+" : count}
+          </Text>
+        ) : (
+          <Ionicons name="chevron-forward" color="#FFFFFF" size={15} />
+        )}
+      </Animated.View>
+    </Animated.View>
+  );
+}
 
 const offer = z.object({
   code: z.string(),
@@ -42,10 +170,10 @@ const offer = z.object({
 });
 export function PromotionsShelf({
   floating = false,
-  collapsed = false,
+  collapsed,
 }: {
   floating?: boolean;
-  collapsed?: boolean;
+  collapsed?: SharedValue<boolean>;
 }) {
   const { customer } = useAuth();
   const { colors } = useTheme();
@@ -53,6 +181,11 @@ export function PromotionsShelf({
   const wallet = useCouponWallet(customer?.id);
   const insets = useSafeAreaInsets();
   const [open, setOpen] = useState(false);
+  const destination = useRef<"/sign-in" | "/loyalty" | null>(null);
+  const closeWallet = (next: typeof destination.current = null) => {
+    destination.current ??= next;
+    setOpen(false);
+  };
   const [busy, setBusy] = useState(false);
   const active = useScreenActive();
   const query = useQuery({
@@ -87,8 +220,7 @@ export function PromotionsShelf({
   };
   const choose = async (item: z.infer<typeof offer>) => {
     if (!customer) {
-      setOpen(false);
-      router.push("/sign-in");
+      closeWallet("/sign-in");
       return;
     }
     setBusy(true);
@@ -170,69 +302,11 @@ export function PromotionsShelf({
           }
         >
           {floating ? (
-            <LinearGradient
-              colors={["#84084E", "#BD0569", "#D81677"]}
-              start={{ x: 0, y: 0.35 }}
-              end={{ x: 1, y: 0.85 }}
-              style={{
-                flexDirection: "row",
-                alignItems: "center",
-                minHeight: 46,
-                paddingLeft: 2,
-                paddingRight: collapsed ? 2 : 10,
-                gap: collapsed ? 0 : 5,
-                borderRadius: 26,
-                borderColor: "#FFFFFF4D",
-                borderWidth: 1,
-              }}
-            >
-              <SimbaBadge kind="rewards" size={44} />
-              {!collapsed ? (
-                <Text
-                  style={{
-                    color: "#FFFFFF",
-                    fontWeight: "700",
-                    fontSize: 13,
-                    flexShrink: 1,
-                    paddingVertical: 5,
-                  }}
-                >
-                  Your rewards
-                </Text>
-              ) : null}
-              {selected || offers.length ? (
-                <View
-                  style={{
-                    ...(collapsed
-                      ? { position: "absolute" as const, right: -3, top: -4 }
-                      : {}),
-                    minWidth: 22,
-                    minHeight: 22,
-                    borderRadius: 14,
-                    paddingHorizontal: 4,
-                    alignItems: "center",
-                    justifyContent: "center",
-                    backgroundColor: "#FFF1CE",
-                  }}
-                >
-                  {selected ? (
-                    <Ionicons name="checkmark" size={15} color="#821047" />
-                  ) : (
-                    <Text
-                      style={{
-                        fontSize: 12,
-                        fontWeight: "800",
-                        color: "#821047",
-                      }}
-                    >
-                      {offers.length > 99 ? "99+" : offers.length}
-                    </Text>
-                  )}
-                </View>
-              ) : (
-                <Ionicons name="chevron-forward" color="#FFFFFF" size={15} />
-              )}
-            </LinearGradient>
+            <RewardsCapsule
+              collapsed={collapsed}
+              count={offers.length}
+              selected={!!selected}
+            />
           ) : (
             <>
               <ClubArtwork motif="coupon" />
@@ -282,7 +356,12 @@ export function PromotionsShelf({
         visible={open}
         slideFromBottom
         title={hasGift ? "Coupons & gift cards" : "Coupon wallet"}
-        onClose={() => setOpen(false)}
+        onClose={() => closeWallet()}
+        onClosed={() => {
+          const next = destination.current;
+          destination.current = null;
+          if (next) router.push(next);
+        }}
       >
         <View style={{ gap: 8 }}>
           {hasGift ? (
@@ -333,10 +412,7 @@ export function PromotionsShelf({
               label="View my Club card"
               variant="ghost"
               size="sm"
-              onPress={() => {
-                setOpen(false);
-                router.push("/loyalty");
-              }}
+              onPress={() => closeWallet("/loyalty")}
             />
           ) : null}
         </View>

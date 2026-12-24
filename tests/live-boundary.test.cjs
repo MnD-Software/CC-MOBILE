@@ -160,15 +160,17 @@ test("catalogue browsing keeps search and bag controls outside the product scrol
   assert.match(home, /<Screen\s+scroll=\{false\}[\s\S]*?<CommerceBrowseHeader/);
   assert.match(
     home,
-    /<\/CommerceBrowseHeader>[\s\S]*?<HomeWelcome\s*\/>[\s\S]*?<ScrollView\b/,
+    /<\/CommerceBrowseHeader>[\s\S]*?<HomeWelcome\s*\/>[\s\S]*?<Motion\.ScrollView\b/,
   );
   assert.equal(home.match(/<HomeWelcome\b/g)?.length, 1);
-  // Only the horizontal carousel tracks its offset, never the page header.
+  // The home header remains static. Rewards react on the UI thread only.
+  assert.match(home, /const trackPageScroll = useAnimatedScrollHandler\(/);
   assert.doesNotMatch(
     home,
     /headerCompact|updateHeader|<ScrollView\b[^>]*\bonScroll=/,
   );
   assert.deepEqual(home.match(/\bonScroll=\{\w+\}/g), [
+    "onScroll={trackPageScroll}",
     "onScroll={trackSlide}",
   ]);
   assert.match(commerce, /height: 44/);

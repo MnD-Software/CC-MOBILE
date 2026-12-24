@@ -19,6 +19,10 @@ import { useReducedMotion } from "@/design/useReducedMotion";
 import { useScreenActive } from "@/design/useScreenActive";
 import { HomeWelcome } from "./HomeWelcome";
 import { PromotionsShelf } from "./PromotionsShelf";
+import Motion, {
+  useAnimatedScrollHandler,
+  useSharedValue,
+} from "react-native-reanimated";
 import { RecentlyViewedCakes } from "./RecentlyViewedCakes";
 import {
   cachedLiveCatalogueProducts,
@@ -209,7 +213,7 @@ function HomeContent() {
       : EMPTY_RECENT_SLUGS,
   );
   const { width, fontScale } = useWindowDimensions();
-  const [collapsed, setCollapsed] = useState(false);
+  const rewardsCompact = useSharedValue(false);
   const pauseUntil = useRef(0);
   const insets = useSafeAreaInsets();
   const [activeSlide, setActiveSlide] = useState(0);
@@ -533,9 +537,14 @@ function HomeContent() {
     if (Math.abs(offset - aligned) > 0.5)
       carouselRef.current?.scrollToOffset({ offset: aligned, animated: false });
   };
+  const trackPageScroll = useAnimatedScrollHandler((event) => {
+    const y = event.contentOffset.y;
+    // Separate thresholds keep small drags and the iOS top bounce from toggling the pill.
+    if (y >= 32) rewardsCompact.value = true;
+    else if (y <= 6) rewardsCompact.value = false;
+  });
   const finishPageScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
     const y = event.nativeEvent.contentOffset.y;
-    setCollapsed(y > 12 || (event.nativeEvent.velocity?.y ?? 0) > 0.2);
     setOffscreen(y > 190);
   };
   const trackSlide = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
@@ -571,13 +580,14 @@ function HomeContent() {
             </View>
           ) : null}
         </View>
-        <ScrollView
+        <Motion.ScrollView
           style={{ flex: 1 }}
-          onScrollBeginDrag={() => setCollapsed(true)}
+          onScroll={trackPageScroll}
+          scrollEventThrottle={16}
           onScrollEndDrag={finishPageScroll}
           onMomentumScrollEnd={finishPageScroll}
           onScrollToTop={() => {
-            setCollapsed(false);
+            rewardsCompact.value = false;
             setOffscreen(false);
           }}
           directionalLockEnabled
@@ -962,8 +972,8 @@ function HomeContent() {
               </>
             )}
           </SkeletonHandoff>
-        </ScrollView>
-        <PromotionsShelf floating collapsed={collapsed} />
+        </Motion.ScrollView>
+        <PromotionsShelf floating collapsed={rewardsCompact} />
       </Screen>
       {invitation.showing ? (
         <Invitation
