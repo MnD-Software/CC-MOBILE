@@ -529,6 +529,7 @@ test("Club paws perch over the rim without covering controls on compact and larg
       const welcome = context.exports.ClubWelcome({ name, perched: true });
       const perch = welcome.props.children[1];
       const [portrait, grip] = perch.props.children;
+      assert.equal(portrait.props.children.props.animate, false);
       assert.equal(welcome.props.style.marginBottom, -(compact ? 9 : 12));
       assert.equal(perch.props.style.alignSelf, "flex-end");
       assert.equal(perch.props.pointerEvents, "none");

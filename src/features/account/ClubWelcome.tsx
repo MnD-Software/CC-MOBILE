@@ -70,7 +70,7 @@ export function ClubWelcome({
               : undefined
           }
         >
-          <PinkSimba size={welcomeSize} />
+          <PinkSimba size={welcomeSize} animate={false} />
         </View>
         {perched && (
           <View

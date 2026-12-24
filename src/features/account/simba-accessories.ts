@@ -78,8 +78,7 @@ export const costumes = {
   </g>`),
 };
 
-// Four rounded toes fold over the lip. The cuff and contact shadow stay
-// planted while the separate portrait nods.
+// Four rounded toes fold over the lip, with a soft contact shadow.
 const paw = `
   <ellipse cx="79" cy="76" rx="68" ry="19" fill="#4c180a" opacity=".26"/>
   <path d="M25 51Q23 25 40 11L51 17L62 5L71 11Q106 -3 127 33L133 53Z" stroke="#6e2705" stroke-width="5" fill="#ed9000"/>
