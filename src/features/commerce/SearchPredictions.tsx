@@ -10,6 +10,8 @@ import { shopApi } from "./api";
 import { cakeSearchIdeas, searchPhoto } from "./home-catalogue";
 import { money, plainText, productPrice, type StoreProduct } from "./contracts";
 import { suggestedSearchTerm } from "./search-intelligence";
+import { useCakeIdeas } from "./CakeIdeas";
+import { closestCakes, matchesSearchIntent } from "./cake-suggestions";
 
 function searchPrice(product: StoreProduct) {
   const price = productPrice(product);
@@ -23,7 +25,13 @@ export function SearchPredictions({
   onSearch,
   onSelect,
   products,
+  resultTerm,
+  finding,
+  alternatives,
 }: {
+  resultTerm?: string;
+  finding?: boolean;
+  alternatives?: string;
   products: readonly StoreProduct[];
   onSelect: () => void;
   query: string;
@@ -54,10 +62,30 @@ export function SearchPredictions({
     queryKey: ["catalogue", "predictions", corrected ?? term],
     queryFn: ({ signal }) =>
       shopApi.products({ search: corrected ?? term, perPage: 4 }, signal),
-    enabled: active && term === input && term.length >= 2,
+    enabled:
+      resultTerm === undefined && active && term === input && term.length >= 2,
     staleTime: 5 * 60_000,
     retry: false,
   });
+  // Shop already fetched these results. Only Home needs its own lookup.
+  const shared = resultTerm !== undefined;
+  const direct = results.data?.data.filter((p) => matchesSearchIntent(p, term));
+  const needsIdeas =
+    !shared &&
+    active &&
+    term === input &&
+    term.length >= 2 &&
+    !results.isPending &&
+    !direct?.length;
+  const pool = useCakeIdeas(needsIdeas);
+  const nearby = useMemo(
+    () => (needsIdeas ? closestCakes(pool.data?.data ?? products, term) : null),
+    [needsIdeas, pool.data, products, term],
+  );
+  const choices = shared ? products : (nearby?.items ?? direct ?? []);
+  const loading = shared
+    ? finding || resultTerm !== input
+    : results.isFetching || (needsIdeas && pool.isPending);
   if (!active) return null;
   if (input.length < 2) {
     if (!ideas.some((idea) => idea.product)) return null;
@@ -136,7 +164,7 @@ export function SearchPredictions({
         borderRadius: 16,
       }}
     >
-      {results.isFetching || term !== input ? (
+      {loading || term !== input ? (
         <Text
           accessibilityLiveRegion="polite"
           style={{ color: colors.muted, fontSize: 11, padding: 6 }}
@@ -145,7 +173,12 @@ export function SearchPredictions({
         </Text>
       ) : (
         <Text style={{ color: colors.muted, fontSize: 11, padding: 6 }}>
-          Suggestions
+          {alternatives ??
+            (nearby
+              ? nearby.related
+                ? "Closest matches"
+                : "Other cakes to explore"
+              : "Suggestions")}
         </Text>
       )}
       <ScrollView
@@ -154,66 +187,73 @@ export function SearchPredictions({
         style={{ maxHeight: 164 }}
         showsVerticalScrollIndicator={false}
       >
-        {term === input
-          ? results.data?.data.map((product) => {
-              const image = searchPhoto(product);
-              return (
-                <Pressable
-                  key={product.id}
-                  accessibilityRole="button"
-                  accessibilityLabel={`View ${plainText(product.name)}`}
-                  onPress={() => open(product)}
-                  style={{
-                    flexDirection: "row",
-                    alignItems: "center",
-                    gap: 10,
-                    padding: 7,
-                    minHeight: 52,
-                  }}
-                >
-                  <View
+        {term === input && (!shared || resultTerm === input)
+          ? choices
+              .filter((p) => searchPhoto(p))
+              .slice(0, 4)
+              .map((product) => {
+                const image = searchPhoto(product);
+                return (
+                  <Pressable
+                    key={product.id}
+                    accessibilityRole="button"
+                    accessibilityLabel={`View ${plainText(product.name)}`}
+                    onPress={() => open(product)}
                     style={{
-                      width: 42,
-                      height: 42,
-                      borderRadius: 9,
-                      overflow: "hidden",
-                      backgroundColor: colors.surfaceRaised,
+                      flexDirection: "row",
                       alignItems: "center",
-                      justifyContent: "center",
+                      gap: 10,
+                      padding: 7,
+                      minHeight: 52,
                     }}
                   >
-                    {image ? (
-                      <CakeArtwork fillFrame source={image} />
-                    ) : (
-                      <Ionicons name="search" size={16} color={colors.muted} />
-                    )}
-                  </View>
-                  <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-                    <Text
-                      numberOfLines={2}
+                    <View
                       style={{
-                        color: colors.ink,
-                        fontSize: 13,
-                        lineHeight: 17,
-                        textAlign: "left",
-                        fontWeight: "600",
+                        width: 42,
+                        height: 42,
+                        borderRadius: 9,
+                        overflow: "hidden",
+                        backgroundColor: colors.surfaceRaised,
+                        alignItems: "center",
+                        justifyContent: "center",
                       }}
                     >
-                      {plainText(product.name)}
-                    </Text>
-                    <Text style={{ color: colors.muted, fontSize: 11 }}>
-                      {searchPrice(product)}
-                    </Text>
-                  </View>
-                  <Ionicons
-                    name="arrow-up-outline"
-                    size={16}
-                    color={colors.muted}
-                    style={{ transform: [{ rotate: "45deg" }] }}
-                  />
-                </Pressable>
-              );
-            })
+                      {image ? (
+                        <CakeArtwork fillFrame source={image} />
+                      ) : (
+                        <Ionicons
+                          name="search"
+                          size={16}
+                          color={colors.muted}
+                        />
+                      )}
+                    </View>
+                    <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+                      <Text
+                        numberOfLines={2}
+                        style={{
+                          color: colors.ink,
+                          fontSize: 13,
+                          lineHeight: 17,
+                          textAlign: "left",
+                          fontWeight: "600",
+                        }}
+                      >
+                        {plainText(product.name)}
+                      </Text>
+                      <Text style={{ color: colors.muted, fontSize: 11 }}>
+                        {searchPrice(product)}
+                      </Text>
+                    </View>
+                    <Ionicons
+                      name="arrow-up-outline"
+                      size={16}
+                      color={colors.muted}
+                      style={{ transform: [{ rotate: "45deg" }] }}
+                    />
+                  </Pressable>
+                );
+              })
           : null}
       </ScrollView>
       <Pressable
@@ -244,11 +284,6 @@ export function SearchPredictions({
           Search “{searchTerm}”
         </Text>
       </Pressable>
-      {results.isError ? (
-        <Text style={{ color: colors.muted, fontSize: 11, padding: 6 }}>
-          Suggestions unavailable. Tap search to retry.
-        </Text>
-      ) : null}
     </View>
   );
 }

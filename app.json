@@ -42,7 +42,7 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "Cake City uses your camera to scan membership or handover codes and capture delivery proof when you choose.",
+          "cameraPermission": "Take a cake inspiration photo, preview your design, scan a code or capture delivery proof when you choose.",
           "recordAudioAndroid": false,
           "microphonePermission": "Cake City uses your microphone only when you record a voice command."
         }
@@ -58,7 +58,7 @@
         "expo-image-picker",
         {
           "photosPermission": "Cake City uses your selected photo for your profile picture or a custom cake inspiration.",
-          "cameraPermission": false,
+          "cameraPermission": "Take a cake inspiration photo, preview your design, scan a code or capture delivery proof when you choose.",
           "microphonePermission": "Cake City uses your microphone only when you record a voice command.",
           "colors": {
             "cropToolbarColor": "#FFF5FA",

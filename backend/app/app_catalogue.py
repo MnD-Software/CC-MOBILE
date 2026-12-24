@@ -25,13 +25,32 @@ def search_matches(row, query):
     name = search_text(row.payload.get("name", ""))
     slug = search_text(row.slug)
     categories = " ".join(search_text(c.get("name", "")) for c in row.payload.get("categories", []))
-    attributes = " ".join(search_text(option) for attribute in row.payload.get("attributes", []) for option in attribute.get("options", []))
-    haystack = f"{name} {slug} {categories} {attributes}"
-    words = search_text(query).split()
-    # Search each word rather than requiring an adjacent phrase. Cake/cakes
-    # and names typed without spaces retain the same published catalogue.
+    def labels(values):
+        for item in values if isinstance(values, list) else [values]:
+            if isinstance(item, dict):
+                yield search_text(item.get("name") or item.get("slug") or "")
+            elif isinstance(item, str):
+                yield search_text(item)
+
+    metadata = list(labels(row.payload.get("tags"))) + list(labels(row.payload.get("keywords")))
+    for attribute in row.payload.get("attributes") or []:
+        metadata.extend(labels(attribute.get("options")))
+        metadata.extend(labels(attribute.get("terms")))
+    compact = " ".join(part.replace(" ", "") for part in [name, slug, categories, *metadata])
+    aliases = {"bday": "birthday", "bdays": "birthday", "birthdays": "birthday",
+               "grad": "graduation", "anniv": "anniversary", "choc": "chocolate",
+               "choco": "chocolate", "kids": "kid", "customised": "custom", "customized": "custom"}
+    words = [aliases.get(word, word) for word in search_text(query).split()]
+    # Cake is implicit for named cakes such as Black Forest. Don't promote
+    # candles with birthday tags ahead of a request for a birthday cake.
+    occasion = {"birthday", "wedding", "graduation", "anniversary", "babyshower", "bridal", "valentine", "christmas"}
+    if (set(words) & occasion or "cake" in words or "cakes" in words) and not any(
+            word.startswith(("candle", "balloon", "topper", "cookie", "sparkler", "accessor", "plate", "knife", "hat", "banner")) for word in words):
+        if is_accessory(row) or is_cookie(row):
+            return False
+        words = [w for w in words if w not in ("cake", "cakes")] or ["cake"]
     return bool(words) and all(
-        (word[:-1] if word.endswith("s") and len(word) > 3 else word) in haystack.replace(" ", "")
+        word in compact or (word.endswith("s") and not word.endswith("ss") and len(word) > 3 and word[:-1] in compact)
         for word in words)
 
 

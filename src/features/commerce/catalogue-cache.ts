@@ -154,11 +154,24 @@ function matches(product: StoreProduct, query: CacheQuery) {
   const haystack = normalise(
     [
       product.name,
+      product.slug,
       product.short_description,
+      ...(product.tags ?? []).map((tag) =>
+        typeof tag === "string" ? tag : tag.name,
+      ),
+      ...(Array.isArray(product.keywords)
+        ? product.keywords
+        : [product.keywords]),
+      ...product.attributes.flatMap((attribute) =>
+        attribute.terms.map((term) => term.name),
+      ),
       ...product.categories.map((category) => category.name),
     ].join(" "),
   );
-  return term.split(" ").every((word) => haystack.includes(word));
+  const compact = haystack.replace(/ /g, "");
+  return term
+    .split(" ")
+    .every((word) => compact.includes(word === "cakes" ? "cake" : word));
 }
 
 /**

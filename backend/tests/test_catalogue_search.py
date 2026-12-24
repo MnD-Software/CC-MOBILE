@@ -3,6 +3,21 @@ from app.commerce_models import AppProduct
 from test_pesapal import system
 
 
+def test_occasion_tags_keywords_and_attributes_find_cakes_without_returning_candles(system):
+    with Session(system["engine"]) as db:
+        cake = db.get(AppProduct, 12)
+        cake.payload = {**cake.payload, "name": "Mocha", "tags": [{"name": "Birthday"}, "Baby Shower"],
+                        "keywords": ["graduation"], "attributes": [{"terms": [{"name": "Coffee"}]}]}
+        db.add(AppProduct(id=13, slug="birthday-candle", payload={"id": 13, "name": "Birthday Candle",
+                          "categories": [{"id": 109, "name": "Accessories"}]}, price_minor=10000, enabled=True, allocation=1))
+        db.commit()
+    for term in ("bday", "birthday cake", "baby shower", "grad", "coffee", "birthday mocha"):
+        response = system["client"].get("/v1/catalogue/products", params={"search": term})
+        assert [row["id"] for row in response.json()] == [12], term
+    response = system["client"].get("/v1/catalogue/products", params={"search": "birthday candle"})
+    assert [row["id"] for row in response.json()] == [13]
+
+
 def test_product_search_matches_words_spacing_and_published_flavours(system):
     with Session(system["engine"]) as db:
         cake = db.get(AppProduct, 12)

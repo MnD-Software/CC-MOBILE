@@ -70,6 +70,7 @@ export function CakeStage({
   messageEditor,
   onFinishWriting,
   onSearch,
+  onInspiration,
   onPreviewImage,
   onInteracting,
 }: {
@@ -96,6 +97,7 @@ export function CakeStage({
     "value" | "onChangeText" | "onFocus" | "onBlur" | "onSubmitEditing"
   >;
   onSearch?: () => void;
+  onInspiration?: () => void;
   onFinishWriting?: () => void;
   onPreviewImage?: (uri: string) => void;
   onInteracting?: (active: boolean) => void;
@@ -299,7 +301,7 @@ export function CakeStage({
           {large && !fallback && !reviewHeight ? (
             <View style={{ position: "absolute", top: 6, left: 6 }}>
               <StageControl
-                icon={cameraOpen ? "camera-reverse-outline" : "camera-outline"}
+                icon={cameraOpen ? "close" : "home-outline"}
                 label={
                   cameraOpen
                     ? "Close camera preview"
@@ -623,6 +625,32 @@ export function CakeStage({
         }}
       >
         {expanded ? editor(true) : null}
+        {expanded && onInspiration ? (
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => {
+              onInteracting?.(false);
+              setCamera(false);
+              setExpanded(false);
+              onInspiration();
+            }}
+            style={{
+              alignItems: "center",
+              justifyContent: "center",
+              minHeight: 44,
+            }}
+          >
+            <Text
+              style={{
+                color: colors.brandStrong,
+                fontWeight: "700",
+                fontSize: 13,
+              }}
+            >
+              Photograph a cake for Inspiration
+            </Text>
+          </Pressable>
+        ) : null}
       </BottomSheet>
     </>
   );

@@ -1,5 +1,22 @@
 const directCorrections: Record<string, string> = {
   bday: "birthday",
+  bdays: "birthday",
+  bdae: "birthday",
+  birthdays: "birthday",
+  bithday: "birthday",
+  birthdaycake: "birthday cake",
+  anniv: "anniversary",
+  grad: "graduation",
+  weddingcake: "wedding cake",
+  babyshower: "baby shower",
+  choc: "chocolate",
+  choco: "chocolate",
+  redvelvet: "red velvet",
+  blackforest: "black forest",
+  whiteforest: "white forest",
+  vanila: "vanilla",
+  customised: "custom",
+  customized: "custom",
   choclate: "chocolate",
   choclatee: "chocolate",
   chcolate: "chocolate",
@@ -22,7 +39,10 @@ export function suggestedSearchTerm(value: string) {
   const corrected = original
     .split(" ")
     .map((token) => {
-      const replacement = directCorrections[normaliseToken(token)];
+      const key = normaliseToken(token);
+      const replacement = Object.hasOwn(directCorrections, key)
+        ? directCorrections[key]
+        : null;
       return replacement ?? token;
     })
     .join(" ");

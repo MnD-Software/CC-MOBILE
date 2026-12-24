@@ -1,6 +1,7 @@
 import { discoveryHome } from "../experience/ExperienceScreen";
 import { storeProductSchema } from "./contracts";
 import { SimbaSlide } from "@/features/editorial/SimbaSlide";
+import { SignatureIdeas } from "./CakeIdeas";
 import {
   ValentineSeason,
   useValentines,
@@ -616,9 +617,9 @@ function HomeContent() {
                 </View>
                 <OccasionRail openSimba={openSimba} />
                 <CollectionGrid cardWidth={collectionCardWidth} />
-                <Feedback
-                  error={catalogue.error}
-                  onRetry={() => void catalogue.refetch()}
+                <SignatureIdeas
+                  term=""
+                  retry={() => void catalogue.refetch()}
                 />
               </>
             ) : (

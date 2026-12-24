@@ -3,7 +3,9 @@ import { api } from "@/api/client";
 import { useAuth } from "@/auth/AuthProvider";
 import { useCakePlan } from "./cake-plan";
 import { cakeSizes, confirmedServings } from "../celebrations/planning";
-import { fitsPlan } from "./shopping-tools";
+import { browseSnapshot, fitsPlan } from "./shopping-tools";
+import { SignatureIdeas, useCakeIdeas } from "./CakeIdeas";
+import { closestCakes, matchesSearchIntent } from "./cake-suggestions";
 import { validRequestTime } from "./preparation";
 import { PlanSheet, CompareSheet, ShopTools } from "./ShopTools";
 import { performHaptic } from "@/design/haptics";
@@ -175,6 +177,8 @@ function ShopContent({ searchOnly }: { searchOnly: boolean }) {
   const categoryList = useQuery({
     queryKey: ["catalogue", "categories"],
     queryFn: ({ signal }) => shopApi.categories(signal),
+    retry: false,
+    refetchOnMount: false,
     staleTime: CATALOGUE_STALE_TIME_MS,
     gcTime: CATALOGUE_GC_TIME_MS,
   });
@@ -233,7 +237,7 @@ function ShopContent({ searchOnly }: { searchOnly: boolean }) {
         {
           page: pageParam,
           perPage: 24,
-          search: debounced,
+          search: suggestedSearchTerm(debounced) ?? debounced,
           categories: selectedCategories,
           sort,
           excludeAccessories: department === "all" && !debounced,
@@ -248,7 +252,8 @@ function ShopContent({ searchOnly }: { searchOnly: boolean }) {
     getNextPageParam: (last) => last.nextPage,
     staleTime: CATALOGUE_STALE_TIME_MS,
     gcTime: CATALOGUE_GC_TIME_MS,
-    refetchOnMount: false,
+    retry: false,
+    refetchOnMount: (q) => (q.state.data?.pages[0]?.offline ? "always" : false),
     refetchOnWindowFocus: false,
   });
   const catalogue = useMemo(() => {
@@ -261,7 +266,7 @@ function ShopContent({ searchOnly }: { searchOnly: boolean }) {
   const collectionRows = useMemo(
     () =>
       debounced
-        ? catalogue
+        ? catalogue.filter((p) => matchesSearchIntent(p, debounced))
         : catalogue.filter((product) =>
             matchesShopSelection(product, department, subfilter),
           ),
@@ -288,7 +293,7 @@ function ShopContent({ searchOnly }: { searchOnly: boolean }) {
               Date.parse(s.starts_at) === Date.parse(plan.time),
           )
         : !!capacity.data.length));
-  const rows = useMemo(
+  const exactRows = useMemo(
     () =>
       closed
         ? []
@@ -297,10 +302,25 @@ function ShopContent({ searchOnly }: { searchOnly: boolean }) {
           : collectionRows,
     [closed, plan, collectionRows, now],
   );
+  const needIdeas =
+    !!debounced &&
+    !closed &&
+    !exactRows.length &&
+    !products.isPending &&
+    !products.hasNextPage;
+  const ideas = useCakeIdeas(active && needIdeas);
+  const alternatives = useMemo(() => {
+    if (!needIdeas) return null;
+    const eligible = browseSnapshot(ideas.data?.data ?? [], budget).filter(
+      (p) => !plan || fitsPlan(p, plan, now),
+    );
+    return closestCakes(eligible, debounced);
+  }, [needIdeas, ideas.data, budget, plan, now, debounced]);
+  const rows = alternatives ? alternatives.items.slice(0, 8) : exactRows;
   useEffect(() => {
     if (
       active &&
-      plan &&
+      (plan || (debounced && !rows.length)) &&
       !closed &&
       rows.length < matchTarget &&
       products.hasNextPage &&
@@ -311,6 +331,7 @@ function ShopContent({ searchOnly }: { searchOnly: boolean }) {
   }, [
     active,
     plan,
+    debounced,
     rows.length,
     matchTarget,
     closed,
@@ -399,7 +420,16 @@ function ShopContent({ searchOnly }: { searchOnly: boolean }) {
             <SearchPredictions
               query={search}
               active={predicting}
-              products={catalogue}
+              products={debounced ? rows : catalogue}
+              resultTerm={debounced}
+              finding={products.isPending || (needIdeas && ideas.isPending)}
+              alternatives={
+                alternatives
+                  ? alternatives.related
+                    ? "Closest matches"
+                    : "Other cakes to explore"
+                  : undefined
+              }
               onSelect={() => {
                 setPredicting(false);
                 searchInputRef.current?.blur();
@@ -885,6 +915,7 @@ function ShopContent({ searchOnly }: { searchOnly: boolean }) {
               refreshing={products.isRefetching && !products.isFetchingNextPage}
               onRefresh={() => {
                 void products.refetch();
+                if (needIdeas) void ideas.refetch();
               }}
               onEndReachedThreshold={0.5}
               onEndReached={() => {
@@ -900,9 +931,37 @@ function ShopContent({ searchOnly }: { searchOnly: boolean }) {
                 )
                   void products.fetchNextPage();
               }}
+              ListHeaderComponent={
+                alternatives && rows.length ? (
+                  <Text
+                    accessibilityLiveRegion="polite"
+                    style={{
+                      color: colors.ink,
+                      fontSize: 14,
+                      fontWeight: "700",
+                      marginBottom: 10,
+                    }}
+                  >
+                    {alternatives.related
+                      ? "Closest matches"
+                      : "Other cakes to explore"}
+                  </Text>
+                ) : undefined
+              }
               ListEmptyComponent={
-                products.isPending || (plan && products.isFetchingNextPage) ? (
+                products.isPending ||
+                (plan && products.isFetchingNextPage) ||
+                (needIdeas && ideas.isPending) ? (
                   <SearchLoading />
+                ) : !closed &&
+                  (products.isError || (needIdeas && ideas.isError)) ? (
+                  <SignatureIdeas
+                    term={debounced}
+                    retry={() => {
+                      void products.refetch();
+                      if (needIdeas) void ideas.refetch();
+                    }}
+                  />
                 ) : products.isError ? (
                   <Feedback
                     error={products.error}

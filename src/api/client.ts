@@ -124,7 +124,7 @@ function fallbackMessage(status: number): string {
   if (status === 429) return "Too many requests. Please try again shortly.";
   if (status === 501) return "This Cake City feature is not available yet.";
   if (status >= 500)
-    return "Cake City is temporarily unavailable. Please try again.";
+    return "We couldn’t reach the service. Please try again shortly.";
   return "Cake City could not complete the request.";
 }
 

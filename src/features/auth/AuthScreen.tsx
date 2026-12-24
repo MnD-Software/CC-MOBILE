@@ -101,6 +101,8 @@ export function AuthScreen({
   const [country, setCountry] = useState<CountryCode>("KE");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const serviceError =
+    "Sign-in is unavailable right now. Please try later. There’s no need to reset your password.";
   const [success, setSuccess] = useState("");
   const [visible, setVisible] = useState(false);
   const [codeLogin, setCodeLogin] = useState(false);
@@ -327,6 +329,12 @@ export function AuthScreen({
       }
     } catch (e) {
       if (
+        mode === "login" &&
+        e instanceof ApiError &&
+        [500, 502, 503, 504].includes(e.status ?? 0)
+      ) {
+        setError(serviceError);
+      } else if (
         byCode &&
         e instanceof ApiError &&
         (e.status === 404 || e.status === 405 || e.status === 503)

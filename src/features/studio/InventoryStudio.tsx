@@ -858,6 +858,7 @@ export function InventoryEditor({
         <CakeStage
           key={cake?.id || "new"}
           onInteracting={setRotating}
+          onInspiration={() => selectMode("inspo")}
           reviewHeight={reviewing ? reviewHeight : undefined}
           previewLimit={previewLimit}
           onSearch={() => {

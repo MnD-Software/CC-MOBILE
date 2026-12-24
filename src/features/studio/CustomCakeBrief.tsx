@@ -14,6 +14,8 @@ import * as ImagePicker from "expo-image-picker";
 import * as Sharing from "expo-sharing";
 import { useEffect, useRef, useState } from "react";
 import {
+  Linking,
+  Platform,
   Pressable,
   ScrollView,
   type ScrollViewInstance,
@@ -68,6 +70,8 @@ export function CustomCakeBrief({
   const [occasion, setOccasion] = useState(occasions[0]);
   const [otherOccasion, setOtherOccasion] = useState("");
   const [choosing, setChoosing] = useState(false);
+  const [cameraBlocked, setCameraBlocked] = useState(false);
+  const pickerOpen = useRef(false);
   const [date, setDate] = useState("");
   const [budget, setBudget] = useState(DEFAULT_BUDGET);
   const [notes, setNotes] = useState("");
@@ -86,30 +90,44 @@ export function CustomCakeBrief({
     };
   }, []);
 
-  async function chooseInspiration() {
-    if (choosing) return;
+  async function chooseInspiration(camera = false) {
+    if (pickerOpen.current) return;
+    pickerOpen.current = true;
     setChoosing(true);
     try {
-      const permission =
-        await ImagePicker.requestMediaLibraryPermissionsAsync();
-      if (!permission.granted) {
-        toast("Allow photo access to add a cake inspiration image.");
-        return;
+      if (camera && Platform.OS !== "web") {
+        const permission = await ImagePicker.requestCameraPermissionsAsync();
+        setCameraBlocked(!permission.granted && !permission.canAskAgain);
+        if (!permission.granted) {
+          toast("Allow camera access to photograph a cake, or choose a photo.");
+          return;
+        }
       }
-      const result = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ["images"],
-        allowsEditing: true,
-        aspect: [4, 3],
-        quality: 0.78,
-      });
+      const result = camera
+        ? await ImagePicker.launchCameraAsync({
+            mediaTypes: ["images"],
+            cameraType: ImagePicker.CameraType.back,
+            quality: 0.82,
+          })
+        : await ImagePicker.launchImageLibraryAsync({
+            mediaTypes: ["images"],
+            allowsEditing: true,
+            aspect: [4, 3],
+            quality: 0.78,
+          });
       const asset = assetFromResult(result);
       if (asset) {
         setInspiration(asset);
         toast("Your inspiration photo is ready.");
       }
     } catch {
-      toast("Your photo could not be opened. Please try again.");
+      toast(
+        camera
+          ? "Camera unavailable. Choose a photo from your library."
+          : "Your photo could not be opened. Please try again.",
+      );
     } finally {
+      pickerOpen.current = false;
       setChoosing(false);
     }
   }
@@ -177,6 +195,34 @@ export function CustomCakeBrief({
             onChoose={() => void chooseInspiration()}
           />
         )}
+        <View style={styles.actions}>
+          <Button
+            label={inspiration ? "Retake photo" : "Take photo"}
+            disabled={choosing}
+            onPress={() => void chooseInspiration(true)}
+            size="sm"
+            variant="outline"
+          />
+          <Button
+            label="Photo library"
+            disabled={choosing}
+            onPress={() => void chooseInspiration()}
+            size="sm"
+            variant="outline"
+          />
+        </View>
+        {cameraBlocked ? (
+          <Button
+            label="Open camera settings"
+            size="sm"
+            variant="outline"
+            onPress={() =>
+              void Linking.openSettings().catch(() =>
+                toast("Enable the camera in your phone settings."),
+              )
+            }
+          />
+        ) : null}
         {inspiration ? (
           <Text style={styles.privacyNote}>
             Your photo stays on this device until you share it.
@@ -184,13 +230,6 @@ export function CustomCakeBrief({
         ) : null}
         {inspiration ? (
           <View style={styles.actions}>
-            <Button
-              label="Choose another photo"
-              disabled={choosing}
-              onPress={() => void chooseInspiration()}
-              size="sm"
-              variant="outline"
-            />
             <Button
               disabled={!inspiration}
               label="Share photo"
@@ -400,7 +439,7 @@ function InspirationCarousel({
                         fontSize: 13,
                       }}
                     >
-                      {choosing ? "Opening..." : "Add photo"}
+                      {choosing ? "Opening..." : "Choose photo"}
                     </Text>
                   </View>
                 </View>
@@ -501,7 +540,12 @@ const baseStyles = StyleSheet.create({
     backgroundColor: "rgba(37,25,20,0.75)",
   },
   privacyNote: { color: tokens.color.muted, fontSize: 11, lineHeight: 16 },
-  actions: { flexDirection: "row", gap: 9 },
+  actions: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 8,
+    justifyContent: "center",
+  },
   handoffNote: {
     marginTop: -7,
     color: tokens.color.muted,

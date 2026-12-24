@@ -90,6 +90,8 @@ test("voice and Siri modules are configured for a new native runtime", () => {
   const camera = resolved.plugins.find(
     (plugin) => Array.isArray(plugin) && plugin[0] === "expo-camera",
   )[1];
+  assert.equal(picker.cameraPermission, camera.cameraPermission);
+  assert.match(picker.cameraPermission, /cake inspiration photo/i);
   assert.equal(
     camera.microphonePermission,
     audio.microphonePermission,

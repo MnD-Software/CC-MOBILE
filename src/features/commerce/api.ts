@@ -87,6 +87,18 @@ function categoryId(value: number | undefined) {
   return value;
 }
 
+// A database outage can leave the network online. Only public catalogue reads
+// can fall back to a recent snapshot, never quotes, payments or account data.
+function canBrowseSaved(error: unknown, signal?: AbortSignal) {
+  return (
+    !signal?.aborted &&
+    isApiError(error) &&
+    (error.code === "NETWORK_ERROR" ||
+      error.code === "REQUEST_TIMEOUT" ||
+      [500, 502, 503, 504].includes(error.status ?? 0))
+  );
+}
+
 async function catalogueProducts(
   params: CatalogueParams,
   signal?: AbortSignal,
@@ -125,13 +137,7 @@ async function catalogueProducts(
       pages: data.length === perPage ? page + 1 : page,
     };
   } catch (error) {
-    // Cached records are allowed only for browse recovery after a real
-    // transport failure. Invalid server payloads and HTTP responses remain
-    // visible errors rather than being masked with old information.
-    const canUseCache =
-      isApiError(error) &&
-      (error.code === "NETWORK_ERROR" || error.code === "REQUEST_TIMEOUT");
-    if (!canUseCache) throw error;
+    if (params.slug || !canBrowseSaved(error, signal)) throw error;
     const cached = await cachedLiveCatalogueProducts({
       page,
       perPage,
@@ -297,12 +303,7 @@ export const shopApi = {
         signal,
       );
     } catch (error) {
-      if (
-        signal?.aborted ||
-        !isApiError(error) ||
-        !["NETWORK_ERROR", "REQUEST_TIMEOUT"].includes(error.code ?? "")
-      )
-        throw error;
+      if (!canBrowseSaved(error, signal)) throw error;
       const snapshot = await cachedLiveCatalogueProducts({
         page: params.page ?? 1,
         perPage: 100,

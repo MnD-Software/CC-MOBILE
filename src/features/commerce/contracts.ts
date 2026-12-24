@@ -49,6 +49,14 @@ export const storeProductSchema = z.object({
     )
     .default([]),
   categories: z.array(categorySchema).default([]),
+  tags: z
+    .array(z.union([z.string(), z.object({ name: z.string() })]))
+    .nullish()
+    .catch([]),
+  keywords: z
+    .union([z.string(), z.array(z.string())])
+    .nullish()
+    .catch([]),
   attributes: z
     .array(
       z.object({
