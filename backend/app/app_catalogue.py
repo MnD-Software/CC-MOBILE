@@ -8,7 +8,8 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from sqlalchemy import select, func
 from sqlalchemy.orm import Session
 
-from .commerce_models import AppMedia, AppPage, AppProduct
+from .commerce_models import AppPage, AppProduct
+from .public_catalogue_cache import browse_rows, public_image
 from .config import get_settings
 from .db import get_db
 
@@ -140,7 +141,7 @@ def products(db, params):
         query = query.where(AppProduct.id.in_(ids))
     query = query.where(AppProduct.parent_id.is_not(None) if params.get("type") == "variation" else AppProduct.parent_id.is_(None))
     rows = [
-        r for r in db.scalars(query)
+        r for r in browse_rows(db, query.where(AppProduct.enabled.is_(True)))
         if r.enabled
         and not r.payload.get("payment_test")
         and str(r.payload.get("name", "")).strip().casefold() != "test celebration cake"
@@ -213,22 +214,22 @@ def products(db, params):
 
 @router.get("/v1/app-media/source")
 def source_media(url: str = Query(max_length=3000), db: Session = Depends(get_db)):
-    media = db.scalar(select(AppMedia).where(AppMedia.source_url == url))
+    media = public_image(db, source=url)
     if not media:
         from .catalogue_source import safe_image, state
         if safe_image(url) and state(db)["woocommerce"]:
             from fastapi.responses import RedirectResponse
             return RedirectResponse(url, headers={"Cache-Control": "no-store"})
         raise HTTPException(404, "This app image has not been imported.")
-    return Response(media.data, media_type=media.mime, headers={"Cache-Control": "public, max-age=86400", "X-Content-Type-Options": "nosniff"})
+    return Response(media[1], media_type=media[0], headers={"Cache-Control": "public, max-age=86400", "X-Content-Type-Options": "nosniff"})
 
 
 @router.get("/v1/app-media/{identity}")
 def media(identity: str, db: Session = Depends(get_db)):
-    row = db.get(AppMedia, identity)
+    row = public_image(db, identity=identity)
     if not row:
         raise HTTPException(404, "Image not found")
-    return Response(row.data, media_type=row.mime, headers={"Cache-Control": "public, max-age=31536000, immutable", "X-Content-Type-Options": "nosniff"})
+    return Response(row[1], media_type=row[0], headers={"Cache-Control": "public, max-age=31536000, immutable", "X-Content-Type-Options": "nosniff"})
 
 
 @router.get("/v1/catalogue/categories")
@@ -239,7 +240,7 @@ def categories(db: Session = Depends(get_db)):
     policies = visibility_policies(db)
     found = {}
     from .catalogue_source import active_query
-    for row in db.scalars(active_query(db, policies).where(AppProduct.parent_id.is_(None))):
+    for row in browse_rows(db, active_query(db, policies).where(AppProduct.parent_id.is_(None), AppProduct.enabled.is_(True))):
         if not row.enabled or not has_image(row, copied) or not product_visible(db, row, policies): continue
         for category in row.payload.get("categories", []):
             if not category_enabled(db, category, policies): continue
