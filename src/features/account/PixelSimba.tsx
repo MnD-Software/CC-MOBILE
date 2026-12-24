@@ -8,43 +8,49 @@ import { useReducedMotion } from "@/design/useReducedMotion";
 import { useScreenActive } from "@/design/useScreenActive";
 
 // One logical point per pixel. The pet fits into the existing profile gap.
-const W = 26,
+const W = 34,
   H = 18;
 const palette: Record<string, string> = {
-  k: "#422237",
-  m: "#9B4229",
-  c: "#C7612C",
-  g: "#FFAC32",
-  y: "#FFD15B",
-  p: "#E90972",
-  h: "#FF7EB8",
-  w: "#FFF2CA",
-  b: "#211527",
+  k: "#401E16",
+  m: "#753018",
+  c: "#A54B1B",
+  a: "#D77B22",
+  g: "#F6AE24",
+  y: "#FFDA38",
+  w: "#FFF1B8",
+  p: "#EB1479",
+  b: "#20130E",
+  e: "#83AE30",
 };
+// A heavy ruff extends over the shoulder. Keep the bridge short and the
+// muzzle square, with a pale chin below the nose even at one point per cell.
 const head = [
-  "....kkkkk.....",
-  "..kkccccckk...",
-  ".kcckkkkccck..",
-  "kcmkggggkkcck.",
-  "kmkgypgyyykkk.",
-  "kmkgpgyyyyygk.",
-  "kcmkgyyyywbgyk",
-  ".kcmkgyyybbggk",
-  "kmmckgyyhwwwbb",
-  ".kmmckggwwwwk.",
-  "..kmmckggwwk..",
-  "...kkmmkkkk...",
-  ".....kk.......",
+  ".....kkkkkk.....",
+  "...kkccaayyk....",
+  "..kcckkgyyygk...",
+  ".kcmkgckgggyyk..",
+  ".kmcckkgyyyggk..",
+  "kcmccmgyyykkyk..",
+  "kmccmckgyyebgyk.",
+  ".kmmcckgyyyywwbb",
+  "kmcmccmkgygwwwwk",
+  "kmmcmcckggwwwwk.",
+  ".kmcmmmckkwwkk..",
+  ".kmmkcmmcgyyk...",
+  "..kk.kmmcgak....",
+  "......kkmk......",
+  "........k.......",
 ];
 const body = [
-  "...kkkkkkk...",
-  ".kkgyyygggkk.",
-  "kgyyyyyyygggk",
-  "kgyyyyyyggggk",
-  "kgggggwwwgggk",
-  ".kkkkkkkkkkk.",
+  "...kkkkkkkkkkkkkk..",
+  ".kkgyyyggggggggygk.",
+  "kgyyyyyyyyyyyyyyygk",
+  "kgyyyyyyyyyyyyggggk",
+  "kgyyyggggggggggagak",
+  ".kgggaawwwwwaaggak.",
+  "..kaaakkkkkkkkkkk..",
 ];
-const scarf = ["pp..ppppp", "hpppphhhhp", "...ppppppp"];
+const crown = ["g..y..g", "gygygyg", "gyypyyg", ".ggggg."];
 // Horizontal paw offset and lift. A planted paw moves back by the same
 // distance the body travels in one frame, keeping it on the card edge.
 type Step = [number, number];
@@ -67,8 +73,8 @@ const run: Step[] = [
   [5, 2],
 ];
 const closed = [...head];
-closed[6] = "kcmkgyyyyyyygk";
-closed[7] = ".kcmkgyyybbbkk";
+closed[5] = "kcmccmgyyyyyyk..";
+closed[6] = "kmccmckgyykbgyk.";
 const still = 0,
   blink = 1,
   crouch = 2,
@@ -92,89 +98,99 @@ function sheet(royal = false) {
         });
       });
     if (frame === grab || frame === scramble) {
-      // Forepaws reach back for the rim while the hind legs kick.
       const kick = frame === scramble;
-      draw(5, 9, body);
-      draw(4, kick ? 11 : 14, ["kyyykk", ".kkkk."]);
-      draw(10, kick ? 15 : 12, ["kgggk", ".kkkk"]);
-      draw(6, 9, scarf);
-      draw(11, 1, head);
-      draw(13, 0, ["g..y..g", "gygygyg", "gyypyyg", ".ggggg."]);
-      draw(0, kick ? 4 : 6, [
-        "kkk.........",
-        "kyykkkkk....",
-        "kyyyggggkkk.",
-        ".kkkkkgggggk",
-        "......kkkkk.",
+      draw(4, kick ? 1 : 3, [
+        ".kkk.......",
+        "kcmk.......",
+        "kmmkk......",
+        ".kkkgkk....",
+        "....kggkk..",
+        ".....kkggkk",
+        ".......kkgg",
       ]);
-      draw(3, kick ? 8 : 10, [
-        "kkk.......",
-        "kyykkkkkk.",
-        "kyyyyggggk",
-        ".kkkkkkkk.",
+      draw(10, 7, body);
+      draw(9, kick ? 11 : 14, ["kkkkkkk", "kyyyggkk", ".kkkkkkk"]);
+      draw(14, kick ? 15 : 13, ["kggggk", ".kkkkk"]);
+      draw(17, 1, head);
+      if (royal) draw(22, 0, crown);
+      draw(16, kick ? 11 : 10, [
+        "..kkk.....",
+        ".kyyykkkkk",
+        ".kyyyyyggk",
+        "..kkkkkkk.",
+      ]);
+      draw(23, kick ? 14 : 13, [
+        "...kkkkk",
+        ".kkggyyyk",
+        "kyyykkkk",
+        ".kkk....",
       ]);
     } else if (frame === sleep || frame === breathe) {
-      // Curl the tail over the tucked paws and lift only the back with each breath.
-      draw(3, frame === breathe ? 9 : 10, body);
-      draw(2, 13, [
-        "kkgggggggppppkk",
-        "kgkkggggppppppk",
-        "kghppkkkkggggkk",
-        ".kppppgggyyyykk",
-        "..kkkkkkkkkkkk.",
+      draw(6, frame === breathe ? 8 : 9, body);
+      draw(4, 12, [
+        "..kaagggggggggggggk",
+        ".kagggggggggggggggk",
+        ".kgygggaaaaaaaakkk.",
+        "..kgyyyyyyygkmck...",
+        "...kkkkkkkkkmmmk...",
+        "............kkk....",
       ]);
-      draw(11, 5, closed);
-      draw(15, 16, ["kyyykkyyyk", ".kkkk.kkkk"]);
+      draw(16, 3, closed);
+      draw(23, 16, ["kyyykkyyyk", ".kkkk.kkkk"]);
     } else {
       const fast = frame >= running;
       const gait = fast ? run : walk;
       const tick = frame < walking ? 0 : frame - (fast ? running : walking);
-      const dip = frame === crouch ? 2 : 0;
       const lift = fast
         ? [0, 0, 1, 1, 0, 1][tick]
         : frame >= walking && tick % 4 === 2
           ? 1
           : 0;
-      const y = 9 + dip - lift;
-      const tail = tick < 2 ? 0 : 1;
-      draw(0, y - 4 + tail, [
-        ".kk....",
-        "kppk...",
-        "khpk...",
-        ".kkgk..",
-        "...kgkk",
-        "....kkk",
+      const y = 7 + (frame === crouch ? 2 : 0) - lift;
+      const swing = Math.round(Math.sin((tick * 2 * Math.PI) / gait.length));
+      // A long curved tail with a distinct dark brush at the tip.
+      draw(0, y - 4 + swing, [
+        "...kkk....",
+        "..kgkgk....",
+        ".kck.kgk...",
+        "kmck.kgk...",
+        "kmk..kgk...",
+        ".k....kgkkk",
+        ".......kggg",
+        "........kkk",
       ]);
-      // Far legs first. The hind pair leads the front pair in a gallop.
+      // Far legs first. Hind knees lead into the hock, forelegs hinge back.
       for (const [hip, phase, far] of [
-        [8, fast ? 3 : 4, 1],
-        [16, fast ? 1 : 2, 1],
-        [8, fast ? 4 : 0, 0],
-        [16, fast ? 0 : 6, 0],
+        [12, fast ? 3 : 4, 1],
+        [24, fast ? 1 : 2, 1],
+        [12, fast ? 4 : 0, 0],
+        [24, fast ? 0 : 6, 0],
       ]) {
         const [dx, up] =
           frame < walking
-            ? [far ? -1 : 1, 0]
+            ? [far ? -2 : 0, 0]
             : gait[(tick + phase) % gait.length];
         const foot = hip + dx,
           floor = 17 - up;
-        const joint = y + 3;
+        const joint = y + 2;
         for (let row = joint; row < floor; row++) {
-          const x = Math.round(hip + (dx * (row - joint)) / (floor - joint));
-          draw(x - 2, row, [far ? "kcck" : "kggk"]);
+          const t = (row - joint) / (floor - joint);
+          const bend =
+            hip === 12
+              ? 1.1 * Math.sin(2 * Math.PI * t)
+              : -0.5 * Math.sin(Math.PI * t);
+          const x = Math.round(hip + dx * t + bend);
+          draw(x - 2, row, [far ? "kack" : "kggk"]);
         }
         draw(
           foot - 2,
           floor - 1,
-          far ? ["kgggk", ".kkkk"] : ["kyyyk", ".kkkk"],
+          far ? ["kaaak", ".kkkk"] : ["kyyyk", ".kkkk"],
         );
       }
-      draw(5, y, body);
-      draw(9, y + 2, scarf);
-      draw(12, y - 8, frame === blink || frame === crouch ? closed : head);
-      if (royal && frame !== crouch) {
-        draw(14, 0, ["g..y..g", "gygygyg", "gyypyyg", ".ggggg."]);
-      }
+      draw(8, y, body);
+      draw(18, y - 6, frame === blink || frame === crouch ? closed : head);
+      if (royal && frame !== crouch) draw(23, 0, crown);
     }
     pixels.forEach((row, y) => {
       for (let x = 0; x < W; ) {
@@ -224,6 +240,9 @@ function choreography(distance: number, royal: boolean, welcome: boolean) {
   const frames = { inputRange: [0], outputRange: [welcome ? -sleep * W : 0] };
   const facing = { inputRange: [0], outputRange: [1] };
   const tumble = { inputRange: [0], outputRange: [0] };
+  const tilt = { inputRange: tumble.inputRange, outputRange: [0] };
+  const visibility = { inputRange: tumble.inputRange, outputRange: [1] };
+  let fallStart = -fallDuration;
   let time = 0,
     x = 0,
     direction = 1;
@@ -301,8 +320,11 @@ function choreography(distance: number, royal: boolean, welcome: boolean) {
         pose(still, 380);
         // Sample just the moving part of the arc. The hidden interval needs
         // two endpoints, with no extra animation work while out of sight.
+        fallStart = time;
         tumble.inputRange.push(time);
         tumble.outputRange.push(0);
+        tilt.outputRange.push(0);
+        visibility.outputRange.push(1);
         travel.inputRange.push(time);
         travel.outputRange.push(x);
         for (let ms = 0; ms < fallDuration; ) {
@@ -312,6 +334,8 @@ function choreography(distance: number, royal: boolean, welcome: boolean) {
           const slip = rimFall(ms);
           tumble.inputRange.push(time);
           tumble.outputRange.push(slip.y);
+          tilt.outputRange.push(slip.angle);
+          visibility.outputRange.push(slip.opacity);
           travel.inputRange.push(time);
           travel.outputRange.push(end + slip.x);
         }
@@ -334,7 +358,19 @@ function choreography(distance: number, royal: boolean, welcome: boolean) {
   facing.outputRange.push(direction);
   tumble.inputRange.push(time);
   tumble.outputRange.push(0);
-  return { duration: time, travel, frames, facing, tumble, returnStart };
+  tilt.outputRange.push(0);
+  visibility.outputRange.push(1);
+  return {
+    duration: time,
+    travel,
+    frames,
+    facing,
+    tumble,
+    tilt,
+    visibility,
+    fallStart,
+    returnStart,
+  };
 }
 
 export function PixelSimba({
@@ -394,27 +430,19 @@ export function PixelSimba({
           width: W,
           height: H,
           overflow: "hidden",
-          opacity: slip?.interpolate({
-            inputRange: [0, 59, 84],
-            outputRange: [1, 1, 0],
-            extrapolate: "clamp",
-          }),
+          opacity: royal ? clock.interpolate(motion.visibility) : 1,
           transform: [
             { translateX: clock.interpolate(motion.travel) },
             { translateY: slip ?? 0 },
             {
-              rotate:
-                slip?.interpolate({
-                  inputRange: [-5, 0, 12, 20, 50, 84],
-                  outputRange: [
-                    "-8deg",
-                    "0deg",
-                    "20deg",
-                    "36deg",
-                    "76deg",
-                    "76deg",
-                  ],
-                }) ?? "0deg",
+              rotate: royal
+                ? clock.interpolate({
+                    inputRange: motion.tilt.inputRange,
+                    outputRange: motion.tilt.outputRange.map(
+                      (angle) => angle + "deg",
+                    ),
+                  })
+                : "0deg",
             },
             { scaleX: clock.interpolate(motion.facing) },
           ],

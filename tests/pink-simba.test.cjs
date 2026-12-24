@@ -38,6 +38,7 @@ test("Pink Simba greets every five seconds and pauses for focus, press, sheet an
     stops = 0;
   const jsx = (type, props) => ({ type, props });
   const modules = {
+    "../../../assets/simba-chef.png": 77,
     react: {
       useRef: (current) => ({ current }),
       useEffect: (effect) => {
@@ -97,7 +98,9 @@ test("Pink Simba greets every five seconds and pauses for focus, press, sheet an
     ).outputText,
     context,
   );
-  for (const { uri } of context.exports.welcomePortraits) {
+  const [face, ...layers] = context.exports.welcomePortraits;
+  assert.equal(face, 77);
+  for (const { uri } of layers) {
     assert.match(uri, /^data:image\/svg\+xml;base64,/);
     const xml = Buffer.from(uri.split(",")[1], "base64").toString("utf8");
     assert.match(xml, /^<svg\b[\s\S]+<\/svg>$/);
@@ -128,13 +131,14 @@ test("Pink Simba greets every five seconds and pauses for focus, press, sheet an
   const greeting = context.exports.SignupSimba({ size: 108 });
   const [portrait, wink] = greeting.props.children;
   assert.equal(portrait.type, "Image");
+  assert.equal(portrait.props.source, face);
   assert.equal(portrait.props.style.opacity, undefined);
   assert.equal(wink.props.style.position, "absolute");
   const overlay = Buffer.from(
     wink.props.children.props.source.uri.split(",")[1],
     "base64",
   ).toString("utf8");
-  assert.match(overlay, /M106 96Q115 84 126 94/);
+  assert.match(overlay, /M244 194Q259 178 281 191/);
   assert.doesNotMatch(overlay, /#FFCB39|#08A8DA/);
   assert.equal(starts, 3);
   cleanup();
@@ -204,7 +208,9 @@ test("the profile pet walks, runs and sleeps without resizing the Club card", ()
     ).outputText,
     context,
   );
-  const { PixelSimba, navbarRoutine } = context.exports;
+  const { PixelSimba, navbarRoutine, navbarPet } = context.exports;
+  const stride = navbarPet.width;
+  assert.equal(stride, 34);
   const {
     sampleTrack,
     resumeStride,
@@ -216,7 +222,7 @@ test("the profile pet walks, runs and sleeps without resizing the Club card", ()
     slideSpeed,
   } = require("../src/features/account/simba-balance.ts");
   for (const width of [320, 360, 375, 390, 412, 430]) {
-    const distance = width - 24 - 2 * 28 - 26;
+    const distance = width - 24 - 2 * 28 - stride;
     const routine = navbarRoutine(distance);
     for (const facing of [-1, 1]) {
       for (const x of [
@@ -241,7 +247,7 @@ test("the profile pet walks, runs and sleeps without resizing the Club card", ()
   assert.ok(slideSpeed(9.8) < 0.7);
   assert.ok(rimFall(800).y > rimFall(400).y);
   assert.ok(
-    rimFall(1040).x >= 54 && rimFall(1040).y < 24,
+    rimFall(1040).x >= 28 + stride && rimFall(1040).y < 24,
     "clears the rim before dropping past the icons",
   );
   assert.ok(rimFall(470).y < rimFall(320).y);
@@ -330,7 +336,7 @@ test("the profile pet walks, runs and sleeps without resizing the Club card", ()
   assert.match(svg, /crispEdges/);
   assert.doesNotMatch(svg, /undefined|NaN/);
   assert.equal(tree.props.style.position, "absolute");
-  assert.equal(tree.props.children.props.style.width, 26);
+  assert.equal(tree.props.children.props.style.width, stride);
   assert.equal(tree.props.children.props.style.height, 18);
   const [travel, facing, frames] = interpolations;
   for (const track of interpolations) {
@@ -346,9 +352,9 @@ test("the profile pet walks, runs and sleeps without resizing the Club card", ()
     Array.from(facing.outputRange),
     [1, 1, -1, -1, 1, 1, -1, -1, 1, 1, -1, -1, 1, 1],
   );
-  assert.ok(frames.outputRange.every((x) => x % 26 === 0));
+  assert.ok(frames.outputRange.every((x) => x % stride === 0));
   assert.equal(new Set(frames.outputRange).size, 19);
-  const sleeping = frames.outputRange.findIndex((x) => x === -3 * 26);
+  const sleeping = frames.outputRange.findIndex((x) => x === -3 * stride);
   assert.ok(
     frames.inputRange[sleeping + 1] - frames.inputRange[sleeping] > 800,
   );
@@ -382,9 +388,18 @@ test("the profile pet walks, runs and sleeps without resizing the Club card", ()
   interpolations.length = 0;
   const royal = PixelSimba({ animate: true, royal: true });
   assert.equal(royal.props.pointerEvents, "none");
-  const [tumble, stroll, , poses] = interpolations;
+  const [tumble, visibility, stroll, rotation, , poses] = interpolations;
   const hidden = tumble.outputRange.findIndex((y) => y === 84);
-  assert.ok(hidden > 0 && tumble.outputRange[hidden + 1] >= 18);
+  assert.ok(hidden > 0 && tumble.outputRange[hidden + 1] < 0);
+  assert.equal(visibility.outputRange[hidden], 0);
+  assert.equal(visibility.outputRange[hidden + 1], 0);
+  assert.equal(visibility.outputRange.at(-1), 1);
+  assert.equal(rotation.outputRange.at(-1), "0deg");
+  for (let ms = hiddenAt + 1000; ms <= fallDuration; ms += 10) {
+    const landing = rimFall(ms);
+    assert.ok(landing.y <= 1, "the return stays above the buttons");
+    assert.equal(landing.x, 0);
+  }
   assert.equal(
     Math.round(tumble.inputRange[hidden + 1] - tumble.inputRange[hidden]),
     1000,
@@ -402,27 +417,27 @@ test("the profile pet walks, runs and sleeps without resizing the Club card", ()
   );
   assert.ok(
     poses.outputRange.every(
-      (x) => Math.abs(x) < 13 * 26 || Math.abs(x) >= 19 * 26,
+      (x) => Math.abs(x) < 13 * stride || Math.abs(x) >= 19 * stride,
     ),
   );
   assert.ok(
-    poses.outputRange.includes(-19 * 26) &&
-      poses.outputRange.includes(-20 * 26),
+    poses.outputRange.includes(-19 * stride) &&
+      poses.outputRange.includes(-20 * stride),
   );
-  assert.ok(Math.max(...stroll.outputRange) >= 260 + 28 + 26);
+  assert.ok(Math.max(...stroll.outputRange) >= 260 + 28 + stride);
   assert.ok(stroll.inputRange.every((n, i, arr) => !i || n > arr[i - 1]));
-  assert.ok(poses.outputRange.includes(-3 * 26));
+  assert.ok(poses.outputRange.includes(-3 * stride));
   cleanup();
   interpolations.length = 0;
   const welcome = PixelSimba({ animate: true, welcome: true });
   assert.equal(welcome.props.pointerEvents, "none");
   const [welcomeTravel, , welcomeFrames] = interpolations;
-  assert.equal(welcomeFrames.outputRange[0], -3 * 26);
+  assert.equal(welcomeFrames.outputRange[0], -3 * stride);
   assert.ok(welcomeTravel.inputRange[1] >= 2600);
   assert.equal(welcomeTravel.outputRange[1], 0);
   assert.ok(welcomeTravel.outputRange.includes(260));
   assert.equal(welcomeTravel.outputRange.at(-1), 0);
-  assert.ok(welcomeFrames.outputRange.every((x) => Math.abs(x) < 13 * 26));
+  assert.ok(welcomeFrames.outputRange.every((x) => Math.abs(x) < 13 * stride));
   cleanup();
   PixelSimba({ animate: false });
   reduced = true;

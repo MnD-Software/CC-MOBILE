@@ -108,7 +108,9 @@ export function advanceBalance(
     const facing = sampleTrack(motion.facing, time) < 0 ? -1 : 1;
     // Let the existing playful tumble finish if the phone tips mid-fall.
     const startSlide =
-      side !== 0 && sampleTrack(motion.tumble, time) === 0 && x <= distance;
+      side !== 0 &&
+      (time < motion.fallStart || time >= motion.fallStart + fallDuration) &&
+      x <= distance;
     // A sleeping or stationary Simba can't be caught mid-stride.
     const fightingSlope =
       startSlide &&
@@ -209,19 +211,20 @@ export function advanceBalance(
 // weaker before gravity takes over. The invisible second hides the reset.
 export const hiddenAt = 1320;
 export const fallDuration = hiddenAt + 1000 + 360;
+const returnAt = hiddenAt + 1000;
 export const fallBeats = [
-  { ms: 0, x: 0, y: 0, pose: "slip" },
-  { ms: 180, x: 13, y: 2, pose: "grab" },
-  { ms: 320, x: 27, y: 10, pose: "scramble" },
-  { ms: 470, x: 22, y: 4, pose: "grab" },
-  { ms: 630, x: 31, y: 13, pose: "scramble" },
-  { ms: 750, x: 27, y: 8, pose: "grab" },
-  { ms: 880, x: 33, y: 12, pose: "scramble" },
-  { ms: hiddenAt, x: 74, y: 84, pose: "blink" },
-  { ms: hiddenAt + 1000, x: 0, y: 84, pose: "slip" },
-  { ms: hiddenAt + 1220, x: 0, y: -5, pose: "crouch" },
-  { ms: hiddenAt + 1300, x: 0, y: 1, pose: "still" },
-  { ms: fallDuration, x: 0, y: 0, pose: "still" },
+  { ms: 0, x: 0, y: 0, angle: 0, pose: "slip" },
+  { ms: 120, x: 9, y: 0, angle: 5, pose: "crouch" },
+  { ms: 320, x: 32, y: 10, angle: 29, pose: "grab" },
+  { ms: 470, x: 25, y: 4, angle: 12, pose: "scramble" },
+  { ms: 630, x: 37, y: 14, angle: 41, pose: "grab" },
+  { ms: 750, x: 32, y: 8, angle: 24, pose: "scramble" },
+  { ms: 880, x: 40, y: 12, angle: 35, pose: "grab" },
+  { ms: hiddenAt, x: 66, y: 84, angle: 106, pose: "blink" },
+  { ms: returnAt, x: 0, y: -12, angle: -9, pose: "blink" },
+  { ms: returnAt + 160, x: 0, y: 1, angle: 2, pose: "crouch" },
+  { ms: returnAt + 240, x: 0, y: -2, angle: -2, pose: "still" },
+  { ms: fallDuration, x: 0, y: 0, angle: 0, pose: "still" },
 ] as const;
 
 export function rimFall(ms: number) {
@@ -232,17 +235,23 @@ export function rimFall(ms: number) {
     b = fallBeats[i];
   const t = Math.max(0, Math.min(1, (ms - a.ms) / (b.ms - a.ms)));
   const dropping = b.ms === hiddenAt;
-  const rising = a.ms === hiddenAt + 1000;
+  const landing = a.ms === returnAt;
   const eased = t * t * (3 - 2 * t);
-  const vertical = dropping ? t * t : rising ? 1 - (1 - t) ** 2 : eased;
+  const vertical = dropping || landing ? t * t : eased;
   const y = a.y + (b.y - a.y) * vertical;
+  // The forepaws release before the body drops. Keep the reset hidden so
+  // the landing starts above the rim and never passes through a tab.
+  const release = Math.min(1, t * 2.1);
   return {
     // Carry him out past the rounded end before gravity pulls him down.
-    // The 28pt inset and 26pt sprite are fully clear at 54pt of travel.
-    x: a.x + (b.x - a.x) * (dropping ? t * (2 - t) : eased),
+    // The 28pt inset and 34pt sprite are fully clear at 62pt of travel.
+    x: a.x + (b.x - a.x) * (dropping ? release * (2 - release) : eased),
     y,
-    angle: rising ? -12 * (1 - t) : Math.min(76, y * 1.95),
-    opacity: Math.max(0, Math.min(1, (84 - y) / 25)),
-    pose: dropping && t > 0.52 ? ("blink" as const) : a.pose,
+    angle: a.angle + (b.angle - a.angle) * (dropping ? t : eased),
+    opacity:
+      ms < hiddenAt
+        ? Math.min(1, (84 - y) / 28)
+        : Math.min(1, Math.max(0, (ms - returnAt) / 100)),
+    pose: dropping && t > 0.32 ? ("blink" as const) : a.pose,
   };
 }

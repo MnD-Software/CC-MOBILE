@@ -30,7 +30,6 @@ const {
   runFrames,
   still,
   blink,
-  grab,
   fallFrames,
   crouch,
 } = navbarPet;
@@ -131,7 +130,7 @@ function Walker({ distance }: { distance: number }) {
         angle: lean,
         facing,
         opacity: 1,
-        frame: elapsed > 0 ? grab : walking + 4,
+        frame: elapsed > 0 ? crouch : walking + 4,
       };
     }
     if (mode === "recover") {
@@ -150,8 +149,8 @@ function Walker({ distance }: { distance: number }) {
       x,
       y,
       facing,
-      angle: interpolate(y, [-5, 0, 12, 20, 50], [-8, 0, 20, 36, 76], "clamp"),
-      opacity: interpolate(y, [0, 59, 84], [1, 1, 0], "clamp"),
+      angle: sampleTrack(motion.tilt, time),
+      opacity: sampleTrack(motion.visibility, time),
       frame: Math.round(-sampleTrack(motion.frames, time) / width),
     };
   });
