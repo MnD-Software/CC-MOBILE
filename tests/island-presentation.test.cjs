@@ -48,7 +48,18 @@ test("the same milestone survives a stale Live Activity without an expired arriv
         }
         assert.doesNotMatch(JSON.stringify(view), /arrow.clockwise/);
       }
-      assert.equal(stale.compactLeading.props.color, live.compactLeading.props.color);
+      for (const mode of ["compactLeading", "minimal"]) {
+        const badge = stale[mode];
+        assert.equal(badge.type, "ZStack");
+        const [rim, face, tint, glyph] = badge.props.children;
+        assert.equal(rim.type, "Circle");
+        assert.ok(rim.props.modifiers[0][1].width <= 23);
+        assert.equal(face.type, "Circle");
+        assert.equal(tint.type, "Circle");
+        assert.equal(glyph.props.systemName, symbol);
+        assert.equal(glyph.props.color, live[mode].props.children.at(-1).props.color);
+        assert.ok(badge.props.modifiers[0][1].includes("Cake City"));
+      }
       assert.equal(stale.compactTrailing.props.children, stage === "completed" ? "Done" : props.updatedAt);
       assert.equal(JSON.stringify(stale.banner).includes("Last checked"), stage !== "completed");
       assert.equal(JSON.stringify(live.banner).includes(props.arrivalLabel), stage === "out_for_delivery");

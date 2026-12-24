@@ -2,6 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { shopApi, CATALOGUE_STALE_TIME_MS } from "../commerce/api";
 import { useEffect } from "react";
+import { AppState } from "react-native";
 import { useAuth } from "@/auth/AuthProvider";
 import { sprites } from "../account/PixelSimba";
 import { welcomePortraits } from "../account/PinkSimba";
@@ -16,12 +17,19 @@ export function PreloadWelcome() {
   // is open. Home shares the same in-flight request. Never poll or send credentials.
   useEffect(() => {
     if (restoring || signedIn) return;
-    void cache.prefetchQuery({
-      queryKey: ["catalogue", "home", "deals-and-steals", 206],
-      queryFn: ({ signal }) => shopApi.productsByCategory(206, signal),
-      staleTime: CATALOGUE_STALE_TIME_MS,
-      retry: false,
+    const prepareHome = () => {
+      void cache.prefetchQuery({
+        queryKey: ["catalogue", "home", "deals-and-steals", 206],
+        queryFn: ({ signal }) => shopApi.productsByCategory(206, signal),
+        staleTime: CATALOGUE_STALE_TIME_MS,
+        retry: false,
+      });
+    };
+    prepareHome();
+    const subscription = AppState.addEventListener("change", (state) => {
+      if (state === "active") prepareHome();
     });
+    return () => subscription.remove();
   }, [cache, restoring, signedIn]);
   useEffect(() => {
     if (signedIn) {

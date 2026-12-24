@@ -773,8 +773,8 @@ export function FavouriteButton({
         );
       }}
       style={{
-        width: diameter ?? (small ? 29 : 35),
-        height: diameter ?? (small ? 29 : 35),
+        width: diameter ?? (small ? 32 : 35),
+        height: diameter ?? (small ? 32 : 35),
         borderRadius: 30,
         backgroundColor: colors.surface,
         alignItems: "center",
@@ -784,7 +784,7 @@ export function FavouriteButton({
       <Animated.View style={{ transform: [{ scale: heartScale }] }}>
         <Ionicons
           name={selected ? "heart" : "heart-outline"}
-          size={small ? 17 : 20}
+          size={small ? 19 : 20}
           color={selected ? colors.brandStrong : colors.cocoa}
         />
       </Animated.View>
@@ -1126,9 +1126,9 @@ export const ProductTile = memo(function ProductTile({
             style={{
               color: colors.ink,
               fontWeight: "700",
-              minHeight: tight ? 30 : compact ? 32 : 38,
-              fontSize: tight ? 12 : compact ? 13 : 14,
-              lineHeight: tight ? 15 : compact ? 16 : 19,
+              minHeight: tight ? 30 : compact ? 34 : 38,
+              fontSize: tight ? 12 : 14,
+              lineHeight: tight ? 15 : compact ? 17 : 19,
               letterSpacing: -0.15,
             }}
           >
@@ -1252,13 +1252,13 @@ export const ProductTile = memo(function ProductTile({
         !onReorder &&
         !quickAddAllowed &&
         !partyPackage ? (
-          <CakeOptionsIcon images={product.images} size={tight ? 20 : 23} />
+          <CakeOptionsIcon images={product.images} size={tight ? 22 : 26} />
         ) : shop || !(compact && width && width < 145) ? (
           <Ionicons
             name={
               onReorder ? "repeat" : quickAddAllowed ? "add" : "chevron-forward"
             }
-            size={shop ? (tight ? 15 : 17) : 20}
+            size={tight ? 17 : 20}
             color={
               (shop || rail) && product.is_in_stock && !quickAddAllowed
                 ? colors.brandStrong

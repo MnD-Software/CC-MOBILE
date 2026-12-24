@@ -52,7 +52,7 @@ export function HomeSearchBar({
       ]}
     >
       <View style={styles.row}>
-        <SearchIcon size={26} />
+        <SearchIcon size={28} />
         <View style={{ flex: 1, minWidth: 0 }}>
           <TextInput
             ref={input}
@@ -115,7 +115,7 @@ export function HomeSearchBar({
           ]}
         >
           <View style={[styles.arrow, { backgroundColor: colors.action }]}>
-            <Ionicons color={colors.onAction} name="arrow-forward" size={17} />
+            <Ionicons color={colors.onAction} name="arrow-forward" size={19} />
           </View>
         </Pressable>
       </View>

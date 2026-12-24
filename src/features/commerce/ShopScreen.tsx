@@ -57,7 +57,7 @@ import { useTheme, useThemedStyles } from "@/theme/ThemeProvider";
 import { plainText, type StoreProduct } from "./contracts";
 import { CATALOGUE_GC_TIME_MS, CATALOGUE_STALE_TIME_MS, shopApi } from "./api";
 import { suggestedSearchTerm, browseSearchIdeas } from "./search-intelligence";
-import { productGap, productGrid } from "./product-grid";
+import { productGrid } from "./product-grid";
 import { selectRecentSearches, usePreferences } from "./store";
 import { shopSorts, type ShopSort, parseBudget } from "./shop-browse";
 import { ShopOptionsSheet, type ShopSheetMode } from "./ShopOptionsSheet";
@@ -166,6 +166,7 @@ function ShopContent({ searchOnly }: { searchOnly: boolean }) {
   const [debounced, setDebounced] = useState(search);
   const [department, setDepartment] = useState<ShopDepartmentId>("all");
   const [subfilter, setSubfilter] = useState("all");
+  const [pulling, setPulling] = useState(false);
   const [paneWidth, setPaneWidth] = useState(0);
   const [category, setCategory] = useState<number | undefined>();
   const [sort, setSort] = useState<ShopSort>("price-asc");
@@ -345,7 +346,12 @@ function ShopContent({ searchOnly }: { searchOnly: boolean }) {
     ? "Search results"
     : (categoryList.data?.find((item) => item.id === category)?.name ??
       selection.name);
-  const { columns, tileWidth } = productGrid(paneWidth - 20, fontScale);
+  const {
+    columns,
+    tileWidth,
+    gap: productGap,
+    inset,
+  } = productGrid(paneWidth - 20, fontScale, searchOnly || !!debounced);
   const renderProduct = useCallback(
     ({ item }: { item: StoreProduct }) => (
       <View style={{ width: tileWidth }}>
@@ -477,7 +483,7 @@ function ShopContent({ searchOnly }: { searchOnly: boolean }) {
                   justifyContent: "center",
                 }}
               >
-                <SearchIcon size={26} />
+                <SearchIcon size={28} />
               </Pressable>
               <View style={{ flex: 1, minWidth: 0 }}>
                 <TextInput
@@ -894,7 +900,10 @@ function ShopContent({ searchOnly }: { searchOnly: boolean }) {
               renderItem={renderProduct}
               contentContainerStyle={[
                 styles.content,
-                { paddingBottom: insets.bottom + 128 },
+                {
+                  paddingHorizontal: 10 + inset,
+                  paddingBottom: insets.bottom + 128,
+                },
               ]}
               ItemSeparatorComponent={() => (
                 <View style={{ height: productGap }} />
@@ -906,10 +915,18 @@ function ShopContent({ searchOnly }: { searchOnly: boolean }) {
               maxToRenderPerBatch={6}
               windowSize={5}
               removeClippedSubviews={Platform.OS === "android"}
-              refreshing={products.isRefetching && !products.isFetchingNextPage}
-              onRefresh={() => {
-                void products.refetch();
-                if (needIdeas) void ideas.refetch();
+              refreshing={pulling}
+              onRefresh={async () => {
+                if (pulling || products.isFetchingNextPage) return;
+                setPulling(true);
+                try {
+                  await Promise.allSettled([
+                    products.refetch({ cancelRefetch: false }),
+                    needIdeas && ideas.refetch({ cancelRefetch: false }),
+                  ]);
+                } finally {
+                  setPulling(false);
+                }
               }}
               onEndReachedThreshold={0.5}
               onEndReached={() => {

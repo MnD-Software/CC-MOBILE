@@ -61,8 +61,8 @@ function OrderActivity(
     preparing: {
       step: 2,
       symbol: "oven.fill",
-      tint: pink,
-      ink: "#AC005B",
+      tint: "#FFC680",
+      ink: "#984600",
       title: "In the kitchen",
       short: "In prep",
     },
@@ -85,8 +85,8 @@ function OrderActivity(
     out_for_delivery: {
       step: 4,
       symbol: "box.truck.fill",
-      tint: pink,
-      ink: "#AC005B",
+      tint: "#71D4FF",
+      ink: "#006595",
       title: "On the way",
       short: "En route",
     },
@@ -138,30 +138,41 @@ function OrderActivity(
         props.updatedAt;
   const spokenStatus =
     "Cake City. " + title + (stale ? ". Last checked " + props.updatedAt : "");
-  // Keep the same optical weight across wide symbols and square ones.
+  // A single silhouette and keyline in every presentation. Keep the glyph
+  // optically centred inside the Island's tighter vertical bounds.
   const wide = travelling || symbol === "birthday.cake.fill";
-  const badge = (color: string) => (
-    <ZStack>
-      <Circle
-        modifiers={[
-          frame({ width: 40, height: 40 }),
-          foregroundStyle(color + "30"),
-        ]}
-      />
-      <Circle
-        modifiers={[
-          frame({ width: 38, height: 38 }),
-          foregroundStyle(color + "10"),
-        ]}
-      />
-      <Image
-        systemName={symbol}
-        color={color}
-        size={wide ? 18 : 20}
-        modifiers={transition}
-      />
-    </ZStack>
-  );
+  const badge = (color: string, diameter: number) => {
+    const small = diameter < 30;
+    const face = dim ? "#19191C" : small || dark ? "#251925" : "#FFFFFF";
+    return (
+      <ZStack modifiers={[accessibilityLabel(spokenStatus)]}>
+        <Circle
+          modifiers={[
+            frame({ width: diameter, height: diameter }),
+            foregroundStyle(dim ? "#58585C" : color + (small ? "BD" : "66")),
+          ]}
+        />
+        <Circle
+          modifiers={[
+            frame({ width: diameter - 2, height: diameter - 2 }),
+            foregroundStyle(face),
+          ]}
+        />
+        <Circle
+          modifiers={[
+            frame({ width: diameter - 2, height: diameter - 2 }),
+            foregroundStyle(color + (dim ? "00" : "18")),
+          ]}
+        />
+        <Image
+          systemName={symbol}
+          color={color}
+          size={small ? (wide ? 13 : 14) : wide ? 21 : 23}
+          modifiers={transition}
+        />
+      </ZStack>
+    );
+  };
   const brand = (
     <Text
       modifiers={[
@@ -187,7 +198,7 @@ function OrderActivity(
             key={n}
             modifiers={[
               frame({ height: 4 }),
-              foregroundStyle(n <= step ? pink : "#3A3842"),
+              foregroundStyle(n <= step ? accent : "#3A3842"),
               ...transition,
             ]}
           />
@@ -195,14 +206,7 @@ function OrderActivity(
       </HStack>
     ) : null;
   return {
-    compactLeading: (
-      <Image
-        systemName={symbol}
-        color={accent}
-        size={wide ? 15 : 17}
-        modifiers={[accessibilityLabel(spokenStatus), ...transition]}
-      />
-    ),
+    compactLeading: badge(accent, 23),
     compactTrailing: (
       <Text
         modifiers={[
@@ -216,14 +220,7 @@ function OrderActivity(
         {stale ? props.updatedAt : short}
       </Text>
     ),
-    minimal: (
-      <Image
-        systemName={symbol}
-        color={accent}
-        size={wide ? 14 : 16}
-        modifiers={[accessibilityLabel(spokenStatus), ...transition]}
-      />
-    ),
+    minimal: badge(accent, 22),
     expandedLeading: brand,
     expandedTrailing: (
       <Text
@@ -244,7 +241,7 @@ function OrderActivity(
         modifiers={[padding({ horizontal: 6, top: 8, bottom: 5 })]}
       >
         <HStack spacing={11}>
-          {badge(accent)}
+          {badge(accent, 42)}
           <VStack alignment="leading" spacing={3}>
             <Text
               modifiers={[
@@ -276,7 +273,7 @@ function OrderActivity(
     ),
     banner: (
       <HStack spacing={12} modifiers={[padding({ all: 16 })]}>
-        {badge(ink)}
+        {badge(ink, 42)}
         <VStack alignment="leading" spacing={3}>
           <Text
             modifiers={[

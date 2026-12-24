@@ -8,6 +8,7 @@ function mount() {
   let cursor = 0,
     started = 0,
     requested = 0,
+    finishTurn,
     resolveRequest;
   const states = [],
     refs = [],
@@ -37,7 +38,7 @@ function mount() {
     "react-native": {
       Pressable: "Pressable",
       Platform: { OS: "ios" },
-      Easing: { linear: (x) => x },
+      Easing: { bezier: () => (x) => x },
       Animated: {
         View: "AnimatedView",
         Value: function () {
@@ -48,9 +49,10 @@ function mount() {
             },
           };
         },
-        timing: () => ({}),
-        loop: () => ({
-          start() {
+        timing: (_, config) => ({
+          start(complete) {
+            assert.equal(config.useNativeDriver, true);
+            finishTurn = () => complete({finished: true});
             started++;
           },
           stop() {},
@@ -90,6 +92,7 @@ function mount() {
     render,
     stats: () => ({ started, requested }),
     resolve: () => resolveRequest(),
+    finishTurn: () => finishTurn(),
   };
 }
 test("background tracking polling stays still; deliberate refresh keeps the same icon and runs once", async () => {
@@ -113,4 +116,17 @@ test("background tracking polling stays still; deliberate refresh keeps the same
   await pause();
   tree = c.render();
   assert.equal(tree.props.accessibilityState.busy, false);
+});
+
+test("refresh finishes full turns, including when the response arrives mid-turn", async () => {
+  const c = mount();
+  c.render().props.onPress();
+  await pause();
+  c.finishTurn();
+  assert.equal(c.stats().started, 2);
+  c.resolve();
+  await pause();
+  c.finishTurn();
+  assert.equal(c.stats().started, 2);
+  assert.equal(c.render().props.accessibilityState.busy, false);
 });

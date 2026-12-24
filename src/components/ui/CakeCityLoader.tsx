@@ -3,10 +3,10 @@ import { Animated, AppState, Easing, View, type ViewProps } from "react-native";
 import { useReducedMotion } from "@/design/useReducedMotion";
 
 // Two opposing pairs sweep into a tight circle and open out again.
-const frames = Array.from({ length: 33 }, (_, i) => i / 32);
+const frames = Array.from({ length: 65 }, (_, i) => i / 64);
 const pulse = frames.map((t) => (1 - Math.cos(t * 4 * Math.PI)) / 2);
 const turns = frames.map(
-  (t) => 360 * t - 18 * Math.sin(t * 4 * Math.PI) + "deg",
+  (t) => 360 * t - 6 * Math.sin(t * 4 * Math.PI) + "deg",
 );
 
 export function CakeCityLoader({
@@ -38,7 +38,7 @@ export function CakeCityLoader({
       animation = Animated.loop(
         Animated.timing(progress, {
           toValue: 1,
-          duration: 1580,
+          duration: 1220,
           easing: Easing.linear,
           useNativeDriver: true,
           isInteraction: false,
@@ -90,7 +90,7 @@ export function CakeCityLoader({
             progress.interpolate({
               inputRange: frames,
               outputRange: pulse.map(
-                (n) => (1 - 0.53 * n) * radius * direction,
+                (n) => (1 - 0.36 * n) * radius * direction,
               ),
             });
           return (
@@ -110,7 +110,7 @@ export function CakeCityLoader({
                   {
                     scale: progress.interpolate({
                       inputRange: frames,
-                      outputRange: pulse.map((n) => 1 - 0.19 * n),
+                      outputRange: pulse.map((n) => 1 - 0.12 * n),
                     }),
                   },
                 ],

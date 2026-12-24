@@ -44,8 +44,12 @@ function GlassMaterial({ blurTarget, radius, solid }: GlassProps) {
     return (
       <BlurView
         pointerEvents="none"
-        intensity={58}
-        tint={isDark ? "systemThinMaterialDark" : "systemThinMaterialLight"}
+        intensity={42}
+        tint={
+          isDark
+            ? "systemUltraThinMaterialDark"
+            : "systemUltraThinMaterialLight"
+        }
         style={StyleSheet.absoluteFill}
       />
     );
@@ -79,6 +83,9 @@ function GlassMaterial({ blurTarget, radius, solid }: GlassProps) {
 // so both ends get the same reflection even as the selection moves.
 export function FloatingGlass(props: GlassProps) {
   const { isDark, highContrast } = useTheme();
+  // Dark blur already provides contrast. Keep reflections at the rim to
+  // avoid laying a second film over the content as the page moves.
+  const rimOnly = Platform.OS === "ios" || isDark;
   return (
     <View
       pointerEvents="none"
@@ -90,12 +97,12 @@ export function FloatingGlass(props: GlassProps) {
         <LinearGradient
           pointerEvents="none"
           colors={
-            isDark
+            rimOnly
               ? [
-                  "rgba(255,255,255,0.22)",
-                  "rgba(22,18,24,0.23)",
-                  "rgba(10,8,12,0.26)",
-                  "rgba(255,255,255,0.09)",
+                  "rgba(255,255,255,0.32)",
+                  "rgba(255,255,255,0)",
+                  "rgba(255,255,255,0)",
+                  "rgba(255,255,255,0.15)",
                 ]
               : [
                   "rgba(255,255,255,0.82)",
@@ -104,7 +111,7 @@ export function FloatingGlass(props: GlassProps) {
                   "rgba(255,255,255,0.64)",
                 ]
           }
-          locations={[0, 0.09, 0.9, 1]}
+          locations={rimOnly ? [0, 0.05, 0.95, 1] : [0, 0.09, 0.9, 1]}
           start={{ x: 0.5, y: 0 }}
           end={{ x: 0.5, y: 1 }}
           style={StyleSheet.absoluteFill}

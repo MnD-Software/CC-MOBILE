@@ -20,27 +20,31 @@ export function OrderRefreshButton({
   const turn = useRef(new Animated.Value(0)).current;
   const flight = useRef(false);
   const alive = useRef(true);
+  const spin = useRef<Animated.CompositeAnimation | null>(null);
   useEffect(() => {
     alive.current = true;
     return () => {
       alive.current = false;
+      spin.current?.stop();
     };
   }, []);
-  useEffect(() => {
+  // Let even a cached response finish its turn. Stopping mid-turn and resetting
+  // to zero made a fast response look like the arrow was spinning backwards.
+  function rotate() {
+    if (reduced || spin.current || !alive.current) return;
     turn.setValue(0);
-    if (!manual || reduced) return;
-    const animation = Animated.loop(
-      Animated.timing(turn, {
-        toValue: 1,
-        duration: 780,
-        easing: Easing.linear,
-        useNativeDriver: true,
-        isInteraction: false,
-      }),
-    );
-    animation.start();
-    return () => animation.stop();
-  }, [manual, reduced, turn]);
+    spin.current = Animated.timing(turn, {
+      toValue: 1,
+      duration: 640,
+      easing: Easing.bezier(0.33, 0.12, 0.67, 0.88),
+      useNativeDriver: true,
+      isInteraction: false,
+    });
+    spin.current.start(({ finished }) => {
+      spin.current = null;
+      if (finished && flight.current) rotate();
+    });
+  }
   return (
     <Pressable
       accessibilityRole="button"
@@ -57,6 +61,7 @@ export function OrderRefreshButton({
         if (flight.current || refreshing) return;
         flight.current = true;
         setManual(true);
+        rotate();
         void Promise.resolve()
           .then(refresh)
           .catch(() => undefined)
@@ -72,13 +77,13 @@ export function OrderRefreshButton({
         justifyContent: "center",
         borderRadius: 22,
         backgroundColor: pressed ? "rgba(255,255,255,.20)" : background,
-        transform: pressed && !reduced ? [{ scale: 0.91 }] : undefined,
+        transform: pressed && !reduced ? [{ scale: 0.96 }] : undefined,
         opacity: pressed ? 0.65 : 1,
       })}
     >
       <Animated.View
         style={{
-          opacity: manual ? 0.75 : 1,
+          opacity: manual && reduced ? 0.65 : 1,
           transform: [
             {
               rotate: turn.interpolate({

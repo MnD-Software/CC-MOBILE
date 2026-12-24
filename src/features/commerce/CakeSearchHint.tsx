@@ -89,8 +89,8 @@ export function CakeSearchHint({
           <View
             key={idea.image}
             style={{
-              width: 30,
-              height: 30,
+              width: 32,
+              height: 32,
               borderRadius: 10,
               overflow: "hidden",
               backgroundColor: colors.surfaceRaised,

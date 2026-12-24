@@ -13,10 +13,10 @@ export async function finishPasswordEntry(
   _username: string,
   _password: string,
 ) {
+  Keyboard.dismiss();
   try {
     await autofill?.commit();
   } catch {
     // A missing or unavailable password manager must never block sign-in.
   }
-  Keyboard.dismiss();
 }

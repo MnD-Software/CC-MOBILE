@@ -114,7 +114,7 @@ export function SearchPredictions({
               accessibilityLabel={`View ${name}, ${label}`}
               onPress={() => open(product)}
               style={({ pressed }) => ({
-                width: 104,
+                width: 116,
                 minHeight: 44,
                 gap: 3,
                 opacity: pressed ? 0.72 : 1,
@@ -123,7 +123,7 @@ export function SearchPredictions({
               {image ? (
                 <View
                   style={{
-                    height: 68,
+                    height: 82,
                     borderRadius: 12,
                     overflow: "hidden",
                     backgroundColor: colors.surfaceRaised,
@@ -134,7 +134,7 @@ export function SearchPredictions({
               ) : null}
               <Text
                 numberOfLines={1}
-                style={{ color: colors.ink, fontWeight: "600", fontSize: 12 }}
+                style={{ color: colors.ink, fontWeight: "600", fontSize: 13 }}
               >
                 {name}
               </Text>
@@ -143,7 +143,7 @@ export function SearchPredictions({
                 style={{
                   color: colors.brandStrong,
                   fontWeight: "600",
-                  fontSize: 11,
+                  fontSize: 12,
                 }}
               >
                 {label}
@@ -184,7 +184,7 @@ export function SearchPredictions({
       <ScrollView
         nestedScrollEnabled
         keyboardShouldPersistTaps="handled"
-        style={{ maxHeight: 164 }}
+        style={{ maxHeight: 186 }}
         showsVerticalScrollIndicator={false}
       >
         {term === input && (!shared || resultTerm === input)
@@ -209,9 +209,9 @@ export function SearchPredictions({
                   >
                     <View
                       style={{
-                        width: 42,
-                        height: 42,
-                        borderRadius: 9,
+                        width: 48,
+                        height: 48,
+                        borderRadius: 12,
                         overflow: "hidden",
                         backgroundColor: colors.surfaceRaised,
                         alignItems: "center",
@@ -233,24 +233,34 @@ export function SearchPredictions({
                         numberOfLines={2}
                         style={{
                           color: colors.ink,
-                          fontSize: 13,
-                          lineHeight: 17,
+                          fontSize: 14,
+                          lineHeight: 18,
                           textAlign: "left",
                           fontWeight: "600",
                         }}
                       >
                         {plainText(product.name)}
                       </Text>
-                      <Text style={{ color: colors.muted, fontSize: 11 }}>
+                      <Text style={{ color: colors.muted, fontSize: 12 }}>
                         {searchPrice(product)}
                       </Text>
                     </View>
-                    <Ionicons
-                      name="arrow-up-outline"
-                      size={16}
-                      color={colors.muted}
-                      style={{ transform: [{ rotate: "45deg" }] }}
-                    />
+                    <View
+                      style={{
+                        width: 30,
+                        height: 30,
+                        borderRadius: 15,
+                        alignItems: "center",
+                        justifyContent: "center",
+                        backgroundColor: colors.brandLight,
+                      }}
+                    >
+                      <Ionicons
+                        name="arrow-forward"
+                        size={18}
+                        color={colors.brandStrong}
+                      />
+                    </View>
                   </Pressable>
                 );
               })
@@ -268,8 +278,8 @@ export function SearchPredictions({
           gap: 10,
         }}
       >
-        <View style={{ width: 36, alignItems: "center" }}>
-          <Ionicons name="search" size={17} color={colors.brandStrong} />
+        <View style={{ width: 48, alignItems: "center" }}>
+          <Ionicons name="search" size={19} color={colors.brandStrong} />
         </View>
         <Text
           numberOfLines={1}

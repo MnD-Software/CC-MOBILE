@@ -36,7 +36,7 @@ export function SearchBar({
         focused && { borderColor: colors.brandStrong },
       ]}
     >
-      <SearchIcon size={26} />
+      <SearchIcon size={28} />
       <TextInput
         {...rest}
         accessibilityLabel={accessibilityLabel ?? rest.placeholder ?? "Search"}
@@ -71,7 +71,7 @@ export function SearchBar({
           <Ionicons
             accessible={false}
             name="close"
-            size={17}
+            size={19}
             color={colors.muted}
           />
         </Pressable>

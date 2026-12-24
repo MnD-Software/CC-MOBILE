@@ -67,12 +67,15 @@ def code_login(payload: CodeLogin, db: Session = Depends(get_db)):
 
 @router.post("/mobile/register", response_model=SessionResponse, status_code=status.HTTP_201_CREATED)
 def register(payload: RegisterRequest, db: Session = Depends(get_db)):
+    """Create the customer and first session in one transaction."""
     email = str(payload.email).lower()
-    if get_by_email(db, email):
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Email already registered")
     if not payload.first_name.strip() or not payload.last_name.strip():
         raise HTTPException(422, "Enter your first and last name.")
     if payload.code is not None:
+        # Legacy code submissions must still report an existing account before
+        # consuming the challenge. Normal sign-ups rely on the unique email index.
+        if get_by_email(db, email):
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Email already registered")
         consume_code(db, "register", email, payload.code)
     customer = Customer(
         id=str(uuid4()),
@@ -84,11 +87,12 @@ def register(payload: RegisterRequest, db: Session = Depends(get_db)):
     )
     db.add(customer)
     try:
-        db.commit()
+        # Populate model defaults and detect duplicates. Session issuance
+        # commits both rows together, without a second checkout or customer read.
+        db.flush()
     except IntegrityError:
         db.rollback()
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Email already registered") from None
-    db.refresh(customer)
     return issue_session(db, customer)
 
 

@@ -19,9 +19,14 @@ const screen = compile("src/features/auth/AuthScreen.tsx");
 const api = compile("src/auth/api.ts");
 const settle = () => new Promise((resolve) => setImmediate(resolve));
 
-function openForm(OS, result = { channel: "email", resend_after: 60 }) {
+function openForm(
+  OS,
+  result = { channel: "email", resend_after: 60 },
+  finishPasswordEntry = async () => {},
+) {
   const hooks = [],
     calls = [],
+    loginAttempts = [],
     registrations = [];
   let index = 0,
     dismissals = 0;
@@ -65,11 +70,13 @@ function openForm(OS, result = { channel: "email", resend_after: 60 }) {
     "@/auth/AuthProvider": {
       useAuth: () => ({ register: async (data) => registrations.push(data) }),
     },
-    "./password-manager": { finishPasswordEntry: async () => {} },
+    "./password-manager": { finishPasswordEntry },
+    "@/components/BrandLogo": { BrandLogo: "logo" },
     "./authArtwork": { authArtwork: (source) => source },
     "@/auth/unified-login": {
-      unifiedLogin: async () => {
+      unifiedLogin: async (email, password) => {
         calls.push("login");
+        loginAttempts.push({ email, password });
         throw Object.assign(new ApiError("Too many requests"), {
           status: 429,
           ...result,
@@ -126,10 +133,65 @@ function openForm(OS, result = { channel: "email", resend_after: 60 }) {
     field,
     fill,
     calls,
+    loginAttempts,
     registrations,
     dismissals: () => dismissals,
   };
 }
+
+test("both account screens reserve the full artwork height, including the cherry and tagline", () => {
+  const png = fs.readFileSync("assets/cake-city-logo.png");
+  for (const platform of ["ios", "android", "web"]) {
+    const form = openForm(platform);
+    for (const mode of ["login", "register"]) {
+      const frame =
+        form.render(mode)[0].props.header.props.children.props.children.props;
+      assert.equal(frame.style.flexShrink, 0);
+      assert.equal(
+        frame.style.height,
+        Math.ceil((frame.width * png.readUInt32BE(20)) / png.readUInt32BE(16)),
+      );
+    }
+  }
+});
+
+test("sign-up completes even while the optional password manager is waiting", async () => {
+  let requests = 0;
+  const form = openForm("android", undefined, () => {
+    requests++;
+    return new Promise(() => {});
+  });
+  form.fill();
+  form.field("Create account").onPress();
+  await settle();
+  assert.equal(form.registrations.length, 1);
+  assert.equal(requests, 1);
+  assert.equal(form.field("Create account").loading, false);
+});
+
+test("email login uses the final keyboard or autofill value without trimming passwords", async () => {
+  for (const platform of ["ios", "android"]) {
+    for (const keyboard of [true, false]) {
+      const form = openForm(platform);
+      const login = form.render("login");
+      const field = (label) =>
+        login.find((node) => node.props.label === label).props;
+      field("Email or phone number").onChangeText(
+        "  Cake\u200b@Example.com\u200e ",
+      );
+      field("Password").onChangeText(keyboard ? "part" : " final value ");
+      if (keyboard)
+        field("Password").onSubmitEditing({
+          nativeEvent: { text: " final value " },
+        });
+      else field("Sign in").onPress();
+      await settle();
+      assert.deepEqual(form.loginAttempts, [
+        { email: "cake@example.com", password: " final value " },
+      ]);
+    }
+  }
+});
 
 test("password pauses are scoped to one login, explain busy networks and leave email codes available", async () => {
   for (const code of ["LOGIN_NETWORK_BUSY", "HTTP_429"]) {

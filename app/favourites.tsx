@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { useWindowDimensions, View } from "react-native";
-import { productGap, productGrid } from "@/features/commerce/product-grid";
+import { productGrid } from "@/features/commerce/product-grid";
 import { useAuth } from "@/auth/AuthProvider";
 import { Feedback, ProductTile, Screen } from "@/components/ui/Commerce";
 import {
@@ -21,7 +21,7 @@ export default function Favourites() {
   const saved = usePreferences(selectSavedSlugs);
   const { fontScale } = useWindowDimensions();
   const [available, setAvailable] = useState(0);
-  const { tileWidth } = productGrid(available, fontScale);
+  const { tileWidth, gap, inset } = productGrid(available, fontScale, true);
   const query = useQuery({
     queryKey: ["saved-products", ...saved],
     enabled: saved.length > 0,
@@ -57,7 +57,12 @@ export default function Favourites() {
       {query.data?.length ? (
         <View
           onLayout={({ nativeEvent }) => setAvailable(nativeEvent.layout.width)}
-          style={{ flexDirection: "row", flexWrap: "wrap", gap: productGap }}
+          style={{
+            flexDirection: "row",
+            flexWrap: "wrap",
+            gap,
+            paddingHorizontal: inset,
+          }}
         >
           {tileWidth > 0 &&
             query.data.map((cake) => (

@@ -41,6 +41,13 @@ import { useAuth } from "@/auth/AuthProvider";
 import { authApi } from "@/auth/api";
 import { useTheme, useThemedStyles } from "@/theme/ThemeProvider";
 
+function accountKey(value: string) {
+  return value
+    .replace(/[\u200B-\u200F\u2060\uFEFF]/g, "")
+    .trim()
+    .toLowerCase();
+}
+
 function CredentialForm({
   children,
   formRef,
@@ -79,6 +86,7 @@ export function AuthScreen({
   const ui = useThemedStyles(baseUi);
   const { colors } = useTheme();
   const { width, height } = useWindowDimensions();
+  const logoWidth = height < 700 ? 68 : 84;
   const auth = useAuth();
   const [artVersion, setArtVersion] = useState(0);
   useEffect(() => onArtworkReady(() => setArtVersion((v) => v + 1)), []);
@@ -94,7 +102,9 @@ export function AuthScreen({
   const params = useLocalSearchParams<{ token?: string }>();
   const [resetCode, setResetCode] = useState("");
   const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
+  const [passwordText, setPassword] = useState("");
+  // Keyboard submit and autofill can arrive before React renders the last edit.
+  const draft = useRef({ email: "", password: "" });
   const [name, setName] = useState("");
   const [last, setLast] = useState("");
   const [phone, setPhone] = useState("");
@@ -137,11 +147,8 @@ export function AuthScreen({
   const [cooldowns, setCooldowns] = useState(
     new Map<string, { until: number; network: boolean }>(),
   );
-  const loginKey = email
-    .replace(/[\u200B-\u200D\uFEFF]/g, "")
-    .trim()
-    .toLowerCase();
-  const pause = mode === "login" && !codeLogin ? cooldowns.get(loginKey) : null;
+  const pause =
+    mode === "login" && !codeLogin ? cooldowns.get(accountKey(email)) : null;
   const remaining = Math.max(
     0,
     Math.ceil(((pause?.until ?? 0) - Date.now()) / 1000),
@@ -235,6 +242,8 @@ export function AuthScreen({
   ]);
   async function submit(resend = false) {
     if (submitting.current || auth.restoring || remaining > 0) return;
+    const loginKey = accountKey(draft.current.email);
+    const password = draft.current.password;
     submitting.current = true;
     setError("");
     setBusy(true);
@@ -268,17 +277,17 @@ export function AuthScreen({
       )
         throw new Error("Use a password between 8 and 128 characters.");
       if (mode === "login" && !codeLogin) {
-        if (!email.trim())
+        if (!loginKey)
           throw new Error("Enter your email address or phone number.");
         if (!password) throw new Error("Enter your password.");
         Keyboard.dismiss();
         const rider = await import("@/features/logistics/odoo-rider-api");
-        const result = await unifiedLogin(email, password, {
+        const result = await unifiedLogin(loginKey, password, {
           customer: auth.login,
           rider: rider.signInRider,
           ridersEnabled: rider.odooRiderEnabled,
         });
-        await finishPasswordEntry(email, password);
+        void finishPasswordEntry(loginKey, password);
         if (result === "rider") {
           router.replace("/odoo-rider");
         }
@@ -293,7 +302,7 @@ export function AuthScreen({
           last_name: last.trim(),
           phone: contactNumber,
         });
-        await finishPasswordEntry(loginKey, password);
+        void finishPasswordEntry(loginKey, password);
         return;
       }
       if (byCode) {
@@ -323,12 +332,21 @@ export function AuthScreen({
           throw new Error("Paste the reset code or link from your email.");
         await authApi.resetPassword(code, password);
         await finishPasswordEntry("", password);
+        draft.current.password = "";
         setPassword("");
         setResetCode("");
         setSuccess("Your password has been updated. You can sign in now.");
       }
     } catch (e) {
       if (
+        mode === "register" &&
+        e instanceof ApiError &&
+        e.code === "REQUEST_TIMEOUT"
+      ) {
+        setError(
+          "We couldn’t confirm your account yet. Try signing in with the same email before creating it again.",
+        );
+      } else if (
         mode === "login" &&
         e instanceof ApiError &&
         [500, 502, 503, 504].includes(e.status ?? 0)
@@ -387,7 +405,8 @@ export function AuthScreen({
             maxWidth: 480,
             alignSelf: "center",
             paddingHorizontal: 20,
-            paddingTop: collage ? (height < 700 ? 24 : 48) : 12,
+            paddingTop: collage ? (height < 700 ? 8 : 20) : 8,
+            flexShrink: 0,
             paddingBottom: 4,
             flexDirection: "row",
             alignItems: "center",
@@ -398,12 +417,17 @@ export function AuthScreen({
             style={{
               backgroundColor: "#FFFFFF",
               borderRadius: 16,
-              paddingHorizontal: 15,
-              paddingVertical: 7,
+              paddingHorizontal: 12,
+              paddingVertical: 5,
+              flexShrink: 0,
             }}
           >
             <BrandLogo
-              width={100}
+              width={logoWidth}
+              style={{
+                height: Math.ceil((logoWidth * 353) / 487),
+                flexShrink: 0,
+              }}
               source={authArtwork(
                 require("../../../assets/cake-city-logo.png"),
               )}
@@ -606,6 +630,7 @@ export function AuthScreen({
                   nativeID={mode === "forgot" ? "email" : "username"}
                   onChangeText={(value) => {
                     if (!submitting.current) {
+                      draft.current.email = value;
                       setEmail(value);
                       setError("");
                     }
@@ -753,9 +778,10 @@ export function AuthScreen({
                     ref={passwordField}
                     nativeID={mode === "login" ? "password" : "new-password"}
                     label="Password"
-                    value={password}
+                    value={passwordText}
                     onChangeText={(value) => {
                       if (!submitting.current) {
+                        draft.current.password = value;
                         setPassword(value);
                         setError("");
                       }
@@ -787,7 +813,15 @@ export function AuthScreen({
                     returnKeyType="go"
                     editable={!busy || Platform.OS === "android"}
                     maxLength={128}
-                    onSubmitEditing={requestSubmit}
+                    onSubmitEditing={(event) => {
+                      if (submitting.current) return;
+                      const finalText = event?.nativeEvent?.text;
+                      if (typeof finalText === "string") {
+                        draft.current.password = finalText;
+                        setPassword(finalText);
+                      }
+                      requestSubmit();
+                    }}
                     hint={
                       mode === "register" ? "At least 8 characters." : undefined
                     }
