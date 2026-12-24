@@ -245,7 +245,10 @@ function HomeContent() {
   );
   const productCardWidth = Math.max(
     Math.min(contentWidth, fontScale > 1.25 ? 174 : 132),
-    Math.min(190, (contentWidth - 14) / (fontScale > 1.25 ? 1.7 : 2.1)),
+    Math.min(
+      fontScale > 1.25 ? 184 : 164,
+      (contentWidth - 14) / (fontScale > 1.25 ? 1.8 : 2.36),
+    ),
   );
   // Show saved public photos while refreshing the two independent Home rails.
   // Never put the disk snapshot into the live query cache as a fresh response.

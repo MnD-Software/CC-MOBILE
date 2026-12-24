@@ -546,16 +546,15 @@ export function AccountScreen() {
         <View style={styles.deviceCard}>
           <View style={styles.deviceCardIcon}>
             <Ionicons
-              name="phone-portrait-outline"
+              name="heart-outline"
               size={22}
               color={colors.accentStrong}
             />
           </View>
           <View style={styles.deviceCardCopy}>
-            <Text style={styles.deviceCardTitle}>Already choosing cakes?</Text>
+            <Text style={styles.deviceCardTitle}>Saved for later</Text>
             <Text style={styles.deviceCardText}>
-              Your saved cakes and studio sketches stay available on this
-              device.
+              Find your favourite cakes and sketches here.
             </Text>
           </View>
         </View>

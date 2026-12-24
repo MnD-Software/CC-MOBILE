@@ -284,9 +284,12 @@ export function ExperienceScreen() {
                       .filter((p) => p.success)
                       .map((p) =>
                         p.success ? (
-                          <View key={p.data.id} style={{ width: 220 }}>
-                            <ProductTile product={p.data} />
-                          </View>
+                          <ProductTile
+                            key={p.data.id}
+                            product={p.data}
+                            width={164}
+                            compact
+                          />
                         ) : null,
                       )}
                   </ScrollView>

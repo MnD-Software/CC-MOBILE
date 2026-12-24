@@ -14,7 +14,7 @@ const el = React.createElement;
 function controls(
   platform = "ios",
   dark = false,
-  { solid = false, highContrast = false, version = 34 } = {},
+  { solid = false, highContrast = false, version = 34, liquid = false } = {},
 ) {
   const colors = dark ? darkColors : tokens.color;
   const presses = [];
@@ -62,6 +62,12 @@ function controls(
     },
     "@/design/GlassProvider": {
       useGlassSettings: () => ({ solid, blurTarget: { current: {} } }),
+    },
+    "expo-glass-effect": {
+      isLiquidGlassAvailable: () => liquid,
+      isGlassEffectAPIAvailable: () => liquid,
+      GlassView: ({ style }) =>
+        el(native.View, { style, testID: "message-glass" }),
     },
     "expo-blur": {
       BlurView: ({ style }) =>
@@ -119,6 +125,7 @@ function controls(
     );
     return context.exports[exported];
   }
+  mocks["./FloatingGlass"] = { FloatingGlass: load("FloatingGlass") };
   mocks["./MessageSurface"] = { MessageSurface: load("MessageSurface") };
   mocks["@/components/ui/CakeCityLoader"] = {
     CakeCityLoader: load("CakeCityLoader"),

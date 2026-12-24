@@ -375,9 +375,9 @@ test("the navbar keeps its glass behind the controls and respects accessibility 
     ["ios", 26, false, false, true, "solid"],
     ["android", 34, false, false, true, "solid"],
   ]) {
-    const { BarGlass } = loadFunctions(
-      "src/components/storefront/FloatingTabBar.tsx",
-      ["BarGlass"],
+    const { GlassMaterial } = loadFunctions(
+      "src/components/ui/FloatingGlass.tsx",
+      ["GlassMaterial"],
       {
         exports: {},
         require: () => ({ jsx, jsxs: jsx }),
@@ -394,9 +394,9 @@ test("the navbar keeps its glass behind the controls and respects accessibility 
         LinearGradient: "Gradient",
       },
     );
-    const tree = BarGlass({
+    const tree = GlassMaterial({
       blurTarget: target,
-      docked: OS === "android",
+      radius: 32,
       solid,
     });
     assert.equal(tree.props.pointerEvents, "none");
@@ -414,6 +414,8 @@ test("the navbar keeps its glass behind the controls and respects accessibility 
       assert.equal(effects[0].type, expected);
       if (expected === "GlassView") {
         assert.equal(tree.props.glassEffectStyle, "clear");
+        assert.equal(tree.props.style.at(-1).borderRadius, 32);
+        assert.equal(tree.props.style.at(-1).borderCurve, "circular");
         assert.equal(tree.props.colorScheme, isDark ? "dark" : "light");
         assert.equal(tree.props.tintColor, undefined);
         assert.equal(tree.props.children, undefined);
@@ -424,12 +426,7 @@ test("the navbar keeps its glass behind the controls and respects accessibility 
           tree.props.tint,
           isDark ? "systemThinMaterialDark" : "systemThinMaterialLight",
         );
-        assert.equal(tree.props.children.type, "Gradient");
-        assert.equal(tree.props.children.props.pointerEvents, "none");
-        assert.equal(
-          tree.props.children.props.colors[1],
-          "rgba(255,255,255,0)",
-        );
+        assert.equal(tree.props.children, undefined);
       }
       if (OS === "android") assert.equal(effects[0].props.blurTarget, target);
     }

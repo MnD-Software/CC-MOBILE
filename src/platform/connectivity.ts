@@ -17,6 +17,8 @@ function publish(next: ConnectivityState) {
  * It never performs a polling heartbeat merely to declare the network healthy.
  */
 export function reportNetworkSuccess() {
+  // A response supersedes an older offline observation, even after sleep.
+  nativeState = "online";
   publish("online");
 }
 

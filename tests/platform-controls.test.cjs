@@ -139,3 +139,13 @@ test("bag success is compact on both platforms without treating failures as a su
     );
   }
 });
+
+test("supported iPhones use one clear glass layer behind the notification", () => {
+  for (const dark of [false, true]) {
+    const { ToastMessage } = controls("ios", dark, { liquid: true });
+    const html = renderToStaticMarkup(el(ToastMessage, { message: "Saved" }));
+    assert.match(html, /message-glass.*message-shine.*>Saved</);
+    assert.doesNotMatch(html, /message-blur/);
+    assert.equal(html.match(/message-glass/g).length, 1);
+  }
+});

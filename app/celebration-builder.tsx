@@ -335,8 +335,7 @@ export default function CelebrationBuilder() {
                 JSON.stringify({ occasion, flavour, budget, guests }),
               )
                 .then(() => {
-                  if (currentOwner.current === scope)
-                    toast("Your plan is saved on this device.");
+                  if (currentOwner.current === scope) toast("Plan saved.");
                 })
                 .catch(() =>
                   toast("Your plan couldn't be saved. Please retry."),
@@ -365,6 +364,7 @@ export default function CelebrationBuilder() {
             {recommendations.map(({ product, explanation }) => (
               <View key={product.id} style={{ width: "48%", gap: 6 }}>
                 <ProductTile
+                  compact
                   product={product}
                   onPress={() => {
                     setSelected(product);

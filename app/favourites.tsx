@@ -1,5 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
-import { View } from "react-native";
+import { useState } from "react";
+import { useWindowDimensions, View } from "react-native";
+import { productGap, productGrid } from "@/features/commerce/product-grid";
 import { useAuth } from "@/auth/AuthProvider";
 import { Feedback, ProductTile, Screen } from "@/components/ui/Commerce";
 import {
@@ -17,6 +19,9 @@ import { selectSavedSlugs, usePreferences } from "@/features/commerce/store";
 export default function Favourites() {
   const { customer } = useAuth();
   const saved = usePreferences(selectSavedSlugs);
+  const { fontScale } = useWindowDimensions();
+  const [available, setAvailable] = useState(0);
+  const { tileWidth } = productGrid(available, fontScale);
   const query = useQuery({
     queryKey: ["saved-products", ...saved],
     enabled: saved.length > 0,
@@ -50,10 +55,20 @@ export default function Favourites() {
         onRetry={() => void query.refetch()}
       />
       {query.data?.length ? (
-        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 14 }}>
-          {query.data.map((cake) => (
-            <ProductTile key={cake.id} product={cake} width={156} />
-          ))}
+        <View
+          onLayout={({ nativeEvent }) => setAvailable(nativeEvent.layout.width)}
+          style={{ flexDirection: "row", flexWrap: "wrap", gap: productGap }}
+        >
+          {tileWidth > 0 &&
+            query.data.map((cake) => (
+              <ProductTile
+                key={cake.id}
+                product={cake}
+                compact
+                layout="shop"
+                width={tileWidth}
+              />
+            ))}
         </View>
       ) : null}
     </Screen>

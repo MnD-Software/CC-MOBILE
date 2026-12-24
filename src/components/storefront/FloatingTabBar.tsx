@@ -1,12 +1,7 @@
 import { LinearGradient } from "expo-linear-gradient";
 import { NavbarSimba } from "@/features/account/NavbarSimba";
 import { selectWalkingSimba, usePreferences } from "@/features/commerce/store";
-import { BlurView, type BlurViewProps } from "expo-blur";
-import {
-  GlassView,
-  isGlassEffectAPIAvailable,
-  isLiquidGlassAvailable,
-} from "expo-glass-effect";
+import { FloatingGlass } from "@/components/ui/FloatingGlass";
 import { useAuth } from "@/auth/AuthProvider";
 import { isStaffRole } from "@/auth/staff-routing";
 import Ionicons from "@expo/vector-icons/Ionicons";
@@ -49,96 +44,7 @@ const destinations = [
   },
 ] as const;
 
-type BarProps = Pick<BlurViewProps, "blurTarget">;
-
-// One glass layer behind the controls keeps the icons and moving pill sharp.
-function BarGlass({
-  blurTarget,
-  docked,
-  solid,
-}: BarProps & { docked: boolean; solid: boolean }) {
-  const { colors, isDark, highContrast } = useTheme();
-  if (solid || highContrast)
-    return (
-      <View
-        pointerEvents="none"
-        style={[StyleSheet.absoluteFill, { backgroundColor: colors.surface }]}
-      />
-    );
-  // Keep the native material separate from the animated selection and labels.
-  if (
-    Platform.OS === "ios" &&
-    isLiquidGlassAvailable() &&
-    isGlassEffectAPIAvailable()
-  )
-    return (
-      <GlassView
-        pointerEvents="none"
-        glassEffectStyle="clear"
-        colorScheme={isDark ? "dark" : "light"}
-        style={[StyleSheet.absoluteFill, { borderRadius: 32 }]}
-      />
-    );
-  if (Platform.OS === "ios")
-    return (
-      <BlurView
-        pointerEvents="none"
-        intensity={58}
-        tint={isDark ? "systemThinMaterialDark" : "systemThinMaterialLight"}
-        style={StyleSheet.absoluteFill}
-      >
-        {/* A static reflection along the rim keeps a single live blur layer. */}
-        <LinearGradient
-          pointerEvents="none"
-          colors={
-            isDark
-              ? [
-                  "rgba(255,255,255,0.16)",
-                  "rgba(255,255,255,0)",
-                  "rgba(0,0,0,0.07)",
-                ]
-              : [
-                  "rgba(255,255,255,0.44)",
-                  "rgba(255,255,255,0)",
-                  "rgba(255,255,255,0.15)",
-                ]
-          }
-          locations={[0, 0.32, 1]}
-          style={StyleSheet.absoluteFill}
-        />
-      </BlurView>
-    );
-  const blur =
-    Platform.OS !== "android" ||
-    (Number(Platform.Version) >= 31 && !!blurTarget);
-  const tint = !blur
-    ? isDark
-      ? "rgba(20,20,22,0.76)"
-      : "rgba(255,255,255,0.72)"
-    : isDark
-      ? "rgba(18,18,20,0.23)"
-      : "rgba(255,255,255,0.20)";
-  return (
-    <View
-      pointerEvents="none"
-      style={[
-        StyleSheet.absoluteFill,
-        { overflow: "hidden", borderRadius: docked ? 0 : 34 },
-      ]}
-    >
-      {blur && (
-        <BlurView
-          blurTarget={Platform.OS === "android" ? blurTarget : undefined}
-          blurMethod="dimezisBlurViewSdk31Plus"
-          intensity={36}
-          tint={isDark ? "dark" : "light"}
-          style={StyleSheet.absoluteFill}
-        />
-      )}
-      <View style={[StyleSheet.absoluteFill, { backgroundColor: tint }]} />
-    </View>
-  );
-}
+const barRadius = Platform.OS === "ios" ? 32 : 33;
 
 function NavbarCompanion() {
   const enabled = usePreferences(selectWalkingSimba);
@@ -420,7 +326,9 @@ export function FloatingTabBar() {
         },
       ]}
     >
-      {docked && <BarGlass docked solid={solid} blurTarget={blurTarget} />}
+      {docked && (
+        <FloatingGlass radius={0} solid={solid} blurTarget={blurTarget} />
+      )}
       <View
         style={[
           !docked && styles.shadow,
@@ -433,76 +341,24 @@ export function FloatingTabBar() {
         <View
           style={[
             styles.dock,
-            ios && { padding: 4, borderRadius: 32 },
+            ios && { padding: 4 },
             { borderColor: colors.border },
-            translucent &&
-              ios && {
-                borderWidth: StyleSheet.hairlineWidth,
-                borderColor: isDark
-                  ? "rgba(255,255,255,0.14)"
-                  : "rgba(0,0,0,0.09)",
-              },
-            translucent &&
-              !ios && {
-                borderWidth: StyleSheet.hairlineWidth,
-                borderColor: isDark
-                  ? "rgba(255,255,255,0.22)"
-                  : "rgba(0,0,0,0.16)",
-                borderTopColor: isDark
-                  ? "rgba(255,255,255,0.39)"
-                  : "rgba(255,255,255,0.95)",
-              },
+            translucent && {
+              borderWidth: StyleSheet.hairlineWidth,
+              borderColor: isDark
+                ? "rgba(255,255,255,0.18)"
+                : "rgba(27,18,26,0.12)",
+            },
             docked && { borderRadius: 0, borderWidth: 0, paddingVertical: 4 },
           ]}
         >
           {!docked && (
-            <BarGlass solid={solid} docked={false} blurTarget={blurTarget} />
-          )}
-          {translucent && !docked && (
-            <LinearGradient
-              pointerEvents="none"
-              colors={[
-                "rgba(255,255,255,0)",
-                ios && isDark
-                  ? "rgba(255,255,255,0.4)"
-                  : "rgba(255,255,255,0.88)",
-                "rgba(255,255,255,0.08)",
-              ]}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 0 }}
-              style={{
-                position: "absolute",
-                left: 26,
-                right: 26,
-                top: 0,
-                height: 1,
-              }}
+            <FloatingGlass
+              solid={solid}
+              radius={barRadius}
+              blurTarget={blurTarget}
             />
           )}
-          {translucent && !docked ? (
-            <LinearGradient
-              pointerEvents="none"
-              colors={
-                isDark
-                  ? [
-                      "rgba(255,255,255,0.28)",
-                      "rgba(22,18,24,0.18)",
-                      "rgba(10,8,12,0.26)",
-                      "rgba(255,255,255,0.09)",
-                    ]
-                  : [
-                      "rgba(255,255,255,0.83)",
-                      "rgba(255,255,255,0.29)",
-                      "rgba(255,255,255,0.38)",
-                      "rgba(255,255,255,0.65)",
-                    ]
-              }
-              locations={[0, 0.085, 0.89, 1]}
-              start={{ x: 0.46, y: 0 }}
-              end={{ x: 0.54, y: 1 }}
-              style={StyleSheet.absoluteFill}
-            />
-          ) : null}
           <View
             {...swipe.panHandlers}
             onLayout={(event) => setRailWidth(event.nativeEvent.layout.width)}
@@ -724,7 +580,8 @@ export function FloatingTabBar() {
 const baseStyles = StyleSheet.create({
   position: { position: "absolute", left: 0, right: 0, alignItems: "center" },
   shadow: {
-    borderRadius: 34,
+    borderCurve: "circular",
+    borderRadius: barRadius,
     shadowColor: "#000000",
     shadowOpacity: 0.11,
     shadowOffset: { width: 0, height: 4 },
@@ -733,9 +590,9 @@ const baseStyles = StyleSheet.create({
   },
   dock: {
     padding: 5,
-    borderRadius: 34,
+    borderRadius: barRadius,
     overflow: "hidden",
-    borderCurve: "continuous",
+    borderCurve: "circular",
     backgroundColor: "transparent",
     borderWidth: 1,
   },

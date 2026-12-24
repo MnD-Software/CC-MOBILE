@@ -110,6 +110,7 @@ export function CakeArtwork({
     return (
       <LoadingImage
         source={source}
+        enforceEarlyResizing={!fillFrame && !detail}
         contentFit={fillFrame ? "cover" : "contain"}
         contentPosition="center"
         recyclingKey={recyclingKey ?? source}

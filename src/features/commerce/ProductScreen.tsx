@@ -655,6 +655,7 @@ export function ProductScreen() {
                     >
                       <Image
                         source={{ uri: image.src }}
+                        enforceEarlyResizing={false}
                         cachePolicy="memory-disk"
                         contentFit="cover"
                         contentPosition="center"

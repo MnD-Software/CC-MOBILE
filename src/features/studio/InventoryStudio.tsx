@@ -348,7 +348,9 @@ export function InventoryEditor({
       setThumbnails((current) => ({ ...cached, ...current }));
       setPreviewsLoaded(true);
     });
-    return () => { here = false; };
+    return () => {
+      here = false;
+    };
   }, [owner, drafts, previewsLoaded]);
   useEffect(() => {
     if (previewsLoaded) savePreviews(owner, drafts, thumbnails);
@@ -606,7 +608,7 @@ export function InventoryEditor({
       saveOnLeave.current = null;
       setSaved(true);
       if (step >= MESSAGE_STEP && sku && !missingDigit) celebrateDesign();
-      toast("Saved to Cake studio on this device.");
+      toast("Design saved.");
     }
   }
   const saveOnLeave = useRef<(() => void) | null>(null);
@@ -1362,8 +1364,7 @@ export function InventoryEditor({
                       maxWidth: 260,
                     }}
                   >
-                    Your sketches stay on this device. Come back any time to
-                    finish one.
+                    Save a sketch to finish it later.
                   </Text>
                   <Button
                     label="Design a cake"

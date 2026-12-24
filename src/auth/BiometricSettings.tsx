@@ -35,9 +35,7 @@ export function BiometricSettings() {
           setBusy(true);
           void pref
             .setEnabled(!pref.enabled)
-            .then(() =>
-              setMessage("Your unlock preference is saved on this phone."),
-            )
+            .then(() => setMessage("Unlock preference saved."))
             .catch((e) => setMessage(e.message))
             .finally(() => setBusy(false));
         }}

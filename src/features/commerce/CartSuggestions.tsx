@@ -111,7 +111,7 @@ export function CartSuggestions({ lines }: { lines: BagLine[] }) {
               product={product}
               compact
               layout={lines.length ? "card" : "recent"}
-              width={lines.length ? 168 : 142}
+              width={lines.length ? 156 : 134}
             />
           ))}
         </ScrollView>

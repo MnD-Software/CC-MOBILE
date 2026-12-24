@@ -117,7 +117,7 @@ export function StudioScreen() {
       message,
       updated_at: new Date().toISOString(),
     });
-    toast("Design saved on this device.");
+    toast("Design saved.");
   }
   function addDesign() {
     if (!config || !current || !quote.data) return;
@@ -355,8 +355,7 @@ export function StudioScreen() {
             </View>
           ))}
           <Text style={[ui.body, { fontSize: 12 }]}>
-            Your sketchbook is saved on this device. Prices are rechecked when
-            you order.
+            Prices are rechecked when you order.
           </Text>
         </>
       ) : null}

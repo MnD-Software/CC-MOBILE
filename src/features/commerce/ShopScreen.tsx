@@ -57,6 +57,7 @@ import { useTheme, useThemedStyles } from "@/theme/ThemeProvider";
 import { plainText, type StoreProduct } from "./contracts";
 import { CATALOGUE_GC_TIME_MS, CATALOGUE_STALE_TIME_MS, shopApi } from "./api";
 import { suggestedSearchTerm, browseSearchIdeas } from "./search-intelligence";
+import { productGap, productGrid } from "./product-grid";
 import { selectRecentSearches, usePreferences } from "./store";
 import { shopSorts, type ShopSort, parseBudget } from "./shop-browse";
 import { ShopOptionsSheet, type ShopSheetMode } from "./ShopOptionsSheet";
@@ -344,16 +345,7 @@ function ShopContent({ searchOnly }: { searchOnly: boolean }) {
     ? "Search results"
     : (categoryList.data?.find((item) => item.id === category)?.name ??
       selection.name);
-  const columns =
-    paneWidth > 0 && (paneWidth < 235 || (fontScale > 1.35 && paneWidth < 375))
-      ? 1
-      : paneWidth >= 530
-        ? 3
-        : 2;
-  const tileWidth = Math.max(
-    0,
-    (paneWidth - 20 - (columns - 1) * 10) / columns,
-  );
+  const { columns, tileWidth } = productGrid(paneWidth - 20, fontScale);
   const renderProduct = useCallback(
     ({ item }: { item: StoreProduct }) => (
       <View style={{ width: tileWidth }}>
@@ -897,14 +889,16 @@ function ShopContent({ searchOnly }: { searchOnly: boolean }) {
               style={{ flex: 1 }}
               data={rows}
               numColumns={columns}
-              columnWrapperStyle={columns > 1 ? { gap: 10 } : undefined}
+              columnWrapperStyle={columns > 1 ? { gap: productGap } : undefined}
               keyExtractor={(item) => String(item.id)}
               renderItem={renderProduct}
               contentContainerStyle={[
                 styles.content,
                 { paddingBottom: insets.bottom + 128 },
               ]}
-              ItemSeparatorComponent={() => <View style={{ height: 10 }} />}
+              ItemSeparatorComponent={() => (
+                <View style={{ height: productGap }} />
+              )}
               keyboardShouldPersistTaps="handled"
               keyboardDismissMode="on-drag"
               showsVerticalScrollIndicator={false}

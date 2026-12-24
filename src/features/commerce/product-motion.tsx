@@ -36,7 +36,9 @@ export function ProductPhotoMotion({
     origin?.id === id && Date.now() - origin.at < 950 ? origin : undefined,
   );
   const reduced = useReducedMotion();
-  const progress = useRef(new Animated.Value(start && !reduced ? 0 : 1)).current;
+  const progress = useRef(
+    new Animated.Value(start && !reduced ? 0 : 1),
+  ).current;
   const ran = useRef(false);
   useEffect(() => {
     if (!start || ran.current || reduced || Date.now() - start.at > 950) {
@@ -68,7 +70,14 @@ export function ProductPhotoMotion({
         transform:
           start && !reduced
             ? [
-                { translateX: move(Math.max(-width * 0.16, Math.min(width * 0.16, (start.x - width / 2) * 0.3))) },
+                {
+                  translateX: move(
+                    Math.max(
+                      -width * 0.16,
+                      Math.min(width * 0.16, (start.x - width / 2) * 0.3),
+                    ),
+                  ),
+                },
                 {
                   translateY: move(
                     Math.min(
@@ -208,6 +217,8 @@ export function ZoomPhoto({ src, alt }: { src: string; alt: string }) {
         >
           <LoadingImage
             source={{ uri: src }}
+            allowDownscaling={false}
+            enforceEarlyResizing={false}
             contentFit="contain"
             cachePolicy="memory-disk"
             style={{ flex: 1, width: "100%" }}

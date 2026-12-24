@@ -766,10 +766,10 @@ export function FavouriteButton({
         void performHaptic(selected ? "toggleOff" : "toggleOn");
         toast(
           selected
-            ? "Removed from My cakes."
+            ? "Removed from saved cakes."
             : customer
-              ? "Saved to My cakes."
-              : "Saved. Sign in to keep it with your account.",
+              ? "Saved."
+              : "Sign in to save cakes.",
         );
       }}
       style={{
@@ -820,8 +820,8 @@ export const ProductTile = memo(function ProductTile({
   const rail = compact && layout === "card";
   const artworkRef = useRef<React.ComponentRef<typeof View>>(null);
   const shop = layout === "shop";
-  const tight = shop && !!width && width < 146;
-  const narrowPrice = shop && !!width && width < 120;
+  const tight = compact && !!width && width < 146;
+  const narrowPrice = compact && !!width && width < 120;
   const price = productPrice(product);
   const addToBag = useBag((state) => state.addBundle);
   const toast = useToast();
@@ -864,20 +864,22 @@ export const ProductTile = memo(function ProductTile({
   };
   const quickAdd = () => {
     if (!quickAddAllowed || price === null) return;
-    const added = addToBag([{
-      key: "",
-      product_id: product.id,
-      slug: product.slug,
-      name: plainText(product.name),
-      image: product.images[0]?.src ?? null,
-      price,
-      quantity: 1,
-      selection: {
-        size: quickAddSize,
-        message: "",
-        add_ons: [],
+    const added = addToBag([
+      {
+        key: "",
+        product_id: product.id,
+        slug: product.slug,
+        name: plainText(product.name),
+        image: product.images[0]?.src ?? null,
+        price,
+        quantity: 1,
+        selection: {
+          size: quickAddSize,
+          message: "",
+          add_ons: [],
+        },
       },
-    }]);
+    ]);
     if (!added) {
       toast("Your bag is full. Review it before adding more.");
       return;
@@ -1031,10 +1033,10 @@ export const ProductTile = memo(function ProductTile({
         flex: horizontal || width ? undefined : 1,
         minWidth: 0,
         overflow: "hidden",
-        borderWidth: shop ? StyleSheet.hairlineWidth : 1,
+        borderWidth: compact ? StyleSheet.hairlineWidth : 1,
         borderColor: colors.border,
         backgroundColor: colors.surface,
-        borderRadius: shop ? 16 : rail ? 19 : 26,
+        borderRadius: tight ? 14 : compact ? 16 : 20,
         ...(!shop && tokens.shadow.subtle),
       }}
     >
@@ -1058,7 +1060,7 @@ export const ProductTile = memo(function ProductTile({
           ref={artworkRef}
           collapsable={false}
           style={{
-            aspectRatio: shop ? 1.16 : rail ? 1.04 : 1,
+            aspectRatio: compact ? 1.16 : 1,
             width: horizontal ? 90 : undefined,
             marginLeft: horizontal ? 10 : 0,
             borderRadius: horizontal ? 23 : 0,
@@ -1092,18 +1094,12 @@ export const ProductTile = memo(function ProductTile({
         <View
           style={{
             backgroundColor: "transparent",
-            paddingHorizontal: tight
-              ? 8
-              : shop
-                ? 10
-                : horizontal || compact
-                  ? 12
-                  : 16,
-            paddingTop: shop ? 7 : rail ? 10 : 18,
-            paddingBottom: shop ? 55 : compact ? 62 : 14,
+            paddingHorizontal: tight ? 7 : compact ? 10 : 12,
+            paddingTop: compact ? 6 : 12,
+            paddingBottom: compact ? 53 : 14,
             flex: horizontal ? 1 : undefined,
             minWidth: 0,
-            gap: shop ? 3 : rail ? 4 : 8,
+            gap: compact ? 2 : 6,
           }}
         >
           {((!shop && !rail) || product.on_sale || partyPackage) && (
@@ -1130,9 +1126,9 @@ export const ProductTile = memo(function ProductTile({
             style={{
               color: colors.ink,
               fontWeight: "700",
-              minHeight: tight ? 34 : shop || rail ? 36 : horizontal ? 40 : 44,
-              fontSize: tight ? 13 : shop || horizontal || rail ? 14 : 15,
-              lineHeight: tight ? 17 : shop || rail ? 18 : horizontal ? 20 : 22,
+              minHeight: tight ? 30 : compact ? 32 : 38,
+              fontSize: tight ? 12 : compact ? 13 : 14,
+              lineHeight: tight ? 15 : compact ? 16 : 19,
               letterSpacing: -0.15,
             }}
           >
@@ -1145,19 +1141,11 @@ export const ProductTile = memo(function ProductTile({
           ) : null}
           <Text
             style={{
-              color: rail ? colors.brandStrong : colors.ink,
+              color: compact ? colors.brandStrong : colors.ink,
               fontWeight: "800",
-              fontSize: narrowPrice
-                ? 12
-                : tight
-                  ? 13
-                  : shop
-                    ? 14
-                    : rail
-                      ? 15
-                      : 16,
+              fontSize: narrowPrice ? 12 : tight ? 13 : compact ? 14 : 16,
               ...(narrowPrice && { letterSpacing: -0.2 }),
-              lineHeight: shop ? 19 : 22,
+              lineHeight: compact ? 18 : 22,
               minHeight: 18,
               paddingRight: compact ? 0 : 42,
               marginTop: shop || rail ? 0 : 3,
@@ -1174,7 +1162,7 @@ export const ProductTile = memo(function ProductTile({
                     style={{
                       color: colors.cocoa,
                       fontWeight: "400",
-                      ...(shop && { fontSize: 11 }),
+                      ...(compact && { fontSize: 11 }),
                     }}
                   >
                     From{" "}
@@ -1214,8 +1202,8 @@ export const ProductTile = memo(function ProductTile({
         <View
           style={{
             position: "absolute",
-            top: 8,
-            right: 8,
+            top: tight ? 5 : 7,
+            right: tight ? 5 : 7,
           }}
         >
           <FavouriteButton
@@ -1242,17 +1230,17 @@ export const ProductTile = memo(function ProductTile({
           compact && {
             left: 9,
             right: 9,
-            bottom: shop ? 7 : 10,
+            bottom: 6,
             width: "auto",
             height: 44,
             borderRadius: 22,
             flexDirection: "row",
-            gap: 5,
+            gap: tight ? 3 : 5,
           },
           (shop || rail) && {
             left: tight ? 6 : 9,
             right: tight ? 6 : 9,
-            borderRadius: shop ? 11 : 13,
+            borderRadius: 11,
             ...(product.is_in_stock &&
               !quickAddAllowed && { backgroundColor: colors.brandLight }),
           },
@@ -1264,7 +1252,7 @@ export const ProductTile = memo(function ProductTile({
         !onReorder &&
         !quickAddAllowed &&
         !partyPackage ? (
-          <CakeOptionsIcon images={product.images} size={tight ? 22 : 26} />
+          <CakeOptionsIcon images={product.images} size={tight ? 20 : 23} />
         ) : shop || !(compact && width && width < 145) ? (
           <Ionicons
             name={
@@ -1285,7 +1273,7 @@ export const ProductTile = memo(function ProductTile({
                 (shop || rail) && product.is_in_stock && !quickAddAllowed
                   ? colors.brandStrong
                   : "#FFFFFF",
-              fontSize: shop && !tight ? 12 : 11,
+              fontSize: tight ? 11 : 12,
               fontWeight: "700",
               flexShrink: 1,
               textAlign: "center",

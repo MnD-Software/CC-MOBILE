@@ -140,7 +140,7 @@ export default function OfferStory() {
               )
               .map((product) => (
                 <View key={product.id} style={{ width: "48%" }}>
-                  <ProductTile product={product} />
+                  <ProductTile product={product} compact />
                 </View>
               ))}
           </View>

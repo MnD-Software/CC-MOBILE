@@ -81,7 +81,7 @@ function BillingForm({
         setMessage(
           Platform.OS === "web"
             ? "Billing details saved for this browser session."
-            : "Billing details saved securely on this device. They will fill your next checkout.",
+            : "Billing details saved for your next checkout.",
         );
     } catch (reason) {
       if (active.current)
