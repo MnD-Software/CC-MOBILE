@@ -413,20 +413,23 @@ test("the navbar keeps its glass behind the controls and respects accessibility 
       assert.equal(effects.length, 1);
       assert.equal(effects[0].type, expected);
       if (expected === "GlassView") {
-        assert.equal(tree.props.glassEffectStyle, "regular");
+        assert.equal(tree.props.glassEffectStyle, "clear");
         assert.equal(tree.props.colorScheme, isDark ? "dark" : "light");
         assert.equal(tree.props.tintColor, undefined);
         assert.equal(tree.props.children, undefined);
       } else if (OS === "ios") {
         assert.equal(tree, effects[0]);
-        assert.equal(tree.props.intensity, 78);
+        assert.equal(tree.props.intensity, 58);
         assert.equal(
           tree.props.tint,
-          isDark ? "systemMaterialDark" : "systemMaterialLight",
+          isDark ? "systemThinMaterialDark" : "systemThinMaterialLight",
         );
         assert.equal(tree.props.children.type, "Gradient");
         assert.equal(tree.props.children.props.pointerEvents, "none");
-        assert.equal(tree.props.children.props.colors[1], "rgba(255,255,255,0)");
+        assert.equal(
+          tree.props.children.props.colors[1],
+          "rgba(255,255,255,0)",
+        );
       }
       if (OS === "android") assert.equal(effects[0].props.blurTarget, target);
     }

@@ -74,7 +74,7 @@ function BarGlass({
     return (
       <GlassView
         pointerEvents="none"
-        glassEffectStyle="regular"
+        glassEffectStyle="clear"
         colorScheme={isDark ? "dark" : "light"}
         style={[StyleSheet.absoluteFill, { borderRadius: 32 }]}
       />
@@ -83,8 +83,8 @@ function BarGlass({
     return (
       <BlurView
         pointerEvents="none"
-        intensity={78}
-        tint={isDark ? "systemMaterialDark" : "systemMaterialLight"}
+        intensity={58}
+        tint={isDark ? "systemThinMaterialDark" : "systemThinMaterialLight"}
         style={StyleSheet.absoluteFill}
       >
         {/* A static reflection along the rim keeps a single live blur layer. */}
@@ -98,7 +98,7 @@ function BarGlass({
                   "rgba(0,0,0,0.07)",
                 ]
               : [
-                  "rgba(255,255,255,0.68)",
+                  "rgba(255,255,255,0.44)",
                   "rgba(255,255,255,0)",
                   "rgba(255,255,255,0.15)",
                 ]
@@ -116,8 +116,8 @@ function BarGlass({
       ? "rgba(20,20,22,0.76)"
       : "rgba(255,255,255,0.72)"
     : isDark
-      ? "rgba(18,18,20,0.29)"
-      : "rgba(255,255,255,0.25)";
+      ? "rgba(18,18,20,0.23)"
+      : "rgba(255,255,255,0.20)";
   return (
     <View
       pointerEvents="none"
@@ -158,16 +158,13 @@ export function FloatingTabBar() {
   // Give the moving chip its own colour so the page underneath the glass
   // cannot wash out the selected tab, even with Android blur turned off.
   const androidPill = isDark ? "#511432" : "#FFD5E9";
-  const contrast =
-    translucent && !ios
-      ? {
-          textShadowColor: isDark
-            ? "rgba(0,0,0,0.88)"
-            : "rgba(255,255,255,0.96)",
-          textShadowOffset: { width: 0, height: 0 },
-          textShadowRadius: 2,
-        }
-      : undefined;
+  const contrast = translucent
+    ? {
+        textShadowColor: isDark ? "rgba(0,0,0,0.88)" : "rgba(255,255,255,0.96)",
+        textShadowOffset: { width: 0, height: 0 },
+        textShadowRadius: 2,
+      }
+    : undefined;
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const availableWidth = width - insets.left - insets.right;
@@ -482,6 +479,30 @@ export function FloatingTabBar() {
               }}
             />
           )}
+          {translucent && !docked ? (
+            <LinearGradient
+              pointerEvents="none"
+              colors={
+                isDark
+                  ? [
+                      "rgba(255,255,255,0.28)",
+                      "rgba(22,18,24,0.18)",
+                      "rgba(10,8,12,0.26)",
+                      "rgba(255,255,255,0.09)",
+                    ]
+                  : [
+                      "rgba(255,255,255,0.83)",
+                      "rgba(255,255,255,0.29)",
+                      "rgba(255,255,255,0.38)",
+                      "rgba(255,255,255,0.65)",
+                    ]
+              }
+              locations={[0, 0.085, 0.89, 1]}
+              start={{ x: 0.46, y: 0 }}
+              end={{ x: 0.54, y: 1 }}
+              style={StyleSheet.absoluteFill}
+            />
+          ) : null}
           <View
             {...swipe.panHandlers}
             onLayout={(event) => setRailWidth(event.nativeEvent.layout.width)}
@@ -522,8 +543,8 @@ export function FloatingTabBar() {
                       ? [androidPill, androidPill]
                       : android
                         ? isDark
-                          ? ["#793353", androidPill, "#46132D"]
-                          : ["#FFF3FA", androidPill, "#FFCEE4"]
+                          ? ["#B4679080", "#50193394", "#46132D80"]
+                          : ["#FFF3FAC2", "#FFD5E987", "#FFCEE493"]
                         : isDark
                           ? [
                               "rgba(255,255,255,0.13)",
@@ -544,12 +565,11 @@ export function FloatingTabBar() {
                     flex: 1,
                     borderRadius: 28,
                     overflow: "hidden",
-                    backgroundColor:
-                      android || !translucent
-                        ? androidPill
-                        : isDark
-                          ? "rgba(6,4,9,0.31)"
-                          : "rgba(255,245,250,0.22)",
+                    backgroundColor: !translucent
+                      ? androidPill
+                      : isDark
+                        ? "rgba(6,4,9,0.19)"
+                        : "rgba(255,238,247,0.19)",
                     borderWidth: translucent ? StyleSheet.hairlineWidth : 1,
                     borderColor: highContrast
                       ? colors.brandStrong

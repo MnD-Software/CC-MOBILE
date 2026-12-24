@@ -28,7 +28,11 @@ type Purchase = {
   payment_url: string | null;
   recipient_hint: string;
 };
-type History = { enabled: boolean; purchases: Purchase[] };
+type History = {
+  enabled: boolean;
+  purchases: Purchase[];
+  unavailable?: boolean;
+};
 type Gift = { code: string; amount_minor: number; description?: string };
 type Page = "send" | "received" | "sent";
 const states: Record<string, string> = {
@@ -67,7 +71,16 @@ export function GiftCards() {
   const history = useQuery({
     queryKey: ["gift-purchases", customer?.id],
     enabled: open && !!customer,
-    queryFn: ({ signal }) => api.get<History>(path, { auth: true, signal }),
+    queryFn: async ({ signal }): Promise<History> => {
+      try {
+        return await api.get<History>(path, { auth: true, signal });
+      } catch (error) {
+        // Older servers still support received cards through the coupon wallet.
+        if (error instanceof ApiError && error.status === 404)
+          return { enabled: false, purchases: [], unavailable: true };
+        throw error;
+      }
+    },
     retry: false,
     staleTime: 0,
   });
@@ -492,7 +505,11 @@ export function GiftCards() {
                   </View>
                 ))
               ) : !history.isError ? (
-                <Text style={caption}>Gifts you send will appear here.</Text>
+                <Text style={caption}>
+                  {history.data?.unavailable
+                    ? "Sent gifts are temporarily unavailable."
+                    : "Gifts you send will appear here."}
+                </Text>
               ) : null}
             </>
           )}

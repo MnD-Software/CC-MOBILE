@@ -63,6 +63,31 @@ export function cakeFacts(product: StoreProduct) {
   };
 }
 
+// Align identical weights even when one catalogue uses grams and the other kilograms.
+export function compareWeights(pair: StoreProduct[]) {
+  const options = pair.map(cakeSizes);
+  const weights = [
+    ...new Set(
+      options.flatMap((rows) =>
+        rows.flatMap((row) => (row.kg === null ? [] : [row.kg])),
+      ),
+    ),
+  ].sort((a, b) => a - b);
+  return weights.map((kg) => ({
+    kg,
+    label: kg < 1 ? Math.round(kg * 1000) + " g" : kg + " kg",
+    columns: options.map((rows) => {
+      const matching = rows.filter((row) => row.kg === kg);
+      if (!matching.length)
+        return rows.some((r) => r.kg !== null) ? "Not listed" : "Check size";
+      const counts = [
+        ...new Set(matching.flatMap((row) => (row.serves ? [row.serves] : []))),
+      ];
+      return counts.length ? counts.join(" or ") : "Check servings";
+    }),
+  }));
+}
+
 // A cached selection is a snapshot of the last visit, never a stock reservation.
 export function browseSnapshot(
   products: StoreProduct[],

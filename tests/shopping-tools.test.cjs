@@ -182,3 +182,24 @@ test("variant serving slugs qualify even if the weight term omits the count", ()
   assert.equal(cakeFacts(cake).serves, "20");
   assert.equal(cakeFacts(cake).sizes, "2kg");
 });
+
+test("weight comparison aligns grams with kilograms without inventing serving counts", () => {
+  const {
+    compareWeights,
+  } = require("../src/features/commerce/shopping-tools.ts");
+  const make = (...names) => ({
+    ...product,
+    attributes: [{ name: "Weight", terms: names.map((name) => ({ name })) }],
+  });
+  const table = compareWeights([
+    make("500g (serves 5)", "1kg (serves 10)"),
+    make("0.5kg (serves 6)", "2kg"),
+  ]);
+  assert.deepEqual(
+    table.map((r) => r.label),
+    ["500 g", "1 kg", "2 kg"],
+  );
+  assert.deepEqual(table[0].columns, ["5", "6"]);
+  assert.deepEqual(table[1].columns, ["10", "Not listed"]);
+  assert.deepEqual(table[2].columns, ["Not listed", "Check servings"]);
+});

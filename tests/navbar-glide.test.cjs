@@ -135,7 +135,15 @@ test("Android selection stays coloured over glass with gesture or button navigat
       render("/orders");
       assert.ok(
         gradients.some(
-          (g) => g.style.backgroundColor === base && g.colors.includes(base),
+          (g) =>
+            g.colors.includes(dark ? "#50193394" : "#FFD5E987") &&
+            g.colors.every(
+              (stop) =>
+                /^#[0-9A-F]{8}$/i.test(stop) &&
+                parseInt(stop.slice(-2), 16) < 255,
+            ) &&
+            g.style.backgroundColor ===
+              (dark ? "rgba(6,4,9,0.19)" : "rgba(255,238,247,0.19)"),
         ),
       );
     }
