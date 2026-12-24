@@ -21,11 +21,9 @@ export function reportNetworkSuccess() {
 }
 
 export function reportNetworkFailure() {
-  // A DNS/API outage while the operating system still reports an internet
-  // route is a service failure, not evidence that the customer is offline.
-  // Keep the banner truthful and let normal API recovery messaging explain it.
-  if (nativeState === "online") return;
-  publish("offline");
+  // A failed request alone cannot distinguish a slow service from a lost
+  // connection. Wait for NetInfo, including during its initial "unknown" state.
+  if (nativeState === "offline") publish("offline");
 }
 
 /** Native platform observers can publish a connection state without coupling API code to a native module. */

@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useConnectivityState } from "@/platform/connectivity";
 import { useTheme } from "@/theme/ThemeProvider";
 
-/** A quiet, persistent recovery cue shown only after a real transport error. */
+/** One connection notice for the whole app, independent of cached content. */
 export function OfflineNotice() {
   const { colors } = useTheme();
   const connectivity = useConnectivityState();
@@ -22,7 +22,7 @@ export function OfflineNotice() {
     >
       <PinkSimbaPortrait variant="offline" size={36} />
       <Text style={[styles.copy, { color: colors.ink }]}>
-        You’re offline. Your bag is saved.
+        You’re offline. Reconnect when you’re ready.
       </Text>
     </MessageSurface>
   );

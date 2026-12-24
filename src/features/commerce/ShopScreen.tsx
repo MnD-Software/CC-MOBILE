@@ -3,6 +3,7 @@ import { api } from "@/api/client";
 import { useAuth } from "@/auth/AuthProvider";
 import { useCakePlan } from "./cake-plan";
 import { fitsPlan } from "./shopping-tools";
+import { validRequestTime } from "./preparation";
 import { PlanSheet, CompareSheet, ShopTools } from "./ShopTools";
 import { performHaptic } from "@/design/haptics";
 import { BakeryArt } from "@/components/ui/BakeryArt";
@@ -265,20 +266,22 @@ function ShopContent({ searchOnly }: { searchOnly: boolean }) {
           ),
     [catalogue, department, subfilter, debounced],
   );
+  const expired = !!plan && !validRequestTime(plan.time, false, now);
   const closed =
-    !!plan &&
-    !!capacity.data &&
-    (plan.slot
-      ? !capacity.data.some(
-          (s) =>
-            s.id === plan.slot &&
-            s.enabled &&
-            !s.full &&
-            !s.booking_closed &&
-            Date.parse(s.cutoff_at) > now &&
-            Date.parse(s.starts_at) === Date.parse(plan.time),
-        )
-      : !!capacity.data.length);
+    expired ||
+    (!!plan &&
+      !!capacity.data &&
+      (plan.slot
+        ? !capacity.data.some(
+            (s) =>
+              s.id === plan.slot &&
+              s.enabled &&
+              !s.full &&
+              !s.booking_closed &&
+              Date.parse(s.cutoff_at) > now &&
+              Date.parse(s.starts_at) === Date.parse(plan.time),
+          )
+        : !!capacity.data.length));
   const rows = useMemo(
     () =>
       closed
@@ -288,7 +291,6 @@ function ShopContent({ searchOnly }: { searchOnly: boolean }) {
           : collectionRows,
     [closed, plan, collectionRows, now],
   );
-  const offline = products.data?.pages[0]?.offline;
   useEffect(() => {
     if (
       active &&
@@ -776,19 +778,60 @@ function ShopContent({ searchOnly }: { searchOnly: boolean }) {
                 size="sm"
                 variant="outline"
                 label={
-                  closed ? "Time unavailable · Choose another" : "Recheck time"
+                  expired
+                    ? "Time has passed · Choose another"
+                    : closed
+                      ? "Time unavailable · Choose another"
+                      : "Recheck time"
                 }
                 onPress={() => setPlanning(true)}
               />
-            ) : null}
-            {offline ? (
+            ) : plan ? (
               <Pressable
                 accessibilityRole="button"
-                onPress={() => void products.refetch()}
-                style={{ paddingHorizontal: 12, paddingVertical: 6 }}
+                accessibilityLabel="Edit cake date and guest count"
+                onPress={() => setPlanning(true)}
+                style={{
+                  flexDirection: "row",
+                  alignItems: "center",
+                  gap: 6,
+                  paddingHorizontal: 16,
+                  paddingVertical: 7,
+                }}
               >
-                <Text style={{ color: colors.muted, fontSize: 12 }}>
-                  Saved cakes · Reconnect to check prices and stock. Retry
+                <Ionicons
+                  name={
+                    plan.mode === "pickup"
+                      ? "storefront-outline"
+                      : "bicycle-outline"
+                  }
+                  size={16}
+                  color={colors.brandStrong}
+                />
+                <Text
+                  style={{
+                    flex: 1,
+                    color: colors.muted,
+                    fontSize: 12,
+                    lineHeight: 17,
+                  }}
+                >
+                  {plan.mode === "pickup" ? "Pickup" : "Delivery"}
+                  {plan.guests ? ` · ${plan.guests} guests` : ""}
+                  {customer && capacity.isPending
+                    ? " · Checking times…"
+                    : !validRequestTime(plan.time, true, now)
+                      ? " · Custom cakes need 24 hours"
+                      : " · Confirm availability at checkout"}
+                </Text>
+                <Text
+                  style={{
+                    color: colors.brandStrong,
+                    fontSize: 12,
+                    fontWeight: "700",
+                  }}
+                >
+                  Edit
                 </Text>
               </Pressable>
             ) : null}

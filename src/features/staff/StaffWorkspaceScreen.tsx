@@ -28,6 +28,7 @@ import { EarningsPanel } from "@/features/logistics/EarningsPanel";
 import { BusinessPortal } from "@/features/workspace/BusinessPortal";
 import { ServiceDesk } from "./ServiceDesk";
 import { MarketingDesk } from "./MarketingDesk";
+import { IssueGift } from "../celebrations/ReviewPhotos";
 
 const cash = (minor: number) =>
   `KES ${(minor / 100).toLocaleString("en-KE", { maximumFractionDigits: 2 })}`;
@@ -160,6 +161,9 @@ export function StaffWorkspaceScreen() {
             : undefined
         }
       />
+      {section === "overview" && customer?.role === "admin" ? (
+        <IssueGift key={customer.id} />
+      ) : null}
       {section === "sales" ? (
         <Button
           label="Back to overview"

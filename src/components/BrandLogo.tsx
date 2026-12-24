@@ -1,4 +1,4 @@
-import { Image } from "expo-image";
+import { Image, type ImageProps } from "expo-image";
 import { StyleProp, StyleSheet, View, ViewStyle } from "react-native";
 import { tokens } from "@/theme/tokens";
 import { useValentines } from "@/features/editorial/ValentineSeason";
@@ -22,12 +22,14 @@ export const cakeCityBrand = {
 } as const;
 
 type BrandLogoProps = {
+  source?: ImageProps["source"];
   width?: number;
   header?: boolean;
   style?: StyleProp<ViewStyle>;
 };
 
 export function BrandLogo({
+  source = require("../../assets/cake-city-logo.png"),
   width = 126,
   header = false,
   style,
@@ -47,7 +49,8 @@ export function BrandLogo({
       ]}
     >
       <Image
-        source={require("../../assets/cake-city-logo.png")}
+        source={source}
+        transition={0}
         contentFit="contain"
         cachePolicy="memory-disk"
         style={StyleSheet.absoluteFill}

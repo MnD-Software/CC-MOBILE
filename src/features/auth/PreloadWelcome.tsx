@@ -1,4 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { shopApi, CATALOGUE_STALE_TIME_MS } from "../commerce/api";
 import { useEffect } from "react";
 import { useAuth } from "@/auth/AuthProvider";
@@ -28,17 +29,17 @@ export function PreloadWelcome() {
       return;
     }
     const stop = watchArtMemory();
-    // Avoid decoding both photo sets for a returning customer. A fresh
-    // install resolves local storage first and warms the images during launch.
-    const warm = () =>
-      void preloadAuthArt([
-        sprites,
-        ...welcomePortraits,
-        ...photos.login,
-        ...photos.register,
-      ]);
-    if (!restoring) warm();
+    // Decode local artwork behind the splash, in parallel with session restore.
+    // Returning members cancel outstanding work via clearAuthArt above.
+    void Ionicons.loadFont().catch(() => {});
+    void preloadAuthArt([
+      require("../../../assets/cake-city-logo.png"),
+      sprites,
+      ...welcomePortraits,
+      ...photos.login,
+      ...photos.register,
+    ]);
     return stop;
-  }, [signedIn, restoring]);
+  }, [signedIn]);
   return null;
 }

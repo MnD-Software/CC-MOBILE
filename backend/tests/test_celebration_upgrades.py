@@ -159,11 +159,21 @@ def test_gift_card_is_bound_and_idempotent(system):
         code = db.scalars(select(AppCoupon.code).where(AppCoupon.code.like("gift-%"))).one()
     system["payload"]["coupon_code"] = code
     login("other")
+    wallet = "/v1/account/coupons/available"
+    def gifts(subtotal):
+        result = client.post(wallet, json={"subtotal_minor": subtotal})
+        assert result.is_success
+        return [offer for offer in result.json()["coupons"] if offer["code"] == code]
+    assert not gifts(250000)
     assert client.post("/v1/app-checkout/quote",json=system["payload"]).status_code == 409
     login()
+    assert gifts(0)[0]["title"] == "Cake City gift card"
+    assert not gifts(249999)[0]["eligible"]
+    assert gifts(250000)[0]["eligible"]
     q = quote(system)
     assert q["total_minor"] == 0
     assert place(system,q).is_success
+    assert not gifts(250000)
     assert client.post("/v1/app-checkout/quote",json=system["payload"]).status_code == 409
     assert not system["calls"]
 

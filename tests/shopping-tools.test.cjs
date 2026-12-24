@@ -8,6 +8,7 @@ const {
 } = require("../src/features/commerce/shopping-tools.ts");
 const {
   checkoutPlan,
+  syncPlanOwner,
   useCakePlan,
 } = require("../src/features/commerce/cake-plan.ts");
 const now = Date.parse("2026-12-23T10:00:00+03:00");
@@ -112,4 +113,24 @@ test("only a current plan for this account reaches checkout", () => {
     plan: { ...future, time: new Date(Date.now() - 60000).toISOString() },
   });
   assert.equal(checkoutPlan("buyer"), undefined);
+});
+
+test("a guest date follows sign-in once, with no leakage on account switch or logout", () => {
+  const future = {
+    ...plan,
+    time: new Date(Date.now() + 3600000).toISOString(),
+  };
+  useCakePlan.setState({ owner: undefined, plan: future });
+  assert.equal(checkoutPlan("buyer"), future);
+  syncPlanOwner("buyer");
+  assert.equal(checkoutPlan("buyer"), future);
+  assert.equal(checkoutPlan("other"), undefined);
+  syncPlanOwner(undefined);
+  assert.equal(checkoutPlan("other"), undefined);
+  useCakePlan.setState({
+    owner: undefined,
+    plan: { ...future, slot: "private" },
+  });
+  syncPlanOwner("other");
+  assert.equal(checkoutPlan("other"), undefined);
 });

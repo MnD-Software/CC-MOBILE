@@ -59,6 +59,26 @@ def test_successes_do_not_spend_failure_budget(client):
         assert login(client, email).status_code == 200
 
 
+def test_success_clears_earlier_mistakes_in_the_same_minute(client):
+    email, _ = register(client)
+    for _ in range(2):
+        for _ in range(4):
+            assert login(client, email, "wrong-password").status_code == 401
+        assert login(client, email).status_code == 200
+
+
+def test_success_keeps_other_password_checks_reserved():
+    from fakeredis import FakeRedis as SyncRedis
+
+    cache = SyncRedis()
+    for _ in range(5):
+        assert cache.eval(middleware._START_LOGIN, 1, "bucket", 5) == 1
+    cache.eval(middleware._FINISH_LOGIN, 1, "bucket", "success")
+    assert cache.eval(middleware._START_LOGIN, 1, "bucket", 5) == 1
+    assert cache.eval(middleware._START_LOGIN, 1, "bucket", 5) == 0
+    assert 0 < cache.ttl("bucket") <= 61
+
+
 def test_background_requests_and_preflights_do_not_exhaust_login(client):
     email, token = register(client)
     for _ in range(21):
@@ -76,6 +96,7 @@ def test_network_flood_limit_is_separate_and_visible_to_web(client):
         assert login(client, f"unknown-{i}@example.com").status_code == 401
     result = login(client, email)
     assert result.status_code == 429
+    assert result.json()["code"] == "LOGIN_NETWORK_BUSY"
     assert result.headers["retry-after"] == "59"
     assert "Retry-After" in result.headers["access-control-expose-headers"]
     assert client.post(REFRESH, json={"refresh_token": token}).status_code == 200

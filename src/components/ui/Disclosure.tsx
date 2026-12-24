@@ -59,7 +59,13 @@ export function Disclosure({
           }}
         >
           <Ionicons
-            name={/filter/i.test(title) ? "options-outline" : "grid-outline"}
+            name={
+              /gift|surprise/i.test(title)
+                ? "gift-outline"
+                : /filter/i.test(title)
+                  ? "options-outline"
+                  : "grid-outline"
+            }
             size={18}
             color={colors.brandStrong}
           />

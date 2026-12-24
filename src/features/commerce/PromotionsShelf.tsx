@@ -76,6 +76,7 @@ export function PromotionsShelf({
   const offers = (query.data || []).filter(
     (o) => !o.expires_at || Date.parse(o.expires_at) > Date.now(),
   );
+  const hasGift = offers.some((o) => o.code.startsWith("gift-"));
   const selected = offers.find((o) => o.code === wallet.selected);
   const openWallet = () => {
     if (floating && !offers.length && !query.isPending && !query.isError) {
@@ -239,7 +240,7 @@ export function PromotionsShelf({
                 <Text
                   style={{ color: colors.ink, fontWeight: "700", fontSize: 15 }}
                 >
-                  My coupons
+                  {hasGift ? "Coupons & gift cards" : "My coupons"}
                 </Text>
                 <Text
                   style={{
@@ -280,10 +281,16 @@ export function PromotionsShelf({
       <BottomSheet
         visible={open}
         slideFromBottom
-        title="Coupon wallet"
+        title={hasGift ? "Coupons & gift cards" : "Coupon wallet"}
         onClose={() => setOpen(false)}
       >
         <View style={{ gap: 8 }}>
+          {hasGift ? (
+            <Text style={{ color: colors.muted, fontSize: 13, lineHeight: 19 }}>
+              Select your gift card here or at checkout. Use its full value in
+              one order that meets the minimum spend. No code needed.
+            </Text>
+          ) : null}
           {query.isError ? (
             <Feedback
               error={query.error}

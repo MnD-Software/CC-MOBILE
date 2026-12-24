@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/Button";
 import { LoadingImage } from "@/components/ui/LoadingImage";
 import { money, plainText, type BagLine } from "./contracts";
 import { useBag } from "./store";
-import { useCakePlan } from "./cake-plan";
+import { syncPlanOwner } from "./cake-plan";
 
 const hints = z.array(
   z.object({
@@ -67,9 +67,7 @@ export function ReorderReview() {
     };
   }, [customer?.id, request]);
   useEffect(() => {
-    const plan = useCakePlan.getState();
-    if (plan.owner && plan.owner !== customer?.id)
-      useCakePlan.setState({ owner: undefined, plan: undefined });
+    syncPlanOwner(customer?.id);
   }, [customer?.id]);
   return request && request.owner === customer?.id ? (
     <ReviewForm request={request} />

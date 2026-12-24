@@ -72,6 +72,11 @@ export function CheckoutCoupons({
       Number(b.eligible) - Number(a.eligible) ||
       (b.saving_minor ?? b.amount_minor) - (a.saving_minor ?? a.amount_minor),
   );
+  const visibleCoupons = coupons.filter(
+    (coupon, index) =>
+      showAll || index === 0 || coupon.code.startsWith("gift-"),
+  );
+  const hasGift = coupons.some((coupon) => coupon.code.startsWith("gift-"));
   const eligible = coupons.filter((coupon) => coupon.eligible);
   const selected = coupons.find((coupon) => coupon.code === code);
   const restoredSelection = useRef(false);
@@ -141,12 +146,17 @@ export function CheckoutCoupons({
       <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
         <Ionicons name="ticket-outline" size={20} color={colors.brandStrong} />
         <Text style={{ color: colors.ink, fontWeight: "800", fontSize: 16 }}>
-          Coupons
+          {hasGift ? "Coupons & gift cards" : "Coupons"}
         </Text>
       </View>
       {offers.isPending ? <Skeleton height={64} radius={17} /> : null}
-      {(showAll ? coupons : coupons.slice(0, 1)).map(checkbox)}
-      {coupons.length > 1 ? (
+      {hasGift ? (
+        <Text style={{ color: colors.muted, fontSize: 12, lineHeight: 17 }}>
+          Tap a gift card to apply it once. It replaces any selected coupon.
+        </Text>
+      ) : null}
+      {visibleCoupons.map(checkbox)}
+      {showAll || coupons.length > visibleCoupons.length ? (
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={

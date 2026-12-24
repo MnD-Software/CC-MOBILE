@@ -129,7 +129,7 @@ test("Club only shows real offers and has no empty coupon sync controls", () => 
     /Coupons across your devices|Sync saved codes|Guest codes|Ready when you have a code/,
   );
   assert.match(checkout, /Enter a coupon code/);
-  assert.match(checkout, /coupons\.slice\(0, 1\)/);
+  assert.match(checkout, /Show all available coupons/);
 });
 
 test("account hub uses authenticated and device-local data without invented account state", () => {

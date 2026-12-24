@@ -22,8 +22,8 @@ function options(selection: Record<string, unknown>) {
   }
   if (Array.isArray(selection.add_ons)) selection.add_ons.forEach(add);
   const design = parseSpec(selection.design_spec);
-  if (design) add(specSummary(design));
-  return [...parts.values()].join(" · ");
+  if (design) specSummary(design).split(" · ").forEach(add);
+  return [...parts.values()];
 }
 
 export function OrderItems({
@@ -68,7 +68,18 @@ export function OrderItems({
       <View style={styles.row}>
         <Text style={[styles.bold, { color: colors.ink }]}>Your order</Text>
         {count > 0 && (
-          <Text style={{ color: colors.muted, fontSize: 12 }}>
+          <Text
+            style={{
+              color: colors.brandStrong,
+              fontWeight: "600",
+              fontSize: 12,
+              paddingHorizontal: 10,
+              paddingVertical: 4,
+              backgroundColor: colors.brandLight,
+              borderRadius: 14,
+              overflow: "hidden",
+            }}
+          >
             {count} {count === 1 ? "item" : "items"}
           </Text>
         )}
@@ -77,19 +88,39 @@ export function OrderItems({
       typeof requested === "string" &&
       Number.isFinite(Date.parse(requested)) &&
       !snapshot?.fulfilment_window ? (
-        <Text style={{ color: colors.muted, fontSize: 13, marginBottom: 8 }}>
-          Requested{" "}
-          {snapshot?.checkout.fulfilment === "pickup" ? "pickup" : "delivery"} ·{" "}
-          {new Date(requested).toLocaleString("en-KE", {
-            timeZone: "Africa/Nairobi",
-            day: "numeric",
-            month: "short",
-            year: "numeric",
-            hour: "2-digit",
-            minute: "2-digit",
-          })}{" "}
-          EAT
-        </Text>
+        <View
+          style={{
+            flexDirection: "row",
+            gap: 8,
+            alignItems: "center",
+            padding: 10,
+            marginBottom: 10,
+            borderRadius: 12,
+            backgroundColor: colors.surfaceRaised,
+          }}
+        >
+          <Ionicons
+            name="calendar-outline"
+            size={17}
+            color={colors.brandStrong}
+          />
+          <Text
+            style={{ flex: 1, color: colors.ink, fontSize: 13, lineHeight: 18 }}
+          >
+            Requested{" "}
+            {snapshot?.checkout.fulfilment === "pickup" ? "pickup" : "delivery"}{" "}
+            ·{" "}
+            {new Date(requested).toLocaleString("en-KE", {
+              timeZone: "Africa/Nairobi",
+              day: "numeric",
+              month: "short",
+              year: "numeric",
+              hour: "2-digit",
+              minute: "2-digit",
+            })}{" "}
+            EAT
+          </Text>
+        </View>
       ) : null}
       {(expanded ? rows : rows.slice(0, 2)).map((row, index) => {
         const detail = options(row.selection);
@@ -119,7 +150,7 @@ export function OrderItems({
                 />
               </View>
             )}
-            <View style={{ flex: 1, gap: 3 }}>
+            <View style={{ flex: 1, gap: 7 }}>
               <View style={styles.line}>
                 <Text
                   style={{
@@ -138,17 +169,63 @@ export function OrderItems({
                   </Text>
                 )}
               </View>
-              {detail ? (
-                <Text
-                  style={{ color: colors.muted, fontSize: 12, lineHeight: 17 }}
+              {detail.length > 0 ? (
+                <View
+                  style={{ flexDirection: "row", flexWrap: "wrap", gap: 5 }}
                 >
-                  {detail}
-                </Text>
+                  {detail.map((part) => (
+                    <View
+                      key={part}
+                      style={{
+                        maxWidth: "100%",
+                        paddingVertical: 4,
+                        paddingHorizontal: 8,
+                        backgroundColor: colors.surfaceRaised,
+                        borderRadius: 8,
+                      }}
+                    >
+                      <Text
+                        style={{
+                          color: colors.ink,
+                          fontSize: 12,
+                          fontWeight: "500",
+                          lineHeight: 16,
+                        }}
+                      >
+                        {part}
+                      </Text>
+                    </View>
+                  ))}
+                </View>
               ) : null}
               {typeof message === "string" && message.trim() ? (
-                <Text style={{ color: colors.brandStrong, fontSize: 13 }}>
-                  “{message.trim()}”
-                </Text>
+                <View
+                  style={{
+                    flexDirection: "row",
+                    alignItems: "flex-start",
+                    gap: 6,
+                    padding: 9,
+                    borderRadius: 11,
+                    backgroundColor: colors.brandLight,
+                  }}
+                >
+                  <Ionicons
+                    name="pencil-outline"
+                    size={15}
+                    color={colors.brandStrong}
+                  />
+                  <Text
+                    style={{
+                      flex: 1,
+                      color: colors.brandStrong,
+                      fontSize: 13,
+                      lineHeight: 18,
+                      fontWeight: "600",
+                    }}
+                  >
+                    “{message.trim()}”
+                  </Text>
+                </View>
               ) : null}
             </View>
           </View>
@@ -252,12 +329,12 @@ const styles = StyleSheet.create({
     gap: 11,
     paddingVertical: 10,
     borderTopWidth: StyleSheet.hairlineWidth,
-    alignItems: "center",
+    alignItems: "flex-start",
   },
   photo: {
-    width: 48,
-    height: 48,
-    borderRadius: 12,
+    width: 58,
+    height: 58,
+    borderRadius: 14,
     alignItems: "center",
     justifyContent: "center",
   },

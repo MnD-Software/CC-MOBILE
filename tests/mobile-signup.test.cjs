@@ -37,7 +37,7 @@ function openForm(OS, result = { channel: "email", resend_after: 60 }) {
         return [
           hooks[i],
           (value) => {
-            hooks[i] = value;
+            hooks[i] = typeof value === "function" ? value(hooks[i]) : value;
           },
         ];
       },
@@ -66,6 +66,16 @@ function openForm(OS, result = { channel: "email", resend_after: 60 }) {
       useAuth: () => ({ register: async (data) => registrations.push(data) }),
     },
     "./password-manager": { finishPasswordEntry: async () => {} },
+    "./authArtwork": { authArtwork: (source) => source },
+    "@/auth/unified-login": {
+      unifiedLogin: async () => {
+        calls.push("login");
+        throw Object.assign(new ApiError("Too many requests"), {
+          status: 429,
+          ...result,
+        });
+      },
+    },
     "@/api/client": {
       ApiError,
       api: {
@@ -120,6 +130,43 @@ function openForm(OS, result = { channel: "email", resend_after: 60 }) {
     dismissals: () => dismissals,
   };
 }
+
+test("password pauses are scoped to one login, explain busy networks and leave email codes available", async () => {
+  for (const code of ["LOGIN_NETWORK_BUSY", "HTTP_429"]) {
+    const form = openForm("ios", { code, retryAfterSeconds: 37 });
+    const field = (label) =>
+      form.render("login").find((n) => n.props.label === label).props;
+    field("Email or phone number").onChangeText("buyer@example.com");
+    field("Password").onChangeText("example");
+    const submit = field("Sign in").onPress;
+    submit();
+    submit();
+    await settle();
+    assert.deepEqual(form.calls, ["login"]);
+    const login = form.render("login");
+    assert.ok(
+      login.some(
+        (n) => n.props.disabled && /^Try again in 3[67]s$/.test(n.props.label),
+      ),
+    );
+    assert.ok(
+      login.some((n) =>
+        String(n.props.children).includes(
+          code === "LOGIN_NETWORK_BUSY"
+            ? "Sign-in is busy"
+            : "Password sign-in is paused",
+        ),
+      ),
+    );
+    field("Email or phone number").onChangeText("other@example.com");
+    assert.equal(field("Sign in").disabled, false);
+    field("Email or phone number").onChangeText("BUYER@example.com");
+    login
+      .find((n) => n.props.children?.props?.children === "Use email code")
+      .props.onPress();
+    assert.equal(field("Send email code").disabled, false);
+  }
+});
 
 test("signed-out iPhone password entry opts both fields out of Keychain suggestions", () => {
   const form = openForm("ios");

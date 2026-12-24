@@ -3,6 +3,56 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const ts = require("typescript");
 const vm = require("node:vm");
+
+test("welcome images and icons start during restore, before any shop request", () => {
+  const started = [];
+  const modules = {
+    react: { useEffect: (effect) => effect() },
+    "@expo/vector-icons/Ionicons": {
+      __esModule: true,
+      default: { loadFont: async () => started.push("font") },
+    },
+    "@tanstack/react-query": {
+      useQueryClient: () => ({ prefetchQuery: () => started.push("network") }),
+    },
+    "@/auth/AuthProvider": {
+      useAuth: () => ({ restoring: true, customer: null }),
+    },
+    "../account/PixelSimba": { sprites: "pixel" },
+    "../account/PinkSimba": { welcomePortraits: ["simba"] },
+    "./SignatureBackdrop": {
+      photos: { login: ["login"], register: ["register"] },
+    },
+    "./authArtwork": {
+      watchArtMemory: () => () => {},
+      preloadAuthArt: (sources) => started.push(...sources),
+    },
+    "../../../assets/cake-city-logo.png": "logo",
+  };
+  const context = { exports: {}, require: (id) => modules[id] };
+  vm.runInNewContext(
+    ts.transpileModule(
+      fs.readFileSync("src/features/auth/PreloadWelcome.tsx", "utf8"),
+      {
+        compilerOptions: {
+          target: ts.ScriptTarget.ES2022,
+          module: ts.ModuleKind.CommonJS,
+        },
+      },
+    ).outputText,
+    context,
+  );
+  context.exports.PreloadWelcome();
+  assert.deepEqual(started, [
+    "font",
+    "logo",
+    "pixel",
+    "simba",
+    "login",
+    "register",
+  ]);
+});
+
 function prepare(loadAsync) {
   const ctx = {
     exports: {},

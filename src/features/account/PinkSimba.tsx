@@ -180,7 +180,7 @@ const eyelid = drawing(`
     ${closedEye}
   </g>
 `);
-export const welcomePortraits = [head, awake, eyelid, stars, coat, paw];
+export const welcomePortraits = [head, coat, paw, stars, awake, eyelid];
 
 export function SignupSimba({ size }: { size: number }) {
   const active = useScreenActive();

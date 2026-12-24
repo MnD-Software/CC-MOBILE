@@ -98,6 +98,20 @@ test("a reward below the minimum spend is visible but cannot be selected", () =>
   assert.equal(offered.changes.length, 0);
 });
 
+test("a gift card remains visible next to a selected coupon and requires a tap", () => {
+  const gift = { ...reward, code: "gift-test", title: "Cake City gift card" };
+  const other = { ...reward, code: "another-offer" };
+  const view = screen([reward, other, gift], reward.code);
+  const choices = view.tree.props.children
+    .flat(2)
+    .filter((node) => node?.props?.accessibilityRole === "checkbox");
+  assert.equal(choices.length, 2);
+  assert.equal(choices[1].props.children.props.offer.code, gift.code);
+  assert.deepEqual(view.changes, []);
+  choices[1].props.onPress();
+  assert.deepEqual(view.changes, [gift.code]);
+});
+
 test("an empty offer list still accepts a private code without inventing a coupon", () => {
   const empty = screen([]);
   assert.equal(empty.checkbox, null);

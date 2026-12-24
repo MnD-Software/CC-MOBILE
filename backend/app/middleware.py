@@ -34,11 +34,22 @@ redis.call('INCR', KEYS[1])
 if n == 0 then redis.call('EXPIRE', KEYS[1], 61) end
 return 1
 """
-_RELEASE = """
-if tonumber(redis.call('GET', KEYS[1]) or '0') > 0 then
-    return redis.call('DECR', KEYS[1])
+# A valid password clears completed mistakes, never another request's reservation.
+_START_LOGIN = """
+local counts = redis.call('HMGET', KEYS[1], 'pending', 'failed')
+if tonumber(counts[1] or '0') + tonumber(counts[2] or '0') >= tonumber(ARGV[1]) then
+    return 0
 end
-return 0
+redis.call('HINCRBY', KEYS[1], 'pending', 1)
+redis.call('EXPIRE', KEYS[1], 61)
+return 1
+"""
+_FINISH_LOGIN = """
+if tonumber(redis.call('HGET', KEYS[1], 'pending') or '0') == 0 then return 0 end
+redis.call('HINCRBY', KEYS[1], 'pending', -1)
+if ARGV[1] == 'failed' then redis.call('HINCRBY', KEYS[1], 'failed', 1) end
+if ARGV[1] == 'success' then redis.call('HDEL', KEYS[1], 'failed') end
+return 1
 """
 
 
@@ -56,28 +67,29 @@ async def limited_login(payload: LoginRequest):
 
     email = str(payload.email).lower()
     subject = hmac.digest(get_settings().jwt_secret.encode(), b"login:" + email.encode(), "sha256").hex()
-    bucket, headers = _bucket("login-failed", subject)
+    bucket, headers = _bucket("login-attempts", subject)
     # Reserve before verifying so concurrent submissions cannot race the cap.
     try:
-        allowed = await cache.eval(_RESERVE, 1, bucket, _FAILED_LOGINS)
+        allowed = await cache.eval(_START_LOGIN, 1, bucket, _FAILED_LOGINS)
     except RedisError as exc:
         raise HTTPException(503, "Service temporarily busy") from exc
     if not allowed:
-        raise HTTPException(429, "Too many sign-in attempts. Please try again shortly.", headers=headers)
+        raise HTTPException(429, "Please wait a moment before signing in again.", headers=headers)
 
-    failed = False
+    result = "cancelled"
     try:
         yield payload
+        result = "success"
     except HTTPException as exc:
-        failed = exc.status_code == 401
+        if exc.status_code == 401:
+            result = "failed"
         raise
     finally:
-        if not failed:
-            try:
-                await cache.eval(_RELEASE, 1, bucket)
-            except RedisError:
-                # The slot expires automatically. Preserve an already issued session.
-                logger.warning("Could not release a temporary login slot")
+        try:
+            await cache.eval(_FINISH_LOGIN, 1, bucket, result)
+        except RedisError:
+            # The slot expires automatically. Preserve an already issued session.
+            logger.warning("Could not finalize a temporary login slot")
 
 
 class RequestTelemetry(BaseHTTPMiddleware):
@@ -127,5 +139,10 @@ class SharedRateLimit(BaseHTTPMiddleware):
                 return JSONResponse({"detail": "Service temporarily busy"}, status_code=503)
             return await call_next(request)
         if not allowed:
+            if action == "login":
+                return JSONResponse(
+                    {"code": "LOGIN_NETWORK_BUSY", "detail": "Sign-in is busy. Please try again shortly."},
+                    status_code=429, headers=headers,
+                )
             return JSONResponse({"detail": "Too many requests. Please try again shortly."}, status_code=429, headers=headers)
         return await call_next(request)

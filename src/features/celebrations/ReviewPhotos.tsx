@@ -79,7 +79,7 @@ export function ReviewPhoto({
   );
 }
 
-function IssueGift() {
+export function IssueGift() {
   const [email, setEmail] = useState(""),
     [kes, setKes] = useState(""),
     [reference, setReference] = useState("");
@@ -104,7 +104,7 @@ function IssueGift() {
   };
   return (
     <Disclosure title="Issue a gift card">
-      <Notice message="Use an authorised reference once. The full value applies to one qualifying order on this account." />
+      <Notice message="Enter the customer's registered email, the approved amount and a unique approval reference. The gift appears in their rewards and at checkout. It can be used once on an order worth at least its full value." />
       <Input
         label="Customer email"
         autoCapitalize="none"

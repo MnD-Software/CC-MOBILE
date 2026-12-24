@@ -94,15 +94,24 @@ export function PlanSheet({
             key={mode}
             fulfilment={mode}
             value={slot}
-            onChange={setSlot}
+            onChange={(value) => {
+              setError("");
+              setSlot(value);
+            }}
             requestedAt={time}
-            onRequest={setTime}
+            onRequest={(value) => {
+              setError("");
+              setTime(value);
+            }}
           />
         ) : (
           <RequestedTime
             label="Requested time"
             value={time}
-            onChange={setTime}
+            onChange={(value) => {
+              setError("");
+              setTime(value);
+            }}
             custom={false}
           />
         )}
@@ -200,8 +209,8 @@ export function ShopTools({
             "git-compare-outline",
             comparing
               ? count === 2
-                ? "View pair"
-                : "Cancel " + count + "/2"
+                ? "View comparison"
+                : "Cancel · " + count + "/2"
               : "Compare",
             compare,
             comparing,
@@ -272,14 +281,25 @@ export function CompareSheet({
       slideFromBottom
     >
       <View style={{ gap: 12 }}>
-        <View style={{ flexDirection: "row", gap: 12 }}>
+        <View style={{ flexDirection: "row", gap: 10 }}>
           {pair.map((p) => {
             const price = productPrice(p);
             return (
               <Pressable
                 accessibilityRole="button"
                 key={p.id}
-                style={{ flex: 1, gap: 6 }}
+                accessibilityLabel={`View ${plainText(p.name)}`}
+                style={({ pressed }) => ({
+                  flex: 1,
+                  minWidth: 0,
+                  gap: 7,
+                  paddingBottom: 10,
+                  overflow: "hidden",
+                  borderRadius: 17,
+                  borderWidth: 1,
+                  borderColor: colors.border,
+                  backgroundColor: pressed ? colors.brandLight : colors.surface,
+                })}
                 onPress={() => {
                   setAfter(() => () => {
                     close();
@@ -296,58 +316,154 @@ export function CompareSheet({
                     contentFit="cover"
                     style={{
                       width: "100%",
-                      aspectRatio: 1.35,
-                      borderRadius: 16,
+                      aspectRatio: 1.55,
                     }}
                   />
-                ) : null}
+                ) : (
+                  <View
+                    style={{
+                      aspectRatio: 1.55,
+                      width: "100%",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      backgroundColor: colors.brandLight,
+                    }}
+                  >
+                    <Ionicons
+                      name="image-outline"
+                      size={26}
+                      color={colors.brandStrong}
+                    />
+                  </View>
+                )}
                 <Text
-                  style={{ fontSize: 15, fontWeight: "800", color: colors.ink }}
+                  style={{
+                    flexGrow: 1,
+                    paddingHorizontal: 10,
+                    fontSize: 14,
+                    lineHeight: 19,
+                    fontWeight: "700",
+                    color: colors.ink,
+                  }}
                 >
                   {plainText(p.name)}
                 </Text>
-                <Text style={{ fontWeight: "700", color: colors.brandStrong }}>
+                <Text
+                  style={{
+                    paddingHorizontal: 10,
+                    fontSize: 14,
+                    fontVariant: ["tabular-nums"],
+                    fontWeight: "800",
+                    color: colors.brandStrong,
+                  }}
+                >
                   {price === null
                     ? "See options"
                     : (p.type === "variable" ? "From " : "") + money(price)}
                 </Text>
-                <Text style={{ color: colors.brandStrong, fontSize: 12 }}>
-                  View cake →
-                </Text>
+                <View
+                  style={{
+                    marginHorizontal: 8,
+                    minHeight: 30,
+                    borderRadius: 15,
+                    flexDirection: "row",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    gap: 5,
+                    backgroundColor: colors.brandLight,
+                  }}
+                >
+                  <Text
+                    style={{
+                      color: colors.brandStrong,
+                      fontWeight: "700",
+                      fontSize: 12,
+                    }}
+                  >
+                    View cake
+                  </Text>
+                  <Ionicons
+                    name="arrow-forward"
+                    color={colors.brandStrong}
+                    size={14}
+                  />
+                </View>
               </Pressable>
             );
           })}
         </View>
-        {(
-          [
-            ["flavour", "Flavour"],
-            ["sizes", "Size"],
-            ["serves", "Servings"],
-            ["prep", "Preparation"],
-          ] as const
-        ).map(([key, label]) => (
-          <View
-            key={key}
-            style={{
-              borderTopWidth: 1,
-              borderColor: colors.border,
-              paddingTop: 9,
-              gap: 4,
-            }}
-          >
-            <Text style={{ fontSize: 12, color: colors.muted }}>{label}</Text>
-            <View style={{ flexDirection: "row", gap: 12 }}>
-              {facts.map((f, i) => (
+        <View
+          style={{
+            borderRadius: 18,
+            borderWidth: 1,
+            borderColor: colors.border,
+            overflow: "hidden",
+            backgroundColor: colors.surface,
+          }}
+        >
+          {(
+            [
+              ["flavour", "Flavour", "ice-cream-outline"],
+              ["sizes", "Size", "scale-outline"],
+              ["serves", "Servings", "people-outline"],
+              ["prep", "Preparation", "time-outline"],
+            ] as const
+          ).map(([key, label, icon]) => (
+            <View key={key}>
+              <View
+                style={{
+                  flexDirection: "row",
+                  alignItems: "center",
+                  gap: 6,
+                  paddingVertical: 6,
+                  justifyContent: "center",
+                  backgroundColor: colors.surfaceRaised,
+                }}
+              >
+                <Ionicons name={icon} size={15} color={colors.brandStrong} />
                 <Text
-                  key={i}
-                  style={{ flex: 1, fontWeight: "600", color: colors.ink }}
+                  style={{
+                    fontSize: 12,
+                    fontWeight: "600",
+                    color: colors.muted,
+                  }}
                 >
-                  {f[key]}
+                  {label}
                 </Text>
-              ))}
+              </View>
+              <View style={{ flexDirection: "row" }}>
+                {facts.map((f, i) => (
+                  <View
+                    key={pair[i].id}
+                    style={{
+                      flex: 1,
+                      padding: 10,
+                      justifyContent: "center",
+                      borderLeftWidth: i ? 1 : 0,
+                      borderColor: colors.border,
+                    }}
+                  >
+                    <Text
+                      accessibilityLabel={`${plainText(pair[i].name)}, ${label}, ${f[key]}`}
+                      style={{
+                        textAlign: "center",
+                        fontSize: 13,
+                        lineHeight: 18,
+                        fontWeight: "600",
+                        color:
+                          f[key] === "Ask bakery" ? colors.muted : colors.ink,
+                      }}
+                    >
+                      {key === "prep" && f[key] === "Check time"
+                        ? "Confirm at checkout"
+                        : f[key]}
+                    </Text>
+                  </View>
+                ))}
+              </View>
             </View>
-          </View>
-        ))}
+          ))}
+        </View>
         <Button
           variant="outline"
           label="Done comparing"

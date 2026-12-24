@@ -580,24 +580,54 @@ export function OrderJourney({
           <View
             key={trip.id}
             style={{
-              gap: 8,
-              borderTopWidth: StyleSheet.hairlineWidth,
-              borderColor: colors.border,
-              paddingTop: 13,
+              gap: 7,
+              borderRadius: 14,
+              backgroundColor: colors.surfaceRaised,
+              padding: 12,
+              marginTop: 8,
             }}
           >
-            <Text
-              style={{ color: colors.ink, fontWeight: "600", fontSize: 14 }}
+            <View
+              style={{
+                flexDirection: "row",
+                gap: 8,
+                alignItems: "center",
+                marginBottom: 3,
+              }}
             >
-              {trips.length > 1 ? "Delivery " + (index + 1) + "  \u00b7  " : ""}
-              {tripStageLabel(trip.status)}
-            </Text>
+              <Ionicons
+                name="bicycle-outline"
+                color={colors.brandStrong}
+                size={20}
+              />
+              <Text
+                style={{
+                  flex: 1,
+                  color: colors.ink,
+                  fontWeight: "700",
+                  fontSize: 14,
+                }}
+              >
+                {trips.length > 1
+                  ? "Delivery " + (index + 1) + "  \u00b7  "
+                  : ""}
+                {tripStageLabel(trip.status)}
+              </Text>
+            </View>
             {trip.events.map((event, i) => (
               <View key={i} style={styles.row}>
                 <Text style={{ flex: 1, fontSize: 13, color: colors.muted }}>
                   {tripStageLabel(event.status)}
                 </Text>
-                <Text style={{ fontSize: 12, color: colors.muted }}>
+                <Text
+                  style={{
+                    maxWidth: "47%",
+                    textAlign: "right",
+                    fontVariant: ["tabular-nums"],
+                    fontSize: 12,
+                    color: colors.muted,
+                  }}
+                >
                   {trackingTime(event.at)}
                 </Text>
               </View>

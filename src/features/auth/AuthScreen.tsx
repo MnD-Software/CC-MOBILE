@@ -30,6 +30,7 @@ import {
 } from "react-native";
 import { finishPasswordEntry } from "./password-manager";
 import { SignatureBackdrop } from "./SignatureBackdrop";
+import { authArtwork } from "./authArtwork";
 import { Text } from "@/components/ui/Typography";
 import { z } from "zod";
 import { ApiError } from "@/api/client";
@@ -129,24 +130,25 @@ export function AuthScreen({
     setCodeLogin(loginCode);
     setVisible(false);
   }
-  const [cooldowns, setCooldowns] = useState(new Map<string, number>());
+  const [cooldowns, setCooldowns] = useState(
+    new Map<string, { until: number; network: boolean }>(),
+  );
   const loginKey = email
     .replace(/[\u200B-\u200D\uFEFF]/g, "")
     .trim()
     .toLowerCase();
-  const remaining =
-    mode === "login" && !codeLogin
-      ? Math.max(
-          0,
-          Math.ceil(((cooldowns.get(loginKey) ?? 0) - Date.now()) / 1000),
-        )
-      : 0;
+  const pause = mode === "login" && !codeLogin ? cooldowns.get(loginKey) : null;
+  const remaining = Math.max(
+    0,
+    Math.ceil(((pause?.until ?? 0) - Date.now()) / 1000),
+  );
   useEffect(() => {
     if (!cooldowns.size) return;
     const timer = setInterval(() => {
       const now = Date.now();
       setCooldowns(
-        (current) => new Map([...current].filter(([, until]) => until > now)),
+        (current) =>
+          new Map([...current].filter(([, entry]) => entry.until > now)),
       );
     }, 1000);
     return () => clearInterval(timer);
@@ -332,15 +334,21 @@ export function AuthScreen({
         );
       } else if (byCode && e instanceof ApiError && e.status === 429) {
         setResendAt(Date.now() + (e.retryAfterSeconds || 60) * 1000);
-        setError(e.message);
+        setError("Please wait a moment before requesting another code.");
       } else if (
         mode === "login" &&
         e instanceof ApiError &&
-        e.status === 429 &&
-        e.retryAfterSeconds
+        e.status === 429
       ) {
-        const until = Date.now() + e.retryAfterSeconds * 1000;
-        setCooldowns((current) => new Map(current).set(loginKey, until));
+        const until = Date.now() + (e.retryAfterSeconds || 10) * 1000;
+        setCooldowns((current) =>
+          new Map(current).set(loginKey, {
+            until,
+            network: e.code === "LOGIN_NETWORK_BUSY",
+          }),
+        );
+      } else if (e instanceof ApiError && e.status === 429) {
+        setError("Please wait a moment and try again.");
       } else if (
         e instanceof ApiError &&
         e.status === 409 &&
@@ -380,7 +388,12 @@ export function AuthScreen({
               paddingVertical: 7,
             }}
           >
-            <BrandLogo width={100} />
+            <BrandLogo
+              width={100}
+              source={authArtwork(
+                require("../../../assets/cake-city-logo.png"),
+              )}
+            />
           </View>
         </View>
       }
@@ -804,11 +817,13 @@ export function AuthScreen({
                 />
               </View>
             ) : remaining > 0 ? (
-              <Notice
-                error
-                icon="time-outline"
-                message={`Too many sign-in attempts. Try again in ${remaining}s.`}
-              />
+              <Text
+                style={{ color: colors.muted, fontSize: 13, lineHeight: 18 }}
+              >
+                {pause?.network
+                  ? "Sign-in is busy right now. You can also use an email code."
+                  : "Password sign-in is paused briefly. You can also use an email code."}
+              </Text>
             ) : error && !invalidField ? (
               <AuthFeedback error message={error} />
             ) : null}
@@ -820,11 +835,13 @@ export function AuthScreen({
                 disabled={busy || auth.restoring || remaining > 0}
                 label={
                   {
-                    login: codeLogin
-                      ? verifying
-                        ? "Verify and sign in"
-                        : "Send email code"
-                      : "Sign in",
+                    login: remaining
+                      ? `Try again in ${remaining}s`
+                      : codeLogin
+                        ? verifying
+                          ? "Verify and sign in"
+                          : "Send email code"
+                        : "Sign in",
                     register: "Create account",
                     forgot: "Send reset link",
                     reset: "Update password",

@@ -57,6 +57,9 @@ function render(order, summaryOnly = false) {
         .join(""),
       button: nodes.find((v) => v?.type === "Pressable"),
       photo: nodes.find((v) => v?.type === "Photo"),
+      labels: nodes
+        .filter((v) => v?.type === "Text")
+        .map((v) => v.props.children),
     };
   };
 }
@@ -95,8 +98,10 @@ test("order rows expand once, preserve options and show the charged breakdown", 
   const first = view();
   assert.match(
     first.text,
-    /4 items.*Requested delivery.*EAT.*2 × Lotus.*KSh 6000.*2 kg · Vanilla.*Happy birthday/,
+    /4 items.*Requested delivery.*EAT.*2 × Lotus.*KSh 6000.*Happy birthday/,
   );
+  assert.ok(first.labels.includes("2 kg"));
+  assert.ok(first.labels.includes("Vanilla"));
   assert.doesNotMatch(first.text, /Ribbon|2kg|Tax/);
   assert.equal(first.photo.props.source, "lotus.jpg");
   first.button.props.onPress();
