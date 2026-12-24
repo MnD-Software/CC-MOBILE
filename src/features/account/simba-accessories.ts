@@ -39,28 +39,28 @@ export const costumes = {
     <path d="M303 92C268 59 309 53 310 72C328 53 346 88 303 92" fill="#fff0ba" stroke="none"/>
   </g>${palette}`),
   care: layer(`<defs>
-    <linearGradient id="teal" x2="80%" y2="100%"><stop stop-color="#b9ffff"/><stop offset=".42" stop-color="#17d7f0"/><stop offset="1" stop-color="#00749f"/></linearGradient>
-    <linearGradient id="steel" x2="100%" y2="0%"><stop stop-color="#627888"/><stop offset=".46" stop-color="#ffffff"/><stop offset="1" stop-color="#78baca"/></linearGradient>
+    <linearGradient id="rose" x2="80%" y2="100%"><stop stop-color="#ffe5f2"/><stop offset=".42" stop-color="#ff439d"/><stop offset="1" stop-color="#b00060"/></linearGradient>
+    <linearGradient id="steel" x2="100%" y2="0%"><stop stop-color="#93506f"/><stop offset=".46" stop-color="#ffffff"/><stop offset="1" stop-color="#ee93b8"/></linearGradient>
     </defs>
     <path d="M53 224C-1 -28 452 -28 395 224" stroke="#20122a" fill="none" stroke-width="44"/>
-    <path d="M51 203C18 -27 433 -27 397 203" stroke="url(#teal)" fill="none" stroke-width="25"/>
-    <path d="M70 114Q125 10 271 35" stroke="#f4ffff" fill="none" stroke-linecap="round" stroke-width="7"/>
+    <path d="M51 203C18 -27 433 -27 397 203" stroke="url(#rose)" fill="none" stroke-width="25"/>
+    <path d="M70 114Q125 10 271 35" stroke="#fff3f9" fill="none" stroke-linecap="round" stroke-width="7"/>
     <path d="M47 159L52 209M402 159L396 209" stroke="url(#steel)" stroke-width="19"/>
     <g stroke="#221632" stroke-width="7">
     <rect x="57" y="173" width="53" height="144" rx="25" fill="url(#ink)"/>
     <rect x="338" y="173" width="53" height="144" rx="25" fill="url(#ink)"/>
-    <rect x="15" y="184" width="66" height="117" rx="31" fill="url(#teal)"/>
-    <rect x="367" y="184" width="66" height="117" rx="31" fill="url(#teal)"/>
+    <rect x="15" y="184" width="66" height="117" rx="31" fill="url(#rose)"/>
+    <rect x="367" y="184" width="66" height="117" rx="31" fill="url(#rose)"/>
     <rect x="24" y="201" width="41" height="81" rx="20" fill="url(#berry)"/>
     <rect x="383" y="201" width="41" height="81" rx="20" fill="url(#berry)"/>
     </g>
     <path d="M33 228Q33 214 42 214M393 228Q393 214 402 214" stroke="#ffd9ed" stroke-linecap="round" fill="none" stroke-width="7"/>
     <path d="M404 257Q413 375 277 358" fill="none" stroke="#22162f" stroke-linecap="round" stroke-width="22"/>
     <path d="M404 257Q413 375 277 358" fill="none" stroke="url(#steel)" stroke-linecap="round" stroke-width="9"/>
-    <circle cx="404" cy="257" r="13" fill="#7effff" stroke="#231530" stroke-width="6"/>
+    <circle cx="404" cy="257" r="13" fill="#ffd2e9" stroke="#231530" stroke-width="6"/>
     <g transform="rotate(8 271 353)">
       <rect x="230" y="330" width="85" height="47" rx="23" stroke="#211128" stroke-width="7" fill="url(#ink)"/>
-      <path d="M283 335V372" stroke="#38d8ed" stroke-width="9"/>
+      <path d="M283 335V372" stroke="#ff509e" stroke-width="9"/>
       <path d="M246 347H262" stroke="#facee9" stroke-width="6" stroke-linecap="round"/>
     </g>`),
   rewards:
