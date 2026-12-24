@@ -37,16 +37,16 @@ const {
 } = require("../src/features/commerce/preference-validation.ts");
 const turn = () => new Promise((resolve) => setImmediate(resolve));
 
-test("Walking Simba requires a separate opt-in per account and stays off for guests", async () => {
+test("Walking Simba defaults on for members, remembers each opt-out and stays off when signed out", async () => {
   claimDeviceState("simba-a");
   const enabled = () => selectWalkingSimba(usePreferences.getState());
-  assert.equal(enabled(), false);
-  usePreferences.getState().setWalkingSimba(true);
+  assert.equal(enabled(), true);
+  usePreferences.getState().setWalkingSimba(false);
   await turn();
   const saved = JSON.parse(disk.get("cakecity.preferences.v3")).state;
   assert.equal(
     validatedPreferences(saved).walkingSimbaByOwner["simba-a"],
-    true,
+    false,
   );
   assert.deepEqual(
     validatedPreferences({ walkingSimbaByOwner: { a: true, b: "false" } })
@@ -54,11 +54,11 @@ test("Walking Simba requires a separate opt-in per account and stays off for gue
     { a: true },
   );
   claimDeviceState("simba-b");
-  assert.equal(enabled(), false);
-  claimDeviceState("simba-a");
   assert.equal(enabled(), true);
-  usePreferences.getState().setWalkingSimba(false);
+  claimDeviceState("simba-a");
   assert.equal(enabled(), false);
+  usePreferences.getState().setWalkingSimba(true);
+  assert.equal(enabled(), true);
   releaseDeviceState();
   assert.equal(enabled(), false);
 });
