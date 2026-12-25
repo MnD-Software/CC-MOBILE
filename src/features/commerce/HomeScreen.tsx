@@ -18,6 +18,7 @@ import type { Valentine } from "@/features/editorial/valentine-season";
 import { isPinkSimbaPackage } from "./catalogue-kind";
 import { useReducedMotion } from "@/design/useReducedMotion";
 import { useScreenActive } from "@/design/useScreenActive";
+import { homeLayout, occasionGap, collectionGap } from "./home-layout";
 import { HomeWelcome } from "./HomeWelcome";
 import { PromotionsShelf } from "./PromotionsShelf";
 import Motion, {
@@ -62,7 +63,6 @@ import {
   Feedback,
   ProductTile,
   Screen,
-  Section,
 } from "@/components/ui/Commerce";
 import { Skeleton, SkeletonHandoff } from "@/components/ui/Skeleton";
 import { tokens } from "@/theme/tokens";
@@ -167,10 +167,10 @@ const occasionIdeas: readonly OccasionIdea[] = [
 ];
 
 function HomeSkeleton({
-  cardWidth,
+  layout,
   openSimba,
 }: {
-  cardWidth: number;
+  layout: ReturnType<typeof homeLayout>;
   openSimba: () => void;
 }) {
   const styles = useThemedStyles(baseStyles);
@@ -180,12 +180,12 @@ function HomeSkeleton({
       accessibilityRole="progressbar"
       style={styles.loading}
     >
-      <Skeleton height={260} radius={24} />
-      <OccasionRail openSimba={openSimba} />
-      <CollectionGrid cardWidth={cardWidth} />
+      <Skeleton height={layout.heroHeight} radius={20} />
+      <OccasionRail layout={layout} openSimba={openSimba} />
+      <CollectionGrid cardWidth={layout.collectionCardWidth} />
       <View style={styles.skeletonRail}>
-        <Skeleton height={205} radius={22} width="47%" />
-        <Skeleton height={205} radius={22} width="47%" />
+        <Skeleton height={205} radius={22} width={layout.productCardWidth} />
+        <Skeleton height={205} radius={22} width={layout.productCardWidth} />
       </View>
     </View>
   );
@@ -213,7 +213,7 @@ function HomeContent() {
       ? (state.recentSlugsByOwner?.[ownerKey] ?? EMPTY_RECENT_SLUGS)
       : EMPTY_RECENT_SLUGS,
   );
-  const { width, fontScale } = useWindowDimensions();
+  const { width, height, fontScale } = useWindowDimensions();
   const rewardsCompact = useSharedValue(false);
   const pauseUntil = useRef(0);
   const insets = useSafeAreaInsets();
@@ -238,18 +238,9 @@ function HomeContent() {
     router.push({ pathname: "/offers/[id]", params: { id } });
   const railOffset = useRef(new Animated.Value(0)).current;
   const availableWidth = Math.max(1, width - insets.left - insets.right);
-  const contentWidth = Math.max(1, Math.min(availableWidth, 600) - 32);
-  const collectionCardWidth = Math.min(
-    194,
-    Math.max(134, contentWidth * 0.435),
-  );
-  const productCardWidth = Math.max(
-    Math.min(contentWidth, fontScale > 1.25 ? 174 : 132),
-    Math.min(
-      fontScale > 1.25 ? 184 : 164,
-      (contentWidth - 14) / (fontScale > 1.25 ? 1.8 : 2.36),
-    ),
-  );
+  const layout = homeLayout(availableWidth, height, fontScale);
+  const { contentWidth, heroHeight, collectionCardWidth, productCardWidth } =
+    layout;
   // Show saved public photos while refreshing the two independent Home rails.
   // Never put the disk snapshot into the live query cache as a fresh response.
   const preview = useQuery({
@@ -605,20 +596,19 @@ function HomeContent() {
         >
           <SkeletonHandoff
             pending={catalogue.isPending}
-            gap={20}
-            placeholder={
-              <HomeSkeleton
-                cardWidth={collectionCardWidth}
-                openSimba={openSimba}
-              />
-            }
+            gap={16}
+            placeholder={<HomeSkeleton layout={layout} openSimba={openSimba} />}
           >
             {catalogue.isError && !seasonal ? (
               <>
                 <View style={styles.carouselSection}>
-                  <EmptyDealSlide onPress={openShop} width={contentWidth} />
+                  <EmptyDealSlide
+                    height={heroHeight}
+                    onPress={openShop}
+                    width={contentWidth}
+                  />
                 </View>
-                <OccasionRail openSimba={openSimba} />
+                <OccasionRail layout={layout} openSimba={openSimba} />
                 <CollectionGrid cardWidth={collectionCardWidth} />
                 <SignatureIdeas
                   term=""
@@ -629,12 +619,16 @@ function HomeContent() {
               <>
                 <View style={styles.carouselSection}>
                   {carouselItems.length === 0 ? (
-                    <EmptyDealSlide onPress={openShop} width={contentWidth} />
+                    <EmptyDealSlide
+                      height={heroHeight}
+                      onPress={openShop}
+                      width={contentWidth}
+                    />
                   ) : (
                     <FlatList
                       style={{
                         flexGrow: 0,
-                        minHeight: seasonal ? undefined : 260,
+                        minHeight: seasonal ? undefined : heroHeight,
                       }}
                       initialNumToRender={3}
                       initialScrollIndex={carouselItems.length > 1 ? 1 : 0}
@@ -687,11 +681,13 @@ function HomeContent() {
                             />
                           ) : item.kind === "deal" ? (
                             <DealSlide
+                              height={heroHeight}
                               onPress={() => openProduct(item.product)}
                               product={item.product}
                             />
                           ) : (
                             <SimbaSlide
+                              height={heroHeight}
                               active={
                                 carouselItems[activeSlide]?.kind === "simba" &&
                                 index ===
@@ -758,10 +754,10 @@ function HomeContent() {
                   ) : null}
                 </View>
 
-                <OccasionRail openSimba={openSimba} />
+                <OccasionRail layout={layout} openSimba={openSimba} />
                 {seasonal && regularItems.length ? (
                   <View style={{ gap: 9 }}>
-                    <Section compact title="Deals & steals" />
+                    <HomeSectionTitle title="Deals & steals" />
                     <ScrollView
                       horizontal
                       showsHorizontalScrollIndicator={false}
@@ -779,8 +775,8 @@ function HomeContent() {
                           style={{
                             flexDirection: "row",
                             alignItems: "center",
-                            gap: 10,
-                            width: 211,
+                            gap: 8,
+                            width: 196,
                             borderRadius: 16,
                             backgroundColor: colors.surface,
                             borderColor: colors.border,
@@ -799,7 +795,7 @@ function HomeContent() {
                                     }
                                   : require("../../../assets/cake-city-symbol.png")
                             }
-                            style={{ width: 76, height: 76 }}
+                            style={{ width: 68, height: 68 }}
                             contentFit="cover"
                           />
                           <View style={{ flex: 1, gap: 4, paddingRight: 8 }}>
@@ -842,7 +838,7 @@ function HomeContent() {
                 {continueShopping.length ? (
                   <View style={styles.continueShopping}>
                     <View style={styles.sectionPadding}>
-                      <Section compact title="Recently viewed" />
+                      <HomeSectionTitle title="Recently viewed" />
                     </View>
                     <RecentlyViewedCakes
                       previewOnly={!recent.data && !!recentPreview.data?.length}
@@ -855,9 +851,7 @@ function HomeContent() {
 
                 <View style={styles.featured}>
                   <View style={styles.sectionPadding}>
-                    <Section
-                      compact
-                      action="See all"
+                    <HomeSectionTitle
                       onPress={() =>
                         picks.length
                           ? router.push("/for-you")
@@ -992,9 +986,11 @@ function HomeContent() {
 }
 
 function DealSlide({
+  height,
   onPress,
   product,
 }: {
+  height: number;
   onPress: () => void;
   product: StoreProduct;
 }) {
@@ -1013,7 +1009,11 @@ function DealSlide({
       }`}
       accessibilityRole="button"
       onPress={onPress}
-      style={({ pressed }) => [styles.dealHero, pressed && styles.pressed]}
+      style={({ pressed }) => [
+        styles.dealHero,
+        { minHeight: height },
+        pressed && styles.pressed,
+      ]}
     >
       {image ? (
         <LoadingImage
@@ -1030,7 +1030,7 @@ function DealSlide({
           "rgba(35,12,24,0.12)",
           "rgba(27,9,20,0.90)",
         ]}
-        locations={[0, 0.35, 1]}
+        locations={[0, 0.4, 1]}
         end={{ x: 0.5, y: 1 }}
         start={{ x: 0.5, y: 0 }}
         style={StyleSheet.absoluteFill}
@@ -1044,31 +1044,27 @@ function DealSlide({
         <Ionicons
           color={badgeInk}
           name={deal ? "pricetag" : "ribbon"}
-          size={14}
+          size={12}
         />
         <Text style={[styles.dealPillText, { color: badgeInk }]}>
           {deal ? "Deals & Steals" : "Signature Cakes"}
         </Text>
       </View>
-      <View style={styles.dealCopy}>
-        <Text numberOfLines={2} style={styles.dealTitle}>
-          {carouselProductTitle(product)}
-        </Text>
-        <View style={styles.dealFooter}>
-          <View style={{ flex: 1, minWidth: 0 }}>
-            <Text style={styles.dealPrice}>
-              {product.type === "variable" && price !== null ? "From " : ""}
-              {price !== null ? money(price) : "View offer"}
-            </Text>
-            {!product.is_in_stock || !product.is_purchasable ? (
-              <Text style={styles.dealLabel}>
-                Ordering currently unavailable
-              </Text>
-            ) : null}
-          </View>
-          <View style={styles.dealArrow}>
-            <Ionicons color="#321827" name="arrow-forward" size={20} />
-          </View>
+      <View style={styles.dealFooter}>
+        <View style={styles.dealCopy}>
+          <Text numberOfLines={2} style={styles.dealTitle}>
+            {carouselProductTitle(product)}
+          </Text>
+          <Text style={styles.dealPrice}>
+            {product.type === "variable" && price !== null ? "From " : ""}
+            {price !== null ? money(price) : "View offer"}
+          </Text>
+          {!product.is_in_stock || !product.is_purchasable ? (
+            <Text style={styles.dealLabel}>Ordering currently unavailable</Text>
+          ) : null}
+        </View>
+        <View style={styles.dealArrow}>
+          <Ionicons color="#321827" name="arrow-forward" size={18} />
         </View>
       </View>
     </Pressable>
@@ -1076,9 +1072,11 @@ function DealSlide({
 }
 
 function EmptyDealSlide({
+  height,
   onPress,
   width,
 }: {
+  height: number;
   onPress: () => void;
   width: number;
 }) {
@@ -1090,7 +1088,7 @@ function EmptyDealSlide({
       onPress={onPress}
       style={({ pressed }) => [
         styles.emptyHero,
-        { width },
+        { width, minHeight: height },
         pressed && styles.pressed,
       ]}
     >
@@ -1100,29 +1098,64 @@ function EmptyDealSlide({
         start={{ x: 0, y: 0 }}
         style={StyleSheet.absoluteFill}
       />
-      <Ionicons name="sparkles" color="rgba(255,255,255,0.96)" size={62} />
-      <Text style={styles.emptyKicker}>DEALS & STEALS</Text>
-      <Text style={styles.emptyTitle}>Explore Cake City offers</Text>
-      <Text style={styles.emptyCopy}>
-        No Deals & Steals products are loaded right now. Tap to explore the
-        catalogue, or refresh to check again.
-      </Text>
+      <Ionicons name="sparkles" color="rgba(255,255,255,0.96)" size={44} />
+      <Text style={styles.emptyTitle}>Explore our cakes</Text>
+      <Text style={styles.emptyCopy}>Browse by flavour, size or occasion.</Text>
     </Pressable>
   );
 }
 
-function OccasionRail({ openSimba }: { openSimba: () => void }) {
+function HomeSectionTitle({
+  title,
+  onPress,
+  accessibilityLabel,
+}: {
+  title: string;
+  onPress?: () => void;
+  accessibilityLabel?: string;
+}) {
+  const styles = useThemedStyles(baseStyles);
+  const { colors } = useTheme();
+  return (
+    <View style={styles.headingRow}>
+      <Text accessibilityRole="header" style={styles.heading}>
+        {title}
+      </Text>
+      {onPress ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={
+            accessibilityLabel ?? "See all " + title.toLowerCase()
+          }
+          onPress={onPress}
+          hitSlop={10}
+          style={({ pressed }) => [styles.allAction, pressed && styles.pressed]}
+        >
+          <Text style={styles.allLabel}>See all</Text>
+          <Ionicons
+            name="chevron-forward"
+            color={colors.brandStrong}
+            size={13}
+          />
+        </Pressable>
+      ) : null}
+    </View>
+  );
+}
+
+function OccasionRail({
+  openSimba,
+  layout,
+}: {
+  openSimba: () => void;
+  layout: ReturnType<typeof homeLayout>;
+}) {
+  const { occasionWidth, occasionSize } = layout;
   const styles = useThemedStyles(baseStyles);
   const { colors, isDark } = useTheme();
   return (
     <View style={styles.occasionSection}>
-      <View style={styles.occasionHeadingRow}>
-        <View>
-          <Text accessibilityRole="header" style={styles.occasionHeading}>
-            Shop by occasion
-          </Text>
-        </View>
-      </View>
+      <HomeSectionTitle title="Shop by occasion" />
       <ScrollView
         horizontal
         contentContainerStyle={styles.occasionRail}
@@ -1151,12 +1184,14 @@ function OccasionRail({ openSimba }: { openSimba: () => void }) {
             }
             style={({ pressed }) => [
               styles.occasionChip,
+              { width: occasionWidth },
               pressed && styles.pressed,
             ]}
           >
             <View
               style={[
                 styles.occasionArtwork,
+                { width: occasionSize, height: occasionSize },
                 {
                   backgroundColor: isDark ? colors.surfaceTint : occasion.tint,
                 },
@@ -1176,7 +1211,12 @@ function OccasionRail({ openSimba }: { openSimba: () => void }) {
                 transition={120}
               />
             </View>
-            <Text numberOfLines={2} style={styles.occasionLabelText}>
+            <Text
+              numberOfLines={2}
+              adjustsFontSizeToFit
+              minimumFontScale={0.9}
+              style={styles.occasionLabelText}
+            >
               {occasion.title}
             </Text>
           </Pressable>
@@ -1191,29 +1231,15 @@ function CollectionGrid({ cardWidth }: { cardWidth: number }) {
   const { colors, isDark } = useTheme();
   return (
     <View style={styles.collectionSection}>
-      <View style={styles.occasionHeadingRow}>
-        <Text accessibilityRole="header" style={styles.collectionHeading}>
-          Find your flavour
-        </Text>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="See all cakes"
-          hitSlop={8}
-          onPress={() => router.push("/(tabs)/shop")}
-        >
-          <Text
-            style={{
-              color: colors.brandStrong,
-              fontSize: 13,
-              fontWeight: "600",
-            }}
-          >
-            See all
-          </Text>
-        </Pressable>
-      </View>
+      <HomeSectionTitle
+        title="Find your flavour"
+        accessibilityLabel="See all cakes"
+        onPress={() => router.push("/(tabs)/shop")}
+      />
       <ScrollView
         horizontal
+        snapToInterval={cardWidth + collectionGap}
+        decelerationRate="fast"
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.collectionGrid}
       >
@@ -1245,7 +1271,14 @@ function CollectionGrid({ cardWidth }: { cardWidth: number }) {
               cachePolicy="memory-disk"
               contentFit="cover"
               source={{ uri: collection.image }}
-              style={styles.collectionImage}
+              style={[
+                styles.collectionImage,
+                {
+                  height: Math.round(
+                    Math.max(96, Math.min(116, cardWidth * 0.72)),
+                  ),
+                },
+              ]}
               transition={140}
             />
             <View
@@ -1257,11 +1290,13 @@ function CollectionGrid({ cardWidth }: { cardWidth: number }) {
               <Text numberOfLines={2} style={styles.collectionLabel}>
                 {collection.name}
               </Text>
-              <Ionicons
-                color={colors.brandStrong}
-                name="chevron-forward"
-                size={15}
-              />
+              <View style={styles.collectionArrow}>
+                <Ionicons
+                  color={colors.brandStrong}
+                  name="arrow-forward"
+                  size={13}
+                />
+              </View>
             </View>
           </Pressable>
         ))}
@@ -1271,51 +1306,14 @@ function CollectionGrid({ cardWidth }: { cardWidth: number }) {
 }
 
 const baseStyles = StyleSheet.create({
-  editorial: { gap: 6, paddingVertical: 2 },
-  editorialEyebrow: {
-    color: tokens.color.brandStrong,
-    fontSize: 9,
-    fontWeight: "800",
-    letterSpacing: 1.7,
-  },
-  editorialTitle: {
-    color: tokens.color.cocoa,
-    fontSize: 32,
-    lineHeight: 36,
-    letterSpacing: -1.3,
-    fontWeight: "800",
-  },
-  editorialCopy: { color: tokens.color.muted, fontSize: 13, lineHeight: 20 },
-  shortcuts: { flexDirection: "row", gap: 8 },
-  shortcut: {
-    flex: 1,
-    alignItems: "center",
-    paddingVertical: 13,
-    gap: 5,
-    borderRadius: 22,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: "rgba(81,56,45,0.12)",
-    backgroundColor: "#FFFFFF",
-  },
-  shortcutIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: 15,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: "#FFF0F8",
-    marginBottom: 3,
-  },
-  shortcutTitle: { color: tokens.color.cocoa, fontWeight: "700", fontSize: 11 },
-  shortcutDetail: { color: tokens.color.muted, fontSize: 9 },
   heroImage: { position: "absolute", top: 0, left: 0, right: 0, bottom: 0 },
   welcome: {
     width: "100%",
     maxWidth: 600,
     alignSelf: "center",
     paddingHorizontal: 16,
-    paddingTop: 4,
-    paddingBottom: 10,
+    paddingTop: 2,
+    paddingBottom: 2,
   },
   content: {
     width: "100%",
@@ -1333,43 +1331,32 @@ const baseStyles = StyleSheet.create({
     gap: 8,
     minWidth: 0,
   },
-  greeting: {
-    flex: 1,
-    minWidth: 0,
-    color: tokens.color.brandStrong,
-    fontSize: 11.5,
-    lineHeight: 15,
-    fontWeight: "800",
-    letterSpacing: 0.2,
-  },
   carouselSection: { gap: 4, overflow: "hidden" },
   dealHero: {
-    minHeight: 260,
     justifyContent: "space-between",
-    gap: 42,
-    padding: 18,
+    gap: 26,
+    padding: 14,
     overflow: "hidden",
-    borderRadius: 24,
+    borderRadius: 20,
     backgroundColor: "#402034",
   },
-  dealCopy: { gap: 5 },
+  dealCopy: { flex: 1, minWidth: 0, gap: 3 },
   dealPill: {
     alignSelf: "flex-start",
     flexDirection: "row",
     alignItems: "center",
     gap: 5,
-    paddingHorizontal: 11,
-    paddingVertical: 7,
+    paddingHorizontal: 9,
+    paddingVertical: 5,
     borderRadius: 18,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: "rgba(255,255,255,0.76)",
   },
   dealPillText: { fontSize: 11, fontWeight: "700", flexShrink: 1 },
   dealTitle: {
-    maxWidth: "96%",
     color: "#FFFFFF",
-    fontSize: 21,
-    lineHeight: 29,
+    fontSize: 19,
+    lineHeight: 24,
     fontWeight: "700",
     letterSpacing: -0.7,
   },
@@ -1380,30 +1367,23 @@ const baseStyles = StyleSheet.create({
     gap: 12,
   },
   dealLabel: { color: "#FFFFFF", fontSize: 12, fontWeight: "500" },
-  dealPrice: { color: "#FFFFFF", fontSize: 15, fontWeight: "600" },
+  dealPrice: { color: "#FFFFFF", fontSize: 14, fontWeight: "600" },
   dealArrow: {
-    width: 44,
-    height: 44,
+    width: 36,
+    height: 36,
     alignItems: "center",
     justifyContent: "center",
-    borderRadius: 22,
+    borderRadius: 18,
     backgroundColor: "rgba(255,255,255,0.96)",
   },
   emptyHero: {
-    minHeight: 238,
     alignItems: "flex-start",
     justifyContent: "center",
     gap: 7,
     overflow: "hidden",
-    padding: 22,
-    borderRadius: 28,
+    padding: 18,
+    borderRadius: 20,
     ...tokens.shadow.floating,
-  },
-  emptyKicker: {
-    color: "rgba(255,255,255,0.82)",
-    fontSize: 9,
-    fontWeight: "900",
-    letterSpacing: 1.05,
   },
   emptyTitle: {
     maxWidth: "82%",
@@ -1419,45 +1399,61 @@ const baseStyles = StyleSheet.create({
     lineHeight: 17,
   },
   carouselDots: {
-    minHeight: 16,
+    minHeight: 12,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     gap: 5,
   },
   carouselDot: {
-    width: 6,
-    height: 6,
+    width: 5,
+    height: 5,
     flexShrink: 1,
     borderRadius: 3,
     backgroundColor: tokens.color.mutedSoft,
   },
-  carouselDotActive: { width: 20, backgroundColor: tokens.color.brandStrong },
-  occasionSection: { gap: 12 },
-  occasionHeadingRow: {
+  carouselDotActive: { width: 16, backgroundColor: tokens.color.brandStrong },
+  occasionSection: { gap: 9 },
+  headingRow: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
     gap: 12,
   },
-  occasionHeading: {
+  heading: {
+    flex: 1,
     color: tokens.color.ink,
-    fontSize: 17,
-    lineHeight: 24,
+    fontSize: 16,
+    lineHeight: 22,
     fontWeight: "700",
     letterSpacing: -0.5,
   },
-  occasionRail: { gap: 13, paddingRight: 8 },
-  occasionChip: { width: 74, alignItems: "center", gap: 7 },
+  allAction: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 2,
+    minHeight: 24,
+    minWidth: 44,
+  },
+  allLabel: {
+    color: tokens.color.brandStrong,
+    fontSize: 12,
+    fontWeight: "600",
+  },
+  occasionRail: { gap: occasionGap },
+  occasionChip: { alignItems: "center", gap: 5 },
   occasionArtwork: {
-    width: 66,
-    height: 66,
-    overflow: "hidden",
-    borderRadius: 33,
+    padding: 2,
+    borderRadius: 32,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: tokens.color.border,
   },
-  occasionImage: { width: "100%", height: "100%" },
+  occasionImage: {
+    width: "100%",
+    height: "100%",
+    borderRadius: 30,
+    overflow: "hidden",
+  },
   occasionLabelText: {
     color: tokens.color.ink,
     fontSize: 11.5,
@@ -1465,31 +1461,32 @@ const baseStyles = StyleSheet.create({
     fontWeight: "600",
     textAlign: "center",
   },
-  collectionSection: { gap: 12 },
-  collectionHeading: {
-    color: tokens.color.ink,
-    fontSize: 17,
-    lineHeight: 24,
-    fontWeight: "700",
-    letterSpacing: -0.5,
-  },
-  collectionGrid: { flexDirection: "row", gap: 12 },
+  collectionSection: { gap: 9 },
+  collectionGrid: { flexDirection: "row", gap: collectionGap },
   collectionCard: {
-    minHeight: 172,
     overflow: "hidden",
-    borderRadius: 18,
+    borderRadius: 16,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: tokens.color.border,
   },
-  collectionImage: { width: "100%", height: 126, backgroundColor: "#FFFFFF" },
+  collectionImage: { width: "100%" },
+  collectionArrow: {
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: tokens.color.brandLight,
+  },
   collectionLabelBand: {
-    minHeight: 48,
+    minHeight: 40,
+    flexGrow: 1,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
     gap: 5,
-    paddingHorizontal: 10,
-    paddingVertical: 7,
+    paddingHorizontal: 8,
+    paddingVertical: 5,
   },
   collectionLabel: {
     flex: 1,
@@ -1498,8 +1495,8 @@ const baseStyles = StyleSheet.create({
     lineHeight: 16,
     fontWeight: "600",
   },
-  featured: { gap: 12, marginHorizontal: -16 },
-  continueShopping: { gap: 12, marginHorizontal: -16 },
+  featured: { gap: 9, marginHorizontal: -16 },
+  continueShopping: { gap: 9, marginHorizontal: -16 },
   sectionPadding: { paddingHorizontal: 16 },
   productRail: { gap: 13, paddingHorizontal: 16, paddingBottom: 4 },
   featuredEmpty: {
@@ -1523,7 +1520,7 @@ const baseStyles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingBottom: 4,
   },
-  loading: { gap: 18 },
-  skeletonRail: { flexDirection: "row", gap: 12 },
+  loading: { gap: 16 },
+  skeletonRail: { flexDirection: "row", gap: 13 },
   pressed: { opacity: 0.86, transform: [{ scale: 0.99 }] },
 });

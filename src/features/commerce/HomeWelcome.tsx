@@ -15,38 +15,25 @@ export function HomeWelcome() {
   const greeting =
     hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
   return (
-    <View style={{ gap: 10, paddingTop: 0, paddingBottom: 2 }}>
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-        <View
-          style={{
-            minHeight: 44,
-            justifyContent: "center",
-            flex: 1,
-            minWidth: 0,
-            paddingRight: 52,
-          }}
-        >
-          <Text
-            style={{
-              color: colors.ink,
-              fontSize: 20,
-              fontWeight: "700",
-              letterSpacing: -0.7,
-            }}
-          >
-            {greeting}
-            {customer?.first_name ? `, ${customer.first_name}` : ""}
-          </Text>
-        </View>
-      </View>
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+      <Text
+        style={{
+          flex: 1,
+          color: colors.ink,
+          fontSize: 18,
+          lineHeight: 24,
+          fontWeight: "700",
+          letterSpacing: -0.5,
+        }}
+      >
+        {greeting}
+        {customer?.first_name ? `, ${customer.first_name}` : ""}
+      </Text>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="Personalise your Club colours"
         onPress={() => setAppearanceOpen(true)}
         style={{
-          position: "absolute",
-          right: 0,
-          top: 0,
           width: 44,
           height: 44,
           alignItems: "center",
@@ -54,7 +41,9 @@ export function HomeWelcome() {
           borderRadius: 22,
         }}
       >
-        <PinkSimbaArtist />
+        <View style={{ transform: [{ scale: 0.88 }] }}>
+          <PinkSimbaArtist />
+        </View>
       </Pressable>
       <BottomSheet
         visible={appearanceOpen}

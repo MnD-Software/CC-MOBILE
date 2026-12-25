@@ -8,10 +8,12 @@ import { tokens } from "@/theme/tokens";
 export function SimbaSlide({
   active,
   available = false,
+  height = 260,
   onPress,
 }: {
   active: boolean;
   available?: boolean;
+  height?: number;
   onPress?: () => void;
 }) {
   return (
@@ -28,8 +30,8 @@ export function SimbaSlide({
       onPress={onPress}
       style={({ pressed }) => [
         {
-          minHeight: 260,
-          borderRadius: 28,
+          minHeight: height,
+          borderRadius: height < 260 ? 20 : 28,
           overflow: "hidden",
           ...tokens.shadow.floating,
         },
@@ -42,8 +44,7 @@ export function SimbaSlide({
         end={{ x: 1, y: 0.6 }}
         style={{
           flex: 1,
-          minHeight: 260,
-          padding: 20,
+          padding: height < 260 ? 14 : 20,
           justifyContent: "center",
           overflow: "hidden",
         }}
@@ -64,7 +65,7 @@ export function SimbaSlide({
           pointerEvents="none"
           style={{ position: "absolute", right: -18, bottom: 0 }}
         >
-          <PinkSimba size={162} animate={active} />
+          <PinkSimba size={Math.round(height * 0.62)} animate={active} />
         </View>
         <View style={{ maxWidth: "63%", alignItems: "flex-start", gap: 10 }}>
           <Text
@@ -79,8 +80,8 @@ export function SimbaSlide({
           </Text>
           <Text
             style={{
-              fontSize: 24,
-              lineHeight: 31,
+              fontSize: height < 260 ? 20 : 24,
+              lineHeight: height < 260 ? 25 : 31,
               fontWeight: "800",
               letterSpacing: -0.8,
               color: "#FFFFFF",
