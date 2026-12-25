@@ -28,6 +28,7 @@ export type PerformanceMetricName =
   | "app_shell_mount_ms"
   | "api_latency_ms"
   | "api_failure"
+  | "screen_render_failure"
   | "screen_transition_ms"
   | "image_load_ms"
   | "cache_hit"

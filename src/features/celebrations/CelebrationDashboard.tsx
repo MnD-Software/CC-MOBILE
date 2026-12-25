@@ -19,9 +19,15 @@ export function CelebrationDashboard() {
     staleTime: 60_000,
     retry: false,
   });
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
   const upcoming = (query.data ?? [])
     .filter((item) => item.day <= new Date(2000, item.month, 0).getDate())
-    .map((item) => ({ ...item, date: nextCelebration(item.month, item.day) }))
+    .map((item) => {
+      const date = nextCelebration(item.month, item.day, today);
+      const days = Math.round((date.getTime() - today.getTime()) / 86400000);
+      return { ...item, date, days };
+    })
     .sort((a, b) => a.date.getTime() - b.date.getTime())
     .slice(0, 3);
   return (
@@ -63,6 +69,13 @@ export function CelebrationDashboard() {
               day: "numeric",
               month: "short",
             })}
+            {item.days === 0
+              ? " · Today"
+              : item.days === 1
+                ? " · Tomorrow"
+                : item.days <= 30
+                  ? " · In " + item.days + " days"
+                  : ""}
           </Text>
           <Button
             size="sm"

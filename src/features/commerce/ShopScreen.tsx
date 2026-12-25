@@ -67,6 +67,7 @@ import { SearchPredictions } from "./SearchPredictions";
 import { CakeSearchHint } from "./CakeSearchHint";
 import { BrandLogo } from "@/components/BrandLogo";
 import {
+  departmentPhoto,
   shopDepartments,
   departmentForCategory,
   matchesShopSelection,
@@ -146,6 +147,7 @@ function ShopContent({ searchOnly }: { searchOnly: boolean }) {
     categoryName?: string;
     search?: string;
     searchRequest?: string;
+    quick?: string;
     department?: string;
     focus?: string;
   }>();
@@ -174,6 +176,25 @@ function ShopContent({ searchOnly }: { searchOnly: boolean }) {
   const [budget, setBudget] = useState<Partial<ReturnType<typeof parseBudget>>>(
     {},
   );
+  const [planningShortcut, setPlanningShortcut] = useState<
+    "today" | "guests"
+  >();
+  const lastShortcut = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    if (
+      searchOnly ||
+      !active ||
+      !params.searchRequest ||
+      lastShortcut.current === params.searchRequest
+    )
+      return;
+    lastShortcut.current = params.searchRequest;
+    if (params.quick === "budget") setSheet("filters");
+    if (params.quick === "guests" || params.quick === "today") {
+      setPlanningShortcut(params.quick);
+      setPlanning(true);
+    }
+  }, [searchOnly, active, params.quick, params.searchRequest]);
   const rememberSearch = usePreferences((s) => s.search);
   const recentSearches = usePreferences(selectRecentSearches);
   const categoryList = useQuery({
@@ -508,7 +529,7 @@ function ShopContent({ searchOnly }: { searchOnly: boolean }) {
                   style={styles.searchInput}
                 />
                 {!predicting && !search ? (
-                  <CakeSearchHint products={catalogue} />
+                  <CakeSearchHint products={catalogue} intervalMs={3500} />
                 ) : null}
               </View>
               {search || predicting ? (
@@ -574,7 +595,7 @@ function ShopContent({ searchOnly }: { searchOnly: boolean }) {
                       ]}
                     >
                       <Image
-                        source={{ uri: item.image }}
+                        source={departmentPhoto(item)}
                         contentFit="cover"
                         cachePolicy="memory-disk"
                         style={styles.categoryImage}
@@ -808,7 +829,14 @@ function ShopContent({ searchOnly }: { searchOnly: boolean }) {
               }}
             />
             {planning ? (
-              <PlanSheet plan={plan} close={() => setPlanning(false)} />
+              <PlanSheet
+                plan={plan}
+                shortcut={planningShortcut}
+                close={() => {
+                  setPlanning(false);
+                  setPlanningShortcut(undefined);
+                }}
+              />
             ) : null}
             {showPair ? (
               <CompareSheet

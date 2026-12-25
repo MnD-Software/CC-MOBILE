@@ -109,7 +109,7 @@ test("shop sheets travel their own height from below with no lateral drift or zo
     assert.deepEqual(transform[1].translateY, [reduced ? 0 : 385, 0]);
     assert.deepEqual(transform[2].scale, [1, 1]);
     assert.equal(timing.toValue, 1);
-    assert.equal(timing.duration, reduced ? 0 : 220);
+    assert.equal(timing.duration, reduced ? 0 : 280);
     const closing = render(false);
     assert.deepEqual(closing.style.transform[1].translateY, [
       reduced ? 0 : 385,
@@ -117,7 +117,7 @@ test("shop sheets travel their own height from below with no lateral drift or zo
     ]);
     assert.equal(closing.pointerEvents, "none");
     assert.equal(timing.toValue, 0);
-    assert.equal(timing.duration, reduced ? 0 : 145);
+    assert.equal(timing.duration, reduced ? 0 : 190);
     assert.equal(closing.style.opacity, 1);
   }
 });

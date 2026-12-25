@@ -69,9 +69,7 @@ export const shopDepartments = [
     id: "cupcakes",
     name: "Cupcakes",
     categories: [110],
-    image: appMedia(
-      "https://i0.wp.com/cakecity.co.ke/wp-content/uploads/2024/09/DSC04146-Photoroom.jpg?fit=520%2C520&ssl=1",
-    ),
+    image: () => require("../../../assets/shops/cupcakes.jpeg"),
     filters: [
       { id: "all", label: "All cupcakes" },
       { id: "filled", label: "Filled cupcakes" },
@@ -110,18 +108,14 @@ export const shopDepartments = [
     id: "cookies",
     name: "Cookies",
     categories: [111],
-    image: appMedia(
-      "https://i0.wp.com/cakecity.co.ke/wp-content/uploads/2024/08/Butter-Cookies.jpg?fit=1080%2C1080&ssl=1",
-    ),
+    image: () => require("../../../assets/shops/cookies.jpeg"),
     filters: [{ id: "all", label: "All cookies" }],
   },
   {
     id: "accessories",
     name: "Accessories",
     categories: [],
-    image: appMedia(
-      "https://i0.wp.com/cakecity.co.ke/wp-content/uploads/2024/08/party.jpg?fit=520%2C520&ssl=1",
-    ),
+    image: () => require("../../../assets/shops/candles.jpeg"),
     filters: [
       { id: "all", label: "Party essentials" },
       { id: "candles", label: "Candles & sparklers" },
@@ -131,6 +125,12 @@ export const shopDepartments = [
     ],
   },
 ] as const;
+export function departmentPhoto(
+  item: (typeof shopDepartments)[number],
+): number | { uri: string } {
+  return typeof item.image === "string" ? { uri: item.image } : item.image();
+}
+
 export type ShopDepartmentId = (typeof shopDepartments)[number]["id"];
 
 export function departmentForCategory(id?: number): ShopDepartmentId {

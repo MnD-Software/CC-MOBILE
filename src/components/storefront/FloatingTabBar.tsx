@@ -135,7 +135,7 @@ export function FloatingTabBar() {
       }
       const distance =
         Math.abs(position - currentX.current) / Math.max(1, tabWidth + 2);
-      const duration = Math.round(184 + Math.min(3, distance) * 20);
+      const duration = Math.round(208 + Math.min(3, distance) * 12);
       const stretch = Math.min(1, 0.48 + distance * 0.3);
       currentX.current = position;
       const driver = {

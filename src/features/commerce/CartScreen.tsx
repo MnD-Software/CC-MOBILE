@@ -1,3 +1,4 @@
+import { BagDeliveryEstimate } from "./BagDeliveryEstimate";
 import { GlassSurface } from "@/components/storefront/GlassSurface";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { LoadingImage as Image } from "@/components/ui/LoadingImage";
@@ -222,9 +223,14 @@ export function CartScreen() {
             ))}
           </View>
 
-          <Disclosure title="Add extras">
+          <Disclosure title="Complete your celebration">
             <CartSuggestions lines={bag.lines} />
           </Disclosure>
+          {bag.owner ? (
+            <Disclosure title="Estimate delivery">
+              <BagDeliveryEstimate owner={bag.owner} lines={bag.lines} />
+            </Disclosure>
+          ) : null}
           <View style={styles.totalCard}>
             <View style={styles.totalRow}>
               <Text style={styles.totalLabel}>Bag total</Text>

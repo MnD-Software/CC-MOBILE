@@ -473,17 +473,24 @@ export function AuthScreen({
               {title}
             </Text>
             <Text style={{ color: "#FFE8F3", fontSize: 13, lineHeight: 18 }}>
-              {verifying
-                ? "Your code expires in 10 minutes."
-                : mode === "register"
-                  ? "Save your designs and earn Club rewards."
-                  : mode === "forgot"
-                    ? "We'll email you a reset link."
-                    : mode === "reset"
-                      ? "Choose a new password."
-                      : codeLogin
-                        ? "Use your account email for a one-time code."
-                        : "Your cakes, orders and rewards await."}
+              {typeof __DEV__ !== "undefined" &&
+              __DEV__ &&
+              process.env.EXPO_PUBLIC_LOCAL_REVIEW === "1" &&
+              mode === "login" &&
+              !verifying &&
+              !codeLogin
+                ? "Local preview. Use your test account to sign in."
+                : verifying
+                  ? "Your code expires in 10 minutes."
+                  : mode === "register"
+                    ? "Save your designs and earn Club rewards."
+                    : mode === "forgot"
+                      ? "We'll email you a reset link."
+                      : mode === "reset"
+                        ? "Choose a new password."
+                        : codeLogin
+                          ? "Use your account email for a one-time code."
+                          : "Your cakes, orders and rewards await."}
             </Text>
           </View>
           <View

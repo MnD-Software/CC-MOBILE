@@ -1,3 +1,4 @@
+import { isNairobiToday } from "../commerce/preparation";
 import { View, Pressable } from "react-native";
 import { RequestedTime } from "@/features/commerce/RequestedTime";
 import {
@@ -36,6 +37,7 @@ export function FulfilmentSlots({
   requestedAt,
   onRequest,
   custom = false,
+  todayOnly = false,
 }: {
   fulfilment: "pickup" | "delivery";
   value: string;
@@ -43,6 +45,7 @@ export function FulfilmentSlots({
   requestedAt: string;
   onRequest: (time: string) => void;
   custom?: boolean;
+  todayOnly?: boolean;
 }) {
   const { customer } = useAuth();
   const { colors } = useTheme();
@@ -110,6 +113,25 @@ export function FulfilmentSlots({
         custom={custom}
       />
     );
+  const availableDates = query.data?.filter(
+    (s) => !todayOnly || isNairobiToday(s.starts_at),
+  );
+  if (
+    todayOnly &&
+    !availableDates?.some(
+      (s) =>
+        s.enabled &&
+        !s.full &&
+        !s.booking_closed &&
+        Date.parse(s.cutoff_at) > Date.now() &&
+        validRequestTime(s.starts_at, custom),
+    )
+  )
+    return (
+      <Text style={{ color: colors.muted }}>
+        No times left today for {fulfilment}. Try another date.
+      </Text>
+    );
   return (
     <Disclosure
       title={
@@ -129,7 +151,7 @@ export function FulfilmentSlots({
         {waitError ? (
           <Text style={{ color: colors.error }}>{waitError}</Text>
         ) : null}
-        {query.data?.map((s) => {
+        {availableDates?.map((s) => {
           const early = !validRequestTime(s.starts_at, custom);
           const disabled = early || s.full || s.booking_closed;
           return (

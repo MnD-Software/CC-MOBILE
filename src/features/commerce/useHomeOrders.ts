@@ -34,7 +34,14 @@ export function useHomeOrders() {
   return useQuery({
     ...homeOrdersOptions(customer?.id),
     enabled: !!customer && active,
-    refetchInterval: active ? 10_000 : false,
+    refetchInterval: active
+      ? (query) =>
+          query.state.error
+            ? 60_000
+            : query.state.data?.data.length
+              ? 10_000
+              : 45_000
+      : false,
   });
 }
 

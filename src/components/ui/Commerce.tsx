@@ -1,3 +1,4 @@
+import { recordPerformanceMetric } from "@/observability/commerce-events";
 import { TypingScrollView } from "./TypingScrollView";
 import { PinkSimbaPortrait } from "@/features/account/PinkSimba";
 import { useConnectivityState } from "@/platform/connectivity";
@@ -1355,6 +1356,7 @@ export class AppErrorBoundary extends Component<
     return { failed: true };
   }
   componentDidCatch(error: Error, info: ErrorInfo) {
+    recordPerformanceMetric("screen_render_failure", 1, {});
     // Exception messages can contain customer input and payment URLs.
     if (__DEV__)
       console.error(

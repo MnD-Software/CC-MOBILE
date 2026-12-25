@@ -49,7 +49,9 @@ export function OrderUpdateBanner() {
     enabled: !!customer && foreground,
     staleTime: 10_000,
     refetchOnMount: "always",
-    refetchInterval: foreground ? 12_000 : false,
+    refetchInterval: foreground
+      ? (query) => (query.state.error ? 60_000 : 20_000)
+      : false,
     retry: false,
   });
   // Free hosts can sleep through the morning worker run. Catch up once when

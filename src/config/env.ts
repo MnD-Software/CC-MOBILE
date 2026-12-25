@@ -24,9 +24,12 @@ function reviewTunnelUrl() {
     throw new Error(
       "Reopen the isolated Expo Go QR code to connect the test backend.",
     );
-  const scheme = /(?:^|\.)localhost(?::|$)|^127\.|^192\.168\.|^10\./.test(host)
-    ? "http"
-    : "https";
+  const scheme =
+    /(?:^|\.)localhost(?::|$)|^127\.|^192\.168\.|^10\.|^172\.(?:1[6-9]|2\d|3[01])\./.test(
+      host,
+    )
+      ? "http"
+      : "https";
   return `${scheme}://${host}/__cakecity-review`;
 }
 

@@ -7,7 +7,7 @@ import { BakeryArt } from "@/components/ui/BakeryArt";
 import { useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import { SquashSwitch as Switch } from "@/components/ui/InteractionMotion";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/api/client";
@@ -133,7 +133,8 @@ export function ExperienceScreen() {
     { id: "plan", label: "Plan" },
     { id: "care", label: "Care" },
   ];
-  const [tab, setTab] = useState("discover"),
+  const params = useLocalSearchParams<{ tab?: string }>();
+  const [tab, setTab] = useState(params.tab === "usual" ? "usual" : "discover"),
     [editing, setEditing] = useState(false),
     [flavours, setFlavours] = useState<string[]>([]),
     [budget, setBudget] = useState(""),

@@ -7,7 +7,11 @@ import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Text } from "@/components/ui/Typography";
 import { useTheme } from "@/theme/ThemeProvider";
-import { shopDepartments, type ShopDepartmentId } from "./shop-departments";
+import {
+  departmentPhoto,
+  shopDepartments,
+  type ShopDepartmentId,
+} from "./shop-departments";
 import { parseBudget, shopSorts, type ShopSort } from "./shop-browse";
 import { plainText, type Category } from "./contracts";
 
@@ -133,7 +137,7 @@ export function ShopOptionsSheet({
               }}
             >
               <Image
-                source={{ uri: item.image }}
+                source={departmentPhoto(item)}
                 contentFit="cover"
                 style={{
                   width: 46,

@@ -24,13 +24,13 @@ export function NeonDiyShortcut({ compact = false }: { compact?: boolean }) {
       Animated.sequence([
         Animated.timing(glow, {
           toValue: 1,
-          duration: 1600,
+          duration: 2400,
           useNativeDriver: true,
           isInteraction: false,
         }),
         Animated.timing(glow, {
           toValue: 0,
-          duration: 1600,
+          duration: 2400,
           useNativeDriver: true,
           isInteraction: false,
         }),
@@ -66,7 +66,7 @@ export function NeonDiyShortcut({ compact = false }: { compact?: boolean }) {
           {
             opacity: glow.interpolate({
               inputRange: [0, 1],
-              outputRange: Platform.OS === "ios" ? [0.52, 0.82] : [0.16, 0.38],
+              outputRange: Platform.OS === "ios" ? [0.18, 0.34] : [0.09, 0.17],
             }),
           },
         ]}

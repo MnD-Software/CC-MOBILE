@@ -314,7 +314,7 @@ test("search rotates suggestions after two seconds and clears its timer on blur"
     },
     {
       setInterval(fn, delay) {
-        assert.equal(delay, 2000);
+        assert.equal(delay, expectedDelay);
         advance = fn;
         return 1;
       },
@@ -323,9 +323,13 @@ test("search rotates suggestions after two seconds and clears its timer on blur"
       },
     },
   );
+  let expectedDelay = 2000;
   CakeSearchHint({ products: [] });
   advance();
   assert.equal(selected, 1);
+  cleanup();
+  expectedDelay = 3500;
+  CakeSearchHint({ products: [], intervalMs: expectedDelay });
   cleanup();
   active = false;
   CakeSearchHint({ products: [] });

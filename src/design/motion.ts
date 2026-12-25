@@ -11,8 +11,8 @@ import { Easing, type EasingFunction } from "react-native";
 export const motion = {
   duration: {
     instant: 0,
-    press: 110,
-    selection: 160,
+    press: 100,
+    selection: 180,
     standard: 220,
     emphasis: 280,
   },
@@ -21,8 +21,8 @@ export const motion = {
     addToCart: 0.96,
   },
   timing: {
-    press: { duration: 110, easing: Easing.out(Easing.cubic) },
-    selection: { duration: 160, easing: Easing.out(Easing.cubic) },
+    press: { duration: 100, easing: Easing.out(Easing.cubic) },
+    selection: { duration: 180, easing: Easing.out(Easing.cubic) },
     enter: { duration: 220, easing: Easing.out(Easing.cubic) },
     exit: { duration: 160, easing: Easing.in(Easing.cubic) },
     emphasis: { duration: 280, easing: Easing.out(Easing.back(1.05)) },

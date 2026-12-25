@@ -19,7 +19,7 @@ import {
   CryptoDigestAlgorithm,
   digestStringAsync,
 } from "expo-crypto";
-import { useQuery } from "@tanstack/react-query";
+import { useCheckoutOptions } from "./checkout-options";
 import { z } from "zod";
 import { api, ApiError } from "@/api/client";
 import { useAuth } from "@/auth/AuthProvider";
@@ -46,7 +46,7 @@ import {
 } from "./billing-profile";
 import { useBag } from "./store";
 import { money, type CheckoutInput } from "./contracts";
-import { distanceOptionsSchema, type DeliveryRouteQuote } from "./app-delivery";
+import type { DeliveryRouteQuote } from "./app-delivery";
 import { HqDeliveryPicker } from "./HqDeliveryPicker";
 import { TabRail } from "@/components/ui/CompactTabs";
 import { CheckoutProgress } from "@/components/storefront/CheckoutProgress";
@@ -74,17 +74,6 @@ const quoteSchema = z.object({
     .optional(),
   tax_minor: z.number(),
 });
-const optionsSchema = z.object({
-  test_checkout: z.boolean().default(false),
-  custom_preparation: z.boolean().default(false),
-  distance_delivery: distanceOptionsSchema.optional(),
-  pickup_enabled: z.boolean(),
-  pickup_instructions: z.string().default(""),
-  delivery_zones: z.array(
-    z.object({ id: z.string(), name: z.string(), fee_minor: z.number() }),
-  ),
-});
-
 export function PesapalCheckoutForm({
   corporateQuoteId,
   linesOverride,
@@ -237,26 +226,7 @@ function AppCheckout({
     giftMessage,
     hideGiftPrices,
   });
-  const productIds = [
-    ...new Set(
-      lines
-        .filter((line) => !line.diy_extra)
-        .map((line) => line.product_id)
-        .filter(Boolean),
-    ),
-  ].join(",");
-  const options = useQuery({
-    queryKey: ["app-checkout-options", owner, productIds],
-    queryFn: async ({ signal }) =>
-      optionsSchema.parse(
-        await api.get("/v1/app-checkout/options?product_ids=" + productIds, {
-          signal,
-          timeoutMs: 45_000,
-        }),
-      ),
-    retry: 1,
-    staleTime: 30_000,
-  });
+  const options = useCheckoutOptions(owner, lines);
   const distance = options.data?.distance_delivery;
   const routeAvailable =
     distance?.enabled || (options.data?.test_checkout && distance?.preview);

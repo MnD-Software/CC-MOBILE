@@ -78,10 +78,10 @@ export function BottomSheet({
         ? 0
         : visible
           ? slideFromBottom
-            ? 220
+            ? 280
             : 185
           : slideFromBottom
-            ? 145
+            ? 190
             : 110,
       easing: !visible
         ? slideFromBottom

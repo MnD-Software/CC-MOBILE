@@ -29,7 +29,7 @@ export function SquashSwitch(props: SwitchProps) {
       Animated.timing(pulse, {
         ...driver,
         toValue: 1,
-        duration: 85,
+        duration: 100,
         easing: Easing.out(Easing.quad),
       }),
       Animated.spring(pulse, {
@@ -125,7 +125,7 @@ export function ButtonContent({
       ? Animated.timing(scale, {
           ...driver,
           toValue: 0.957,
-          duration: 80,
+          duration: 100,
           easing: ease,
         })
       : Animated.spring(scale, {

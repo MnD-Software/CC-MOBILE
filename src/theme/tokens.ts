@@ -9,23 +9,23 @@
 export const tokens = {
   color: {
     // A near-white canvas keeps white cards and product photography distinct.
-    background: "#F8F9FB",
+    background: "#FCFAFB",
     surface: "#FFFFFF",
     surfaceRaised: "#FFFFFF",
-    surfaceTint: "#FFEAF4",
+    surfaceTint: "#FFF0F6",
     glass: "rgba(255, 255, 255, 0.82)",
     glassStrong: "rgba(255, 255, 255, 0.94)",
     scrim: "rgba(28,16,24,0.24)",
     white: "#FFFFFF",
 
     // Text
-    ink: "#21131B",
+    ink: "#211820",
     cocoa: "#49302E",
-    muted: "#565660",
-    mutedSoft: "#676773",
+    muted: "#655C63",
+    mutedSoft: "#70656D",
 
     // Lines
-    border: "#E4E5EA",
+    border: "#E9E4E7",
     borderStrong: "#8A8994",
 
     // Brand

@@ -24,3 +24,9 @@ export function requestTimeLabel(value: Date) {
     }) + " EAT"
   );
 }
+
+/** Calendar date in Nairobi, independent of a travelling customer's device zone. */
+export function isNairobiToday(value: string, now = Date.now()) {
+  const day = (instant: number) => Math.floor((instant + 3 * 3600000) / DAY_MS);
+  return day(Date.parse(value)) === day(now);
+}

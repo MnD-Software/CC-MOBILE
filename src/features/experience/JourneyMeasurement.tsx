@@ -3,7 +3,7 @@ import { View } from "react-native";
 import { SquashSwitch as Switch } from "@/components/ui/InteractionMotion";
 import { randomUUID } from "expo-crypto";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { api } from "@/api/client";
+import { api, isApiError } from "@/api/client";
 import { useAuth } from "@/auth/AuthProvider";
 import { useTheme } from "@/theme/ThemeProvider";
 import { Text } from "@/components/ui/Typography";
@@ -51,8 +51,11 @@ export function JourneyMeasurement() {
     let queue: { event_id: string; name: string; value?: number }[] = [];
     let busy = false;
     let retries = 0;
+    let resumeAt = 0;
+    let lastImageSample = -Infinity;
     const controller = new AbortController();
     const add = (name: string, value?: number) => {
+      if (Date.now() < resumeAt) return;
       if (queue.length < 60)
         queue.push({
           event_id: randomUUID(),
@@ -65,8 +68,13 @@ export function JourneyMeasurement() {
         if (supported.has(event.name)) add(event.name);
       },
       metric: (metric) => {
-        if (metric.name === "image_load_ms")
+        if (
+          metric.name === "image_load_ms" &&
+          Date.now() - lastImageSample >= 30000
+        ) {
+          lastImageSample = Date.now();
           add(metric.name, Math.min(600000, metric.value));
+        }
       },
     });
     const timer = setInterval(() => {
@@ -82,7 +90,22 @@ export function JourneyMeasurement() {
         .then(() => {
           retries = 0;
         })
-        .catch(() => {
+        .catch((error: unknown) => {
+          if (isApiError(error) && error.status === 429) {
+            // The server caps optional measurements per customer per day.
+            resumeAt =
+              Date.now() +
+              Math.max(60, error.retryAfterSeconds || 86400) * 1000;
+            queue = [];
+            return;
+          }
+          if (
+            isApiError(error) &&
+            error.status &&
+            error.status >= 400 &&
+            error.status < 500
+          )
+            return;
           if (
             generation.current === mine &&
             !controller.signal.aborted &&

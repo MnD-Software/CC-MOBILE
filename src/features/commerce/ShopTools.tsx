@@ -14,13 +14,19 @@ import { FulfilmentSlots, type Slot } from "../experience/FulfilmentSlots";
 import { type StoreProduct, money, plainText, productPrice } from "./contracts";
 import { useCakePlan } from "./cake-plan";
 import { cakeFacts, compareWeights, type CakePlan } from "./shopping-tools";
-import { requestTimeLabel, validRequestTime } from "./preparation";
+import {
+  isNairobiToday,
+  requestTimeLabel,
+  validRequestTime,
+} from "./preparation";
 import { RequestedTime } from "./RequestedTime";
 
 export function PlanSheet({
   plan,
   close,
+  shortcut,
 }: {
+  shortcut?: "today" | "guests";
   plan?: CakePlan;
   close: () => void;
 }) {
@@ -29,8 +35,11 @@ export function PlanSheet({
   const cache = useQueryClient();
   const [visible, setVisible] = useState(true);
   const [mode, setMode] = useState(plan?.mode ?? "pickup");
-  const [time, setTime] = useState(plan?.slot ? "" : (plan?.time ?? ""));
-  const [slot, setSlot] = useState(plan?.slot ?? "");
+  const [todayOnly, setTodayOnly] = useState(shortcut === "today");
+  const [time, setTime] = useState(
+    todayOnly || plan?.slot ? "" : (plan?.time ?? ""),
+  );
+  const [slot, setSlot] = useState(todayOnly ? "" : (plan?.slot ?? ""));
   const [guests, setGuests] = useState(plan?.guests ?? 0);
   const [error, setError] = useState("");
   function confirm() {
@@ -41,6 +50,10 @@ export function PlanSheet({
     ]);
     const window = windows?.find((s) => s.id === slot);
     const start = slot ? window?.starts_at : time;
+    if (todayOnly && start && !isNairobiToday(start)) {
+      setError("Choose a time today in Nairobi or switch to another date.");
+      return;
+    }
     if (
       !start ||
       !validRequestTime(start, false) ||
@@ -61,15 +74,73 @@ export function PlanSheet({
     void performHaptic("selection");
     setVisible(false);
   }
+  const guestOptions = (
+    <>
+      {" "}
+      <Text style={{ color: colors.ink, fontWeight: "700" }}>
+        How many guests?
+      </Text>
+      <View style={{ flexDirection: "row", gap: 6, flexWrap: "wrap" }}>
+        {[0, 5, 10, 15, 20, 25, 30, 40, 50].map((n) => (
+          <Pressable
+            accessibilityRole="radio"
+            accessibilityState={{ checked: n === guests }}
+            onPress={() => setGuests(n)}
+            key={n}
+            style={{
+              minWidth: 44,
+              minHeight: 44,
+              borderRadius: 22,
+              paddingHorizontal: 10,
+              alignItems: "center",
+              justifyContent: "center",
+              backgroundColor:
+                n === guests ? colors.brandStrong : colors.surfaceRaised,
+            }}
+          >
+            <Text
+              style={{
+                fontWeight: "700",
+                color: n === guests ? "white" : colors.ink,
+              }}
+            >
+              {n || "Any"}
+            </Text>
+          </Pressable>
+        ))}
+      </View>
+    </>
+  );
   return (
     <BottomSheet
       visible={visible}
       onClosed={close}
-      title="When do you need your cake?"
+      title={
+        todayOnly
+          ? "Check today's availability"
+          : shortcut === "guests"
+            ? "Plan for your guests"
+            : "When do you need your cake?"
+      }
       onClose={() => setVisible(false)}
       slideFromBottom
     >
       <View style={{ gap: 14 }}>
+        {shortcut === "guests" ? guestOptions : null}
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => {
+            setTodayOnly(!todayOnly);
+            setSlot("");
+            setTime("");
+            setError("");
+          }}
+          style={{ minHeight: 44, justifyContent: "center" }}
+        >
+          <Text style={{ color: colors.brandStrong, fontWeight: "700" }}>
+            {todayOnly ? "Choose another date" : "Check times for today"}
+          </Text>
+        </Pressable>
         <View style={{ flexDirection: "row", gap: 8 }}>
           {(["pickup", "delivery"] as const).map((m) => (
             <View key={m} style={{ flex: 1 }}>
@@ -92,6 +163,7 @@ export function PlanSheet({
         {customer ? (
           <FulfilmentSlots
             key={mode}
+            todayOnly={todayOnly}
             fulfilment={mode}
             value={slot}
             onChange={(value) => {
@@ -115,38 +187,7 @@ export function PlanSheet({
             custom={false}
           />
         )}
-        <Text style={{ color: colors.ink, fontWeight: "700" }}>
-          How many guests?
-        </Text>
-        <View style={{ flexDirection: "row", gap: 6, flexWrap: "wrap" }}>
-          {[0, 5, 10, 15, 20, 25, 30, 40, 50].map((n) => (
-            <Pressable
-              accessibilityRole="radio"
-              accessibilityState={{ checked: n === guests }}
-              onPress={() => setGuests(n)}
-              key={n}
-              style={{
-                minWidth: 44,
-                minHeight: 44,
-                borderRadius: 22,
-                paddingHorizontal: 10,
-                alignItems: "center",
-                justifyContent: "center",
-                backgroundColor:
-                  n === guests ? colors.brandStrong : colors.surfaceRaised,
-              }}
-            >
-              <Text
-                style={{
-                  fontWeight: "700",
-                  color: n === guests ? "white" : colors.ink,
-                }}
-              >
-                {n || "Any"}
-              </Text>
-            </Pressable>
-          ))}
-        </View>
+        {shortcut !== "guests" ? guestOptions : null}
         <Text style={{ color: colors.muted, fontSize: 13, lineHeight: 19 }}>
           Custom cakes need 24 hours.{" "}
           {guests

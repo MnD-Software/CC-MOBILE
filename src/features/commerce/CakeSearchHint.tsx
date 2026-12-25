@@ -10,8 +10,10 @@ import { cakeSearchIdeas } from "./home-catalogue";
 
 export function CakeSearchHint({
   products,
+  intervalMs = 2000,
 }: {
   products: readonly StoreProduct[];
+  intervalMs?: number;
 }) {
   const { colors } = useTheme();
   const active = useScreenActive();
@@ -37,12 +39,12 @@ export function CakeSearchHint({
         phase.setValue(1);
         transition(0, 190).start();
       });
-    }, 2000);
+    }, intervalMs);
     return () => {
       clearInterval(timer);
       phase.stopAnimation();
     };
-  }, [active, reduce, ideas.length, phase]);
+  }, [active, reduce, ideas.length, phase, intervalMs]);
   const idea = ideas[index % ideas.length];
   return (
     <Animated.View
