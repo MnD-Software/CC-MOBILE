@@ -212,6 +212,7 @@ test("login exposes the server countdown without retrying credentials", async ()
   let requests = 0;
   for (const [status, header, expected] of [
     [429, "37", 37],
+    [503, "12", 12],
     [429, "invalid", null],
     [429, "-1", null],
     [401, "37", null],
@@ -231,7 +232,7 @@ test("login exposes the server countdown without retrying credentials", async ()
       retryAfterSeconds: expected,
     });
   }
-  assert.equal(requests, 4);
+  assert.equal(requests, 5);
 });
 
 test("concurrent expired bearer requests rotate once and preserve request bodies", async () => {

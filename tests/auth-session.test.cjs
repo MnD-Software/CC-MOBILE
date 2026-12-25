@@ -444,6 +444,41 @@ test("retry immediately resumes a stalled launch without replaying the saved tok
   cleanup();
 });
 
+test("a gateway startup page keeps the session private and recovers automatically", async () => {
+  let attempts = 0;
+  let resume;
+  const value = load(
+    {},
+    {
+      refresh: async () => {
+        if (++attempts === 1)
+          throw new value.ApiError("Gateway", {
+            status: 200,
+            code: "INVALID_RESPONSE",
+          });
+        return session("first");
+      },
+    },
+    {
+      setTimeout(callback, delay) {
+        assert.ok(delay >= 1500 && delay < 2000);
+        resume = callback;
+      },
+    },
+  );
+  value.storage.set("cakecity.refresh-token", "refresh-first");
+  value.render();
+  const cleanup = value.effects[0]();
+  await turn();
+  assert.equal(value.render().restoreWaiting, true);
+  assert.equal(value.render().customer, null);
+  assert.equal(value.calls.wiped.length, 0);
+  resume();
+  await turn();
+  assert.equal(value.render().customer.id, "first");
+  cleanup();
+});
+
 test("a throttled refresh waits for Retry-After even on reconnect and manual retry", async () => {
   let attempts = 0;
   let resume;
@@ -471,6 +506,7 @@ test("a throttled refresh waits for Retry-After even on reconnect and manual ret
   const cleanup = value.effects[0]();
   await turn();
   value.goOnline();
+  assert.equal(value.render().restorePaused, true);
   value.render().retryRestore();
   await turn();
   assert.equal(attempts, 1);
@@ -479,6 +515,7 @@ test("a throttled refresh waits for Retry-After even on reconnect and manual ret
   await turn();
   assert.equal(attempts, 2);
   assert.equal(value.render().customer.id, "first");
+  assert.equal(value.render().restorePaused, false);
   cleanup();
 });
 

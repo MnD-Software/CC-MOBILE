@@ -11,7 +11,8 @@ import { useTheme } from "@/theme/ThemeProvider";
 
 /** Keep the root navigator mounted while concealing a restoring/unauthorized route. */
 export function StaffRouteBoundary({ children }: PropsWithChildren) {
-  const { customer, restoring, restoreWaiting, retryRestore } = useAuth();
+  const { customer, restoring, restoreWaiting, restorePaused, retryRestore } =
+    useAuth();
   const [slow, setSlow] = useState(false);
   useEffect(() => {
     if (!restoring) {
@@ -66,12 +67,15 @@ export function StaffRouteBoundary({ children }: PropsWithChildren) {
             inset: 0,
             alignItems: "center",
             justifyContent: "center",
-            paddingHorizontal: 28,
             gap: 16,
           }}
         >
           {restoring && (slow || restoreWaiting) ? (
-            <RestoreGallery waiting={restoreWaiting} retry={retryRestore} />
+            <RestoreGallery
+              waiting={restoreWaiting}
+              paused={restorePaused}
+              retry={retryRestore}
+            />
           ) : (
             <ActivityIndicator
               size={36}

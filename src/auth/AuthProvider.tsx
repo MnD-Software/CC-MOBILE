@@ -36,6 +36,7 @@ type AuthContextValue = {
   isGuest: boolean;
   restoring: boolean;
   restoreWaiting: boolean;
+  restorePaused: boolean;
   retryRestore(): void;
   login(email: string, password: string): Promise<void>;
   loginWithCode(email: string, code: string): Promise<void>;
@@ -53,6 +54,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
   const [session, setSession] = useState<MobileSession | null>(null);
   const [restoring, setRestoring] = useState(true);
   const [restoreWaiting, setRestoreWaiting] = useState(false);
+  const [restorePaused, setRestorePaused] = useState(false);
   const retryRestore = useRef<(() => void) | null>(null);
   const generation = useRef(0);
   const signInAttempt = useRef(0);
@@ -141,13 +143,15 @@ export function AuthProvider({ children }: PropsWithChildren) {
     // stays in its restoring state instead of bouncing to sign-in, and retries
     // on reconnect, on foreground and with a capped backoff.
     let waiting = false;
-    let delay = 5_000;
+    const initialDelay = 1_500;
+    let delay = initialDelay;
     let throttled = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const restore = () => {
-      if (throttled) return;
+      if (throttled || !mounted) return;
       waiting = false;
       setRestoreWaiting(false);
+      setRestorePaused(false);
       if (timer !== undefined) clearTimeout(timer);
       timer = undefined;
       const started = generation.current;
@@ -167,12 +171,15 @@ export function AuthProvider({ children }: PropsWithChildren) {
           const retryAfter =
             error instanceof ApiError ? error.retryAfterSeconds : null;
           throttled = Boolean(retryAfter);
+          setRestorePaused(throttled);
           timer = setTimeout(
             () => {
               throttled = false;
               restore();
             },
-            retryAfter ? retryAfter * 1000 : delay,
+            retryAfter
+              ? retryAfter * 1000
+              : delay + Math.floor(Math.random() * 500),
           );
           delay = Math.min(delay * 2, 60_000);
         },
@@ -180,7 +187,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
     };
     retryRestore.current = () => {
       if (!mounted || !waiting) return;
-      delay = 5_000;
+      delay = initialDelay;
       restore();
     };
     restore();
@@ -234,6 +241,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
       isGuest: !session,
       restoring,
       restoreWaiting,
+      restorePaused,
       retryRestore: () => retryRestore.current?.(),
       login: (email, password) =>
         signIn(() => authApi.login(email.trim().toLowerCase(), password)),
@@ -278,6 +286,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
     [
       restoring,
       restoreWaiting,
+      restorePaused,
       session,
       signIn,
       cache,

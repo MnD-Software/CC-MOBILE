@@ -8,7 +8,13 @@ export function restoreCanWait(error: unknown) {
   const status = (error as { status?: unknown }).status;
   const code = (error as { code?: unknown }).code;
   if (status === 401 || status === 403) return false;
+  // Hosting gateways can return an HTML startup page with a successful HTTP
+  // status. It cannot authorize a session, but it did not reject one either.
+  if (code === "INVALID_RESPONSE" && status === 200) return true;
   if (status === null || status === undefined)
     return code === "NETWORK_ERROR" || code === "REQUEST_TIMEOUT";
-  return typeof status === "number" && (status >= 500 || status === 429);
+  return (
+    typeof status === "number" &&
+    (status >= 500 || status === 429 || status === 408)
+  );
 }

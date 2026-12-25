@@ -22,10 +22,22 @@ export function QueryProvider({ children }: PropsWithChildren) {
             retry: (count, error) =>
               count < 2 &&
               !(error instanceof ApiError && (error.status ?? 500) < 500),
-            retryDelay: (attempt) => Math.min(8_000, 500 * 2 ** attempt),
-            // Screens opt in where fresh foreground data is genuinely useful. This
-            // prevents background tab switches from replaying read requests.
-            refetchOnWindowFocus: false,
+            retryDelay: (attempt, error) =>
+              error instanceof ApiError && error.retryAfterSeconds
+                ? error.retryAfterSeconds * 1000
+                : Math.min(8_000, 500 * 2 ** attempt),
+            // A request that failed while the service was waking up should
+            // recover on return, without refreshing every healthy screen.
+            refetchOnWindowFocus: ({ state }) => {
+              const error = state.error;
+              return error instanceof ApiError &&
+                !error.retryAfterSeconds &&
+                (error.code === "NETWORK_ERROR" ||
+                  error.code === "REQUEST_TIMEOUT" ||
+                  (error.status ?? 0) >= 500)
+                ? "always"
+                : false;
+            },
             // A failed refresh can still have fresh cached data. Retry the
             // visible read once on reconnection without replaying checkout.
             refetchOnReconnect: (query) =>

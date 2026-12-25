@@ -298,7 +298,7 @@ async function request<T>(
         code: responseCode(payload, response.status),
         status: response.status,
         retryAfterSeconds:
-          response.status === 429 &&
+          (response.status === 429 || response.status === 503) &&
           Number.isSafeInteger(retryAfter) &&
           retryAfter > 0 &&
           retryAfter <= 3600

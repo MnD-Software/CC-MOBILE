@@ -24,10 +24,17 @@ export type ProfileInput = Pick<
   email_change?: { email: string; code: string };
 };
 const AUTH_TIMEOUT_MS = 45_000;
+// Refresh rotates a single-use token. Allow a sleeping service to finish the
+// original request instead of aborting it while it may be committing.
+const REFRESH_TIMEOUT_MS = 75_000;
 
-async function session(path: string, body: unknown) {
+async function session(
+  path: string,
+  body: unknown,
+  timeoutMs = AUTH_TIMEOUT_MS,
+) {
   return sessionSchema.parse(
-    await api.post<unknown>(path, body, { timeoutMs: AUTH_TIMEOUT_MS }),
+    await api.post<unknown>(path, body, { timeoutMs }),
   );
 }
 export const authApi = {
@@ -76,7 +83,11 @@ export const authApi = {
   google: (idToken: string) =>
     session("/v1/auth/mobile/google", { id_token: idToken }),
   refresh: (refreshToken: string) =>
-    session("/v1/auth/mobile/refresh", { refresh_token: refreshToken }),
+    session(
+      "/v1/auth/mobile/refresh",
+      { refresh_token: refreshToken },
+      REFRESH_TIMEOUT_MS,
+    ),
   logout: (refreshToken: string) =>
     api.post<void>(
       "/v1/auth/mobile/logout",
