@@ -8,6 +8,7 @@ import { websiteCheckoutOwnerScope } from "./website-checkout-session";
 const walletSchema = z.object({
   codes: z.array(z.string().min(1).max(100)).max(20),
   selected: z.string().min(1).max(100).nullable(),
+  hiddenOnHome: z.array(z.string().min(1).max(100)).max(100).optional(),
 });
 type Wallet = z.infer<typeof walletSchema>;
 const EMPTY: Wallet = { codes: [], selected: null };
@@ -52,6 +53,7 @@ export async function loadCouponWallet(scope: string) {
               ? normalizeCouponCode(parsed.data.selected)
               : null;
             wallet = {
+              ...parsed.data,
               codes,
               selected: selected && codes.includes(selected) ? selected : null,
             };
@@ -98,6 +100,7 @@ export function saveCouponCode(scope: string, value: string, select = false) {
         "Your wallet holds 20 codes. Remove an unused code first.",
       );
     return {
+      ...wallet,
       codes: [...new Set([code, ...wallet.codes])],
       selected: select ? code : wallet.selected,
     };
@@ -107,8 +110,17 @@ export function saveCouponCode(scope: string, value: string, select = false) {
 export function removeCouponCode(scope: string, value: string) {
   const code = normalizeCouponCode(value);
   return changeWallet(scope, (wallet) => ({
+    ...wallet,
     codes: wallet.codes.filter((saved) => saved !== code),
     selected: wallet.selected === code ? null : wallet.selected,
+  }));
+}
+
+// Dismiss the current set, so spending one reward doesn't resurface the others.
+export function setHiddenHomeRewards(scope: string, codes: string[]) {
+  return changeWallet(scope, (wallet) => ({
+    ...wallet,
+    hiddenOnHome: [...new Set(codes)],
   }));
 }
 

@@ -21,6 +21,9 @@ def test_coupon_discovery_is_private_owned_and_does_not_reserve_rewards(system):
     assert result.status_code == 200, result.text
     offers = {c["code"]: c for c in result.json()["coupons"]}
     assert set(offers) == {"own-reward", "own-next", "public-saved", "welcome-buyer"}
+    assert offers["own-reward"]["personal"] is True
+    assert offers["welcome-buyer"]["personal"] is True
+    assert offers["public-saved"]["personal"] is False
     assert offers["own-reward"]["eligible"] is True
     assert offers["own-next"]["eligible"] is False
     assert offers["own-next"]["remaining_to_minimum_minor"] == 250000

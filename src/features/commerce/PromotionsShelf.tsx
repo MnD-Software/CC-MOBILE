@@ -8,7 +8,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useScreenActive } from "@/design/useScreenActive";
 import { tokens } from "@/theme/tokens";
 import { WalletCouponTicket } from "./PromotionPreview";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Pressable, View, useWindowDimensions } from "react-native";
 import Animated, {
   Easing,
@@ -31,6 +31,7 @@ import { useTheme } from "@/theme/ThemeProvider";
 import {
   saveCouponCode,
   selectCouponCode,
+  setHiddenHomeRewards,
   useCouponWallet,
 } from "./coupon-wallet";
 
@@ -48,7 +49,7 @@ function RewardsCapsule({
   const badgeWidth = count > 99 && !selected ? 32 : 24;
   const labelWidth = Math.min(
     Math.round(96 * Math.min(fontScale, 1.35)),
-    Math.floor(width * 0.75) - 64 - badgeWidth,
+    Math.floor(width * 0.75) - 64 - badgeWidth - 52,
   );
   const travel = 16 + labelWidth + badgeWidth;
   const progress = useDerivedValue(() => {
@@ -71,7 +72,6 @@ function RewardsCapsule({
     width: Math.max(0, labelWidth - travel * (1 - progress.value)),
   }));
   const badge = useAnimatedStyle(() => ({
-    opacity: count || selected ? 1 : progress.value,
     transform: [
       { translateX: 15 * (1 - progress.value) },
       { translateY: -18 * (1 - progress.value) },
@@ -141,16 +141,16 @@ function RewardsCapsule({
             borderRadius: 14,
             alignItems: "center",
             justifyContent: "center",
-            backgroundColor: selected || count ? "#FFF1CE" : "transparent",
+            backgroundColor: "#FFF1CE",
             borderColor: "#FFFFFF",
-            borderWidth: count || selected ? 1.5 : 0,
+            borderWidth: 1.5,
           },
           badge,
         ]}
       >
         {selected ? (
           <Ionicons name="checkmark" size={15} color="#821047" />
-        ) : count ? (
+        ) : (
           <Text
             numberOfLines={1}
             adjustsFontSizeToFit
@@ -159,8 +159,6 @@ function RewardsCapsule({
           >
             {count > 99 ? "99+" : count}
           </Text>
-        ) : (
-          <Ionicons name="chevron-forward" color="#FFFFFF" size={15} />
         )}
       </Animated.View>
     </Animated.View>
@@ -168,7 +166,8 @@ function RewardsCapsule({
 }
 
 const offer = z.object({
-  code: z.string(),
+  code: z.string().min(1).max(100),
+  personal: z.boolean().optional(),
   title: z.string().optional(),
   description: z.string().optional(),
   banner_url: z.string().optional(),
@@ -205,7 +204,7 @@ export function PromotionsShelf({
   const active = useScreenActive();
   const query = useQuery({
     queryKey: ["discoverable-promotions", customer?.id, wallet.codes],
-    enabled: active && wallet.ready,
+    enabled: active && wallet.ready && (!floating || !!customer),
     staleTime: 30000,
     refetchInterval: active ? 60000 : false,
     queryFn: async ({ signal }) => {
@@ -221,17 +220,51 @@ export function PromotionsShelf({
       return z.array(offer).parse(result.coupons);
     },
   });
-  const offers = (query.data || []).filter(
-    (o) => !o.expires_at || Date.parse(o.expires_at) > Date.now(),
+  const [expiryTick, refreshExpiry] = useState(0);
+  const now = Date.now();
+  const available = (query.data || []).filter(
+    (o) => !o.expires_at || Date.parse(o.expires_at) > now,
   );
+  const expires = Math.min(
+    ...available.map((o) =>
+      o.expires_at ? Date.parse(o.expires_at) : Infinity,
+    ),
+  );
+  useEffect(() => {
+    if (!active || !Number.isFinite(expires)) return;
+    const timer = setTimeout(
+      () => refreshExpiry((n) => n + 1),
+      Math.max(1, Math.min(2147483647, expires - Date.now() + 1)),
+    );
+    return () => clearTimeout(timer);
+  }, [active, expires, expiryTick]);
+  // Older servers omit ownership. Only recognise issued reward families
+  // there, so an unsaved marketing offer never lights up Home by itself.
+  const rewards = available.filter(
+    ({ code, personal }) =>
+      wallet.codes.includes(code.toLowerCase()) ||
+      (personal ?? /^(welcome|ccclub|stamp|birthdaycake|gift)-/i.test(code)),
+  );
+  const hidden =
+    rewards.length > 0 &&
+    rewards.every((o) => wallet.hiddenOnHome?.includes(o.code));
+  const offers = floating ? rewards : available;
   const hasGift = offers.some((o) => o.code.startsWith("gift-"));
   const selected = offers.find((o) => o.code === wallet.selected);
-  const openWallet = () => {
-    if (floating && !offers.length && !query.isPending && !query.isError) {
-      router.push("/loyalty");
-      return;
+  const changeVisibility = async (hide: boolean) => {
+    try {
+      await setHiddenHomeRewards(
+        wallet.scope,
+        hide ? rewards.map((o) => o.code) : [],
+      );
+      toast(
+        hide
+          ? "Hidden from Home. Your rewards are in Club."
+          : "Rewards will appear on Home.",
+      );
+    } catch {
+      toast("Couldn’t save this setting. Please try again.");
     }
-    setOpen(true);
   };
   const choose = async (item: z.infer<typeof offer>) => {
     if (!customer) {
@@ -253,125 +286,166 @@ export function PromotionsShelf({
       setBusy(false);
     }
   };
-  // Rewards remain reachable while offers load, fail, or have all been used.
-  // Club's inline coupon shelf still stays hidden when there are no offers.
-  if (
-    !floating &&
-    !open &&
-    (query.isPending || query.isError || !offers.length)
-  )
-    return null;
+  if (floating && (!customer || !wallet.ready)) return null;
+  // Keep an open sheet mounted through refetches and its closing animation.
+  const showEntry =
+    !query.isPending &&
+    !query.isError &&
+    offers.length > 0 &&
+    (!floating || !hidden);
+  if (!open && !showEntry) return null;
   return (
     <>
-      <View
-        pointerEvents="box-none"
-        testID={floating ? "floating-rewards" : "club-rewards-entry"}
-        style={
-          floating
-            ? {
-                position: "absolute",
-                right: 10,
-                bottom: Math.max(102, insets.bottom + 84),
-                zIndex: 12,
-                alignItems: "flex-end",
-                maxWidth: "75%",
-              }
-            : undefined
-        }
-      >
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={
-            offers.length
-              ? `Your rewards, ${offers.length} available offers${selected ? ", one selected for checkout" : ""}`
-              : "Your rewards and Club card"
-          }
-          onPress={openWallet}
-          style={({ pressed }) =>
+      {showEntry && (
+        <View
+          pointerEvents="box-none"
+          testID={floating ? "floating-rewards" : "club-rewards-entry"}
+          style={
             floating
               ? {
-                  borderRadius: 26,
-                  paddingRight: 8,
-                  paddingTop: 8,
-                  overflow: "visible",
-                  transform: [{ scale: pressed ? 0.97 : 1 }],
-                  ...tokens.shadow.floating,
-                  shadowRadius: 9,
-                  shadowOffset: { width: 0, height: 4 },
-                  shadowColor: "#740539",
-                }
-              : {
+                  position: "absolute",
+                  right: 10,
+                  bottom: Math.max(102, insets.bottom + 84),
+                  zIndex: 12,
                   flexDirection: "row",
                   alignItems: "center",
-                  ...tokens.shadow.subtle,
-                  shadowOffset: { width: 0, height: pressed ? 1 : 5 },
-                  shadowRadius: 9,
-                  elevation: pressed ? 1 : 4,
-                  transform: [{ translateY: pressed ? 2 : 0 }],
-                  borderBottomWidth: 2,
-                  gap: 10,
-                  paddingHorizontal: 13,
-                  paddingVertical: 10,
-                  borderRadius: 19,
-                  backgroundColor: pressed
-                    ? colors.surfaceRaised
-                    : colors.surface,
-                  borderWidth: 1,
-                  borderColor: pressed ? colors.brandStrong : colors.border,
+                  maxWidth: "75%",
                 }
+              : undefined
           }
         >
-          {floating ? (
-            <RewardsCapsule
-              collapsed={collapsed}
-              count={offers.length}
-              selected={!!selected}
-            />
-          ) : (
-            <>
-              <ClubArtwork motif="coupon" />
-              <View style={{ flex: 1, gap: 3 }}>
-                <Text
-                  style={{ color: colors.ink, fontWeight: "700", fontSize: 15 }}
-                >
-                  {hasGift ? "Coupons & gift cards" : "My coupons"}
-                </Text>
-                <Text
-                  style={{
-                    color: selected ? colors.success : colors.muted,
-                    fontSize: 12,
-                    lineHeight: 16,
-                  }}
-                >
-                  {selected ? "Selected for checkout" : "Available at checkout"}
-                </Text>
-              </View>
+          {floating && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Hide rewards from Home"
+              accessibilityHint="Your coupons stay in Club. New rewards will appear on Home."
+              onPress={() => void changeVisibility(true)}
+              style={({ pressed }) => ({
+                width: 44,
+                height: 44,
+                marginTop: 8,
+                alignItems: "center",
+                justifyContent: "center",
+                opacity: pressed ? 0.7 : 1,
+              })}
+            >
               <View
                 style={{
-                  minWidth: 30,
-                  paddingHorizontal: 8,
-                  paddingVertical: 5,
-                  borderRadius: 16,
+                  width: 28,
+                  height: 28,
+                  borderRadius: 14,
+                  borderWidth: 1,
+                  borderColor: colors.border,
+                  backgroundColor: colors.surface,
                   alignItems: "center",
-                  backgroundColor: colors.brandLight,
+                  justifyContent: "center",
+                  ...tokens.shadow.subtle,
                 }}
               >
-                <Text
+                <Ionicons name="close" color={colors.ink} size={17} />
+              </View>
+            </Pressable>
+          )}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Your rewards, ${offers.length} available offers${selected ? ", one selected for checkout" : ""}`}
+            onPress={() => setOpen(true)}
+            style={({ pressed }) =>
+              floating
+                ? {
+                    borderRadius: 26,
+                    paddingRight: 8,
+                    paddingTop: 8,
+                    overflow: "visible",
+                    transform: [{ scale: pressed ? 0.97 : 1 }],
+                    ...tokens.shadow.floating,
+                    shadowRadius: 9,
+                    shadowOffset: { width: 0, height: 4 },
+                    shadowColor: "#740539",
+                  }
+                : {
+                    flexDirection: "row",
+                    alignItems: "center",
+                    ...tokens.shadow.subtle,
+                    shadowOffset: { width: 0, height: pressed ? 1 : 5 },
+                    shadowRadius: 9,
+                    elevation: pressed ? 1 : 4,
+                    transform: [{ translateY: pressed ? 2 : 0 }],
+                    borderBottomWidth: 2,
+                    gap: 10,
+                    paddingHorizontal: 13,
+                    paddingVertical: 10,
+                    borderRadius: 19,
+                    backgroundColor: pressed
+                      ? colors.surfaceRaised
+                      : colors.surface,
+                    borderWidth: 1,
+                    borderColor: pressed ? colors.brandStrong : colors.border,
+                  }
+            }
+          >
+            {floating ? (
+              <RewardsCapsule
+                collapsed={collapsed}
+                count={offers.length}
+                selected={!!selected}
+              />
+            ) : (
+              <>
+                <ClubArtwork motif="coupon" />
+                <View style={{ flex: 1, gap: 3 }}>
+                  <Text
+                    style={{
+                      color: colors.ink,
+                      fontWeight: "700",
+                      fontSize: 15,
+                    }}
+                  >
+                    {hasGift ? "Coupons & gift cards" : "My coupons"}
+                  </Text>
+                  <Text
+                    style={{
+                      color: selected ? colors.success : colors.muted,
+                      fontSize: 12,
+                      lineHeight: 16,
+                    }}
+                  >
+                    {selected
+                      ? "Selected for checkout"
+                      : "Available at checkout"}
+                  </Text>
+                </View>
+                <View
                   style={{
-                    fontWeight: "700",
-                    fontSize: 14,
-                    color: colors.brandStrong,
-                    fontVariant: ["tabular-nums"],
+                    minWidth: 30,
+                    paddingHorizontal: 8,
+                    paddingVertical: 5,
+                    borderRadius: 16,
+                    alignItems: "center",
+                    backgroundColor: colors.brandLight,
                   }}
                 >
-                  {offers.length}
-                </Text>
-              </View>
-              <Ionicons name="chevron-forward" color={colors.muted} size={17} />
-            </>
-          )}
-        </Pressable>
-      </View>
+                  <Text
+                    style={{
+                      fontWeight: "700",
+                      fontSize: 14,
+                      color: colors.brandStrong,
+                      fontVariant: ["tabular-nums"],
+                    }}
+                  >
+                    {offers.length}
+                  </Text>
+                </View>
+                <Ionicons
+                  name="chevron-forward"
+                  color={colors.muted}
+                  size={17}
+                />
+              </>
+            )}
+          </Pressable>
+        </View>
+      )}
       <BottomSheet
         visible={open}
         slideFromBottom
@@ -384,6 +458,14 @@ export function PromotionsShelf({
         }}
       >
         <View style={{ gap: 8 }}>
+          {!floating && hidden && (
+            <Button
+              label="Show rewards on Home"
+              variant="outline"
+              size="sm"
+              onPress={() => void changeVisibility(false)}
+            />
+          )}
           {hasGift ? (
             <Text style={{ color: colors.muted, fontSize: 13, lineHeight: 19 }}>
               Select your gift card here or at checkout. Use its full value in

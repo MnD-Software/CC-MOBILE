@@ -59,6 +59,7 @@ def available(data: AvailableCoupons, actor=Depends(member), db: Session = Depen
             continue
         offers.append({**offer_view(db,coupon,data.subtotal_minor), "code": coupon.code, "amount_minor": coupon.amount_minor,
             "minimum_minor": coupon.minimum_minor, "expires_at": coupon.expires_at,
+            "personal": coupon.customer_id == actor.id,
             "eligible": data.subtotal_minor >= coupon.minimum_minor,
             "remaining_to_minimum_minor": max(0, coupon.minimum_minor - data.subtotal_minor)})
     offers.sort(key=lambda c:c['saving_minor'],reverse=True)

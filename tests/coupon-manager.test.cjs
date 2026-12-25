@@ -39,6 +39,7 @@ const {
   couponWalletScope,
   loadCouponWallet,
   saveCouponCode,
+  setHiddenHomeRewards,
   selectCouponCode,
   removeCouponCode,
   readCouponWallet,
@@ -434,6 +435,26 @@ test("payment does not POST when a coupon disappears or the verified price chang
     /total has changed/,
   );
   assert.equal(calls.length, 1);
+});
+
+test("Home dismissal is saved per account without changing the selected checkout coupon", async () => {
+  const scope = couponWalletScope("dismiss-owner");
+  await saveCouponCode(scope, "first", true);
+  await setHiddenHomeRewards(scope, ["first", "second"]);
+  await saveCouponCode(scope, "second");
+  assert.equal(readCouponWallet(scope).selected, "first");
+  assert.deepEqual(readCouponWallet(scope).hiddenOnHome, ["first", "second"]);
+  assert.ok(
+    [...storage.values()].some((value) =>
+      value.includes('"hiddenOnHome":["first","second"]'),
+    ),
+  );
+  assert.equal(
+    readCouponWallet(couponWalletScope("other-owner")).hiddenOnHome,
+    undefined,
+  );
+  await setHiddenHomeRewards(scope, []);
+  assert.equal(readCouponWallet(scope).selected, "first");
 });
 
 test("coupon wallet is account-isolated; guest selection is never persisted or transferred", async () => {

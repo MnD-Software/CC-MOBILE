@@ -34,6 +34,9 @@ export function usePaymentSuccess(
     });
     void queryClient.invalidateQueries({ queryKey: ["app-orders"] });
     void queryClient.invalidateQueries({ queryKey: ["club"] });
+    void queryClient.invalidateQueries({
+      queryKey: ["discoverable-promotions"],
+    });
     void queryClient.invalidateQueries({ queryKey: ["club-transactions"] });
     return () => {
       active = false;
