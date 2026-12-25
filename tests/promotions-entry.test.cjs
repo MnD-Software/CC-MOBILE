@@ -18,7 +18,11 @@ function entry(query, floating = true, selected, changes = [], motion = {}) {
     "react-native": {
       View: "View",
       Pressable: "Pressable",
-      useWindowDimensions: () => ({ width: 360, fontScale: 1 }),
+      Platform: { OS: motion.os ?? "ios" },
+      useWindowDimensions: () => ({
+        width: motion.width ?? 360,
+        fontScale: motion.fontScale ?? 1,
+      }),
     },
     "react-native-reanimated": {
       __esModule: true,
@@ -65,6 +69,21 @@ function entry(query, floating = true, selected, changes = [], motion = {}) {
     zod: require("zod"),
   };
   const context = { exports: {}, require: (name) => modules[name] ?? {} };
+  const dismiss = { ...context, exports: {} };
+  vm.runInNewContext(
+    ts.transpileModule(
+      fs.readFileSync("src/components/ui/DismissButton.tsx", "utf8"),
+      {
+        compilerOptions: {
+          jsx: ts.JsxEmit.ReactJSX,
+          module: ts.ModuleKind.CommonJS,
+          target: ts.ScriptTarget.ES2022,
+        },
+      },
+    ).outputText,
+    dismiss,
+  );
+  modules["@/components/ui/DismissButton"] = dismiss.exports;
   vm.runInNewContext(
     ts.transpileModule(
       fs.readFileSync("src/features/commerce/PromotionsShelf.tsx", "utf8"),
@@ -105,14 +124,14 @@ test("rewards contract continuously to a tappable Simba without dropping the lab
     const [frame, label, badge] = nodes.filter(
       (n) => n.type === "AnimatedView",
     );
-    widths.push(frame.props.style.width);
-    assert.ok(nodes.some((n) => n.props.children === "Your rewards"));
+    widths.push(frame.props.style[1].width);
+    assert.ok(nodes.some((n) => n.props.children === "Rewards"));
     assert.ok(nodes.some((n) => n.props.children === 1));
     assert.equal(badge.props.style[1].transform[2].scale > 0, true);
     if (at <= 0.5) assert.equal(label.props.style[1].opacity, 0);
     assert.equal(motion.timing.duration, 210);
   }
-  assert.equal(widths.at(-1), 48);
+  assert.equal(widths.at(-1), 44);
   assert.ok(widths.slice(1).every((w, i) => w < widths[i]));
   const reduced = { collapsed: true, reduced: true };
   const { nodes } = entry(
@@ -124,8 +143,8 @@ test("rewards contract continuously to a tappable Simba without dropping the lab
   );
   assert.equal(reduced.timing, undefined);
   assert.equal(
-    nodes.filter((n) => n.type === "AnimatedView")[0].props.style.width,
-    48,
+    nodes.filter((n) => n.type === "AnimatedView")[0].props.style[1].width,
+    44,
   );
 });
 
@@ -265,17 +284,45 @@ test("Home shows a compact Simba rewards capsule independently of Club coupons",
   const offers = { data: [{ code: "SAMPLE", personal: true }] };
   const home = entry(offers);
   const gradient = home.nodes.find((n) => n.type === "Gradient");
-  assert.deepEqual(Array.from(gradient.props.colors), [
-    "#D91479",
-    "#B40060",
-    "#850340",
-  ]);
-  assert.equal(gradient.props.style.minHeight, 46);
-  const action = home.nodes.find((n) =>
-    n.props.accessibilityLabel?.startsWith("Your rewards"),
-  );
-  assert.equal(action.props.style({ pressed: false }).borderRadius, 26);
+  assert.equal(gradient.props.pointerEvents, "none");
+  assert.equal(gradient.props.style.height, 38);
+  assert.equal(home.nodes.find((n) => n.type === "SimbaBadge").props.size, 28);
   assert.ok(!entry(offers, false).nodes.some((n) => n.type === "Gradient"));
+});
+
+test("Rewards and dismiss have separate full-size targets even when the pill is compact", () => {
+  const data = Array.from({ length: 100 }, (_, i) => ({ code: "gift-" + i }));
+  for (const [os, target] of [
+    ["ios", 44],
+    ["android", 48],
+  ]) {
+    for (const collapsed of [true, false]) {
+      const { nodes } = entry({ data }, true, null, [], {
+        os,
+        collapsed,
+        width: 320,
+        fontScale: 1.6,
+      });
+      const frame = nodes.find((n) => n.type === "AnimatedView");
+      const width = frame.props.style[1].width;
+      const primary = nodes.find((n) =>
+        n.props.accessibilityLabel?.startsWith("Your rewards"),
+      );
+      const close = nodes.find(
+        (n) => n.props.accessibilityLabel === "Hide rewards from Home",
+      );
+      assert.equal(primary.props.style({ pressed: false }).height, target);
+      assert.equal(close.props.style.width, target);
+      assert.equal(close.props.style.height, target);
+      assert.equal(
+        close.props.children({ pressed: false }).props.style.width,
+        26,
+      );
+      assert.ok(width >= target && width + target <= 240);
+      if (collapsed) assert.equal(width, target);
+      assert.ok(nodes.some((n) => n.props.children === "99+"));
+    }
+  }
 });
 
 test("the Club coupon card counts live offers and reports checkout selection", () => {

@@ -2,6 +2,7 @@ import { performHaptic } from "@/design/haptics";
 import { LinearGradient } from "expo-linear-gradient";
 import { ClubArtwork } from "@/components/ui/ClubArtwork";
 import { SimbaBadge } from "@/features/account/PinkSimba";
+import { DismissButton, dismissTarget } from "@/components/ui/DismissButton";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { Button } from "@/components/ui/Button";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -46,12 +47,15 @@ function RewardsCapsule({
 }) {
   const { width, fontScale } = useWindowDimensions();
   const reduced = useReducedMotion();
-  const badgeWidth = count > 99 && !selected ? 32 : 24;
-  const labelWidth = Math.min(
-    Math.round(96 * Math.min(fontScale, 1.35)),
-    Math.floor(width * 0.75) - 64 - badgeWidth - 52,
+  const badgeWidth = count > 99 && !selected ? 28 : 20;
+  const labelWidth = Math.max(
+    0,
+    Math.min(
+      Math.ceil(62 * Math.min(fontScale, 1.35)),
+      Math.floor(width * 0.75) - dismissTarget - 44 - badgeWidth,
+    ),
   );
-  const travel = 16 + labelWidth + badgeWidth;
+  const travel = 44 + labelWidth + badgeWidth - dismissTarget;
   const progress = useDerivedValue(() => {
     const compact = collapsed?.value;
     const target = compact ? 0 : 1;
@@ -65,7 +69,7 @@ function RewardsCapsule({
   // One reversible animation owns the hit area, copy and badge. The right edge
   // stays fixed while the mascot travels with the leading edge of the capsule.
   const frame = useAnimatedStyle(() => ({
-    width: 48 + travel * progress.value,
+    width: dismissTarget + travel * progress.value,
   }));
   const label = useAnimatedStyle(() => ({
     opacity: Math.max(0, (progress.value - 0.68) / 0.32),
@@ -73,89 +77,80 @@ function RewardsCapsule({
   }));
   const badge = useAnimatedStyle(() => ({
     transform: [
-      { translateX: 15 * (1 - progress.value) },
-      { translateY: -18 * (1 - progress.value) },
+      { translateX: 2 * (1 - progress.value) },
+      { translateY: -13 * (1 - progress.value) },
       { scale: 0.88 + 0.12 * progress.value },
     ],
   }));
   return (
-    <Animated.View style={frame} pointerEvents="none">
-      <LinearGradient
-        colors={["#D91479", "#B40060", "#850340"]}
-        start={{ x: 0, y: 0.35 }}
-        end={{ x: 1, y: 0.85 }}
+    <Animated.View
+      style={[{ height: 38, justifyContent: "center" }, frame]}
+      pointerEvents="none"
+    >
+      <View
         style={{
-          minHeight: 46,
-          height: 48,
-          borderRadius: 26,
-          borderColor: "#FFFFFFA6",
-          borderWidth: 1,
-          overflow: "hidden",
-          flexDirection: "row",
+          marginLeft: 6,
+          width: 30,
+          height: 30,
+          borderRadius: 15,
+          backgroundColor: "#FFF3DF",
           alignItems: "center",
-          paddingLeft: 4,
+          justifyContent: "center",
+          borderColor: "#FFFFFFCE",
+          borderWidth: 1,
         }}
       >
-        <View
+        <SimbaBadge kind="rewards" size={28} />
+      </View>
+      <Animated.View
+        style={[{ position: "absolute", left: 40, overflow: "hidden" }, label]}
+      >
+        <Text
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          maxFontSizeMultiplier={1.35}
           style={{
-            width: 38,
-            height: 38,
-            alignItems: "center",
-            justifyContent: "center",
-            backgroundColor: "#FFF3DF",
-            borderRadius: 19,
+            color: "#FFFFFF",
+            width: labelWidth,
+            fontWeight: "700",
+            fontSize: 12,
+            textAlign: "center",
           }}
         >
-          <SimbaBadge kind="rewards" size={35} />
-        </View>
-        <Animated.View
-          style={[
-            { position: "absolute", left: 50, overflow: "hidden" },
-            label,
-          ]}
-        >
-          <Text
-            numberOfLines={1}
-            adjustsFontSizeToFit
-            maxFontSizeMultiplier={1.35}
-            style={{
-              color: "#FFFFFF",
-              width: labelWidth,
-              fontWeight: "700",
-              fontSize: 13,
-              textAlign: "center",
-            }}
-          >
-            Your rewards
-          </Text>
-        </Animated.View>
-      </LinearGradient>
+          Rewards
+        </Text>
+      </Animated.View>
       <Animated.View
         style={[
           {
             position: "absolute",
-            right: 9,
-            top: 12,
+            right: 0,
+            top: 9,
             width: badgeWidth,
-            height: 24,
-            borderRadius: 14,
+            height: 20,
+            borderRadius: 10,
             alignItems: "center",
             justifyContent: "center",
             backgroundColor: "#FFF1CE",
             borderColor: "#FFFFFF",
-            borderWidth: 1.5,
+            borderWidth: 1,
           },
           badge,
         ]}
       >
         {selected ? (
-          <Ionicons name="checkmark" size={15} color="#821047" />
+          <Ionicons name="checkmark" size={13} color="#821047" />
         ) : (
           <Text
             numberOfLines={1}
             adjustsFontSizeToFit
             maxFontSizeMultiplier={1.15}
-            style={{ fontSize: 12, fontWeight: "800", color: "#821047" }}
+            style={{
+              fontSize: 11,
+              fontWeight: "800",
+              color: "#821047",
+              fontVariant: ["tabular-nums"],
+            }}
           >
             {count > 99 ? "99+" : count}
           </Text>
@@ -315,36 +310,29 @@ export function PromotionsShelf({
           }
         >
           {floating && (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Hide rewards from Home"
-              accessibilityHint="Your coupons stay in Club. New rewards will appear on Home."
-              onPress={() => void changeVisibility(true)}
-              style={({ pressed }) => ({
-                width: 44,
-                height: 44,
-                marginTop: 8,
-                alignItems: "center",
-                justifyContent: "center",
-                opacity: pressed ? 0.7 : 1,
-              })}
-            >
-              <View
-                style={{
-                  width: 28,
-                  height: 28,
-                  borderRadius: 14,
-                  borderWidth: 1,
-                  borderColor: colors.border,
-                  backgroundColor: colors.surface,
-                  alignItems: "center",
-                  justifyContent: "center",
-                  ...tokens.shadow.subtle,
-                }}
-              >
-                <Ionicons name="close" color={colors.ink} size={17} />
-              </View>
-            </Pressable>
+            <LinearGradient
+              pointerEvents="none"
+              colors={["#D41076", "#B40060", "#880342"]}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 0.92, y: 1 }}
+              style={{
+                ...tokens.shadow.subtle,
+                position: "absolute",
+                left: 2,
+                right: 3,
+                top: (dismissTarget - 38) / 2,
+                height: 38,
+                borderRadius: 19,
+                borderWidth: 1,
+                borderColor: "#FFFFFF75",
+                borderTopColor: "#FFFFFFB8",
+                backgroundColor: "#B40060",
+                shadowColor: "#640432",
+                shadowOpacity: 0.2,
+                shadowRadius: 6,
+                elevation: 0,
+              }}
+            />
           )}
           <Pressable
             accessibilityRole="button"
@@ -353,15 +341,9 @@ export function PromotionsShelf({
             style={({ pressed }) =>
               floating
                 ? {
-                    borderRadius: 26,
-                    paddingRight: 8,
-                    paddingTop: 8,
-                    overflow: "visible",
+                    height: dismissTarget,
+                    justifyContent: "center",
                     transform: [{ scale: pressed ? 0.97 : 1 }],
-                    ...tokens.shadow.floating,
-                    shadowRadius: 9,
-                    shadowOffset: { width: 0, height: 4 },
-                    shadowColor: "#740539",
                   }
                 : {
                     flexDirection: "row",
@@ -444,6 +426,14 @@ export function PromotionsShelf({
               </>
             )}
           </Pressable>
+          {floating && (
+            <DismissButton
+              onAccent
+              label="Hide rewards from Home"
+              hint="Your coupons stay in Club. New rewards will appear on Home."
+              onPress={() => void changeVisibility(true)}
+            />
+          )}
         </View>
       )}
       <BottomSheet

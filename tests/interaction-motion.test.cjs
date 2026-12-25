@@ -85,6 +85,7 @@ test("shop sheets travel their own height from below with no lateral drift or zo
         }),
       },
       "./TypingScrollView": { TypingScrollView: "ScrollView" },
+      "./DismissButton": { DismissButton: "DismissButton" },
       "./Typography": { Text: "Text" },
       "@expo/vector-icons/Ionicons": { default: "Icon" },
     };
@@ -97,6 +98,9 @@ test("shop sheets travel their own height from below with no lateral drift or zo
         title: "Sort cakes",
       }).props.children.props.children.props.children[2].props;
     const initial = render(true);
+    const close = initial.children[1].props.children[1];
+    assert.equal(close.type, "DismissButton");
+    assert.equal(close.props.label, "Dismiss Sort cakes");
     assert.equal(initial.style.opacity, 0);
     assert.equal(timing, undefined);
     initial.onLayout({ nativeEvent: { layout: { height: 385 } } });

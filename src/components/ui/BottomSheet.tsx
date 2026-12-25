@@ -1,5 +1,5 @@
 import { TypingScrollView } from "./TypingScrollView";
-import Ionicons from "@expo/vector-icons/Ionicons";
+import { DismissButton } from "./DismissButton";
 import {
   createContext,
   useContext,
@@ -240,27 +240,7 @@ export function BottomSheet({
               >
                 {content.current.title}
               </Text>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={`Dismiss ${title}`}
-                onPress={onClose}
-                android_ripple={
-                  Platform.OS === "android"
-                    ? { color: "#00000014", borderless: true }
-                    : undefined
-                }
-                style={{
-                  minHeight: Platform.OS === "android" ? 48 : 44,
-                  minWidth: Platform.OS === "android" ? 48 : 44,
-                  alignItems: "center",
-                  justifyContent: "center",
-                  borderRadius: 22,
-                  backgroundColor:
-                    Platform.OS === "ios" ? colors.background : "transparent",
-                }}
-              >
-                <Ionicons name="close" size={20} color={colors.muted} />
-              </Pressable>
+              <DismissButton label={`Dismiss ${title}`} onPress={onClose} />
             </View>
             {scrollable ? (
               <TypingScrollView
