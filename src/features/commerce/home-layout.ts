@@ -1,5 +1,5 @@
 export const occasionGap = 10;
-export const collectionGap = 14;
+export const collectionGap = 10;
 
 export function homeLayout(
   availableWidth: number,

@@ -1261,7 +1261,7 @@ function CollectionGrid({ cardWidth }: { cardWidth: number }) {
   const styles = useThemedStyles(baseStyles);
   const { colors, isDark } = useTheme();
   return (
-    <View style={styles.browseSection}>
+    <View style={styles.collectionSection}>
       <HomeSectionTitle
         title="Find your flavour"
         accessibilityLabel="See all cakes"
@@ -1269,8 +1269,6 @@ function CollectionGrid({ cardWidth }: { cardWidth: number }) {
       />
       <ScrollView
         horizontal
-        directionalLockEnabled
-        style={styles.edgeRail}
         snapToInterval={cardWidth + collectionGap}
         decelerationRate="fast"
         showsHorizontalScrollIndicator={false}
@@ -1293,7 +1291,10 @@ function CollectionGrid({ cardWidth }: { cardWidth: number }) {
             }
             style={({ pressed }) => [
               styles.collectionCard,
-              { width: cardWidth },
+              {
+                width: cardWidth,
+                backgroundColor: isDark ? colors.surfaceTint : collection.tint,
+              },
               pressed && styles.pressed,
             ]}
           >
@@ -1304,9 +1305,6 @@ function CollectionGrid({ cardWidth }: { cardWidth: number }) {
               style={[
                 styles.collectionImage,
                 {
-                  backgroundColor: isDark
-                    ? colors.surfaceTint
-                    : collection.tint,
                   height: Math.round(
                     Math.max(96, Math.min(116, cardWidth * 0.72)),
                   ),
@@ -1314,7 +1312,23 @@ function CollectionGrid({ cardWidth }: { cardWidth: number }) {
               ]}
               transition={140}
             />
-            <Text style={styles.collectionLabel}>{collection.label}</Text>
+            <View
+              style={[
+                styles.collectionLabelBand,
+                { backgroundColor: colors.surfaceRaised },
+              ]}
+            >
+              <Text numberOfLines={2} style={styles.collectionLabel}>
+                {collection.name}
+              </Text>
+              <View style={styles.collectionArrow}>
+                <Ionicons
+                  color={colors.brandStrong}
+                  name="arrow-forward"
+                  size={13}
+                />
+              </View>
+            </View>
           </Pressable>
         ))}
       </ScrollView>
@@ -1477,18 +1491,38 @@ const baseStyles = StyleSheet.create({
     fontWeight: "500",
     textAlign: "center",
   },
-  edgeRail: { marginHorizontal: -16 },
-  collectionGrid: {
-    flexDirection: "row",
-    gap: collectionGap,
-    paddingHorizontal: 16,
+  collectionSection: { gap: 9 },
+  collectionGrid: { flexDirection: "row", gap: collectionGap },
+  collectionCard: {
+    overflow: "hidden",
+    borderRadius: 16,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: tokens.color.border,
   },
-  collectionCard: { gap: 8 },
-  collectionImage: { width: "100%", borderRadius: 16 },
+  collectionImage: { width: "100%" },
+  collectionArrow: {
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: tokens.color.brandLight,
+  },
+  collectionLabelBand: {
+    minHeight: 40,
+    flexGrow: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 5,
+    paddingHorizontal: 8,
+    paddingVertical: 5,
+  },
   collectionLabel: {
+    flex: 1,
     color: tokens.color.ink,
-    fontSize: 13,
-    lineHeight: 19,
+    fontSize: 12,
+    lineHeight: 16,
     fontWeight: "600",
   },
   featured: { gap: 12, marginHorizontal: -16 },
