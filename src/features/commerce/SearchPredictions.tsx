@@ -77,7 +77,7 @@ export function SearchPredictions({
     term.length >= 2 &&
     !results.isPending &&
     !direct?.length;
-  const pool = useCakeIdeas(needsIdeas);
+  const pool = useCakeIdeas(needsIdeas, term);
   const nearby = useMemo(
     () => (needsIdeas ? closestCakes(pool.data?.data ?? products, term) : null),
     [needsIdeas, pool.data, products, term],

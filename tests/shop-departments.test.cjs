@@ -193,6 +193,8 @@ test("product units preserve cookie packs, accessory items and the Pink Simba pa
   const { selectionSchema } = require("../src/features/commerce/contracts.ts");
   for (const [name, categories, expected] of [
     ["Butter Cookies", [111], "Pack"],
+    ["Custom Cupcakes (6 per pack)", [110], "Pack"],
+    ["Assorted Cupcakes (Plain)", [110], "Pack"],
     ["Number Candles", [], "Item"],
     ["Pink Simba School Birthday Party", [123, 206], "3kg"],
     ["Car Cake 5kg", [267], "5kg"],
@@ -210,6 +212,23 @@ test("product units preserve cookie packs, accessory items and the Pink Simba pa
 });
 
 test("cupcakes stay in their department and never appear in All cakes", () => {
+  const cupcakes = shopDepartments.find((d) => d.id === "cupcakes");
+  assert.equal(departmentForCategory(110), cupcakes.id);
+  assert.deepEqual(
+    cupcakes.filters.map((f) => f.id),
+    ["all", "4", "6", "frosted", "custom"],
+  );
+  const assorted = product("Assorted &#8211; 4 per Pack (Frosted)", [110]);
+  assert.equal(matchesShopSelection(assorted, "cupcakes", "4"), true);
+  assert.equal(matchesShopSelection(assorted, "cupcakes", "6"), false);
+  assert.equal(
+    matchesShopSelection(
+      product("Custom Cupcakes (6 per Pack)", [110]),
+      "cupcakes",
+      "custom",
+    ),
+    true,
+  );
   for (const entry of [
     product("Vanilla Cupcakes", [110]),
     product("Chocolate cupcakes", []),

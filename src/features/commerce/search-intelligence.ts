@@ -1,4 +1,7 @@
 const directCorrections: Record<string, string> = {
+  biscuit: "cookie",
+  biscuits: "cookies",
+  cupakes: "cupcakes",
   bday: "birthday",
   bdays: "birthday",
   bdae: "birthday",
@@ -37,6 +40,7 @@ export function suggestedSearchTerm(value: string) {
   const original = value.trim().replace(/\s+/g, " ");
   if (!original) return null;
   const corrected = original
+    .replace(/\bcup[ -]+cake(s?)\b/gi, "cupcake$1")
     .split(" ")
     .map((token) => {
       const key = normaliseToken(token);
@@ -56,4 +60,6 @@ export const browseSearchIdeas = [
   "Birthday cake",
   "Red velvet",
   "Custom cake",
+  "Cupcakes",
+  "Cookies",
 ] as const;

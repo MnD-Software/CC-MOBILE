@@ -2,11 +2,23 @@ import { catalogueKind, isPinkSimbaPackage } from "./catalogue-kind";
 import { isAppProductVisible, plainText, type StoreProduct } from "./contracts";
 import { suggestedSearchTerm } from "./search-intelligence";
 
+export function packSearch(query: string) {
+  const term = suggestedSearchTerm(query) ?? query;
+  if (/\bcupcakes?\b/i.test(term) && !/\bbento\b/i.test(term)) return "cupcake";
+  if (/\bcookies?\b/i.test(term) && !/\b(?:cakes?|cream)\b/i.test(term))
+    return "cookie";
+  return null;
+}
+
 export function matchesSearchIntent(product: StoreProduct, search: string) {
   const query = suggestedSearchTerm(search) ?? search;
   if (!search.trim()) return true;
   if (!product.images.some((image) => image.src.trim()) || !product.name.trim())
     return false;
+  const pack = packSearch(query);
+  if (pack === "cupcake")
+    return product.categories.some((category) => category.id === 110);
+  if (pack === "cookie") return catalogueKind(product) === "cookie";
   if (
     !/\b(birthday|wedding|anniversary|baby shower|graduation|valentines?|christmas|bridal|engagement|gender reveal)\b/i.test(
       query,
@@ -95,13 +107,14 @@ export function rankedIdeas<T>(
 }
 
 export function closestCakes(items: readonly StoreProduct[], term: string) {
+  const kind = packSearch(term) ?? "cake";
   const cakes = items.filter(
     (p) =>
       isAppProductVisible(p) &&
       !isPinkSimbaPackage(p) &&
       p.is_in_stock &&
       p.is_purchasable &&
-      catalogueKind(p) === "cake" &&
+      catalogueKind(p) === kind &&
       p.images.some((i) => i.src.trim()) &&
       p.name.trim(),
   );

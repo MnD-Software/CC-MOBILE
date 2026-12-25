@@ -50,6 +50,8 @@ export function catalogueSelectionSize(
 ) {
   if (isPinkSimbaPackage(product)) return "3kg";
   const kind = catalogueKind(product);
+  // Cake bundles can mention cupcakes while still being sold by weight.
+  if (product.categories.some((c) => c.id === 110)) return "Pack";
   return kind === "cookie"
     ? "Pack"
     : kind === "accessory"

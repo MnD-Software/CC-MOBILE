@@ -40,6 +40,26 @@ export const shopDepartments = [
     ],
   },
   {
+    id: "cupcakes",
+    name: "Cupcakes",
+    categories: [110],
+    image: () => require("../../../assets/shops/cupcakes.jpeg"),
+    filters: [
+      { id: "all", label: "All cupcakes" },
+      { id: "4", label: "4 per pack" },
+      { id: "6", label: "6 per pack" },
+      { id: "frosted", label: "Frosted cupcakes" },
+      { id: "custom", label: "Custom cupcakes" },
+    ],
+  },
+  {
+    id: "cookies",
+    name: "Cookies",
+    categories: [111],
+    image: () => require("../../../assets/shops/cookies.jpeg"),
+    filters: [{ id: "all", label: "All cookies" }],
+  },
+  {
     id: "chocolate",
     name: "Chocolate",
     categories: [168, 170],
@@ -63,18 +83,6 @@ export const shopDepartments = [
       { id: "all", label: "All cheesecakes" },
       { id: "24", label: "Order 1 day ahead" },
       { id: "48", label: "Order 2 days ahead" },
-    ],
-  },
-  {
-    id: "cupcakes",
-    name: "Cupcakes",
-    categories: [110],
-    image: () => require("../../../assets/shops/cupcakes.jpeg"),
-    filters: [
-      { id: "all", label: "All cupcakes" },
-      { id: "filled", label: "Filled cupcakes" },
-      { id: "plain", label: "Plain cupcakes" },
-      { id: "frosted", label: "Frosted cupcakes" },
     ],
   },
   {
@@ -103,13 +111,6 @@ export const shopDepartments = [
       "https://i0.wp.com/cakecity.co.ke/wp-content/uploads/2026/10/WhatsApp-Image-2026-10-06-at-13.24.30.webp?fit=1254%2C1254&ssl=1",
     ),
     filters: [{ id: "all", label: "All deals & steals" }],
-  },
-  {
-    id: "cookies",
-    name: "Cookies",
-    categories: [111],
-    image: () => require("../../../assets/shops/cookies.jpeg"),
-    filters: [{ id: "all", label: "All cookies" }],
   },
   {
     id: "accessories",
@@ -195,11 +196,16 @@ export function matchesShopSelection(
       (filter === "all" ||
         new RegExp(`\\b${filter}\\s*(?:hours?|hrs?)\\b`, "i").test(details))
     );
-  if (department === "cupcakes")
+  if (department === "cupcakes") {
+    if (filter === "4" || filter === "6")
+      return (
+        has(110) && new RegExp("\\b" + filter + "\\s+per\\s+pack\\b").test(name)
+      );
     return (
       has(110) &&
       (filter === "all" || new RegExp(`\\b${filter}\\b`, "i").test(details))
     );
+  }
   if (department === "deals") return has(206) || has(98);
   if (department === "accessories")
     return (

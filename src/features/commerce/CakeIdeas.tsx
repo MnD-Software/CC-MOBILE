@@ -5,13 +5,14 @@ import { Text } from "@/components/ui/Typography";
 import { Button } from "@/components/ui/Button";
 import { useTheme } from "@/theme/ThemeProvider";
 import { CATALOGUE_STALE_TIME_MS, shopApi } from "./api";
-import { rankedIdeas } from "./cake-suggestions";
+import { packSearch, rankedIdeas } from "./cake-suggestions";
 
 // One shared pool for unmatched searches. Typing more characters re-ranks
 // the same list instead of downloading the full catalogue for each spelling.
-export function useCakeIdeas(enabled: boolean) {
+export function useCakeIdeas(enabled: boolean, term = "") {
+  const pack = packSearch(term);
   return useQuery({
-    queryKey: ["catalogue", "cake-ideas"],
+    queryKey: ["catalogue", "cake-ideas", pack],
     enabled,
     queryFn: ({ signal }) =>
       shopApi.browseProducts(
@@ -19,8 +20,10 @@ export function useCakeIdeas(enabled: boolean) {
           perPage: 60,
           sort: "popular",
           excludeAccessories: true,
-          excludeCookies: true,
-          excludeCupcakes: true,
+          excludeCookies: pack !== "cookie",
+          excludeCupcakes: pack !== "cupcake",
+          cookiesOnly: pack === "cookie",
+          categories: pack === "cupcake" ? [110] : undefined,
         },
         signal,
       ),
@@ -89,8 +92,7 @@ export function SignatureIdeas({
         Cake inspiration
       </Text>
       <Text style={{ fontSize: 13, color: colors.muted }}>
-        We can’t load the menu right now. Here are a few of our signature
-        cakes.
+        We can’t load the menu right now. Here are a few of our signature cakes.
       </Text>
       <View
         style={{

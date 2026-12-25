@@ -276,7 +276,14 @@ function ShopContent({ searchOnly }: { searchOnly: boolean }) {
     staleTime: CATALOGUE_STALE_TIME_MS,
     gcTime: CATALOGUE_GC_TIME_MS,
     retry: false,
-    refetchOnMount: (q) => (q.state.data?.pages[0]?.offline ? "always" : false),
+    refetchOnMount: (q) => {
+      const first = q.state.data?.pages[0];
+      if (first?.offline) return "always";
+      return (department === "cupcakes" || department === "cookies") &&
+        first?.data.length === 0
+        ? "always"
+        : false;
+    },
     refetchOnWindowFocus: false,
   });
   const catalogue = useMemo(() => {
@@ -331,7 +338,7 @@ function ShopContent({ searchOnly }: { searchOnly: boolean }) {
     !exactRows.length &&
     !products.isPending &&
     !products.hasNextPage;
-  const ideas = useCakeIdeas(active && needIdeas);
+  const ideas = useCakeIdeas(active && needIdeas, debounced);
   const alternatives = useMemo(() => {
     if (!needIdeas) return null;
     const eligible = browseSnapshot(ideas.data?.data ?? [], budget).filter(
@@ -794,7 +801,7 @@ function ShopContent({ searchOnly }: { searchOnly: boolean }) {
                   <View style={styles.suggestions}>
                     {(recentSearches.length
                       ? recentSearches.slice(0, 4)
-                      : browseSearchIdeas.slice(0, 4)
+                      : browseSearchIdeas
                     ).map((term) => (
                       <Chip
                         key={term}
@@ -1021,9 +1028,7 @@ function ShopContent({ searchOnly }: { searchOnly: boolean }) {
                         ? "Try another time or set guests to Any to see cakes without listed servings."
                         : department === "cheesecakes" && subfilter !== "all"
                           ? "No cakes have this preparation time listed yet. Browse All cheesecakes or contact us."
-                          : department === "cupcakes" && subfilter === "filled"
-                            ? "No filled cupcakes are currently listed. Try Plain or Frosted."
-                            : "Try a wider budget or another collection."}
+                          : "Try a wider budget or another collection."}
                     </Text>
                     <Button
                       label="Reset filters"

@@ -27,6 +27,33 @@ const cakes = [
   cake("Black Forest", { tags: [{ name: "Birthday" }, "Baby Shower"] }),
   cake("Simple Strawberry", { categories: [{ name: "Graduation Cakes" }] }),
 ];
+test("pack searches match the department even when the product title omits cupcakes", () => {
+  const frosted = cake("Assorted – 4 per Pack (Frosted)", {
+    categories: [{ id: 110, name: "Cupcakes" }],
+  });
+  const ginger = cake("Ginger Cookies", {
+    categories: [{ id: 111, name: "Cookies" }],
+  });
+  const bento = cake("Bento cake with cupcakes", {
+    categories: [{ id: 229, name: "Signature" }],
+  });
+  assert.equal(suggestedSearchTerm("frosted cup cakes"), "frosted cupcakes");
+  assert.equal(suggestedSearchTerm("ginger biscuits"), "ginger cookies");
+  assert.equal(matchesSearchIntent(frosted, "cup-cakes"), true);
+  assert.equal(matchesSearchIntent(bento, "cupcakes"), false);
+  assert.equal(matchesSearchIntent(bento, "bento cake with cupcakes"), true);
+  assert.equal(
+    matchesSearchIntent(cake("Cookies and Cream Cake"), "cookies"),
+    false,
+  );
+  assert.equal(
+    matchesSearchIntent(cake("Cookies and Cream Cake"), "cookies and cream"),
+    true,
+  );
+  const choices = [...cakes, ginger, frosted];
+  assert.deepEqual(closestCakes(choices, "biscuits").items, [ginger]);
+  assert.deepEqual(closestCakes(choices, "cup cakes").items, [frosted]);
+});
 test("occasion aliases, catalogue metadata and similar spellings rank genuine cakes", () => {
   for (const [query, name] of [
     ["bday", "Black Forest"],
