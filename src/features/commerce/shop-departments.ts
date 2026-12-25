@@ -56,7 +56,7 @@ export const shopDepartments = [
     id: "cookies",
     name: "Cookies",
     categories: [111],
-    image: () => require("../../../assets/shops/cookies.jpeg"),
+    image: () => require("../../../assets/shops/butter-cookies.webp"),
     filters: [{ id: "all", label: "All cookies" }],
   },
   {
@@ -116,9 +116,10 @@ export const shopDepartments = [
     id: "accessories",
     name: "Accessories",
     categories: [],
-    image: () => require("../../../assets/shops/candles.jpeg"),
+    image: () => require("../../../assets/shops/party-mask.webp"),
     filters: [
-      { id: "all", label: "Party essentials" },
+      { id: "photos", label: "With photos" },
+      { id: "all", label: "All accessories" },
       { id: "candles", label: "Candles & sparklers" },
       { id: "toppers", label: "Cake toppers" },
       { id: "balloons", label: "Balloons & decor" },
@@ -133,6 +134,12 @@ export function departmentPhoto(
 }
 
 export type ShopDepartmentId = (typeof shopDepartments)[number]["id"];
+
+// These departments already have a dedicated photo and selection logic.
+// The generic category picker would route them through the cake-only filter.
+export function hasPhotoDepartment(id: number) {
+  return id === 109 || id === 110 || id === 111;
+}
 
 export function departmentForCategory(id?: number): ShopDepartmentId {
   return (
@@ -164,6 +171,8 @@ export function matchesShopSelection(
   if (department === "cookies") return catalogueKind(product) === "cookie";
   if (department === "accessories" && catalogueKind(product) !== "accessory")
     return false;
+  if (department === "accessories" && filter === "photos")
+    return product.images.some((image) => image.src.trim().length > 0);
   const has = (id: number) => product.categories.some((c) => c.id === id);
   const name = plainText(product.name).toLowerCase();
   const attributes = product.attributes

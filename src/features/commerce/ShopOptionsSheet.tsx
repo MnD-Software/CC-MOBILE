@@ -139,6 +139,8 @@ export function ShopOptionsSheet({
               <Image
                 source={departmentPhoto(item)}
                 contentFit="cover"
+                transition={0}
+                recyclingKey={item.id}
                 style={{
                   width: 46,
                   height: 46,

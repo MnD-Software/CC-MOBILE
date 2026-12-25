@@ -1,4 +1,4 @@
-import { catalogueSelectionSize } from "./catalogue-kind";
+import { catalogueKind, catalogueSelectionSize } from "./catalogue-kind";
 import { CakeOptionsIcon } from "@/components/ui/CakeOptionsIcon";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useScreenActive } from "@/design/useScreenActive";
@@ -276,6 +276,8 @@ export function ProductScreen() {
       .map((variation) => [variation.id, variation]),
   );
   const basePrice = productPrice(cake);
+  const kind = catalogueKind(cake);
+  const showFullPack = kind === "accessory" || kind === "cookie";
   const images = [
     ...cake.images,
     ...(editorial.data?.image_urls ?? [])
@@ -657,7 +659,7 @@ export function ProductScreen() {
                         source={{ uri: image.src }}
                         enforceEarlyResizing={false}
                         cachePolicy="memory-disk"
-                        contentFit="cover"
+                        contentFit={showFullPack ? "contain" : "cover"}
                         contentPosition="center"
                         recyclingKey={`${cake.id}:${image.id}:${image.src}`}
                         transition={index === 0 ? 0 : 100}

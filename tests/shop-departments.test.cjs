@@ -5,6 +5,8 @@ const {
   matchesShopSelection,
   shopDepartments,
   departmentForCategory,
+  hasPhotoDepartment,
+  departmentPhoto,
 } = require("../src/features/commerce/shop-departments.ts");
 const product = (name, categories, description = "", attributes = []) => ({
   name,
@@ -13,6 +15,53 @@ const product = (name, categories, description = "", attributes = []) => ({
   short_description: "",
   attributes,
 });
+test("Cookies and Accessories open their photo departments from either picker", () => {
+  const fs = require("node:fs");
+  const previous = require.extensions[".webp"];
+  require.extensions[".webp"] = (module, filename) => {
+    const bytes = fs.readFileSync(filename);
+    assert.equal(bytes.toString("ascii", 8, 12), "WEBP");
+    module.exports = filename;
+  };
+  try {
+    for (const [category, name, photo] of [
+      [109, "accessories", "party-mask.webp"],
+      [111, "cookies", "butter-cookies.webp"],
+    ]) {
+      assert.equal(hasPhotoDepartment(category), true);
+      assert.equal(departmentForCategory(category), name);
+      const item = shopDepartments.find((d) => d.id === name);
+      assert.ok(departmentPhoto(item).endsWith(photo));
+    }
+    assert.equal(hasPhotoDepartment(110), true);
+    assert.equal(hasPhotoDepartment(229), false);
+  } finally {
+    if (previous) require.extensions[".webp"] = previous;
+    else delete require.extensions[".webp"];
+  }
+});
+
+test("the accessory gallery opens on photographed products and keeps the full list available", () => {
+  const department = shopDepartments.find((item) => item.id === "accessories");
+  const photographed = {
+    ...product("Birthday Hats", [109]),
+    images: [{ src: "hats.jpg" }],
+  };
+  const missing = { ...product("Party Plates", [109]), images: [] };
+  const filter = department.filters[0].id;
+  assert.equal(matchesShopSelection(photographed, department.id, filter), true);
+  assert.equal(matchesShopSelection(missing, department.id, filter), false);
+  assert.equal(matchesShopSelection(missing, department.id, "all"), true);
+  assert.equal(
+    matchesShopSelection(
+      { ...photographed, images: [{ src: " " }] },
+      department.id,
+      filter,
+    ),
+    false,
+  );
+});
+
 test("flavour and cake-base filters cannot leak other pound cakes or signatures", () => {
   assert.equal(
     matchesShopSelection(

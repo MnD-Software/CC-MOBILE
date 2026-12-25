@@ -68,6 +68,7 @@ import { CakeSearchHint } from "./CakeSearchHint";
 import { BrandLogo } from "@/components/BrandLogo";
 import {
   departmentPhoto,
+  hasPhotoDepartment,
   shopDepartments,
   departmentForCategory,
   matchesShopSelection,
@@ -217,7 +218,11 @@ function ShopContent({ searchOnly }: { searchOnly: boolean }) {
   useEffect(() => {
     const selected = routeCategory;
     setCategory(
-      Number.isSafeInteger(selected) && selected > 0 ? selected : undefined,
+      Number.isSafeInteger(selected) &&
+        selected > 0 &&
+        !hasPhotoDepartment(selected)
+        ? selected
+        : undefined,
     );
     const next = departmentForCategory(selected);
     setDepartment(next);
@@ -279,6 +284,7 @@ function ShopContent({ searchOnly }: { searchOnly: boolean }) {
     refetchOnMount: (q) => {
       const first = q.state.data?.pages[0];
       if (first?.offline) return "always";
+      if (department === "accessories") return true;
       return (department === "cupcakes" || department === "cookies") &&
         first?.data.length === 0
         ? "always"
@@ -604,6 +610,8 @@ function ShopContent({ searchOnly }: { searchOnly: boolean }) {
                       <Image
                         source={departmentPhoto(item)}
                         contentFit="cover"
+                        transition={0}
+                        recyclingKey={item.id}
                         cachePolicy="memory-disk"
                         style={styles.categoryImage}
                         accessible={false}
@@ -1071,7 +1079,9 @@ function ShopContent({ searchOnly }: { searchOnly: boolean }) {
         <ShopOptionsSheet
           mode={sheet}
           value={{ department, subfilter, sort, budget, category }}
-          categories={categoryList.data ?? []}
+          categories={(categoryList.data ?? []).filter(
+            (item) => !hasPhotoDepartment(item.id),
+          )}
           onClose={() => setSheet(null)}
           onApply={(value) => {
             setSort(value.sort);

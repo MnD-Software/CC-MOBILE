@@ -13,6 +13,7 @@ import { BrandLogo } from "@/components/BrandLogo";
 import { ProfileAvatarButton } from "@/components/ProfileAvatar";
 import { NeonDiyShortcut } from "@/components/storefront/NeonDiyShortcut";
 import {
+  catalogueKind,
   isPinkSimbaPackage,
   catalogueSelectionSize,
 } from "@/features/commerce/catalogue-kind";
@@ -838,6 +839,9 @@ export const ProductTile = memo(function ProductTile({
     product.is_purchasable &&
     price !== null;
   const quickAddSize = catalogueSelectionSize(product);
+  const kind = catalogueKind(product);
+  // Preserve the whole label or candle digit in tall pack shots.
+  const fillPhoto = kind !== "accessory" && kind !== "cookie";
   const measureArtwork = () => {
     artworkRef.current?.measureInWindow((x, y, w) =>
       rememberTile(product.id, x, y, w),
@@ -930,7 +934,7 @@ export const ProductTile = memo(function ProductTile({
           >
             {product.images[0] ? (
               <CakeArtwork
-                fillFrame
+                fillFrame={fillPhoto}
                 source={product.images[0].src}
                 recyclingKey={product.id + ":" + product.images[0].src}
               />
@@ -1061,7 +1065,7 @@ export const ProductTile = memo(function ProductTile({
           ref={artworkRef}
           collapsable={false}
           style={{
-            aspectRatio: compact ? 1.16 : 1,
+            aspectRatio: compact && fillPhoto ? 1.16 : 1,
             width: horizontal ? 90 : undefined,
             marginLeft: horizontal ? 10 : 0,
             borderRadius: horizontal ? 23 : 0,
@@ -1073,7 +1077,7 @@ export const ProductTile = memo(function ProductTile({
             <CakeArtwork
               source={product.images[0].src}
               compact={compact}
-              fillFrame
+              fillFrame={fillPhoto}
               recyclingKey={`${product.id}:${product.images[0].src}`}
             />
           ) : (
