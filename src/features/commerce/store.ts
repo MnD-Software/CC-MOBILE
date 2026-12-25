@@ -292,7 +292,7 @@ export const usePreferences = create<Preferences>()(
   ),
 );
 export const selectWalkingSimba = (state: Preferences) =>
-  !!state.owner && (state.walkingSimbaByOwner[state.owner] ?? true);
+  !!state.owner && state.walkingSimbaByOwner[state.owner] === true;
 export const selectSavedSlugs = (s: Preferences) =>
   (s.owner && s.savedSlugsByOwner?.[s.owner]) || EMPTY;
 export const selectRecentSearches = (s: Preferences) =>

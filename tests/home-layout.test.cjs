@@ -28,11 +28,38 @@ test("Home keeps carousel paging exact and fits two cakes across on phones", () 
     assert.ok(heroHeight >= 194 && heroHeight <= 236);
     assert.ok(2 * collectionCardWidth + collectionGap <= contentWidth);
     assert.ok(2 * productCardWidth + 13 <= contentWidth);
-    const count = width >= 390 ? 5 : 4;
-    assert.ok(
-      count * occasionWidth + (count - 1) * occasionGap <= contentWidth,
+    const count = width >= 600 ? 6 : width >= 390 ? 4 : 3;
+    assert.ok(occasionWidth >= 82);
+    assert.equal(
+      count * occasionWidth + (count - 1) * occasionGap,
+      contentWidth,
     );
     assert.ok(occasionSize >= 44 && occasionSize < occasionWidth);
+  }
+});
+
+test("Occasions keep their text budget and expand to complete rows", () => {
+  for (const scale of [1, 1.1, 1.25, 1.5, 2, 3]) {
+    for (let width = 320; width <= 600; width++) {
+      const { contentWidth, occasionColumns, occasionWidth, gridWidth } =
+        homeLayout(width, 844, scale);
+      assert.ok(occasionWidth >= 82 * scale);
+      assert.ok(gridWidth >= occasionWidth);
+      const columns = Math.min(3, occasionColumns);
+      assert.equal(6 % columns, 0);
+      assert.ok(
+        Math.abs(
+          columns * gridWidth + (columns - 1) * occasionGap - contentWidth,
+        ) < 0.01,
+      );
+      assert.ok(
+        Math.abs(
+          occasionColumns * occasionWidth +
+            (occasionColumns - 1) * occasionGap -
+            contentWidth,
+        ) < 0.01,
+      );
+    }
   }
 });
 

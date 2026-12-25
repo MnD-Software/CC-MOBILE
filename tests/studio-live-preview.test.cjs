@@ -440,6 +440,75 @@ test("Home has no DIY promo in the loaded or fallback catalogue", () => {
   assert.doesNotMatch(source, /CakePlaygroundLink/);
   assert.equal((source.match(/<OccasionRail /g) || []).length, 3);
 });
+test("Home occasions expand in place, keep readable labels and preserve Shop and Simba actions", () => {
+  const {
+    homeLayout,
+    occasionGap,
+  } = require("../src/features/commerce/home-layout.ts");
+  const routes = [];
+  const occasionIdeas = [
+    "Birthday",
+    "Wedding",
+    "Baby shower",
+    "Graduation",
+    "Anniversary",
+    "Pink Simba",
+  ].map((title) => ({
+    title,
+    query: title.toLowerCase(),
+    id: title.toLowerCase().replace(" ", "-"),
+  }));
+  const { OccasionRail, HomeSectionTitle } = loadFunctions(
+    "src/features/commerce/HomeScreen.tsx",
+    ["OccasionRail", "HomeSectionTitle"],
+    {
+      exports: {},
+      require: () => ({ jsx, jsxs: jsx }),
+      occasionGap,
+      occasionIdeas,
+      router: { push: (route) => routes.push(route) },
+      useTheme: () => ({ colors: {} }),
+      useThemedStyles: () => ({}),
+      baseStyles: {},
+      View: "View",
+      Pressable: "Pressable",
+      Text: "Text",
+      Ionicons: "Icon",
+      ScrollView: "ScrollView",
+      LoadingImage: "Image",
+    },
+  );
+  let expanded = false;
+  const render = (width = 430) =>
+    OccasionRail({
+      layout: homeLayout(width, 932, 1),
+      expanded,
+      onToggle: () => {
+        expanded = !expanded;
+      },
+      openSimba: () => routes.push("Simba"),
+    }).props.children;
+  const action = (heading) => HomeSectionTitle(heading.props).props.children[1];
+  const [heading, rail] = render();
+  assert.equal(rail.type, "ScrollView");
+  assert.equal(action(heading).props.accessibilityState.expanded, false);
+  action(heading).props.onPress();
+  const [openHeading, grid] = render();
+  assert.equal(grid.type, "View");
+  assert.equal(grid.props.children.length, 6);
+  for (const label of findAll(grid, (n) => n.type === "Text")) {
+    assert.ok(!label.props.adjustsFontSizeToFit);
+    assert.equal(label.props.numberOfLines, undefined);
+  }
+  grid.props.children[2].props.onPress();
+  grid.props.children[5].props.onPress();
+  assert.equal(routes[0].params.search, "baby shower");
+  assert.equal(routes[1], "Simba");
+  assert.equal(action(openHeading).props.accessibilityState.expanded, true);
+  action(openHeading).props.onPress();
+  assert.equal(render()[1].type, "ScrollView");
+  assert.equal(action(render(600)[0]), null);
+});
 test("carousel badges keep the text and icon together on a contrasting solid surface", () => {
   const baseStyles = { dealPill: {}, dealPillText: {} };
   const { DealSlide } = loadFunctions(
