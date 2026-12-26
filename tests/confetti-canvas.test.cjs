@@ -121,3 +121,20 @@ test("lightweight canvas starts once, draws a bounded burst and cancels when hid
   assert.equal(scheduled, previous, "must not schedule forever");
   assert.ok(!/https?:\/\//.test(html), "celebration must be offline");
 });
+
+test("a gift releases 700 foils in stages, with a long, bounded tail", () => {
+  const {
+    giftPieces,
+    GIFT_DURATION,
+  } = require("../src/components/ui/celebration-motion.ts");
+  const pieces = giftPieces();
+  assert.equal(pieces.length, 700);
+  assert.ok(pieces.every((p) => p.delay > 0 && p.end <= 1 && p.end > p.delay));
+  assert.ok(
+    Math.max(...pieces.filter((p) => !p.shower).map((p) => p.delay)) <
+      Math.min(...pieces.filter((p) => p.shower).map((p) => p.delay)),
+  );
+  assert.ok(pieces.some((p) => p.end > 0.95));
+  assert.ok(GIFT_DURATION > CELEBRATION_DURATION);
+  assert.ok(confettiCanvasHtml(true).includes(JSON.stringify(pieces)));
+});

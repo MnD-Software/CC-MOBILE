@@ -204,7 +204,7 @@ test("cut and served slices use the same catalogue-specific bands", () => {
   assert.equal(bands("Unknown cake").length, 1);
 });
 
-test("portrait cutaway keeps the board and drops only the detached wedge", () => {
+test("portrait keeps the slice for cutting and serving, hiding it only for a macro cutaway", () => {
   const config = cakeSceneConfig({
     flavour: "Red Velvet Supreme",
     slice: true,
@@ -213,7 +213,26 @@ test("portrait cutaway keeps the board and drops only the detached wedge", () =>
     const source = sceneHtml(config, false, studio);
     new vm.Script(source.split("<script>")[1].split("</script>")[0]);
     assert.ok(source.includes("vCake=aP"));
-    assert.ok(source.includes('if(STUDIO&&gr.piece==="slice")continue'));
+    const ctx = {
+      STUDIO: studio,
+      cur: { portraitView: "slice", served: false },
+    };
+    vm.runInNewContext(
+      source.slice(
+        source.indexOf("function showWedge()"),
+        source.indexOf("function plateRadius()"),
+      ),
+      ctx,
+    );
+    assert.equal(ctx.showWedge(), true);
+    ctx.cur.served = true;
+    assert.equal(ctx.showWedge(), true);
+    ctx.cur.portraitView = "macro";
+    ctx.cur.served = false;
+    assert.equal(ctx.showWedge(), !studio);
+    assert.ok(source.includes("m.piece==='slice'&&!showWedge()"));
+    assert.ok(source.includes("turning||settlingSlice"));
+
     assert.ok(source.includes("cutSurface("));
   }
 });

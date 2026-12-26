@@ -134,7 +134,12 @@ def products(db, params):
     copied = media_index(db)
     policies = visibility_policies(db)
     from .catalogue_source import active_query
-    include_unpictured = params.get("include_unpictured") == "true" and not params.get("pairing_for")
+    include_unpictured = (
+        params.get("include_unpictured") == "true"
+        and bool((params.get("search") or "").strip())
+        and not params.get("pairing_for")
+    )
+    exact_lookup = bool(params.get("include") or params.get("slug"))
     query = active_query(db, policies)
     if params.get("slug"):
         query = query.where(AppProduct.slug == params["slug"])
@@ -149,8 +154,9 @@ def products(db, params):
         and str(r.payload.get("name", "")).strip().casefold() != "test celebration cake"
         and r.slug != "test-celebration-cake"
         and product_visible(db, r, policies)
-        and (is_accessory(r) or has_image(db.get(AppProduct, r.parent_id) if r.parent_id else r, copied)
-             or (include_unpictured and whole_cake(r)))
+        and (has_image(db.get(AppProduct, r.parent_id) if r.parent_id else r, copied)
+             or (is_accessory(r) and exact_lookup)
+             or (include_unpictured and not r.parent_id))
     ]
     if params.get("pairing_for"):
         source = next((row for row in rows if row.id == params["pairing_for"]), None)
@@ -214,7 +220,7 @@ def products(db, params):
     items = []
     for row in rows[(page-1)*per_page:page*per_page]:
         item = product_view(row, copied)
-        if include_unpictured and whole_cake(row) and not has_image(row, copied):
+        if include_unpictured and not row.parent_id and not has_image(row, copied):
             # Browsing must never bypass checkout or expose an unverified source.
             item.update(images=[], is_purchasable=False, is_in_stock=False)
         items.append(item)

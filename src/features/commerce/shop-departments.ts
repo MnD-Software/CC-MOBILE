@@ -118,7 +118,6 @@ export const shopDepartments = [
     categories: [],
     image: () => require("../../../assets/shops/party-mask.webp"),
     filters: [
-      { id: "photos", label: "With photos" },
       { id: "all", label: "All accessories" },
       { id: "candles", label: "Candles & sparklers" },
       { id: "toppers", label: "Cake toppers" },
@@ -167,12 +166,17 @@ export function matchesShopSelection(
   department: ShopDepartmentId,
   filter: string,
 ) {
+  if (
+    !product.images.some(
+      (image) =>
+        image.src.trim() && !/(?:placeholder|no[-_]image)/i.test(image.src),
+    )
+  )
+    return false;
   if (department === "all") return catalogueKind(product) === "cake";
   if (department === "cookies") return catalogueKind(product) === "cookie";
   if (department === "accessories" && catalogueKind(product) !== "accessory")
     return false;
-  if (department === "accessories" && filter === "photos")
-    return product.images.some((image) => image.src.trim().length > 0);
   const has = (id: number) => product.categories.some((c) => c.id === id);
   const name = plainText(product.name).toLowerCase();
   const attributes = product.attributes

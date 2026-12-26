@@ -22,12 +22,13 @@ import {
   useCouponWallet,
 } from "../commerce/coupon-wallet";
 import { InAppPayment } from "../commerce/InAppPayment";
-import { GiftArtwork } from "./GiftArtwork";
+import { GiftArtwork, GiftDesigner } from "./GiftArtwork";
 
 const path = env.reviewCheckout
   ? "/v1/preview/gift-cards"
   : "/v1/account/gift-cards";
 type Purchase = {
+  gift_style?: string;
   self?: boolean;
   reference: string;
   state: string;
@@ -42,6 +43,7 @@ type History = {
   unavailable?: boolean;
 };
 type Gift = {
+  gift_style?: string;
   code: string;
   amount_minor: number;
   description?: string;
@@ -88,6 +90,7 @@ export function GiftCards() {
   const [page, setPage] = useState<Page>("send");
   const [email, setEmail] = useState("");
   const [ownWallet, setOwnWallet] = useState(false);
+  const [design, setDesign] = useState("berry-gold-heart");
   const [kes, setKes] = useState(2500);
   const [message, setMessage] = useState("");
   const [review, setReview] = useState(false);
@@ -119,7 +122,10 @@ export function GiftCards() {
     staleTime: 0,
   });
   const test = env.reviewCheckout && history.data?.preview === true;
-  const self = test && ownWallet;
+  const sameEmail =
+    !!customer?.email &&
+    email.trim().toLowerCase() === customer.email.trim().toLowerCase();
+  const self = test && (ownWallet || sameEmail);
   const received = useQuery({
     queryKey: ["received-gifts", customer?.id],
     enabled: open && !!customer && page === "received",
@@ -143,6 +149,12 @@ export function GiftCards() {
     setPage(tab);
     setReview(false);
   }
+  function previewSelf() {
+    if (lock.current || goHome.current || !wallet.ready || !customer) return;
+    previewMyGift(wallet.scope, kes, message, design);
+    goHome.current = true;
+    setOpen(false);
+  }
   function pay(row: Purchase) {
     queued.current = row;
     setOpen(false);
@@ -155,19 +167,31 @@ export function GiftCards() {
     try {
       await action();
     } catch (e) {
-      setError(
-        e instanceof ApiError && e.status === 422
-          ? test
-            ? "We couldn't find that email. Ask them to register in this version of Cake City."
-            : "Enter another customer’s registered Cake City email."
-          : "We couldn’t confirm this. Check Sent before trying again.",
-      );
+      if (e instanceof ApiError && e.status === 422) {
+        const reason = (e.details as { detail?: unknown } | null)?.detail;
+        const recipientError =
+          !self &&
+          typeof reason === "string" &&
+          /registered.+customer/i.test(reason);
+        setError(
+          recipientError
+            ? "Enter a registered recipient email."
+            : self
+              ? "We couldn't add the card to your wallet. Refresh Club and try again."
+              : "We couldn't validate this gift. Review your card and try again.",
+        );
+      } else
+        setError("We couldn't confirm this. Check Sent before trying again.");
     } finally {
       lock.current = false;
       setBusy(false);
     }
   }
   async function purchase() {
+    if (!test && sameEmail) {
+      previewSelf();
+      return;
+    }
     if (!review) {
       if (!self && !z.string().email().safeParse(email.trim()).success) {
         setError("Enter a valid recipient email.");
@@ -186,6 +210,7 @@ export function GiftCards() {
           email: self ? null : email.trim(),
           kes,
           message: message.trim(),
+          gift_style: design,
           request_id: key.current,
         },
         { auth: true },
@@ -237,10 +262,10 @@ export function GiftCards() {
           flexDirection: "row",
           alignItems: "center",
           gap: 7,
-          flexBasis: 144,
+          flexBasis: 148,
           flexGrow: 1.2,
           paddingHorizontal: 9,
-          minHeight: 52,
+          minHeight: 60,
           paddingVertical: 7,
           borderRadius: 15,
           backgroundColor: isDark ? "#39182C" : "#FFF0F5",
@@ -320,6 +345,7 @@ export function GiftCards() {
                         <Text style={title}>From {card.gift_sender}</Text>
                       ) : null}
                       <GiftArtwork
+                        design={card.gift_style}
                         amount={card.amount_minor / 100}
                         note={card.gift_message ?? card.description}
                       />
@@ -369,9 +395,19 @@ export function GiftCards() {
                 <>
                   <View style={{ gap: 9 }}>
                     <GiftArtwork
+                      design={design}
                       amount={kes}
                       note={review ? message : undefined}
                     />
+                    {!review ? (
+                      <GiftDesigner
+                        value={design}
+                        onChange={(v) => {
+                          key.current = "";
+                          setDesign(v);
+                        }}
+                      />
+                    ) : null}
                     {!test && customer ? (
                       <View
                         style={{
@@ -394,12 +430,7 @@ export function GiftCards() {
                           }
                           style={{ borderRadius: 22 }}
                           disabled={busy || !wallet.ready}
-                          onPress={() => {
-                            if (lock.current || goHome.current) return;
-                            previewMyGift(wallet.scope, kes, message);
-                            goHome.current = true;
-                            setOpen(false);
-                          }}
+                          onPress={previewSelf}
                         />
                         <Text
                           style={{
@@ -483,7 +514,7 @@ export function GiftCards() {
                             { id: "friend", label: "Someone else" },
                             { id: "me", label: "My wallet" },
                           ]}
-                          value={self ? "me" : "friend"}
+                          value={ownWallet ? "me" : "friend"}
                           onChange={(target) => {
                             key.current = "";
                             setOwnWallet(target === "me");
@@ -493,7 +524,7 @@ export function GiftCards() {
                           vivid
                         />
                       ) : null}
-                      {!self ? (
+                      {!(test && ownWallet) ? (
                         <Input
                           label={
                             test
@@ -511,7 +542,13 @@ export function GiftCards() {
                           maxLength={320}
                         />
                       ) : null}
-                      {test && !self ? (
+                      {sameEmail && !ownWallet ? (
+                        <Text style={caption}>
+                          {test
+                            ? "This gift will go to your wallet."
+                            : "Your own email opens a private preview. No charge or credit."}
+                        </Text>
+                      ) : test && !self ? (
                         <Text style={caption}>
                           Enter the email they registered with in this version
                           of Cake City.
@@ -591,16 +628,19 @@ export function GiftCards() {
                   ) : null}
                   <Button
                     label={
-                      review
-                        ? test
-                          ? self
-                            ? "Add to my wallet"
-                            : "Send gift"
-                          : "Pay " + money(kes) + " & send"
-                        : "Preview gift"
+                      !test && sameEmail
+                        ? "Preview on Home"
+                        : review
+                          ? test
+                            ? self
+                              ? "Add to my wallet"
+                              : "Send gift"
+                            : "Pay " + money(kes) + " & send"
+                          : "Preview gift"
                     }
                     disabled={
                       busy ||
+                      (!test && sameEmail && !wallet.ready) ||
                       (env.reviewCheckout && !test) ||
                       (review && !history.data?.enabled)
                     }
@@ -635,7 +675,7 @@ export function GiftCards() {
                         alignItems: "center",
                       }}
                     >
-                      <GiftArtwork compact />
+                      <GiftArtwork compact design={row.gift_style} />
                       <View style={{ flex: 1, gap: 3 }}>
                         <Text style={title}>{money(row.kes)}</Text>
                         <Text style={caption}>{row.recipient_hint}</Text>

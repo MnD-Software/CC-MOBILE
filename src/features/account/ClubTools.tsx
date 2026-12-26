@@ -58,7 +58,7 @@ export function ClubTools({
                 gap: 5,
                 flexDirection: "row",
                 alignItems: "center",
-                minHeight: 52,
+                minHeight: 60,
                 borderRadius: 15,
                 shadowColor: isDark
                   ? "#000000"
@@ -96,21 +96,21 @@ export function ClubTools({
             >
               <View
                 style={{
-                  width: 32,
-                  height: 32,
+                  width: 36,
+                  height: 36,
                   alignItems: "center",
                   justifyContent: "center",
                 }}
               >
-                <View style={{ transform: [{ scale: 0.62 }] }}>
+                <View style={{ transform: [{ scale: 0.7 }] }}>
                   <ClubArtwork motif={tool.key} />
                 </View>
               </View>
               <Text
                 style={{
                   flex: 1,
-                  fontSize: compact ? 12 : 13,
-                  lineHeight: 16,
+                  fontSize: compact ? 12.5 : 14,
+                  lineHeight: 18,
                   fontWeight: "700",
                   color: colors.ink,
                 }}

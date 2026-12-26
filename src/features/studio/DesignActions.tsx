@@ -14,6 +14,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/Button";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { Text } from "@/components/ui/Typography";
+import { useReducedMotion } from "@/design/useReducedMotion";
 import { useTheme } from "@/theme/ThemeProvider";
 import { legacyDetails, savedScene } from "./SavedCakePreview";
 import { ModelScene } from "./ModelScene";
@@ -127,6 +128,8 @@ function Portrait({
   const [shot, setShot] = useState<"whole" | "angle" | "slice" | "macro">(
     "whole",
   );
+  const reduceMotion = useReducedMotion();
+  const [served, setServed] = useState(false);
   const inside = shot === "slice" || shot === "macro";
   const [attempt, setAttempt] = useState(0);
   const [sharing, setSharing] = useState(false);
@@ -157,23 +160,29 @@ function Portrait({
     () =>
       base && {
         ...base,
-        config: { ...base.config, slice: inside, portraitView: shot },
+        config: {
+          ...base.config,
+          slice: inside,
+          served: shot === "slice" && served,
+          reduceMotion,
+          portraitView: shot,
+        },
       },
-    [base, inside, shot],
+    [base, inside, shot, served, reduceMotion],
   );
   const highlight = useRef(new Animated.Value(0)).current;
   const [trackWidth, setTrackWidth] = useState(0);
   useEffect(() => {
     const motion = Animated.timing(highlight, {
       toValue: tabs.indexOf(shot),
-      duration: 250,
+      duration: reduceMotion ? 0 : 250,
       easing: Easing.out(Easing.cubic),
       useNativeDriver: Platform.OS !== "web",
       isInteraction: false,
     });
     motion.start();
     return () => motion.stop();
-  }, [shot, highlight]);
+  }, [shot, highlight, reduceMotion]);
   useEffect(() => {
     if (ready || error) return;
     const timer = setTimeout(() => setError(true), 15000);
@@ -299,7 +308,7 @@ function Portrait({
               [
                 ["whole", "Whole cake"],
                 ["angle", "45\u00b0"],
-                ["slice", "See inside"],
+                ["slice", "Cut slice"],
                 ["macro", "Close-up"],
               ] as const
             ).map(([id, label]) => (
@@ -315,6 +324,7 @@ function Portrait({
                   if (shot === id) return;
                   setShareError(false);
                   setCaptureRequest(0);
+                  setServed(false);
                   setShot(id);
                 }}
                 style={{
@@ -361,10 +371,27 @@ function Portrait({
                 flexShrink: 1,
               }}
             >
-              {inside
-                ? "Drag to turn or tilt. Layers are illustrative."
-                : "Drag down for the top ? Pinch to zoom"}
+              {shot === "slice"
+                ? served
+                  ? "Drag the slice to turn it"
+                  : "Drag to see the layers"
+                : inside
+                  ? "Drag to turn or tilt. Layers are illustrative."
+                  : "Drag down for the top \u00b7 Pinch to zoom"}
             </Text>
+            {shot === "slice" ? (
+              <Button
+                size="sm"
+                variant="secondary"
+                label={served ? "Return slice" : "Serve slice"}
+                disabled={sharing}
+                onPress={() => {
+                  setShareError(false);
+                  setCaptureRequest(0);
+                  setServed((v) => !v);
+                }}
+              />
+            ) : null}
           </View>
           <View
             style={{ flexDirection: stackActions ? "column" : "row", gap: 10 }}
@@ -407,7 +434,7 @@ function Portrait({
               accessibilityLiveRegion="polite"
               style={{ color: colors.muted }}
             >
-              Couldn?t share this angle. Please try again.
+              Couldn’t share this angle. Please try again.
             </Text>
           ) : null}
         </>

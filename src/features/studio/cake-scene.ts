@@ -331,7 +331,7 @@ function portraitDepth(){
  gl.useProgram(shader.p);gl.uniform2fv(shader.u.uBounds,bounds);
  gl.enableVertexAttribArray(shader.a.aP);
  meshes.forEach(function(m){
-  if(m.kind==='plate')return;
+  if(m.kind==='plate'||m.piece==='slice')return;
   gl.bindBuffer(gl.ARRAY_BUFFER,m.b.p);gl.vertexAttribPointer(shader.a.aP,3,gl.FLOAT,false,0,0);
   gl.drawArrays(gl.TRIANGLES,0,m.count);
  });
@@ -593,7 +593,7 @@ if(cfg.balloons){var bcol=['#EC6FA9','#F3C958','#51C4DC'];for(var bi=0;bi<3;bi++
 // Prepare the plate with the cut meshes. Serving only changes transforms.
 if(cfg.guide||cfg.slice)lathe(grp('plate','main',null,null),function(u){var pts=[[0,.012],[.62,.012],[.78,.03],[.98,.07],[1,.068],[.99,.058],[.8,.022],[.6,0]];var f=u*(pts.length-1),i=Math.min(pts.length-2,Math.floor(f)),t=f-i;return[pts[i][0]+(pts[i+1][0]-pts[i][0])*t,pts[i][1]+(pts[i+1][1]-pts[i][1])*t]},0,TAU,21,72,function(u){return u>.34&&u<.62?lin('#C9C0D3'):lin('#F6F3EE')},[0,0],{refY:-.4});
 state.yTop=yTop;state.extra=extra;
-for(var key in groups){var gr=groups[key];if(STUDIO&&gr.piece==="slice")continue;var mat=STUDIO&&gr.kind==='board'?BOARD:MATS[gr.kind]||(gr.kind==='body'&&hard?FONDANT:CREAM);upload(gr.g,mat,gr.kind,gr.piece,gr.tint,gr.tier,gr.seed)}
+for(var key in groups){var gr=groups[key];var mat=STUDIO&&gr.kind==='board'?BOARD:MATS[gr.kind]||(gr.kind==='body'&&hard?FONDANT:CREAM);upload(gr.g,mat,gr.kind,gr.piece,gr.tint,gr.tier,gr.seed)}
 drawMessage(cfg);drawDigits(cfg);drawTopper(cfg);buildGuide(cfg);}
 
 function drawMessage(cfg){var x=msgCanvas.getContext('2d');x.clearRect(0,0,1024,512);var text=cfg.message;state.msg=text;if(!text){msgReady=false;return}
@@ -702,6 +702,8 @@ function nearestYaw(angle){return angle+Math.round((cam.yaw-angle)/TAU)*TAU}
 // Frames the whole design at any aspect ratio: the silhouette is projected and the
 // closest camera distance that keeps it on screen is found by bisection. The camera
 // eases to it after a size change, so growth is visible before the view settles.
+// The macro cutaway hides the loose portion, but keeps its meshes for serving.
+function showWedge(){return !STUDIO || cur.portraitView==='slice'}
 function plateRadius(){return cur&&cur.served?Math.max(1,state.R*.87):1}
 // Keep the toolbar clear without cropping the render or changing the touch coordinates.
 function controlInset(w,h){
@@ -729,6 +731,13 @@ var spinning=canOrbit(cur)||STUDIO;
  for(var j=0;j<16;j++)pts.push([r*Math.cos(j*TAU/16),p[1],r*Math.sin(j*TAU/16)]);
 });
 // Include the pulled-out wedge in the fit, including square edges and upper tiers.
+if(STUDIO&&cur.slice&&!cur.served&&showWedge()){
+ var sweep=state.R*((state.sfMax||1)+.42);
+ for(i=0;i<24;i++){
+  a=i/24*TAU;var dx=Math.cos(a)*sweep,dz=Math.sin(a)*sweep;
+  pts.push([dx,0,dz],[dx,top+.05,dz]);
+ }
+}
 if(cur.slice&&!cur.served&&!STUDIO){
  var extent=state.R*(state.sfMax||1),reach=state.R*.42;
  for(i=-2;i<=2;i++){
@@ -738,7 +747,7 @@ if(cur.slice&&!cur.served&&!STUDIO){
  }
 }
 var cy=spinning?1:Math.cos(cam.yaw),sy=spinning?0:Math.sin(cam.yaw);
-if(guide){var pc=[cy*(sh+plate+.25),-.06,-sy*(sh+plate+.25)];for(i=0;i<12;i++){a=i/12*TAU;
+if(guide){var pc=[cy*(sh+plate+.25),STUDIO?state.floor:-.06,-sy*(sh+plate+.25)];for(i=0;i<12;i++){a=i/12*TAU;
  var px=pc[0]+Math.cos(a)*plate*1.06,pz=pc[2]+Math.sin(a)*plate*1.06;
  pts.push([px,pc[1],pz]);if(cur.served)pts.push([px,state.H,pz])}}
 var t=[cy*off,yc,-sy*off],P=persp(STUDIO?.36:.52,asp,.1,90),xl=STUDIO?.833:cur.slice?(cur.served?.95:.89)-inset.x:guide?.84:.92,yl=(guide?.7:cur.slice?.78:.86)-inset.y,yh=(cur.slice?.82:.9)-inset.y,cp=Math.cos(cam.pitch),spch=Math.sin(cam.pitch);
@@ -792,14 +801,14 @@ var writing=cfg.view==='message'||cfg.view==='front',pitch=cfg.view==='top'?1.38
 if(STUDIO&&(!prev||prev.portraitView!==cfg.portraitView)){
  pitch=cfg.portraitView==='angle'?PI/4:cfg.portraitView==='macro'?.235:cfg.slice?.35:cfg.message?.46:.375;
  var zoom=cfg.portraitView==='macro'?.61:1;
- var yaw=cfg.portraitView==="macro"?-.36:cfg.slice?-.155:cfg.message?-.08:-.39;
+ var yaw=cfg.portraitView==="macro"?-.36:cfg.slice?-.55:cfg.message?-.08:-.39;
  portraitTilt=portraitTurn=0;
- if(prev){
+ if(prev&&!cfg.reduceMotion){
    // Keep the customer's orientation for whole views. Face the cut towards
    // the lens for a detail view, taking the shorter arc around the plate.
    shotMove={t:0,pitch:cam.pitch,toPitch:pitch,zoom:cam.zoom,toZoom:zoom,
      yaw:cam.yaw,toYaw:cfg.slice?nearestYaw(yaw):cam.yaw};
- }else{cam.zoom=zoom;cam.yaw=yaw}
+ }else{shotMove=null;cam.pitch=pitch;cam.zoom=zoom;if(!prev||cfg.slice)cam.yaw=yaw}
  cam.tp=cam.ty=null;
 }if(!prev){anim.revealFrom=anim.revealTo=1;anim.reveal=1;cam.pitch=pitch;if(writing)cam.yaw=0}
 else if(prev.view!==cfg.view){cam.tp=pitch;cam.ty=writing?nearestYaw(0):cam.yaw;cam.zoom=1;if(!motion){cam.pitch=cam.tp;cam.yaw=cam.ty}}
@@ -830,7 +839,9 @@ function sprite(tex,c,ax,ay,a){gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.T
 function draw(now){frame=null;var dt=Math.min(.05,Math.max(0,(now-last)/1000));last=now;time+=dt;var reduce=cur&&cur.reduceMotion,busy=false;
 var turning=STUDIO&&(stepShot(dt)||stepTurn(dt));
 if(turning)busy=true;
-var interactive=STUDIO&&(turning||Object.keys(pointers).length>0);
+var settlingSlice=cur&&(anim.sliceT!==anim.slice||(cur.served&&(anim.serve<1||(!reduce&&Math.abs(plateSpeed)>.02))));
+var interactive=STUDIO&&(turning||settlingSlice||Object.keys(pointers).length>0);
+if(interactive&&settlingSlice)busy=true;
 var dpr=Math.min(window.devicePixelRatio||1,lite?1.25:2),w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h||!cur){return}dpr=STUDIO?Math.min(4,960/Math.max(w,h)):Math.min(dpr,Math.sqrt((lite?480000:1350000)/(w*h)));if(canvas.width!==Math.round(w*dpr)||canvas.height!==Math.round(h*dpr)){canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr)}
 if(STUDIO)portraitDepth();
 gl.viewport(0,0,canvas.width,canvas.height);
@@ -859,7 +870,7 @@ var cyw=Math.cos(cam.yaw),syw=Math.sin(cam.yaw),right=[cyw,0,-syw],toward=[syw,0
 var gg=anim.grow<1?easeBack(anim.grow):1,gs=[anim.growFrom[0]+(1-anim.growFrom[0])*gg,anim.growFrom[1]+(1-anim.growFrom[1])*gg];
 function dropY(tier){return tier!=null&&anim.drop[tier]<1?(1-bounce(anim.drop[tier]))*1.6:0}
 var topDrop=dropY(state.T.length-1);
-var plateR=plateRadius();if(cur.guide||cur.served)state.platePos=add(scl(right,(state.Rb||1.2)*(state.sfMax||1)+plateR+.25),[toward[0]*.12,-.06,toward[2]*.12]);
+var plateR=plateRadius();if(cur.guide||cur.served)state.platePos=add(scl(right,(state.Rb||1.2)*(state.sfMax||1)+plateR+.25),[toward[0]*.12,STUDIO?state.floor:-.06,toward[2]*.12]);
 // Backdrop
 gl.disable(gl.DEPTH_TEST);gl.depthMask(false);gl.disable(gl.BLEND);gl.useProgram(SPRITE.p);gl.bindBuffer(gl.ARRAY_BUFFER,quad);gl.enableVertexAttribArray(SPRITE.a.aUV);gl.vertexAttribPointer(SPRITE.a.aUV,2,gl.FLOAT,false,0,0);
 if(CAMERA_MODE){gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT)}else{
@@ -905,7 +916,7 @@ if(cur.served&&state.platePos){
  var landing=add(state.platePos,[-turnS*centre,.022,-turnC*centre]);
  off=add(scl(off,1-carry),scl(landing,carry));off[1]+=Math.sin(Math.PI*carry)*.42;
 }
-meshes.forEach(function(m){var T=m.piece==='slice'?off.slice():[0,0,0],S=[gs[0],gs[1],gs[0]];
+meshes.forEach(function(m){if(m.piece==='slice'&&!showWedge())return;var T=m.piece==='slice'?off.slice():[0,0,0],S=[gs[0],gs[1],gs[0]];
  if(m.kind==='plate'){if(!cur.guide&&!cur.served)return;T=state.platePos.slice();S=[plateR,1,plateR]}
  else if(m.kind==='balloon'){if(!reduce){T[1]+=Math.sin(time*1.3+m.seed)*.04;busy=true}}
  T[1]+=dropY(m.tier);
@@ -922,14 +933,15 @@ if(topperReady&&state.deco.topper){var tp=state.deco.topper,hw=tp.w/2*gs[0],hh=t
 if(digitReady&&state.deco.digits){var dg=state.deco.digits,dw=dg.w/2*gs[0],dh=dg.h/2*gs[0];sprite(digitTex,[dg.x*gs[0],dg.y*gs[1]+dh+topDrop+dl,dg.z*gs[0]],scl(bill,dw),[0,dh,0],1)}
 gl.blendFunc(gl.ONE,gl.ONE);
 function place(p,piece){var q=[p[0]*gs[0],p[1]*gs[1]+topDrop,p[2]*gs[0]];return piece==='slice'?add([turnC*q[0]+turnS*q[2],q[1],turnC*q[2]-turnS*q[0]],off):q}
-if(anim.candle>=1||cur.flower){var fa=ease(anim.flames);flames.forEach(function(f){if(STUDIO&&f.piece==='slice')return;if(f.seed!==9&&anim.candle<1)return;var c=place(f.p,f.piece);if(f.seed===9)c[1]+=(1-bounce(anim.deco))*.7;var sz=.055*(1+(reduce?0:.08*Math.sin(time*11+f.seed*2.1)));gl.uniform1f(SPRITE.u.uMode,1);gl.uniform1f(SPRITE.u.uTime,reduce?0:time);gl.uniform3fv(SPRITE.u.uCol,[f.seed,0,0]);gl.uniform1f(SPRITE.u.uA,f.seed===9?1:fa);gl.uniform3fv(SPRITE.u.uC,c);gl.uniform3fv(SPRITE.u.uAx,scl(L.x,sz*.75));gl.uniform3fv(SPRITE.u.uAy,scl(L.y,sz*1.5));gl.drawArrays(gl.TRIANGLES,0,6)});if(flames.length)busy=busy||!reduce}
+if(anim.candle>=1||cur.flower){var fa=ease(anim.flames);flames.forEach(function(f){if(f.piece==='slice'&&!showWedge())return;if(f.seed!==9&&anim.candle<1)return;var c=place(f.p,f.piece);if(f.seed===9)c[1]+=(1-bounce(anim.deco))*.7;var sz=.055*(1+(reduce?0:.08*Math.sin(time*11+f.seed*2.1)));gl.uniform1f(SPRITE.u.uMode,1);gl.uniform1f(SPRITE.u.uTime,reduce?0:time);gl.uniform3fv(SPRITE.u.uCol,[f.seed,0,0]);gl.uniform1f(SPRITE.u.uA,f.seed===9?1:fa);gl.uniform3fv(SPRITE.u.uC,c);gl.uniform3fv(SPRITE.u.uAx,scl(L.x,sz*.75));gl.uniform3fv(SPRITE.u.uAy,scl(L.y,sz*1.5));gl.drawArrays(gl.TRIANGLES,0,6)});if(flames.length)busy=busy||!reduce}
 // Sparklers fizz with short-lived embers.
-if(sparklers.length&&anim.candle>=1){var er=rng((now|0)+7),cap=lite?60:160;sparklers.forEach(function(s){if(STUDIO&&s.piece==='slice')return;var c=place(s.p,s.piece),glow=.09*(1+(reduce?0:.35*Math.sin(time*23+s.seed*3)));gl.uniform1f(SPRITE.u.uMode,3);gl.uniform1f(SPRITE.u.uA,1);gl.uniform3fv(SPRITE.u.uCol,[1,.82,.45]);gl.uniform3fv(SPRITE.u.uC,c);gl.uniform3fv(SPRITE.u.uAx,scl(L.x,glow));gl.uniform3fv(SPRITE.u.uAy,scl(L.y,glow));gl.drawArrays(gl.TRIANGLES,0,6);
+if(sparklers.length&&anim.candle>=1){var er=rng((now|0)+7),cap=lite?60:160;sparklers.forEach(function(s){if(s.piece==='slice'&&!showWedge())return;var c=place(s.p,s.piece),glow=.09*(1+(reduce?0:.35*Math.sin(time*23+s.seed*3)));gl.uniform1f(SPRITE.u.uMode,3);gl.uniform1f(SPRITE.u.uA,1);gl.uniform3fv(SPRITE.u.uCol,[1,.82,.45]);gl.uniform3fv(SPRITE.u.uC,c);gl.uniform3fv(SPRITE.u.uAx,scl(L.x,glow));gl.uniform3fv(SPRITE.u.uAy,scl(L.y,glow));gl.drawArrays(gl.TRIANGLES,0,6);
  if(!reduce)for(var n=0;n<(lite?1:3)&&anim.embers.length<cap;n++){var a=er()*TAU,el=er()*.9-.2,sp=.5+er()*.8;anim.embers.push({p:c.slice(),v:[Math.cos(a)*Math.cos(el)*sp,Math.sin(el)*sp+.2,Math.sin(a)*Math.cos(el)*sp],t:0,life:.25+er()*.35})}});
  anim.embers=anim.embers.filter(function(p){p.t+=dt;p.v[1]-=2.6*dt;p.p=add(p.p,scl(p.v,dt));return p.t<p.life});anim.embers.forEach(function(p){var life=1-p.t/p.life,sz=.022*life+.006;gl.uniform1f(SPRITE.u.uA,life);gl.uniform3fv(SPRITE.u.uCol,[1,.75+.2*life,.35]);gl.uniform3fv(SPRITE.u.uC,p.p);gl.uniform3fv(SPRITE.u.uAx,scl(L.x,sz));gl.uniform3fv(SPRITE.u.uAy,scl(L.y,sz));gl.drawArrays(gl.TRIANGLES,0,6)});if(!reduce)busy=true}else anim.embers=[];
 anim.sparks.forEach(function(s){if(s.t<0)return;var life=s.t/.9,a=Math.sin(life*PI),sz=.06+.07*life;gl.uniform1f(SPRITE.u.uMode,3);gl.uniform1f(SPRITE.u.uA,a);gl.uniform3fv(SPRITE.u.uCol,s.c);gl.uniform3fv(SPRITE.u.uC,add(s.p,[0,life*.15,0]));gl.uniform3fv(SPRITE.u.uAx,scl(L.x,sz));gl.uniform3fv(SPRITE.u.uAy,scl(L.y,sz));gl.drawArrays(gl.TRIANGLES,0,6)});
 gl.depthMask(true);gl.disable(gl.BLEND);
 if(cur.guide)drawGuide(VP,w,h,right,toward,gs);
+if(STUDIO&&moving)interactive=true;
 if(snapshotKey&&!interactive){try{
  var png=canvas.toDataURL('image/png');
  if(STUDIO&&(!png.startsWith("data:image/png;base64,")||png.length>1900000)){

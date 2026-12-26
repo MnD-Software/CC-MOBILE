@@ -40,7 +40,7 @@ import { useHomeOrders, useAcknowledgeOrder } from "./useHomeOrders";
 import { selectionFeedback } from "@/native/haptics";
 import { TrackOrderAction } from "./TrackOrderAction";
 
-const actionStyle = { borderRadius: 20, paddingHorizontal: 9, minWidth: 0 };
+const actionStyle = { borderRadius: 16, paddingHorizontal: 8, minWidth: 0 };
 
 type Filters = { from_date?: string; to_date?: string; cake?: string };
 export function OrdersHistoryScreen() {
@@ -236,8 +236,8 @@ export function OrdersHistoryScreen() {
                 style={({ pressed }) => ({
                   flexDirection: "row",
                   gap: 5,
-                  paddingHorizontal: 12,
-                  minHeight: 38,
+                  paddingHorizontal: 10,
+                  minHeight: 36,
                   borderRadius: 20,
                   alignItems: "center",
                   justifyContent: "center",
@@ -273,7 +273,7 @@ export function OrdersHistoryScreen() {
       }
       title="Your orders"
       back
-      contentStyle={{ gap: 12, paddingTop: 10, maxWidth: 640 }}
+      contentStyle={{ gap: 9, paddingTop: 8, maxWidth: 640 }}
     >
       {customer ? (
         <>
@@ -571,9 +571,9 @@ export function OrdersHistoryScreen() {
                   <View
                     accessible={false}
                     style={{
-                      width: 44,
-                      paddingVertical: 8,
-                      borderRadius: 14,
+                      width: 40,
+                      paddingVertical: 6,
+                      borderRadius: 12,
                       alignItems: "center",
                       backgroundColor: live
                         ? colors.brandLight
@@ -596,8 +596,8 @@ export function OrdersHistoryScreen() {
                         </Text>
                         <Text
                           style={{
-                            fontSize: 18,
-                            lineHeight: 22,
+                            fontSize: 16,
+                            lineHeight: 20,
                             fontWeight: "700",
                             color: colors.ink,
                             fontVariant: ["tabular-nums"],
@@ -623,12 +623,12 @@ export function OrdersHistoryScreen() {
                     style={{
                       flex: 1,
                       minWidth: 0,
-                      padding: 11,
-                      borderRadius: 19,
+                      padding: 9,
+                      borderRadius: 16,
                       backgroundColor: colors.surface,
                       borderWidth: 1,
                       borderColor: colors.border,
-                      gap: 9,
+                      gap: 7,
                     }}
                   >
                     <Pressable
@@ -654,9 +654,9 @@ export function OrdersHistoryScreen() {
                     >
                       <View
                         style={{
-                          width: 56,
-                          height: 56,
-                          borderRadius: 14,
+                          width: 46,
+                          height: 46,
+                          borderRadius: 11,
                           overflow: "hidden",
                           alignItems: "center",
                           justifyContent: "center",
@@ -670,10 +670,10 @@ export function OrdersHistoryScreen() {
                             style={{ width: "100%", height: "100%" }}
                           />
                         ) : (
-                          <BakeryArt kind="orders" size={38} />
+                          <BakeryArt kind="orders" size={28} />
                         )}
                       </View>
-                      <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
+                      <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
                         <Text
                           style={{
                             fontSize: 12,
@@ -689,7 +689,7 @@ export function OrdersHistoryScreen() {
                         <Text
                           numberOfLines={2}
                           style={{
-                            fontSize: 15,
+                            fontSize: 14,
                             lineHeight: 19,
                             fontWeight: "700",
                             letterSpacing: -0.25,
@@ -787,7 +787,7 @@ export function OrdersHistoryScreen() {
                           style={{
                             flexDirection: "row",
                             flexWrap: "wrap",
-                            gap: 8,
+                            gap: 6,
                           }}
                         >
                           {hasReceipt ? (

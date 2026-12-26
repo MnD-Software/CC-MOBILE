@@ -157,6 +157,7 @@ function RewardsCapsule({
 const offer = z.object({
   code: z.string().min(1).max(100),
   personal: z.boolean().optional(),
+  gift_style: z.string().max(24).optional().catch(undefined),
   gift_sender: z.string().max(80).optional().catch(undefined),
   gift_message: z.string().max(160).optional().catch(undefined),
   title: z.string().optional().catch(undefined),
@@ -414,8 +415,8 @@ export function PromotionsShelf({
                     transform: [{ translateY: pressed ? 2 : 0 }],
                     borderBottomWidth: 2,
                     gap: 10,
-                    paddingHorizontal: 10,
-                    paddingVertical: 6,
+                    paddingHorizontal: 12,
+                    paddingVertical: 8,
                     borderRadius: 15,
                     backgroundColor: pressed
                       ? colors.surfaceRaised
@@ -433,8 +434,8 @@ export function PromotionsShelf({
               />
             ) : (
               <>
-                <View style={{ width: 38, alignItems: "center" }}>
-                  <View style={{ transform: [{ scale: 0.8 }] }}>
+                <View style={{ width: 44, alignItems: "center" }}>
+                  <View style={{ transform: [{ scale: 0.88 }] }}>
                     <ClubArtwork motif="coupon" />
                   </View>
                 </View>

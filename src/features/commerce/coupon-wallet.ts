@@ -15,7 +15,12 @@ type Wallet = z.infer<typeof walletSchema>;
 const EMPTY: Wallet = { codes: [], selected: null };
 const wallets = create<{
   byScope: Record<string, Wallet>;
-  preview?: { scope: string; amount_minor: number; gift_message: string };
+  preview?: {
+    scope: string;
+    amount_minor: number;
+    gift_message: string;
+    gift_style: string;
+  };
   ready: Record<string, boolean>;
 }>(() => ({ byScope: {}, ready: {} }));
 const loads = new Map<string, Promise<void>>();
@@ -148,7 +153,12 @@ export function readCouponWallet(scope: string) {
 }
 
 // A rehearsal is memory-only, outside the persisted wallet and checkout.
-export function previewMyGift(scope: string, kes: number, message: string) {
+export function previewMyGift(
+  scope: string,
+  kes: number,
+  message: string,
+  design = "berry-gold-heart",
+) {
   if (
     scope === "guest" ||
     !Number.isSafeInteger(kes) ||
@@ -161,6 +171,7 @@ export function previewMyGift(scope: string, kes: number, message: string) {
       scope,
       amount_minor: kes * 100,
       gift_message: message.trim().slice(0, 160),
+      gift_style: design,
     },
   });
 }

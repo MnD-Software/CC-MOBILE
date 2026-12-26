@@ -55,8 +55,8 @@ export function TrackOrderAction({
         alignItems: "center",
         gap: 10,
         paddingHorizontal: 12,
-        paddingVertical: 7,
-        borderRadius: 14,
+        paddingVertical: 5,
+        borderRadius: 12,
         borderWidth: 1,
         borderColor: colors.action,
         backgroundColor: pressed ? colors.brandPressed : colors.action,
@@ -67,7 +67,7 @@ export function TrackOrderAction({
           name={
             label === "Track order" ? "navigate-outline" : "receipt-outline"
           }
-          size={19}
+          size={17}
           color={colors.onAction}
         />
       </View>
@@ -76,7 +76,7 @@ export function TrackOrderAction({
           flex: 1,
           textAlign: "center",
           color: colors.onAction,
-          fontSize: 14,
+          fontSize: 13,
           fontWeight: "700",
         }}
       >

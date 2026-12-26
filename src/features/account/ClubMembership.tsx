@@ -362,7 +362,7 @@ export function ClubMembership({
             ))}
           </View>
           <ClubRewardTicket
-            compact
+            compact={compact}
             remaining={Math.max(0, minimumPoints - data.points)}
             value={
               (data.points >= minimumPoints ? maximumPoints : minimumPoints) *

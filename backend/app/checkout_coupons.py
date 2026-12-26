@@ -66,16 +66,18 @@ def available(data: AvailableCoupons, actor=Depends(member), db: Session = Depen
     # Keep names and messages out of the public promotions endpoint.
     gifts = {c["code"]: c for c in offers if c["personal"] and c["code"].startswith(("gift-paid-", "gift-test-"))}
     if gifts:
-        from .gift_purchases import GiftPurchase
+        from .gift_purchases import DEFAULT_STYLE, GiftDesign, GiftPurchase
         references = {("GIFT-" if code.startswith("gift-paid-") else "TEST-") + code[10:]: card
                       for code, card in gifts.items()}
-        rows = db.execute(select(GiftPurchase.reference, GiftPurchase.message, Customer.first_name)
+        rows = db.execute(select(GiftPurchase.reference, GiftPurchase.message, Customer.first_name, GiftDesign.style)
                           .join(Customer, Customer.id == GiftPurchase.sender)
+                          .outerjoin(GiftDesign, GiftDesign.reference == GiftPurchase.reference)
                           .where(GiftPurchase.reference.in_(references), GiftPurchase.state == "completed",
                                  GiftPurchase.recipient == actor.id))
-        for reference, message, first_name in rows:
+        for reference, message, first_name, style in rows:
             card = references[reference]
             card["gift_message"] = message
+            card["gift_style"] = style or DEFAULT_STYLE
             name = (first_name or "").strip()
             if name and "@" not in name and not any(ch.isdigit() for ch in name):
                 card["gift_sender"] = name

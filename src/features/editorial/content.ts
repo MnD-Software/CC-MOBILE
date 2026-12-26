@@ -90,11 +90,16 @@ export const contentApi = {
         .object({
           campaigns: z.array(campaignSchema),
           home_carousel: z.array(z.string()).default([]),
+          pink_simba_hidden: z.boolean().default(false),
         })
         .parse(await api.get("/v1/content", { signal, auth: true }));
     } catch (error) {
       if (isApiError(error) && error.status === 404)
-        return { campaigns: [], home_carousel: [] as string[] };
+        return {
+          campaigns: [],
+          home_carousel: [] as string[],
+          pink_simba_hidden: false,
+        };
       throw error;
     }
   },

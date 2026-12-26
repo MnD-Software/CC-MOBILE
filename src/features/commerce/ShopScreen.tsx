@@ -268,7 +268,7 @@ function ShopContent({ searchOnly }: { searchOnly: boolean }) {
       shopApi.browseProducts(
         {
           page: pageParam,
-          includeUnpictured: true,
+          includeUnpictured: !!debounced,
           perPage: 24,
           search: suggestedSearchTerm(debounced) ?? debounced,
           categories: selectedCategories,
@@ -382,7 +382,7 @@ function ShopContent({ searchOnly }: { searchOnly: boolean }) {
   useEffect(() => {
     if (
       active &&
-      (plan || (debounced && !rows.length)) &&
+      (plan || !rows.length) &&
       !closed &&
       rows.length < matchTarget &&
       products.hasNextPage &&

@@ -22,7 +22,7 @@ from .commerce_models import AppCoupon, AppOrder, AppProduct, AppPolicy
 from .db import Base, get_db
 from .experience import MARKETING, permit
 from .journey import JourneySignal, consent
-from .gift_purchases import GiftPurchase, view as gift_view
+from .gift_purchases import DEFAULT_STYLE, GiftDesign, GiftPurchase, GiftStyle, view as gift_view
 from .models import Celebration, Customer
 from .notification_models import OrderReview
 from .product_rules import has_image, media_index
@@ -41,6 +41,7 @@ class PreviewGift(BaseModel):
     email: str | None = Field(default=None, min_length=3, max_length=320)
     kes: int = Field(strict=True, ge=1, le=100000)
     message: str = Field(default="", max_length=160)
+    gift_style: GiftStyle = DEFAULT_STYLE
     request_id: UUID
 
 
@@ -74,6 +75,7 @@ def send_test_gift(data: PreviewGift, actor=Depends(member), db: Session = Depen
                             else recipient.email[:1] + "***@" + recipient.email.split("@")[-1],
                             kes=data.kes, message=data.message, state="completed",
                             account_id="isolated-preview", fingerprint=key)
+        gift.design = GiftDesign(style=data.gift_style)
         db.add(gift)
         db.add(AppCoupon(code=code, customer_id=recipient.id, amount_minor=data.kes * 100,
                          minimum_minor=data.kes * 100, usage_limit=1))
@@ -87,7 +89,7 @@ def send_test_gift(data: PreviewGift, actor=Depends(member), db: Session = Depen
             gift = db.get(GiftPurchase, reference)
             if not gift:
                 raise
-    if (gift.sender, gift.recipient, gift.kes, gift.message) != (actor.id, recipient.id, data.kes, data.message):
+    if (gift.sender, gift.recipient, gift.kes, gift.message, gift.gift_style) != (actor.id, recipient.id, data.kes, data.message, data.gift_style):
         raise HTTPException(409, "Check your previous test gift in Sent.")
     return {**gift_view(gift, False), "self": gift.recipient == actor.id}
 

@@ -374,7 +374,7 @@ export default function CampaignStudio() {
                     "Home carousel · " + (slide.published ? "Live" : "Draft")
                   }
                 />
-                <SimbaSlide active />
+                <SimbaSlide />
                 <Text style={{ color: colors.muted, fontSize: 14 }}>
                   {slide.published
                     ? "Pink Simba is the last slide on Home."

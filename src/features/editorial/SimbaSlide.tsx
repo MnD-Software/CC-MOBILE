@@ -1,17 +1,17 @@
-import { Pressable, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { LinearGradient } from "expo-linear-gradient";
-import { PinkSimba } from "@/features/account/PinkSimba";
+import { Image } from "expo-image";
 import { Text } from "@/components/ui/Typography";
 import { tokens } from "@/theme/tokens";
 
+export const schoolPartyPhoto = require("../../../assets/shops/pink-simba-school-birthday-party.jpg");
+
 export function SimbaSlide({
-  active,
   available = false,
   height = 260,
   onPress,
 }: {
-  active: boolean;
   available?: boolean;
   height?: number;
   onPress?: () => void;
@@ -38,62 +38,46 @@ export function SimbaSlide({
         pressed && { opacity: 0.9 },
       ]}
     >
+      <Image
+        accessible={false}
+        source={schoolPartyPhoto}
+        contentFit="cover"
+        contentPosition={{ left: "50%", top: "23%" }}
+        style={StyleSheet.absoluteFill}
+      />
       <LinearGradient
-        colors={["#711341", "#A30B57", "#E22F82"]}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 0.6 }}
-        style={{
-          flex: 1,
-          padding: height < 260 ? 14 : 20,
-          justifyContent: "center",
-          overflow: "hidden",
-        }}
+        colors={["transparent", "rgba(33,4,23,0.14)", "rgba(33,4,23,0.9)"]}
+        locations={[0, 0.48, 1]}
+        style={{ flex: 1, padding: 16, justifyContent: "flex-end" }}
       >
-        <View
-          pointerEvents="none"
-          style={{
-            position: "absolute",
-            width: 246,
-            height: 246,
-            borderRadius: 123,
-            backgroundColor: "#FFB5D1",
-            right: -94,
-            bottom: -42,
-          }}
-        />
-        <View
-          pointerEvents="none"
-          style={{ position: "absolute", right: -18, bottom: 0 }}
-        >
-          <PinkSimba size={Math.round(height * 0.62)} animate={active} />
-        </View>
-        <View style={{ maxWidth: "63%", alignItems: "flex-start", gap: 10 }}>
-          <Text
-            style={{
-              fontSize: 10,
-              fontWeight: "700",
-              letterSpacing: 1.1,
-              color: "#FFDE9A",
-            }}
-          >
-            SCHOOL BIRTHDAYS
-          </Text>
-          <Text
-            style={{
-              fontSize: height < 260 ? 20 : 24,
-              lineHeight: height < 260 ? 25 : 31,
-              fontWeight: "800",
-              letterSpacing: -0.8,
-              color: "#FFFFFF",
-            }}
-          >
-            Pink Simba{"\n"}package
-          </Text>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+          <View style={{ flex: 1, gap: 3 }}>
+            <Text
+              style={{
+                fontSize: 10,
+                fontWeight: "700",
+                letterSpacing: 1.1,
+                color: "#FFDE9A",
+              }}
+            >
+              SCHOOL BIRTHDAY PARTY
+            </Text>
+            <Text
+              style={{
+                fontSize: height < 260 ? 20 : 24,
+                lineHeight: height < 260 ? 25 : 31,
+                fontWeight: "800",
+                letterSpacing: -0.8,
+                color: "#FFFFFF",
+              }}
+            >
+              Pink Simba
+            </Text>
+          </View>
           <View
             style={{
-              marginTop: 8,
-              minHeight: 44,
-              paddingHorizontal: 13,
+              minHeight: 36,
+              paddingHorizontal: 11,
               borderRadius: 22,
               backgroundColor: "#FFFFFF",
               alignItems: "center",
@@ -104,7 +88,7 @@ export function SimbaSlide({
             <Text
               style={{
                 color: "#821044",
-                fontSize: 13,
+                fontSize: 12,
                 fontWeight: "700",
                 flexShrink: 1,
               }}

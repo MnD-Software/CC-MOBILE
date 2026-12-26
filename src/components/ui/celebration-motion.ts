@@ -1,6 +1,7 @@
 import { tokens } from "../../theme/tokens";
 
 export const CELEBRATION_DURATION = 6800;
+export const GIFT_DURATION = 8200;
 
 // The reverse of each foil is darker so its colour survives a turn on white.
 const foil = [
@@ -44,6 +45,31 @@ export function celebrationPieces(compact = false) {
       drag: +(0.075 + sample() * 0.12).toFixed(3),
     };
   }).sort((a, b) => a.depth - b.depth);
+}
+
+// The first foils rise as the envelope opens. Lighter pieces follow in waves.
+export function giftPieces() {
+  const metals = [
+    ["#FFDB81", "#B66A27"],
+    ["#FFE9AC", "#C9873B"],
+    ["#F5B4CB", "#BC477F"],
+    ["#D0E4FF", "#8195BA"],
+  ];
+  return celebrationPieces()
+    .filter((p) => p.index < 700)
+    .map((p) => {
+      const [color, reverse] = metals[(p.index * 7 + p.depth) % metals.length];
+      return {
+        ...p,
+        color,
+        reverse,
+        delay: 0.052 + p.delay * (p.shower ? 1.04 : 0.93),
+        end: 0.07 + p.end * 0.925,
+        size: p.size * 0.87,
+        spin: p.spin * 0.78,
+        flutter: p.flutter * 0.78,
+      };
+    });
 }
 
 // Distance under linear drag, scaled to meet the lower edge at the end.

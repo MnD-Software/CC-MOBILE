@@ -9,7 +9,7 @@ from test_celebration_upgrades import login
 from test_pesapal import system, ipn, quote, place
 
 URL = "/v1/account/gift-cards"
-DATA = {"email": "other@example.com", "kes": 2500, "request_id": str(uuid4()), "message": "For you"}
+DATA = {"email": "other@example.com", "kes": 2500, "request_id": str(uuid4()), "message": "For you", "gift_style": "jade-silver-bloom"}
 
 
 def test_gift_is_issued_once_only_after_verification(system):
@@ -18,9 +18,12 @@ def test_gift_is_issued_once_only_after_verification(system):
     assert client.get(URL).json()["enabled"]
     for values in [{"email": "buyer@example.com"}, {"kes": -1}, {"kes": 0}, {"kes": 1.5}]:
         assert client.post(URL, json={**DATA, **values}).status_code == 422
+    assert client.post(URL, json={**DATA, "gift_style": "invalid"}).status_code == 422
     response = client.post(URL, json=DATA)
     assert response.status_code == 200, response.text
     gift = response.json()
+    assert gift["gift_style"] == DATA["gift_style"]
+    assert client.post(URL, json={**DATA, "gift_style": "berry-gold-star"}).status_code == 409
     assert gift["state"] == "pending" and gift["payment_url"]
     assert client.post(URL, json=DATA).json() == gift
     assert client.post(URL, json={**DATA, "kes": 500}).status_code == 409
@@ -47,6 +50,7 @@ def test_gift_is_issued_once_only_after_verification(system):
     login("other")
     wallet = client.post("/v1/account/coupons/available", json={"subtotal_minor": 0}).json()
     received = next(c for c in wallet["coupons"] if c["code"] == card.code)
+    assert received["gift_style"] == DATA["gift_style"]
     assert received["gift_message"] == "For you" and received["gift_sender"] == "Test"
     assert "buyer@example.com" not in str(received)
     login()

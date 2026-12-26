@@ -2,12 +2,13 @@
 from datetime import UTC, datetime
 from urllib.parse import urlsplit
 from uuid import UUID
+from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
 from sqlalchemy import DateTime, ForeignKey, String, select, update
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Mapped, Session, mapped_column
+from sqlalchemy.orm import Mapped, Session, mapped_column, relationship
 
 from .app_commerce import digest
 from .commerce_models import AppCoupon, AppPolicy
@@ -23,6 +24,17 @@ from .routes_club import member
 router = APIRouter(prefix="/v1/account/gift-cards", tags=["gifting"])
 
 
+DEFAULT_STYLE = "berry-gold-heart"
+GiftStyle = Annotated[str, Field(pattern=r"^(berry|ocean|jade|violet)-(gold|silver)-(heart|star|bloom)$")]
+
+
+class GiftDesign(Base):
+    """An optional companion record keeps existing purchases and payment identifiers intact."""
+    __tablename__ = "gift_designs"
+    reference: Mapped[str] = mapped_column(ForeignKey("gift_purchases.reference", ondelete="CASCADE"), primary_key=True)
+    style: Mapped[str] = mapped_column(String(24))
+
+
 class GiftPurchase(Base):
     __tablename__ = "gift_purchases"
     reference: Mapped[str] = mapped_column(String(40), primary_key=True)
@@ -36,7 +48,13 @@ class GiftPurchase(Base):
     tracking: Mapped[str | None] = mapped_column(String(36), unique=True)
     url: Mapped[str | None] = mapped_column(String(2048))
     state: Mapped[str] = mapped_column(String(16), default="creating")
+    design: Mapped[GiftDesign | None] = relationship(lazy="selectin", cascade="all, delete-orphan")
     created: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(UTC))
+
+
+    @property
+    def gift_style(self):
+        return self.design.style if self.design else DEFAULT_STYLE
 
 
 class Purchase(BaseModel):
@@ -44,6 +62,7 @@ class Purchase(BaseModel):
     email: EmailStr
     kes: int = Field(strict=True, ge=1, le=100000)
     message: str = Field(default="", max_length=160)
+    gift_style: GiftStyle = DEFAULT_STYLE
     request_id: UUID
 
 
@@ -56,7 +75,7 @@ def available(db):
 
 
 def view(gift, can_pay):
-    return {"reference": gift.reference, "recipient_hint": gift.recipient_hint, "state": gift.state, "kes": gift.kes,
+    return {"gift_style": gift.gift_style, "reference": gift.reference, "recipient_hint": gift.recipient_hint, "state": gift.state, "kes": gift.kes,
             "payment_url": gift.url if can_pay and gift.state == "pending" else None}
 
 
@@ -82,13 +101,14 @@ async def buy(data: Purchase, actor=Depends(member), db: Session = Depends(get_d
         raise HTTPException(422, "Use another registered Cake City customer’s email.")
     gift = db.get(GiftPurchase, reference)
     if gift:
-        if (gift.kes, gift.recipient, gift.message) != (data.kes, recipient.id, data.message):
+        if (gift.kes, gift.recipient, gift.message, gift.gift_style) != (data.kes, recipient.id, data.message, data.gift_style):
             raise HTTPException(409, "Review your existing gift before trying again.")
         return view(gift, True)
     gift = GiftPurchase(reference=reference, sender=actor.id, recipient=recipient.id,
                         recipient_hint=recipient.email[:1]+"***@"+recipient.email.split("@")[-1],
                         kes=data.kes, message=data.message, account_id=get_settings().pesapal_account_id,
                         fingerprint=digest(account()["consumer_key"]))
+    gift.design = GiftDesign(style=data.gift_style)
     db.add(gift)
     try:
         db.commit()  # Claim the request before the non-idempotent provider call.

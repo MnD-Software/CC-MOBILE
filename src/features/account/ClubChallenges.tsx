@@ -51,7 +51,7 @@ export function ClubChallenges({ owner }: { owner: string }) {
           flexDirection: "row",
           alignItems: "center",
           gap: 6,
-          minHeight: 52,
+          minHeight: 60,
           paddingHorizontal: 9,
           paddingVertical: 7,
           backgroundColor: pressed ? colors.surfaceRaised : colors.surface,
@@ -64,19 +64,19 @@ export function ClubChallenges({ owner }: { owner: string }) {
           style={{
             backgroundColor: "#FFEDC9",
             borderRadius: 10,
-            width: 28,
-            height: 28,
+            width: 31,
+            height: 31,
             alignItems: "center",
             justifyContent: "center",
           }}
         >
-          <Ionicons name="trophy" color="#9A5107" size={16} />
+          <Ionicons name="trophy" color="#9A5107" size={18} />
         </View>
         <Text
           style={{
             flex: 1,
             color: colors.ink,
-            fontSize: 13,
+            fontSize: 14,
             fontWeight: "700",
           }}
         >

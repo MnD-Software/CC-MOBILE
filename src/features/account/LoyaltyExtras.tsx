@@ -40,8 +40,8 @@ function StampCard({ stamps, target, reward_minor }: ClubProgram["stamps"]) {
         shadowOpacity: 0.12,
         shadowRadius: 7,
         elevation: 2,
-        padding: 12,
-        gap: 7,
+        padding: 14,
+        gap: 8,
         backgroundColor: colors.surface,
         borderWidth: 1,
         borderColor: colors.border,
@@ -58,7 +58,7 @@ function StampCard({ stamps, target, reward_minor }: ClubProgram["stamps"]) {
       >
         <Text
           accessibilityRole="header"
-          style={{ color: colors.ink, fontSize: 16, fontWeight: "700" }}
+          style={{ color: colors.ink, fontSize: 17, fontWeight: "700" }}
         >
           My stamps
         </Text>
@@ -76,7 +76,7 @@ function StampCard({ stamps, target, reward_minor }: ClubProgram["stamps"]) {
         <View
           accessibilityElementsHidden
           importantForAccessibility="no-hide-descendants"
-          style={{ flexDirection: "row", flexWrap: "wrap", rowGap: 6 }}
+          style={{ flexDirection: "row", flexWrap: "wrap", rowGap: 8 }}
         >
           {Array.from({ length: target }, (_, index) => (
             <View
@@ -88,8 +88,8 @@ function StampCard({ stamps, target, reward_minor }: ClubProgram["stamps"]) {
             >
               <View
                 style={{
-                  width: 28,
-                  height: 28,
+                  width: 31,
+                  height: 31,
                   borderRadius: 17,
                   alignItems: "center",
                   justifyContent: "center",
@@ -110,7 +110,7 @@ function StampCard({ stamps, target, reward_minor }: ClubProgram["stamps"]) {
                         ? "ice-cream"
                         : "ellipse-outline"
                   }
-                  size={index < stamps || index === target - 1 ? 15 : 7}
+                  size={index < stamps || index === target - 1 ? 17 : 8}
                   color={
                     index < stamps
                       ? colors.brandStrong

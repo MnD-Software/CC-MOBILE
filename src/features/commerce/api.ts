@@ -125,7 +125,11 @@ async function catalogueProducts(
       }),
       z.array(storeProductSchema),
     );
-    const products = rememberProducts(data);
+    const products = rememberProducts(
+      params.slug || params.search?.trim()
+        ? data
+        : data.filter((p) => p.images.length > 0),
+    );
     rememberLiveCatalogueProducts(products);
 
     // The current proxy intentionally does not forward WooCommerce totals. A
@@ -146,7 +150,11 @@ async function catalogueProducts(
     });
     if (!cached?.length) throw error;
     return {
-      data: rememberProducts(cached),
+      data: rememberProducts(
+        params.search?.trim()
+          ? cached
+          : cached.filter((p) => p.images.length > 0),
+      ),
       total: cached.length,
       // Do not turn a partial on-device snapshot into a fake paginated shop.
       pages: page,
@@ -296,6 +304,9 @@ export const shopApi = {
   // The deployed mobile proxy does not forward price filters yet. This public,
   // read-only Store API boundary preserves server ordering across every page.
   browseProducts: async (params: ShopBrowseParams, signal?: AbortSignal) => {
+    const visible = (p: StoreProduct) =>
+      p.images.length > 0 ||
+      !!(params.includeUnpictured && params.search?.trim());
     let result;
     try {
       result = await publicStoreRead(
@@ -311,7 +322,9 @@ export const shopApi = {
       });
       if (!snapshot?.length) throw error;
       return {
-        data: rememberProducts(browseSnapshot(snapshot, params)),
+        data: rememberProducts(
+          browseSnapshot(snapshot, params).filter(visible),
+        ),
         offline: true,
         nextPage: undefined,
       };
@@ -320,7 +333,7 @@ export const shopApi = {
       Promise.resolve(result.body),
       z.array(storeProductSchema),
     );
-    const data = rememberProducts(raw);
+    const data = rememberProducts(raw.filter(visible));
     rememberLiveCatalogueProducts(data);
     const page = params.page ?? 1;
     const totalPages = result.pages === null ? NaN : Number(result.pages);

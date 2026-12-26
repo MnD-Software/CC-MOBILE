@@ -1,7 +1,13 @@
-import { CELEBRATION_DURATION, celebrationPieces } from "./celebration-motion";
+import {
+  CELEBRATION_DURATION,
+  celebrationPieces,
+  GIFT_DURATION,
+  giftPieces,
+} from "./celebration-motion";
 
 /** One offline drawing surface rather than thousands of native animated views. */
-export function confettiCanvasHtml() {
+export function confettiCanvasHtml(gift = false) {
+  const duration = gift ? GIFT_DURATION : CELEBRATION_DURATION;
   return `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'"><style>html,body,canvas{margin:0;width:100%;height:100%;overflow:hidden;background:transparent;pointer-events:none}</style></head><body><canvas id="celebration"></canvas><script>
 (() => {
   'use strict';
@@ -26,7 +32,7 @@ export function confettiCanvasHtml() {
     finishes.set(color,shades);
     return shades;
   }
-  const pieces=${JSON.stringify(celebrationPieces())}.map(p=>{
+  const pieces=${JSON.stringify(gift ? giftPieces() : celebrationPieces())}.map(p=>{
     const i=p.index, ribbon=i%9===0;
     return {...p, spread:.08+(i*29%83)/100,
       length:p.size*(ribbon?2.65:1.35+(i%4)*.15),
@@ -44,7 +50,7 @@ export function confettiCanvasHtml() {
   function resize(){w=innerWidth;h=innerHeight;const d=Math.min(devicePixelRatio||1,1.5);canvas.width=w*d;canvas.height=h*d;ctx.setTransform(d,0,0,d,0,0);}
   resize();addEventListener('resize',resize);
   function draw(now){
-    const elapsed=(now-origin)/${CELEBRATION_DURATION};ctx.clearRect(0,0,w,h);
+    const elapsed=(now-origin)/${duration};ctx.clearRect(0,0,w,h);
     if(elapsed>=1||document.hidden){frame=0;return;}
     for(const p of pieces){
       const t=(elapsed-p.delay)/(p.end-p.delay);if(t<=0||t>=1)continue;
@@ -70,7 +76,9 @@ export function confettiCanvasHtml() {
       if(x< -24||x>w+24||y< -24||y>h+24)continue;
 
       // A rolling foil shows a sliver of its edge, then its darker reverse.
-      const alpha=p.opacity*Math.min(1,t/.026,(1-t)/.065);
+      // Keep the gift message legible as pieces drift behind it.
+      const clearCenter=${gift} ? .17+.83*Math.min(1,Math.pow(Math.abs(x/w-.5)*2.4,3)) : 1;
+      const alpha=clearCenter*p.opacity*Math.min(1,t/.026,(1-t)/.065);
       ctx.save();ctx.translate(x,y);
       ctx.rotate(p.phase+p.spin*(.72*t+.28*(1-Math.exp(-5*t)))+.64*sway);
       ctx.scale(p.size*flip,p.length*(.84+.16*Math.cos(wave*.68)));
@@ -94,7 +102,7 @@ export function confettiCanvasHtml() {
     ctx.globalAlpha=1;frame=requestAnimationFrame(draw);
   }
   window.startConfetti=function(progress){
-    if(started)return;started=true;origin=performance.now()-Math.max(0,Math.min(1,Number(progress)||0))*${CELEBRATION_DURATION};frame=requestAnimationFrame(draw);
+    if(started)return;started=true;origin=performance.now()-Math.max(0,Math.min(1,Number(progress)||0))*${duration};frame=requestAnimationFrame(draw);
   };
   addEventListener('message',e=>{if(e.source===parent&&e.data&&e.data.type==='celebration-start')window.startConfetti(e.data.progress)});
   addEventListener('pagehide',()=>cancelAnimationFrame(frame));

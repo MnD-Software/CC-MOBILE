@@ -369,9 +369,7 @@ test("product tiles are one continuous fitted card surface", () => {
       "const photo = photos[Math.min(index, photos.length - 1)]?.src",
     ),
   );
-  assert.ok(
-    tile.includes("!searchResult && (!photo || index >= photos.length)"),
-  );
+  assert.ok(tile.includes("if (!searchResult && !photo) return null;"));
   assert.ok(tile.includes('recyclingKey={product.id + ":" + photo}'));
   assert.match(tile, /PRODUCT_TILE_CANVAS/);
   assert.doesNotMatch(tile, /margin: 8,/);

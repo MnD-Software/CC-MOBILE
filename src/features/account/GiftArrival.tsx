@@ -16,14 +16,16 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Text } from "@/components/ui/Typography";
-import { CompactConfettiBurst } from "@/components/ui/CompactConfettiBurst";
+import { ConfettiBurst } from "@/components/ui/ConfettiBurst";
+import { GIFT_DURATION } from "@/components/ui/celebration-motion";
 import { performHaptic } from "@/design/haptics";
 import { useReducedMotion } from "@/design/useReducedMotion";
-import { GiftArtwork } from "./GiftArtwork";
+import { GiftArtwork, giftFinish } from "./GiftArtwork";
 
 type Present = {
   amount_minor: number;
   gift_sender?: string;
+  gift_style?: string;
   gift_message?: string;
   description?: string;
 };
@@ -128,7 +130,7 @@ function Envelope() {
         style={styles.flap}
       />
       <View style={styles.seal}>
-        <Ionicons name="heart" size={10} color="#FFE9AD" />
+        <Ionicons name="sparkles" size={10} color="#FFE9AD" />
       </View>
     </LinearGradient>
   );
@@ -234,7 +236,7 @@ function Unseal({ motion, width }: { motion: Animated.Value; width: number }) {
             borderColor: "#FFEDAB",
           }}
         >
-          <Ionicons name="heart" size={20} color="#FFE9AD" />
+          <Ionicons name="sparkles" size={20} color="#FFE9AD" />
         </LinearGradient>
       </Animated.View>
     </Animated.View>
@@ -310,10 +312,7 @@ export function GiftArrival({
         Animated.delay(730),
         timing(lights, 1, 1080, Easing.inOut(Easing.quad)),
       ]),
-      Animated.sequence([
-        Animated.delay(470),
-        timing(burst, 1, 3500, Easing.linear),
-      ]),
+      timing(burst, 1, GIFT_DURATION, Easing.linear),
     ]).start();
   }
   function close() {
@@ -323,6 +322,7 @@ export function GiftArrival({
       ({ finished }) => {
         closing.current = false;
         if (!finished) return;
+        burst.stopAnimation();
         setShow(false);
         onRead();
       },
@@ -449,7 +449,7 @@ export function GiftArrival({
               ]}
             >
               <LinearGradient
-                colors={["#130D1F", "#42122E", "#1E0B21"]}
+                colors={giftFinish(gift.gift_style).theme.stage}
                 style={StyleSheet.absoluteFill}
               />
               <Image
@@ -459,6 +459,14 @@ export function GiftArrival({
                 style={StyleSheet.absoluteFill}
               />
             </Animated.View>
+            {!reduced && active ? (
+              <Animated.View
+                pointerEvents="none"
+                style={[StyleSheet.absoluteFill, { opacity: leaving(1, 0) }]}
+              >
+                <ConfettiBurst gift motion={burst} testID="gift-sparkles" />
+              </Animated.View>
+            ) : null}
             <ScrollView
               bounces={false}
               contentContainerStyle={{
@@ -500,7 +508,7 @@ export function GiftArrival({
                 ) : null}
                 <Text
                   accessibilityRole="header"
-                  style={[styles.headline, { fontSize: narrow ? 24 : 30 }]}
+                  style={[styles.headline, { fontSize: narrow ? 22 : 26 }]}
                 >
                   A gift for you
                 </Text>
@@ -530,7 +538,10 @@ export function GiftArrival({
                     end={{ x: 0.95, y: 1 }}
                     style={styles.frame}
                   >
-                    <GiftArtwork amount={gift.amount_minor / 100} />
+                    <GiftArtwork
+                      amount={gift.amount_minor / 100}
+                      design={gift.gift_style}
+                    />
                     <Glint width={cardWidth} motion={lights} />
                   </LinearGradient>
                   <Animated.View
@@ -552,15 +563,15 @@ export function GiftArrival({
                       },
                       narrow && {
                         paddingHorizontal: 14,
-                        paddingTop: 32,
-                        paddingBottom: 12,
+                        paddingTop: 14,
+                        paddingBottom: 3,
                       },
                     ]}
                   >
                     <Text
                       style={[
                         styles.message,
-                        narrow && { fontSize: 16, lineHeight: 21 },
+                        narrow && { fontSize: 15, lineHeight: 20 },
                       ]}
                     >
                       {note?.trim() || "A little joy, just for you."}
@@ -602,7 +613,7 @@ export function GiftArrival({
                     >
                       Done
                     </Text>
-                    <Ionicons name="heart" size={15} color="#901849" />
+                    <Ionicons name="checkmark" size={16} color="#901849" />
                   </LinearGradient>
                 </Pressable>
               </Animated.View>
@@ -634,12 +645,6 @@ export function GiftArrival({
                   }}
                 >
                   <Envelope />
-                </Animated.View>
-                <Animated.View
-                  pointerEvents="none"
-                  style={[StyleSheet.absoluteFill, { opacity: leaving(1, 0) }]}
-                >
-                  <CompactConfettiBurst motion={burst} testID="gift-sparkles" />
                 </Animated.View>
               </>
             ) : null}
@@ -736,38 +741,33 @@ const styles = StyleSheet.create({
   },
   rule: { width: 40, height: 1, backgroundColor: "#FFDC9059" },
   headline: { textAlign: "center", color: "#FFF4DA", fontWeight: "800" },
-  frame: { zIndex: 1, borderRadius: 21, overflow: "hidden", padding: 1.5 },
+  frame: { zIndex: 1, borderRadius: 16, overflow: "hidden", padding: 1 },
   letter: {
-    backgroundColor: "#FFF8ED",
-    marginHorizontal: 10,
-    paddingHorizontal: 21,
-    paddingTop: 40,
-    paddingBottom: 22,
-    borderBottomLeftRadius: 18,
-    borderBottomRightRadius: 18,
-    marginTop: -20,
+    paddingHorizontal: 15,
+    paddingTop: 21,
+    paddingBottom: 5,
   },
   message: {
     textAlign: "center",
-    fontSize: 18,
-    lineHeight: 26,
-    color: "#492239",
+    fontSize: 17,
+    lineHeight: 23,
+    color: "#FFFAF0",
     fontFamily: Platform.OS === "ios" ? "Georgia" : "serif",
     fontStyle: "italic",
   },
   signature: {
-    fontSize: 14,
-    color: "#9D0649",
+    fontSize: 13,
+    color: "#FFDA8C",
     fontWeight: "700",
     textAlign: "center",
-    marginTop: 13,
+    marginTop: 9,
   },
   caption: {
     maxWidth: 330,
     textAlign: "center",
-    fontSize: 13,
-    lineHeight: 19,
-    color: "#FFE6D1",
+    fontSize: 12,
+    lineHeight: 17,
+    color: "#ECD5DB",
   },
   done: {
     minWidth: 174,

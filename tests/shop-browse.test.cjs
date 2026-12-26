@@ -67,9 +67,16 @@ test("sorting stays server-wide across pages and rejects unsupported choices", (
   assert.throws(() => shopBrowseQuery({ sort: "unknown" }));
 });
 
-test("unpictured listings are requested only for opted-in Shop browsing and search", () => {
+test("unpictured listings require an explicit non-empty search", () => {
   assert.equal(shopBrowseQuery({}).has("include_unpictured"), false);
-  for (const search of ["", "birthday"]) {
+  for (const search of ["", "   ", undefined])
+    assert.equal(
+      shopBrowseQuery({ search, includeUnpictured: true }).has(
+        "include_unpictured",
+      ),
+      false,
+    );
+  for (const search of ["birthday", "candles"]) {
     assert.equal(
       shopBrowseQuery({ search, includeUnpictured: true }).get(
         "include_unpictured",

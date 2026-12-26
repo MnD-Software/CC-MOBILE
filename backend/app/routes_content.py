@@ -146,6 +146,7 @@ def content(response: Response, db: Session = Depends(get_db), authorization: st
     slide = db.get(EditorialContent, SIMBA_SLIDE)
     published = slide and slide.kind == "home_slide" and slide.payload.get("published") is True
     return {"home_carousel": ["pink-simba"] if published else [],
+            "pink_simba_hidden": slide is not None and not published,
             "campaigns": [output(row) for row in rows if active(row.payload, now) and (row.payload.get('segment','all')=='all' or (customer and matches(db,customer.id,row.payload['segment'])))][:30]}
 
 

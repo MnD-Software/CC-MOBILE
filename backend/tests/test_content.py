@@ -76,6 +76,7 @@ def test_home_slide_is_an_unpublished_draft_until_an_editor_publishes(client):
                 if row["kind"] == "home_slide"]
 
     draft, = slides()
+    assert client.get("/v1/content").json()["pink_simba_hidden"] is False
     assert draft["id"] == "home-pink-simba" and draft["published"] is False
     assert client.get("/v1/content").json()["home_carousel"] == []
     assert client.get("/admin/assets/pink-simba.svg").status_code == 200
@@ -91,6 +92,7 @@ def test_home_slide_is_an_unpublished_draft_until_an_editor_publishes(client):
     hide = {"published": False, "revision": live.json()["revision"]}
     assert client.put(path, json=hide, headers=editor).status_code == 200
     assert client.get("/v1/content").json()["home_carousel"] == []
+    assert client.get("/v1/content").json()["pink_simba_hidden"] is True
     assert slides()[0]["published"] is False
 
 

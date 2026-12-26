@@ -54,12 +54,14 @@ def test_preview_gift_is_private_idempotent_and_single_use(review):
                         last_name="Test", role="customer", password_hash="unused"))
     db.commit()
     url = "/v1/preview/gift-cards"
-    data = {"request_id": str(uuid4()), "kes": 500, "message": "Happy birthday!"}
+    data = {"request_id": str(uuid4()), "kes": 500, "message": "Happy birthday!",
+            "email": None, "gift_style": "violet-silver-heart"}
     assert url not in production.openapi()["paths"]
     assert client.get(url).json()["preview"]
     assert client.post(url, json={**data, "email": "absent@example.com"}).status_code == 422
     assert client.post(url, json={**data, "kes": 0}).status_code == 422
     gift = client.post(url, json=data).json()
+    assert gift["gift_style"] == data["gift_style"]
     assert gift["self"] and gift["payment_url"] is None and gift["state"] == "completed"
     assert client.post(url, json=data).json() == gift
     assert client.post(url, json={**data, "kes": 1000}).status_code == 409
@@ -70,6 +72,7 @@ def test_preview_gift_is_private_idempotent_and_single_use(review):
         return [c for c in result["coupons"] if c["code"].startswith("gift-test-")]
 
     card, = wallet(50000)
+    assert card["gift_style"] == data["gift_style"]
     assert card["description"] == data["message"] and card["eligible"]
     assert not wallet(49999)[0]["eligible"]
     coupon = db.get(preview.AppCoupon, card["code"])
@@ -79,9 +82,10 @@ def test_preview_gift_is_private_idempotent_and_single_use(review):
     assert not wallet(50000)
     assert client.post(url, json=data).json() == gift
     assert not wallet(50000)
-    other = client.post(url, json={**data, "request_id": str(uuid4()), "email":"two@example.com"})
+    other = client.post(url, json={**data, "request_id": str(uuid4()), "email":"two@example.com", "gift_style": "ocean-silver-star"})
     assert not other.json()["self"] and not wallet(50000)
     actor.id = "two"
+    assert wallet(50000)[0]["gift_style"] == "ocean-silver-star"
     assert len(wallet(50000)) == 1 and not client.get(url).json()["purchases"]
     actor.role = "rider"
     assert client.post(url, json=data).status_code == 403

@@ -70,7 +70,11 @@ function setup(enabled = true, preview = false) {
     "@/components/ui/CompactTabs": { CompactTabs: "Tabs" },
     "@/components/ui/BottomSheet": { BottomSheet: "Sheet" },
     "@/theme/ThemeProvider": { useTheme: () => ({ colors: {} }) },
-    "@/auth/AuthProvider": { useAuth: () => ({ customer: { id: "member" } }) },
+    "@/auth/AuthProvider": {
+      useAuth: () => ({
+        customer: { id: "member", email: "owner@example.com" },
+      }),
+    },
     "../commerce/coupon-wallet": {
       previewMyGift: (...args) => previews.push(args),
       useCouponWallet: () => ({ ready: true, scope: "member" }),
@@ -78,7 +82,7 @@ function setup(enabled = true, preview = false) {
     },
     "../commerce/contracts": { money: (v) => "KSh " + v },
     "../commerce/InAppPayment": { InAppPayment: "Payment" },
-    "./GiftArtwork": { GiftArtwork: "GiftArtwork" },
+    "./GiftArtwork": { GiftArtwork: "GiftArtwork", GiftDesigner: "Designer" },
     "@tanstack/react-query": {
       useQueryClient: () => ({ invalidateQueries() {} }),
       useQuery: ({ queryKey }) => ({
@@ -115,6 +119,7 @@ function setup(enabled = true, preview = false) {
 }
 test("isolated self-gifting requires confirmation and opens Received without payment", async () => {
   const { get, posts } = setup(true, true);
+  get("Designer").onChange("ocean-gold-star");
   get("Tabs", "Recipient").onChange("me");
   get("Button", "Preview gift").onPress();
   assert.equal(posts.length, 0);
@@ -122,6 +127,7 @@ test("isolated self-gifting requires confirmation and opens Received without pay
   await settle();
   assert.equal(posts[0][0], "/v1/preview/gift-cards");
   assert.equal(posts[0][1].email, null);
+  assert.equal(posts[0][1].gift_style, "ocean-gold-star");
   assert.equal(get("Tabs").value, "received");
   assert.equal(get("Payment"), undefined);
 });
@@ -180,13 +186,34 @@ test("received cards use the signed-in customer's checkout wallet", async () => 
 test("a self-preview sends no credit or payment and opens Home only after the sheet has closed", () => {
   const { get, posts, selected, previews, routes } = setup(false);
   get("Input", "Personal message (optional)").onChangeText("For my birthday");
+  get("Designer").onChange("jade-silver-bloom");
+  assert.equal(get("Designer").value, "jade-silver-bloom");
   const preview = get("Button", "Send to myself");
   preview.onPress();
   preview.onPress();
-  assert.deepEqual(previews, [["member", 2500, "For my birthday"]]);
+  assert.deepEqual(previews, [
+    ["member", 2500, "For my birthday", "jade-silver-bloom"],
+  ]);
   assert.deepEqual(routes, []);
   get("Sheet").onClosed();
   assert.deepEqual(routes, ["/(tabs)"]);
   assert.deepEqual(posts, []);
   assert.deepEqual(selected, []);
+});
+
+test("an own email maps to the isolated wallet or a private preview, never a payment", async () => {
+  for (const local of [true, false]) {
+    const { get, posts, previews } = setup(true, local);
+    get("Input").onChangeText(" OWNER@example.com ");
+    get("Button", local ? "Preview gift" : "Preview on Home").onPress();
+    if (local) {
+      get("Button", "Add to my wallet").onPress();
+      await settle();
+      assert.equal(posts[0][1].email, null);
+      assert.equal(posts[0][0], "/v1/preview/gift-cards");
+    } else {
+      assert.equal(posts.length, 0);
+      assert.equal(previews.length, 1);
+    }
+  }
 });

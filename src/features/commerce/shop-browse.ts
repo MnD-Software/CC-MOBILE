@@ -79,7 +79,8 @@ export function shopBrowseQuery(params: ShopBrowseParams) {
     orderby: sort.orderby,
     order: sort.order,
   });
-  if (params.includeUnpictured) query.set("include_unpictured", "true");
+  if (params.includeUnpictured && params.search?.trim())
+    query.set("include_unpictured", "true");
   if (params.excludeAccessories) query.set("exclude_accessories", "true");
   if (params.accessoriesOnly) query.set("accessories_only", "true");
   if (params.excludeCupcakes) query.set("exclude_cupcakes", "true");

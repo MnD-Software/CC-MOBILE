@@ -6,7 +6,9 @@ import { confettiCanvasHtml } from "./confetti-canvas";
 
 // Avoid generating the full shower on app launch or for compact celebrations.
 let cachedHtml: string | undefined;
-function fullScreenHtml() {
+let giftHtml: string | undefined;
+function fullScreenHtml(gift: boolean) {
+  if (gift) return (giftHtml ??= confettiCanvasHtml(true));
   return (cachedHtml ??= confettiCanvasHtml());
 }
 
@@ -15,10 +17,12 @@ export const ConfettiBurst = memo(function ConfettiBurst({
   motion,
   testID,
   compact = false,
+  gift = false,
 }: {
   motion: Animated.Value;
   testID: string;
   compact?: boolean;
+  gift?: boolean;
 }) {
   const current = useRef(0);
   const [active, setActive] = useState(AppState.currentState !== "background");
@@ -44,7 +48,7 @@ export const ConfettiBurst = memo(function ConfettiBurst({
       style={[StyleSheet.absoluteFill, { overflow: "hidden", zIndex: 100 }]}
     >
       <ConfettiCanvas
-        html={fullScreenHtml()}
+        html={fullScreenHtml(gift)}
         progress={() => current.current}
       />
     </View>

@@ -3,7 +3,7 @@ import { rankedMatches } from "./plan-match";
 import { useCakePlan } from "./cake-plan";
 import { discoveryHome } from "../experience/ExperienceScreen";
 import { storeProductSchema } from "./contracts";
-import { SimbaSlide } from "@/features/editorial/SimbaSlide";
+import { SimbaSlide, schoolPartyPhoto } from "@/features/editorial/SimbaSlide";
 import { SignatureIdeas } from "./CakeIdeas";
 import {
   ValentineSeason,
@@ -164,7 +164,7 @@ const occasionIdeas: readonly OccasionIdea[] = [
     id: "pink-simba",
     title: "Pink Simba",
     query: "pink simba",
-    image: require("../../../assets/cake-city-simba.webp"),
+    image: schoolPartyPhoto,
     tint: "#FFF0F8",
   },
 ];
@@ -291,7 +291,10 @@ function HomeContent() {
     refetchOnWindowFocus: false,
   });
 
-  const products = catalogue.data ?? [];
+  const products = useMemo(
+    () => (catalogue.data ?? []).filter((p) => p.images.length > 0),
+    [catalogue.data],
+  );
   const dealsAndSteals = useMemo(
     () => dealCarouselProducts(products),
     [products],
@@ -332,13 +335,19 @@ function HomeContent() {
     onToggle: () => setShowOccasions((current) => !current),
   };
   const homeContent = useHomeContent();
+  // A real catalogue offer can appear on its own. An editor can explicitly hide it.
   const showSimba =
-    !homeContent.isError &&
-    homeContent.data?.home_carousel.includes("pink-simba");
+    !homeContent.data?.pink_simba_hidden &&
+    ((!homeContent.isError &&
+      homeContent.data?.home_carousel.includes("pink-simba")) ||
+      (simba?.is_purchasable && simba.is_in_stock));
   const regularItems = useMemo<Exclude<CarouselItem, { kind: "valentine" }>[]>(
     () => [
       ...dealsAndSteals
-        .filter((product) => !isPinkSimbaPackage(product))
+        .filter(
+          (product) =>
+            product.images.length > 0 && !isPinkSimbaPackage(product),
+        )
         .map((product) => ({
           id: "deal-" + product.id,
           kind: "deal" as const,
@@ -439,6 +448,7 @@ function HomeContent() {
       (signatures.data ?? [])
         .filter(
           (product) =>
+            product.images.length > 0 &&
             product.is_in_stock &&
             product.is_purchasable &&
             productPrice(product) !== null,
@@ -500,6 +510,7 @@ function HomeContent() {
         )
           return [];
         return product &&
+          product.images.length > 0 &&
           product.is_in_stock &&
           product.is_purchasable &&
           productPrice(product) !== null
@@ -720,13 +731,6 @@ function HomeContent() {
                           ) : (
                             <SimbaSlide
                               height={heroHeight}
-                              active={
-                                carouselItems[activeSlide]?.kind === "simba" &&
-                                index ===
-                                  (carouselItems.length > 1
-                                    ? activeSlide + 1
-                                    : 0)
-                              }
                               available={
                                 !!(
                                   item.product?.is_in_stock &&
@@ -820,7 +824,7 @@ function HomeContent() {
                             accessible={false}
                             source={
                               item.kind === "simba"
-                                ? require("../../../assets/cake-city-simba.webp")
+                                ? schoolPartyPhoto
                                 : item.product.images[0]?.src
                                   ? {
                                       uri: appMedia(item.product.images[0].src),
@@ -1246,7 +1250,7 @@ function OccasionRail({
         <LoadingImage
           cachePolicy="memory-disk"
           contentFit="cover"
-          contentPosition="center"
+          contentPosition={occasion.id === "pink-simba" ? "top" : "center"}
           recyclingKey={`occasion-${occasion.id}`}
           source={
             typeof occasion.image === "string"

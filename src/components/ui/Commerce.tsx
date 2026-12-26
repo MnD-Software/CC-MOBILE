@@ -856,7 +856,7 @@ export const ProductTile = memo(function ProductTile({
   } | null>(null);
   const index = failedPhoto?.photos === photos ? failedPhoto.index : 0;
   const photo = photos[Math.min(index, photos.length - 1)]?.src;
-  const dimPhoto = !searchResult && (!photo || index >= photos.length);
+  if (!searchResult && !photo) return null;
   const artwork = photo ? (
     <CakeArtwork
       source={photo}
@@ -880,19 +880,13 @@ export const ProductTile = memo(function ProductTile({
         alignItems: "center",
         justifyContent: "center",
         gap: 5,
-        backgroundColor: searchResult
-          ? colors.brandLight
-          : colors.surfaceRaised,
+        backgroundColor: colors.brandLight,
       }}
     >
-      <Ionicons
-        name="image-outline"
-        size={26}
-        color={searchResult ? colors.brandStrong : colors.muted}
-      />
+      <Ionicons name="image-outline" size={26} color={colors.brandStrong} />
       <Text
         style={{
-          color: searchResult ? colors.brandStrong : colors.muted,
+          color: colors.brandStrong,
           fontSize: 11,
           fontWeight: "600",
         }}
@@ -970,7 +964,7 @@ export const ProductTile = memo(function ProductTile({
         ? "View details"
         : (from ? "From " : "") + money(price);
     return (
-      <View style={{ width, flexShrink: 0, opacity: dimPhoto ? 0.65 : 1 }}>
+      <View style={{ width, flexShrink: 0 }}>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={name + ", " + priceLabel}
@@ -1087,12 +1081,11 @@ export const ProductTile = memo(function ProductTile({
       style={{
         width,
         flex: horizontal || width ? undefined : 1,
-        opacity: dimPhoto ? 0.68 : 1,
         minWidth: 0,
         overflow: "hidden",
         borderWidth: compact ? StyleSheet.hairlineWidth : 1,
         borderColor: colors.border,
-        backgroundColor: dimPhoto ? colors.surfaceRaised : colors.surface,
+        backgroundColor: colors.surface,
         borderRadius: tight ? 14 : compact ? 16 : 20,
         ...(!shop && tokens.shadow.subtle),
       }}

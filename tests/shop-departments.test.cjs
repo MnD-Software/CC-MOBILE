@@ -10,6 +10,7 @@ const {
 } = require("../src/features/commerce/shop-departments.ts");
 const product = (name, categories, description = "", attributes = []) => ({
   name,
+  images: [{ src: "cake.jpg" }],
   categories: categories.map((id) => ({ id, name: "" })),
   description,
   short_description: "",
@@ -41,17 +42,32 @@ test("Cookies and Accessories open their photo departments from either picker", 
   }
 });
 
-test("the accessory gallery opens on photographed products and keeps the full list available", () => {
+test("all browse filters omit products without real photos", () => {
   const department = shopDepartments.find((item) => item.id === "accessories");
   const photographed = {
     ...product("Birthday Hats", [109]),
     images: [{ src: "hats.jpg" }],
   };
   const missing = { ...product("Party Plates", [109]), images: [] };
+  for (const src of [
+    "",
+    " ",
+    "https://example.com/placeholder.jpg",
+    "no_image.png",
+  ]) {
+    assert.equal(
+      matchesShopSelection(
+        { ...product("Chocolate cake", [170]), images: [{ src }] },
+        "all",
+        "all",
+      ),
+      false,
+    );
+  }
   const filter = department.filters[0].id;
   assert.equal(matchesShopSelection(photographed, department.id, filter), true);
   assert.equal(matchesShopSelection(missing, department.id, filter), false);
-  assert.equal(matchesShopSelection(missing, department.id, "all"), true);
+  assert.equal(matchesShopSelection(missing, department.id, "all"), false);
   assert.equal(
     matchesShopSelection(
       { ...photographed, images: [{ src: " " }] },
