@@ -18,8 +18,8 @@ test("portrait lights are opt-in, preserve the design and run without a camera",
   const portrait = sceneHtml(config, false, true);
   const editor = sceneHtml(config);
   assert.match(editor, /STUDIO=false;var LAMP=null/);
-  assert.doesNotMatch(editor, /float marble=|float lightAmount\(/);
-  assert.match(portrait, /float marble=/);
+  assert.doesNotMatch(editor, /float softbox=|float lightAmount\(/);
+  assert.match(portrait, /float softbox=/);
   assert.match(portrait, /float lightAmount\(/);
   new vm.Script(editor.split("<script>")[1].split("</script>")[0]);
   assert.match(portrait, /CAMERA_MODE=false;var STUDIO=true/);
@@ -116,7 +116,8 @@ for (const os of ["ios", "android", "web"]) {
 test("a portrait stays interactive and recaptures only after the final touch", () => {
   const config = cakeSceneConfig({ flavour: "Chocolate", colour: "#904229" });
   const portrait = sceneHtml(config, false, true);
-  assert.ok(portrait.includes("data:image/jpeg;base64,"));
+  assert.ok(!portrait.includes('"photo":"data:image/jpeg'));
+  assert.ok(portrait.includes("if(STUDIO)return pipedCream"));
   assert.ok(!sceneHtml(config).includes('"photo":"data:image/jpeg'));
   assert.ok(
     portrait.includes(
