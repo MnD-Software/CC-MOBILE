@@ -937,6 +937,11 @@ export function InventoryEditor({
           sprinkles={scene.sprinkles}
           sizeKg={kg}
           caption={caption}
+          portraitAction={
+            cake && !reviewing ? (
+              <DesignActions inline draft={currentDesign(cake)} />
+            ) : undefined
+          }
           design={{
             shape,
             icing,

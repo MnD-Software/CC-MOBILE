@@ -35,6 +35,7 @@ export function BottomSheet({
   children,
   footer,
   scrollable = true,
+  scrollEnabled = true,
   origin,
   compactMenu = false,
   slideFromBottom = false,
@@ -46,6 +47,7 @@ export function BottomSheet({
   children: ReactNode;
   footer?: ReactNode;
   scrollable?: boolean;
+  scrollEnabled?: boolean;
   origin?: MenuOrigin;
   compactMenu?: boolean;
   slideFromBottom?: boolean;
@@ -244,6 +246,7 @@ export function BottomSheet({
             </View>
             {scrollable ? (
               <TypingScrollView
+                scrollEnabled={scrollEnabled}
                 nestedScrollEnabled
                 style={{ flexGrow: 0, flexShrink: 1 }}
                 keyboardShouldPersistTaps="handled"

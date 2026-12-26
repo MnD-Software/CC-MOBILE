@@ -15,7 +15,7 @@ const surface = `
 varying vec3 vN,vC,vW;
 varying vec2 vK;
 uniform vec3 uEye,uTint;
-uniform float uGloss,uMetal,uSheen,uPiping;
+uniform float uGloss,uMetal,uSheen,uPiping,uInteractive;
 uniform sampler2D uDepth;
 float grain(vec3 p){
   p=fract(p*vec3(.1031,.103,.0973));
@@ -58,7 +58,9 @@ void main(){
   if(vK.y>0.&&uGloss<.05)base=cutSurface(base,vK.y);
   vec3 key=normalize(vec3(-.78,.98,.48));
   float direct=max(0.,dot(n,key));
-  float soft=lightAmount(n,grain(vec3(gl_FragCoord.xy,.7)));
+  // Use diffuse light during the turn. The table keeps its contact shadow.
+  float soft=1.;
+  if(uInteractive<.5)soft=lightAmount(n,grain(vec3(gl_FragCoord.xy,.7)));
   float bounce=.294+.13*n.y+.15*max(0.,dot(n,normalize(vec3(.9,.1,.4))));
   vec3 col=base*(vec3(1.,.92,.88)*bounce*(.68+.32*soft)+
     vec3(1.04,1.,.96)*direct*soft*.84);
@@ -120,8 +122,7 @@ void main(){
 // Match the pink paper and aqua tabletop in the Cake City signature photos.
 const backdrop = `
 else {
-  // The back of the table moves up as the lens tilts down. The camera
-  // sees only the work surface when looking directly down at the cake.
+  // Keep the paper and tabletop stationary across camera presets.
   float horizon=-.025+1.68*(uPitch-.435);
   vec2 q=vec2(p.x*uAspect,p.y-horizon);
   float sideLight=smoothstep(-1.5,1.65,q.x+.26*q.y);

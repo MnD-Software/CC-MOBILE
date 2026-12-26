@@ -40,7 +40,7 @@ export async function shareCakePortrait(uri: string) {
   }
   const file = new File(folder, "Cake-City-" + randomUUID() + ".png");
   file.create();
-  file.write(uri.slice(prefix.length), { encoding: "base64" });
+  await file.write(uri.slice(prefix.length), { encoding: "base64" });
   if (!file.size) throw new Error("Empty cake portrait");
   await Sharing.shareAsync(file.uri, {
     mimeType: "image/png",

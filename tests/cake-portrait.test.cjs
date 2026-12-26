@@ -20,7 +20,7 @@ test("portrait lights are opt-in, preserve the design and run without a camera",
   assert.match(editor, /STUDIO=false;var LAMP=null/);
   assert.doesNotMatch(editor, /float softbox=|float lightAmount\(/);
   assert.match(portrait, /float sideLight=/);
-  assert.ok(portrait.includes("gl.uniform1f(SPRITE.u.uPitch,cam.pitch)"));
+  assert.ok(portrait.includes("gl.uniform1f(SPRITE.u.uPitch,.42)"));
   assert.ok(portrait.includes("p.y-horizon"));
   assert.doesNotMatch(portrait, /float softbox=/);
   assert.match(editor, /float wash=/);
@@ -40,7 +40,8 @@ function setup(os) {
       this.uri = folder.path + "/" + name;
     }
     create() {}
-    write(value, options) {
+    async write(value, options) {
+      await Promise.resolve();
       this.bytes = Buffer.from(value, options.encoding);
       this.size = this.bytes.length;
       calls.push(this);
@@ -117,7 +118,7 @@ for (const os of ["ios", "android", "web"]) {
   );
 }
 
-test("a portrait stays interactive and recaptures only after the final touch", () => {
+test("a portrait exports only on request and waits for the turn to settle", () => {
   const config = cakeSceneConfig({ flavour: "Chocolate", colour: "#904229" });
   const portrait = sceneHtml(config, false, true);
   assert.ok(!portrait.includes('"photo":"data:image/jpeg'));
@@ -135,17 +136,19 @@ test("a portrait stays interactive and recaptures only after the final touch", (
   assert.ok(portrait.includes("grp('board','main'"));
   assert.ok(!sceneHtml(config).includes("float gilding=smoothstep"));
   assert.ok(!sceneHtml(config).includes('"photo":"data:image/jpeg'));
-  assert.ok(
-    portrait.includes(
-      "if(STUDIO&&!Object.keys(pointers).length)snapshotKey=portraitKey",
-    ),
-  );
+  assert.ok(portrait.includes("if(snapshotKey&&!interactive)"));
+  assert.ok(!portrait.includes("cake-portrait-moving"));
   const actions = fs.readFileSync(
     "src/features/studio/DesignActions.tsx",
     "utf8",
   );
-  assert.ok(actions.includes("onPortraitMove="));
+  assert.ok(actions.includes("captureRequest={captureRequest}"));
+  assert.ok(!actions.includes("setImage("));
   assert.ok(actions.includes("portraitView: shot"));
+  assert.ok(!actions.includes("key={shot"));
+  assert.ok(portrait.includes("if(uInteractive<.5)soft=lightAmount"));
+  assert.ok(!portrait.includes("480:960"));
+  assert.ok(portrait.includes("if(lamp){gl.deleteTexture(lamp.tex)"));
   assert.ok(portrait.includes("cfg.portraitView==='angle'?PI/4"));
   assert.ok(portrait.includes("cfg.portraitView==='macro'?.61"));
   assert.ok(actions.includes("shareCakePortrait(image)"));

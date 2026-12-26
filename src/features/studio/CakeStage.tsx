@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { type ReactNode, useMemo, useRef, useState } from "react";
 import { CameraView, useCameraPermissions } from "expo-camera";
 import { useToast } from "@/components/ui/Commerce";
 import {
@@ -62,6 +62,7 @@ export function CakeStage({
   price,
   design,
   caption,
+  portraitAction,
   paused = false,
   writing = false,
   reviewHeight,
@@ -84,6 +85,7 @@ export function CakeStage({
   design?: StageDesign;
   /** Real dimensions, e.g. "Ø 26 cm · serves 20". */
   caption?: string;
+  portraitAction?: ReactNode;
   /** Keep the scene mounted, but stop its motion while the customer types. */
   paused?: boolean;
   writing?: boolean;
@@ -518,29 +520,33 @@ export function CakeStage({
               </View>
             )
           )}
-          <Text
-            numberOfLines={2}
-            style={{
-              color: colors.cocoa,
-              fontSize: 11,
-              lineHeight: 14,
-              fontWeight: "500",
-              flex: 1,
-              minWidth: 0,
-            }}
-          >
-            {fallback
-              ? "Design preview · Tap refresh for 3D"
-              : config.served
-                ? "Drag slice to turn"
-                : config.slice
-                  ? ""
-                  : messageEditor
-                    ? "Drag to rotate"
-                    : caption
-                      ? caption
-                      : "Drag to rotate · Pinch to zoom"}
-          </Text>
+          {portraitAction && !large && !fallback && !writing ? (
+            portraitAction
+          ) : (
+            <Text
+              numberOfLines={2}
+              style={{
+                color: colors.cocoa,
+                fontSize: 11,
+                lineHeight: 14,
+                fontWeight: "500",
+                flex: 1,
+                minWidth: 0,
+              }}
+            >
+              {fallback
+                ? "Design preview · Tap refresh for 3D"
+                : config.served
+                  ? "Drag slice to turn"
+                  : config.slice
+                    ? ""
+                    : messageEditor
+                      ? "Drag to rotate"
+                      : caption
+                        ? caption
+                        : "Drag to rotate · Pinch to zoom"}
+            </Text>
+          )}
           {!writing ? (
             <Text
               style={{

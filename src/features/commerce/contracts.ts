@@ -47,7 +47,13 @@ export const storeProductSchema = z.object({
         alt: z.string().default(""),
       }),
     )
-    .default([]),
+    .default([])
+    .transform((images) =>
+      images.filter(
+        (image) =>
+          image.src.trim() && !/(?:placeholder|no[-_]image)/i.test(image.src),
+      ),
+    ),
   categories: z.array(categorySchema).default([]),
   tags: z
     .array(z.union([z.string(), z.object({ name: z.string() })]))

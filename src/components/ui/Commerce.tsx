@@ -807,6 +807,7 @@ export const ProductTile = memo(function ProductTile({
   onPress,
   compact = false,
   layout = "card",
+  searchResult = false,
   onReorder,
   reordering = false,
   reorderDisabled = false,
@@ -816,6 +817,7 @@ export const ProductTile = memo(function ProductTile({
   onPress?: () => void;
   compact?: boolean;
   layout?: "card" | "row" | "shop" | "recent";
+  searchResult?: boolean;
   onReorder?: () => void;
   reordering?: boolean;
   reorderDisabled?: boolean;
@@ -845,8 +847,60 @@ export const ProductTile = memo(function ProductTile({
     price !== null;
   const quickAddSize = catalogueSelectionSize(product);
   const kind = catalogueKind(product);
-  // Preserve the whole label or candle digit in tall pack shots.
+  // Gallery fallbacks belong to this product only. Never borrow a different cake.
   const fillPhoto = kind !== "accessory" && kind !== "cookie";
+  const photos = product.images;
+  const [failedPhoto, setFailedPhoto] = useState<{
+    photos: typeof photos;
+    index: number;
+  } | null>(null);
+  const index = failedPhoto?.photos === photos ? failedPhoto.index : 0;
+  const photo = photos[Math.min(index, photos.length - 1)]?.src;
+  const dimPhoto = !searchResult && (!photo || index >= photos.length);
+  const artwork = photo ? (
+    <CakeArtwork
+      source={photo}
+      compact={!recent && compact}
+      fillFrame={fillPhoto}
+      recyclingKey={product.id + ":" + photo}
+      onError={() =>
+        setFailedPhoto({ photos, index: Math.min(photos.length, index + 1) })
+      }
+      onLoad={() => {
+        if (index >= photos.length)
+          setFailedPhoto({ photos, index: photos.length - 1 });
+      }}
+    />
+  ) : (
+    <View
+      accessibilityLabel="Photo coming soon"
+      style={{
+        flex: 1,
+        width: "100%",
+        alignItems: "center",
+        justifyContent: "center",
+        gap: 5,
+        backgroundColor: searchResult
+          ? colors.brandLight
+          : colors.surfaceRaised,
+      }}
+    >
+      <Ionicons
+        name="image-outline"
+        size={26}
+        color={searchResult ? colors.brandStrong : colors.muted}
+      />
+      <Text
+        style={{
+          color: searchResult ? colors.brandStrong : colors.muted,
+          fontSize: 11,
+          fontWeight: "600",
+        }}
+      >
+        Photo coming soon
+      </Text>
+    </View>
+  );
   const measureArtwork = () => {
     artworkRef.current?.measureInWindow((x, y, w) =>
       rememberTile(product.id, x, y, w),
@@ -880,7 +934,7 @@ export const ProductTile = memo(function ProductTile({
         product_id: product.id,
         slug: product.slug,
         name: plainText(product.name),
-        image: product.images[0]?.src ?? null,
+        image: photo ?? null,
         price,
         quantity: 1,
         selection: {
@@ -916,7 +970,7 @@ export const ProductTile = memo(function ProductTile({
         ? "View details"
         : (from ? "From " : "") + money(price);
     return (
-      <View style={{ width, flexShrink: 0 }}>
+      <View style={{ width, flexShrink: 0, opacity: dimPhoto ? 0.65 : 1 }}>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={name + ", " + priceLabel}
@@ -937,15 +991,7 @@ export const ProductTile = memo(function ProductTile({
               justifyContent: "center",
             }}
           >
-            {product.images[0] ? (
-              <CakeArtwork
-                fillFrame={fillPhoto}
-                source={product.images[0].src}
-                recyclingKey={product.id + ":" + product.images[0].src}
-              />
-            ) : (
-              <Ionicons name="image-outline" size={28} color={colors.muted} />
-            )}
+            {artwork}
           </View>
           <Text
             numberOfLines={2}
@@ -1041,11 +1087,12 @@ export const ProductTile = memo(function ProductTile({
       style={{
         width,
         flex: horizontal || width ? undefined : 1,
+        opacity: dimPhoto ? 0.68 : 1,
         minWidth: 0,
         overflow: "hidden",
         borderWidth: compact ? StyleSheet.hairlineWidth : 1,
         borderColor: colors.border,
-        backgroundColor: colors.surface,
+        backgroundColor: dimPhoto ? colors.surfaceRaised : colors.surface,
         borderRadius: tight ? 14 : compact ? 16 : 20,
         ...(!shop && tokens.shadow.subtle),
       }}
@@ -1078,28 +1125,7 @@ export const ProductTile = memo(function ProductTile({
             overflow: "hidden",
           }}
         >
-          {product.images[0] ? (
-            <CakeArtwork
-              source={product.images[0].src}
-              compact={compact}
-              fillFrame={fillPhoto}
-              recyclingKey={`${product.id}:${product.images[0].src}`}
-            />
-          ) : (
-            <View
-              style={{
-                flex: 1,
-                alignItems: "center",
-                justifyContent: "center",
-              }}
-            >
-              <Ionicons
-                name="image-outline"
-                size={32}
-                color={tokens.color.muted}
-              />
-            </View>
-          )}
+          {artwork}
         </View>
         <View
           style={{

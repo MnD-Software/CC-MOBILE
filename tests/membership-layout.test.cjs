@@ -7,6 +7,7 @@ require("./register.cjs");
 const {
   clubLayout,
   membershipCardPalette,
+  membershipPalette,
   memberBarcode,
   barcodeModules,
   barcodeBars,
@@ -552,4 +553,44 @@ test("issued rewards and Club artwork use valid characters and bundled icons", (
   const glyphs = require("@expo/vector-icons/build/vendor/react-native-vector-icons/glyphmaps/Ionicons.json");
   for (const [, name] of source.matchAll(/<Ionicons\s+name="([^"]+)"/g))
     assert.ok(glyphs[name], name);
+});
+
+test("locked, current and earned medals keep each tier's own colours", () => {
+  const render = cardComponent("ClubJourney", "CardMilestones", {
+    useState: () => [300, () => {}],
+    useWindowDimensions: () => ({ fontScale: 1 }),
+    badgeStyles: {},
+    symbols: { gold: "star" },
+    membershipPalette,
+    StyleSheet: { hairlineWidth: 0.5 },
+  });
+  for (const name of ["Bronze", "Silver", "Gold", "Diamond", "Platinum"]) {
+    for (const state of ["locked", "current", "unlocked"]) {
+      const row = render({
+        levels: [{ name, remaining: state === "locked" ? 2 : 0 }],
+        tier: state === "current" ? name : "other",
+        ink: "#123456",
+        surface: "#FFF",
+        muted: "#333",
+      });
+      const medal = row.children[0];
+      const [coin, status] = medal.children[0].children;
+      const { gradient, ink } = membershipPalette(name);
+      assert.equal(coin.type, "LinearGradient");
+      assert.deepEqual(Array.from(coin.props.colors), [
+        gradient[1],
+        gradient[0],
+        gradient[2],
+        gradient[1],
+      ]);
+      assert.equal(coin.children[0].children[0].props.color, ink);
+      assert.ok(medal.props.accessibilityLabel.includes(state));
+      if (state === "current") assert.equal(status, null);
+      else
+        assert.equal(
+          status.children[0].props.name,
+          state === "locked" ? "lock-closed" : "checkmark",
+        );
+    }
+  }
 });

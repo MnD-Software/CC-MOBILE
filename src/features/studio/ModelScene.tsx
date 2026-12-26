@@ -9,14 +9,19 @@ export function ModelScene({
   config,
   onUnavailable,
   onPreviewImage,
-  onPortraitMove,
+  captureRequest,
+  onPortraitReady,
+  onCaptureFailed,
 }: {
   html: string;
   transparent?: boolean;
   config: CakeSceneConfig;
   onUnavailable?: () => void;
   onPreviewImage?: (uri: string) => void;
-  onPortraitMove?: () => void;
+  /** Portraits capture only on demand. Ordinary previews still update automatically. */
+  captureRequest?: number;
+  onPortraitReady?: () => void;
+  onCaptureFailed?: () => void;
 }) {
   const frame = useRef<HTMLIFrameElement | null>(null);
   const latest = useRef(config);
@@ -29,8 +34,8 @@ export function ModelScene({
   useEffect(send, [config]);
   const fallback = useRef(onUnavailable);
   fallback.current = onUnavailable;
-  const move = useRef(onPortraitMove);
-  move.current = onPortraitMove;
+  const failure = useRef(onCaptureFailed);
+  failure.current = onCaptureFailed;
   const preview = useRef(onPreviewImage);
   preview.current = onPreviewImage;
   const capture = () =>
@@ -40,9 +45,13 @@ export function ModelScene({
     );
   useEffect(() => {
     if (!onPreviewImage) return;
+    if (captureRequest !== undefined) {
+      if (captureRequest) capture();
+      return;
+    }
     const timer = setTimeout(capture, 800);
     return () => clearTimeout(timer);
-  }, [config, onPreviewImage]);
+  }, [config, onPreviewImage, captureRequest]);
   useEffect(() => {
     const listen = (event: MessageEvent) => {
       if (event.source !== frame.current?.contentWindow) return;
@@ -51,7 +60,7 @@ export function ModelScene({
         event.data?.type === "cake-webgl-unavailable"
       )
         fallback.current?.();
-      if (event.data === "cake-portrait-moving") move.current?.();
+      if (event.data === "cake-capture-failed") failure.current?.();
       const image = cakePreviewImage(event.data, latest.current);
       if (image) preview.current?.(image);
     };
@@ -63,7 +72,8 @@ export function ModelScene({
     srcDoc: html,
     onLoad: () => {
       send();
-      if (preview.current) capture();
+      if (captureRequest !== undefined) onPortraitReady?.();
+      else if (preview.current) capture();
     },
     title: "Interactive 3D cake design illustration",
     sandbox: "allow-scripts",

@@ -2,7 +2,14 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { router } from "expo-router";
 import { useAuth } from "@/auth/AuthProvider";
 import { useCallback, useEffect, useMemo, useState, useRef } from "react";
-import { Platform, Pressable, View, useWindowDimensions } from "react-native";
+import {
+  Animated,
+  Easing,
+  Platform,
+  Pressable,
+  View,
+  useWindowDimensions,
+} from "react-native";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/Button";
 import { BottomSheet } from "@/components/ui/BottomSheet";
@@ -13,25 +20,72 @@ import { ModelScene } from "./ModelScene";
 import { sceneHtml } from "./cake-scene";
 import { shareCakePortrait } from "./share-cake-portrait";
 
+const tabs = ["whole", "angle", "slice", "macro"] as const;
+
 type Draft = Parameters<typeof savedScene>[0];
 
-export function DesignActions({ draft }: { draft: Draft }) {
+export function DesignActions({
+  draft,
+  inline = false,
+}: {
+  draft: Draft;
+  inline?: boolean;
+}) {
+  const { colors } = useTheme();
   const [open, setOpen] = useState(false);
   const sendGift = useRef(false);
+  const [touching, setTouching] = useState(false);
   const { customer } = useAuth();
   return (
     <>
-      <Button
-        label="Bring my cake to life"
-        variant="outline"
-        size="sm"
-        onPress={() => setOpen(true)}
-      />
+      {inline ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Bring my cake to life"
+          hitSlop={5}
+          onPress={() => setOpen(true)}
+          style={({ pressed }) => ({
+            flex: 1,
+            minHeight: 30,
+            flexDirection: "row",
+            alignItems: "center",
+            justifyContent: "center",
+            gap: 4,
+            borderRadius: 15,
+            backgroundColor: colors.brandLight,
+            opacity: pressed ? 0.75 : 1,
+          })}
+        >
+          <Ionicons name="sparkles" size={14} color={colors.brandStrong} />
+          <Text
+            style={{
+              flexShrink: 1,
+              textAlign: "center",
+              fontSize: 11,
+              fontWeight: "700",
+              color: colors.brandStrong,
+            }}
+          >
+            Bring to life
+          </Text>
+        </Pressable>
+      ) : (
+        <Button
+          label="Bring my cake to life"
+          variant="outline"
+          size="sm"
+          onPress={() => setOpen(true)}
+        />
+      )}
       <BottomSheet
         visible={open}
         slideFromBottom
+        scrollEnabled={!touching}
         title="Your cake portrait"
-        onClose={() => setOpen(false)}
+        onClose={() => {
+          setTouching(false);
+          setOpen(false);
+        }}
         onClosed={() => {
           if (!sendGift.current) return;
           sendGift.current = false;
@@ -42,6 +96,7 @@ export function DesignActions({ draft }: { draft: Draft }) {
           <Portrait
             key={JSON.stringify([draft.name, draft.selections, draft.message])}
             draft={draft}
+            onTouch={setTouching}
             onGift={() => {
               sendGift.current = true;
               setOpen(false);
@@ -53,16 +108,21 @@ export function DesignActions({ draft }: { draft: Draft }) {
   );
 }
 
-function Portrait({ draft, onGift }: { draft: Draft; onGift: () => void }) {
+function Portrait({
+  draft,
+  onGift,
+  onTouch,
+}: {
+  draft: Draft;
+  onGift: () => void;
+  onTouch: (down: boolean) => void;
+}) {
   const { colors } = useTheme();
   const { width, fontScale } = useWindowDimensions();
   const stackActions = width < 380 || fontScale > 1.05 || Platform.OS === "web";
-  const [image, setImage] = useState("");
+  const [captureRequest, setCaptureRequest] = useState(0);
   const [ready, setReady] = useState(false);
-  const receivePicture = useCallback((uri: string) => {
-    setImage(uri);
-    setReady(true);
-  }, []);
+
   const [error, setError] = useState(false);
   const [shot, setShot] = useState<"whole" | "angle" | "slice" | "macro">(
     "whole",
@@ -85,15 +145,35 @@ function Portrait({ draft, onGift }: { draft: Draft; onGift: () => void }) {
     retry: false,
     staleTime: 60000,
   });
-  const scene = useMemo(() => {
+  const base = useMemo(() => {
     if (legacy && !details.data) return null;
     const config = {
       ...savedScene(draft, ["#F0C4D7", "#A8D8E1"], details.data),
-      slice: inside,
-      portraitView: shot,
+      portraitView: "whole" as const,
     };
     return { config, html: sceneHtml(config, false, true) };
-  }, [draft, legacy, details.data, inside, shot]);
+  }, [draft, legacy, details.data]);
+  const scene = useMemo(
+    () =>
+      base && {
+        ...base,
+        config: { ...base.config, slice: inside, portraitView: shot },
+      },
+    [base, inside, shot],
+  );
+  const highlight = useRef(new Animated.Value(0)).current;
+  const [trackWidth, setTrackWidth] = useState(0);
+  useEffect(() => {
+    const motion = Animated.timing(highlight, {
+      toValue: tabs.indexOf(shot),
+      duration: 250,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: Platform.OS !== "web",
+      isInteraction: false,
+    });
+    motion.start();
+    return () => motion.stop();
+  }, [shot, highlight]);
   useEffect(() => {
     if (ready || error) return;
     const timer = setTimeout(() => setError(true), 15000);
@@ -101,26 +181,58 @@ function Portrait({ draft, onGift }: { draft: Draft; onGift: () => void }) {
   }, [attempt, error, ready]);
   const unavailable =
     error || (legacy && !details.data && (details.isPaused || details.isError));
-  async function share() {
-    if (locked.current || !image) return;
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const finishCapture = useCallback(() => {
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = null;
+  }, []);
+  useEffect(
+    () => () => {
+      finishCapture();
+      locked.current = false;
+      onTouch(false);
+    },
+    [finishCapture, onTouch],
+  );
+  const failCapture = useCallback(() => {
+    finishCapture();
+    locked.current = false;
+    setSharing(false);
+    setShareError(true);
+  }, [finishCapture]);
+  const receivePicture = useCallback(
+    async (image: string) => {
+      if (!locked.current || !timer.current) return;
+      finishCapture();
+      try {
+        await shareCakePortrait(image);
+      } catch {
+        setShareError(true);
+      } finally {
+        locked.current = false;
+        setSharing(false);
+      }
+    },
+    [finishCapture],
+  );
+  function share() {
+    if (locked.current) return;
     locked.current = true;
     setSharing(true);
     setShareError(false);
-    try {
-      await shareCakePortrait(image);
-    } catch {
-      setShareError(true);
-    } finally {
-      locked.current = false;
-      setSharing(false);
-    }
+    timer.current = setTimeout(failCapture, 12000);
+    setCaptureRequest((n) => n + 1);
   }
   return (
     <View
       style={{ gap: 12, width: "100%", maxWidth: 410, alignSelf: "center" }}
     >
       <View
-        pointerEvents={sharing ? "none" : "auto"}
+        onTouchStart={() => onTouch(true)}
+        onTouchEnd={(event) => {
+          if (!event.nativeEvent.touches.length) onTouch(false);
+        }}
+        onTouchCancel={() => onTouch(false)}
         style={{
           width: "100%",
           maxWidth: 410,
@@ -138,13 +250,15 @@ function Portrait({ draft, onGift }: { draft: Draft; onGift: () => void }) {
           </Text>
         ) : scene ? (
           <ModelScene
-            key={shot + attempt}
+            key={attempt}
             html={scene.html}
             config={scene.config}
             onPreviewImage={receivePicture}
-            onPortraitMove={() => setImage("")}
+            captureRequest={captureRequest}
+            onPortraitReady={() => setReady(true)}
+            onCaptureFailed={failCapture}
             onUnavailable={() => {
-              setImage("");
+              if (locked.current) failCapture();
               setError(true);
             }}
           />
@@ -153,6 +267,9 @@ function Portrait({ draft, onGift }: { draft: Draft; onGift: () => void }) {
       {ready && !unavailable ? (
         <>
           <View
+            onLayout={(e) =>
+              setTrackWidth(Math.max(0, e.nativeEvent.layout.width - 6))
+            }
             style={{
               flexDirection: "row",
               alignItems: "center",
@@ -161,6 +278,23 @@ function Portrait({ draft, onGift }: { draft: Draft; onGift: () => void }) {
               backgroundColor: colors.surfaceRaised,
             }}
           >
+            <Animated.View
+              pointerEvents="none"
+              style={{
+                position: "absolute",
+                left: 3,
+                top: 3,
+                bottom: 3,
+                width: trackWidth / 4,
+                borderRadius: 16,
+                backgroundColor: colors.brandLight,
+                borderWidth: 1,
+                borderColor: colors.brandStrong,
+                transform: [
+                  { translateX: Animated.multiply(highlight, trackWidth / 4) },
+                ],
+              }}
+            />
             {(
               [
                 ["whole", "Whole cake"],
@@ -180,19 +314,17 @@ function Portrait({ draft, onGift }: { draft: Draft; onGift: () => void }) {
                 onPress={() => {
                   if (shot === id) return;
                   setShareError(false);
-                  setReady(false);
-                  setImage("");
+                  setCaptureRequest(0);
                   setShot(id);
                 }}
                 style={{
-                  flex: id === "angle" ? 0.6 : 1.16,
+                  flex: 1,
                   minHeight: 38,
                   paddingHorizontal: 2,
                   alignItems: "center",
                   justifyContent: "center",
                   borderRadius: 16,
-                  backgroundColor:
-                    shot === id ? colors.brandStrong : "transparent",
+                  backgroundColor: "transparent",
                 }}
               >
                 <Text
@@ -200,7 +332,7 @@ function Portrait({ draft, onGift }: { draft: Draft; onGift: () => void }) {
                     textAlign: "center",
                     fontSize: 12,
                     fontWeight: "700",
-                    color: shot === id ? "#FFF" : colors.ink,
+                    color: shot === id ? colors.brandStrong : colors.ink,
                   }}
                 >
                   {label}
@@ -230,8 +362,8 @@ function Portrait({ draft, onGift }: { draft: Draft; onGift: () => void }) {
               }}
             >
               {inside
-                ? "Drag to rotate. Layers are illustrative."
-                : "Drag to rotate or pinch to zoom"}
+                ? "Drag to turn or tilt. Layers are illustrative."
+                : "Drag down for the top ? Pinch to zoom"}
             </Text>
           </View>
           <View
@@ -252,8 +384,8 @@ function Portrait({ draft, onGift }: { draft: Draft; onGift: () => void }) {
               }
               style={stackActions ? undefined : { flex: 1 }}
               loading={sharing}
-              disabled={sharing || !image}
-              onPress={() => void share()}
+              disabled={sharing}
+              onPress={share}
             />
             <Button
               label="Send a gift card"
@@ -275,7 +407,7 @@ function Portrait({ draft, onGift }: { draft: Draft; onGift: () => void }) {
               accessibilityLiveRegion="polite"
               style={{ color: colors.muted }}
             >
-              Couldn’t open sharing. Your picture is ready to try again.
+              Couldn?t share this angle. Please try again.
             </Text>
           ) : null}
         </>
@@ -284,6 +416,7 @@ function Portrait({ draft, onGift }: { draft: Draft; onGift: () => void }) {
           label="Try again"
           onPress={() => {
             setReady(false);
+            setCaptureRequest(0);
             setShot("whole");
             setError(false);
             setAttempt((n) => n + 1);

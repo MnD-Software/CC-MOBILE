@@ -349,3 +349,43 @@ test("one second turns equally at different refresh rates and precision modes st
     assert.ok(Math.abs(ctx.cam.yaw - yaw - 0.24) < 1e-8);
   }
 });
+
+test("a portrait drag turns smoothly at a fixed height and framing on every display", () => {
+  for (const hz of [30, 60, 120]) {
+    const { ctx, events } = renderedOrbit();
+    ctx.STUDIO = true;
+    ctx.cur = { ...ctx.cur, autoRotate: false, reduceMotion: true };
+    ctx.canvas.clientWidth = 360;
+    const start = ctx.cam.yaw,
+      pitch = ctx.cam.pitch;
+    const fit = ctx.cameraTarget(360, 360);
+    const down = { pointerId: 4, clientX: 140, clientY: 50 };
+    events.pointerdown(down);
+    events.pointermove({ ...down, clientX: 240, clientY: 56 });
+    events.pointerup({
+      ...down,
+      clientX: 240,
+      clientY: 120,
+      type: "pointerup",
+    });
+    assert.equal(ctx.stepTurn(1 / hz), true);
+    assert.ok(ctx.cam.yaw < start && ctx.cam.yaw > start - 1);
+    for (let i = 0; i < hz; i++) ctx.stepTurn(1 / hz);
+    assert.ok(Math.abs(ctx.cam.yaw - start + 1) < 1e-6);
+    assert.equal(ctx.cam.pitch, pitch);
+    assert.equal(ctx.cameraTarget(360, 360), fit);
+    assert.equal(ctx.stepTurn(1 / hz), false);
+    events.pointerdown(down);
+    events.pointermove({ ...down, clientX: 240, clientY: 300 });
+    events.pointerup({
+      ...down,
+      clientX: 240,
+      clientY: 300,
+      type: "pointerup",
+    });
+    for (let i = 0; i < hz; i++) ctx.stepTurn(1 / hz);
+    assert.ok(Math.abs(ctx.cam.pitch - 1.55) < 0.00001);
+    assert.ok(Math.abs(ctx.cam.yaw - start + 2) < 0.00001);
+    assert.notEqual(ctx.cameraTarget(360, 360), fit);
+  }
+});

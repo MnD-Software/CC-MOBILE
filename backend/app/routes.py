@@ -60,6 +60,7 @@ async def catalogue_products(
     on_sale: str | None = Query(default=None, pattern="^(true|false)$"),
     category_operator: str | None = Query(default=None, pattern="^in$"),
     exclude_accessories: bool = False,
+    include_unpictured: bool = False,
     accessories_only: bool = False,
     exclude_cookies: bool = False,
     exclude_cupcakes: bool = False,
@@ -68,6 +69,7 @@ async def catalogue_products(
     db: Session = Depends(get_db),
 ):
     params: dict[str, str | int] = {"page": page, "per_page": per_page}
+    if include_unpictured: params["include_unpictured"] = "true"
     if exclude_accessories: params["exclude_accessories"] = "true"
     if accessories_only: params["accessories_only"] = "true"
     if exclude_cupcakes: params["exclude_cupcakes"] = "true"

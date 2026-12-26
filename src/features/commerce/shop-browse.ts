@@ -22,6 +22,7 @@ export const shopSorts = [
 ] as const;
 export type ShopSort = (typeof shopSorts)[number]["id"];
 export type ShopBrowseParams = {
+  includeUnpictured?: boolean;
   page?: number;
   perPage?: number;
   search?: string;
@@ -78,6 +79,7 @@ export function shopBrowseQuery(params: ShopBrowseParams) {
     orderby: sort.orderby,
     order: sort.order,
   });
+  if (params.includeUnpictured) query.set("include_unpictured", "true");
   if (params.excludeAccessories) query.set("exclude_accessories", "true");
   if (params.accessoriesOnly) query.set("accessories_only", "true");
   if (params.excludeCupcakes) query.set("exclude_cupcakes", "true");

@@ -130,10 +130,11 @@ def is_cookie(row):
 
 def products(db, params):
     from .category_visibility import catalogue_categories, product_visible, visibility_policies
-    from .product_rules import has_image, media_index
+    from .product_rules import has_image, media_index, whole_cake
     copied = media_index(db)
     policies = visibility_policies(db)
     from .catalogue_source import active_query
+    include_unpictured = params.get("include_unpictured") == "true" and not params.get("pairing_for")
     query = active_query(db, policies)
     if params.get("slug"):
         query = query.where(AppProduct.slug == params["slug"])
@@ -148,10 +149,10 @@ def products(db, params):
         and str(r.payload.get("name", "")).strip().casefold() != "test celebration cake"
         and r.slug != "test-celebration-cake"
         and product_visible(db, r, policies)
-        and (is_accessory(r) or has_image(db.get(AppProduct, r.parent_id) if r.parent_id else r, copied))
+        and (is_accessory(r) or has_image(db.get(AppProduct, r.parent_id) if r.parent_id else r, copied)
+             or (include_unpictured and whole_cake(r)))
     ]
     if params.get("pairing_for"):
-        from .product_rules import whole_cake
         source = next((row for row in rows if row.id == params["pairing_for"]), None)
         if source is None:
             return [], 0
@@ -210,7 +211,14 @@ def products(db, params):
         key = lambda r: r.id
     rows.sort(key=key, reverse=str(params.get("order", "asc")).lower() == "desc")
     page, per_page = int(params.get("page", 1)), int(params.get("per_page", 24))
-    return [product_view(r, copied) for r in rows[(page-1)*per_page:page*per_page]], (len(rows)+per_page-1)//per_page
+    items = []
+    for row in rows[(page-1)*per_page:page*per_page]:
+        item = product_view(row, copied)
+        if include_unpictured and whole_cake(row) and not has_image(row, copied):
+            # Browsing must never bypass checkout or expose an unverified source.
+            item.update(images=[], is_purchasable=False, is_in_stock=False)
+        items.append(item)
+    return items, (len(rows)+per_page-1)//per_page
 
 
 @router.get("/v1/app-media/source")

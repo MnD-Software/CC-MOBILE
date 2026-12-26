@@ -393,7 +393,7 @@ boardImage.onload=function(){var mark=document.createElement('canvas');mark.widt
 boardImage.src=BOARD_LOGO;
 
 function upload(g,mat,kind,piece,tint,tier,seed){if(!g.p.length)return;var m={count:g.p.length/3,mat:mat,kind:kind,piece:piece,tint:tint,tier:tier,seed:seed||0,b:{}};['p','n','c','k'].forEach(function(key){var b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(g[key]),gl.STATIC_DRAW);m.b[key]=b});meshes.push(m)}
-function clearMeshes(){meshes.forEach(function(m){for(var k in m.b)gl.deleteBuffer(m.b[k])});meshes=[];flames=[];sparklers=[]}
+function clearMeshes(){if(lamp){gl.deleteTexture(lamp.tex);lamp=null}meshes.forEach(function(m){for(var k in m.b)gl.deleteBuffer(m.b[k])});meshes=[];flames=[];sparklers=[]}
 
 var CREAM={gloss:.16,sheen:.62,metal:0},FONDANT={gloss:.36,sheen:.26,metal:0},CUT={gloss:.03,sheen:.35,metal:0},BOARD={gloss:.78,sheen:0,metal:.9},GLAZE={gloss:.95,sheen:.06,metal:0},BERRY={gloss:.72,sheen:.2,metal:0},WAX={gloss:.42,sheen:.25,metal:0},PEARL={gloss:.9,sheen:.45,metal:.3},SATIN={gloss:.55,sheen:.5,metal:.08},STEEL={gloss:.9,sheen:0,metal:.95},PORCELAIN={gloss:.92,sheen:.08,metal:0},LATEX={gloss:.85,sheen:.3,metal:0},PETAL={gloss:.6,sheen:.4,metal:.12};
 var MATS={stand:PORCELAIN,drip:GLAZE,cut:CUT,fruit:BERRY,candle:WAX,sprinkle:WAX,pearl:PEARL,ribbon:SATIN,wire:STEEL,flower:PETAL,balloon:LATEX,plate:PORCELAIN};
@@ -652,12 +652,37 @@ function sliceTurn(yaw,angle,carry){
  var target=yaw+angle;
  return carry===1?target:Math.atan2(Math.sin(target),Math.cos(target))*carry;
 }
+// A turntable keeps the lens height and framing of the chosen photograph.
+var portraitTurn=0,portraitTilt=0,tiltIntent=0,tilting=false,shotMove=null;
+function stepShot(dt){
+ if(!shotMove)return false;
+ var s=shotMove;
+ s.t=Math.min(1,s.t+dt/.34);
+ var k=s.t*s.t*(3-2*s.t);
+ cam.pitch=s.pitch+(s.toPitch-s.pitch)*k;
+ cam.zoom=s.zoom+(s.toZoom-s.zoom)*k;
+ cam.yaw=s.yaw+(s.toYaw-s.yaw)*k;
+ if(s.t===1)shotMove=null;
+ return shotMove!==null;
+}
+function stepTurn(dt){
+ if(!portraitTurn&&!portraitTilt)return false;
+ var step=portraitTurn*(1-Math.exp(-Math.max(.004,dt)*41));
+ if(Math.abs(portraitTurn-step)<.001)step=portraitTurn;
+ cam.yaw+=step;
+ portraitTurn-=step;
+ var tilt=portraitTilt*(1-Math.exp(-Math.max(.004,dt)*41));
+ if(Math.abs(portraitTilt-tilt)<.001)tilt=portraitTilt;
+ cam.pitch+=tilt;
+ portraitTilt-=tilt;
+ return portraitTurn!==0||portraitTilt!==0;
+}
 var cam={yaw:-.5,pitch:.42,zoom:1,ty:null,tp:null,fit:null},pointers={},pinch=null,lastTap=0,downAt=null;
 // Let the WebView sleep during the pause, even on cakes without candles.
 // Time-based rotation stays at the same speed on 60 Hz and 120 Hz displays.
 var orbitAfter=0,orbitTimer=null;
 function canOrbit(c){
- return !!(c&&c.autoRotate&&!c.reduceMotion&&!CAMERA_MODE&&c.view==='orbit'&&!c.slice&&!c.served&&!c.guide);
+ return !!(!STUDIO&&c&&c.autoRotate&&!c.reduceMotion&&!CAMERA_MODE&&c.view==='orbit'&&!c.slice&&!c.served&&!c.guide);
 }
 function pauseOrbit(ms){
  if(orbitTimer!==null){clearTimeout(orbitTimer);orbitTimer=null}
@@ -724,11 +749,21 @@ function eye(){var f=cam.fit||{d:5,y:.4,off:0},d=f.d*cam.zoom,cy=Math.cos(cam.ya
 function persp(f,a,n,fa){var t=1/Math.tan(f/2),nf=1/(n-fa);return[t/a,0,0,0,0,t,0,0,0,0,(fa+n)*nf,-1,0,0,2*fa*n*nf,0]}
 function look(e,c){var z=nrm(sub(e,c)),x=nrm(cross([0,1,0],z)),y=cross(z,x);return{m:[x[0],y[0],z[0],0,x[1],y[1],z[1],0,x[2],y[2],z[2],0,-dot(x,e),-dot(y,e),-dot(z,e),1],x:x,y:y}}
 function mul(a,b){var o=new Array(16);for(var i=0;i<4;i++)for(var j=0;j<4;j++){var s=0;for(var k=0;k<4;k++)s+=a[k*4+j]*b[i*4+k];o[i*4+j]=s}return o}
-canvas.addEventListener('pointerdown',function(e){if(STUDIO&&!Object.keys(pointers).length){if(window.ReactNativeWebView)window.ReactNativeWebView.postMessage('cake-portrait-moving');else window.parent.postMessage('cake-portrait-moving','*')}plateSpeed=0;pauseOrbit(2500);canvas.setPointerCapture&&canvas.setPointerCapture(e.pointerId);pointers[e.pointerId]=[e.clientX,e.clientY];cam.ty=null;var ids=Object.keys(pointers);if(ids.length===2){downAt=null;plateDrag=null;var a=pointers[ids[0]],b=pointers[ids[1]];pinch={d:Math.hypot(a[0]-b[0],a[1]-b[1]),z:cam.zoom}}else if(ids.length===1&&overPlate(e.clientX,e.clientY)){plateDrag=e.pointerId;downAt=null}else downAt={x:e.clientX,y:e.clientY,t:performance.now()};wake()});
-canvas.addEventListener('pointermove',function(e){var p=pointers[e.pointerId];if(!p)return;var ids=Object.keys(pointers);if(ids.length>=2&&pinch){pointers[e.pointerId]=[e.clientX,e.clientY];var a=pointers[ids[0]],b=pointers[ids[1]];cam.zoom=Math.max(.5,Math.min(1.6,pinch.z*pinch.d/Math.max(20,Math.hypot(a[0]-b[0],a[1]-b[1]))));wake();return}var dx=e.clientX-p[0],dy=e.clientY-p[1];pointers[e.pointerId]=[e.clientX,e.clientY];if(plateDrag===e.pointerId){plateAngle+=dx*.018;plateSpeed=Math.max(-1.8,Math.min(1.8,dx*.35));plateMoved=performance.now();wake();return}cam.yaw-=dx*.011;cam.pitch=Math.max(STUDIO?.19:.08,Math.min(STUDIO?1.24:1.45,cam.pitch+dy*.006));wake()});
-function up(e){if(!pointers[e.pointerId])return;delete pointers[e.pointerId];if(STUDIO&&!Object.keys(pointers).length)snapshotKey=portraitKey;pauseOrbit(2500);if(plateDrag===e.pointerId){plateDrag=null;if(performance.now()-plateMoved>75)plateSpeed=0;wake()};if(Object.keys(pointers).length<2)pinch=null;if(e.type==='pointerup'&&downAt&&Math.hypot(e.clientX-downAt.x,e.clientY-downAt.y)<8&&performance.now()-downAt.t<260){var now=performance.now();if(now-lastTap<320){cam.ty=nearestYaw(-.5);cam.tp=cur&&cur.view==='top'?1.38:.42;cam.zoom=1}else{poke()}lastTap=now}downAt=null;wake()}
+canvas.addEventListener('pointerdown',function(e){if(STUDIO){shotMove=null;tiltIntent=0;tilting=false}plateSpeed=0;pauseOrbit(2500);canvas.setPointerCapture&&canvas.setPointerCapture(e.pointerId);pointers[e.pointerId]=[e.clientX,e.clientY];cam.ty=null;var ids=Object.keys(pointers);if(ids.length===2){downAt=null;plateDrag=null;var a=pointers[ids[0]],b=pointers[ids[1]];pinch={d:Math.hypot(a[0]-b[0],a[1]-b[1]),z:cam.zoom}}else if(ids.length===1&&overPlate(e.clientX,e.clientY)){plateDrag=e.pointerId;downAt=null}else downAt={x:e.clientX,y:e.clientY,t:performance.now()};wake()});
+canvas.addEventListener('pointermove',function(e){var p=pointers[e.pointerId];if(!p)return;var ids=Object.keys(pointers);if(ids.length>=2&&pinch){pointers[e.pointerId]=[e.clientX,e.clientY];var a=pointers[ids[0]],b=pointers[ids[1]];cam.zoom=Math.max(.5,Math.min(1.6,pinch.z*pinch.d/Math.max(20,Math.hypot(a[0]-b[0],a[1]-b[1]))));wake();return}var dx=e.clientX-p[0],dy=e.clientY-p[1];pointers[e.pointerId]=[e.clientX,e.clientY];if(plateDrag===e.pointerId){plateAngle+=dx*.018;plateSpeed=Math.max(-1.8,Math.min(1.8,dx*.35));plateMoved=performance.now();wake();return}if(STUDIO){
+ var width=Math.max(1,canvas.clientWidth);
+ portraitTurn-=dx*3.6/width;
+ // Keep tiny diagonal drift out of a horizontal swipe. Drag down to see the top.
+ if(!tilting){
+   tiltIntent+=dy;
+   tilting=Math.abs(tiltIntent)>8;
+   dy=tilting?tiltIntent-Math.sign(tiltIntent)*8:0;
+ }
+ portraitTilt=Math.max(.14,Math.min(1.55,cam.pitch+portraitTilt+dy*2.45/width))-cam.pitch;
+}else{cam.yaw-=dx*.011;cam.pitch=Math.max(.08,Math.min(1.45,cam.pitch+dy*.006))}wake()});
+function up(e){if(!pointers[e.pointerId])return;delete pointers[e.pointerId];pauseOrbit(2500);if(plateDrag===e.pointerId){plateDrag=null;if(performance.now()-plateMoved>75)plateSpeed=0;wake()};if(Object.keys(pointers).length<2)pinch=null;if(!STUDIO&&e.type==='pointerup'&&downAt&&Math.hypot(e.clientX-downAt.x,e.clientY-downAt.y)<8&&performance.now()-downAt.t<260){var now=performance.now();if(now-lastTap<320){cam.ty=nearestYaw(-.5);cam.tp=cur&&cur.view==='top'?1.38:.42;cam.zoom=1}else{poke()}lastTap=now}downAt=null;wake()}
 canvas.addEventListener('pointerup',up);canvas.addEventListener('pointercancel',up);canvas.addEventListener('lostpointercapture',up);
-canvas.addEventListener('wheel',function(e){e.preventDefault();pauseOrbit(2500);cam.zoom=Math.max(.5,Math.min(1.6,cam.zoom*(1+e.deltaY*.001)));wake()},{passive:false});
+canvas.addEventListener('wheel',function(e){e.preventDefault();if(STUDIO)shotMove=null;pauseOrbit(2500);cam.zoom=Math.max(.5,Math.min(1.6,cam.zoom*(1+e.deltaY*.001)));wake()},{passive:false});
 function poke(){if(cur&&!cur.reduceMotion){anim.pop=0;sparkle(10)}}
 function sparkle(n){if(cur&&cur.reduceMotion)return;var r=rng((performance.now()|0)+n);for(var i=0;i<n;i++){var a=r()*TAU,d=(state.R||1)*(.4+r()*.8);anim.sparks.push({p:[Math.cos(a)*d,(state.H||.9)*(.3+r()*.9),Math.sin(a)*d],t:-r()*.25,c:[[1,.86,.45],[1,1,1],[1,.5,.78]][i%3]})}}
 
@@ -750,21 +785,28 @@ if(structural){var old=prev?{R:state.R,H:state.H,n:state.T.length}:null;build(cf
   if(cfg.sprinkles&&!prev.sprinkles)anim.sprinkle=0;
   if((cfg.digits&&cfg.digits!==prev.digits)||(cfg.topper!==null&&prev.topper===null)||(cfg.flower&&!prev.flower))anim.deco=0;
   if(cfg.look.fruit&&prev.look.fruit!==cfg.look.fruit)anim.fruit=0;if(cfg.look.drip&&prev.look.drip!==cfg.look.drip)anim.drip=0;sparkle(14)}
- if(cfg.slice!==(prev&&prev.slice)){anim.slice=cfg.slice?1:0;if(!motion)anim.sliceT=anim.slice;if(cfg.slice){cam.zoom=1;cam.ty=nearestYaw(.32);cam.tp=Math.min(cam.pitch,.5)}}}
+ if(cfg.slice!==(prev&&prev.slice)){anim.slice=cfg.slice?1:0;if(!motion)anim.sliceT=anim.slice;if(cfg.slice&&!STUDIO){cam.zoom=1;cam.ty=nearestYaw(.32);cam.tp=Math.min(cam.pitch,.5)}}}
 else if(prev.topper!==cfg.topper)drawTopper(cfg);
 if(prev&&prev.message!==cfg.message){if(!structural)drawMessage(cfg);var reveal=messageReveal(prev.message||'',cfg.message,state.msgX0||0,state.msgX1||1,motion);anim.revealTo=reveal.to;anim.revealFrom=reveal.from;anim.reveal=reveal.progress}
 var writing=cfg.view==='message'||cfg.view==='front',pitch=cfg.view==='top'?1.38:cfg.view==='message'?1.16:.42;
-if(STUDIO&&!prev){
+if(STUDIO&&(!prev||prev.portraitView!==cfg.portraitView)){
  pitch=cfg.portraitView==='angle'?PI/4:cfg.portraitView==='macro'?.235:cfg.slice?.35:cfg.message?.46:.375;
- cam.zoom=cfg.portraitView==='macro'?.61:1;
- cam.yaw=cfg.portraitView==="macro"?-.36:cfg.slice?-.155:cfg.message?-.08:-.39;
+ var zoom=cfg.portraitView==='macro'?.61:1;
+ var yaw=cfg.portraitView==="macro"?-.36:cfg.slice?-.155:cfg.message?-.08:-.39;
+ portraitTilt=portraitTurn=0;
+ if(prev){
+   // Keep the customer's orientation for whole views. Face the cut towards
+   // the lens for a detail view, taking the shorter arc around the plate.
+   shotMove={t:0,pitch:cam.pitch,toPitch:pitch,zoom:cam.zoom,toZoom:zoom,
+     yaw:cam.yaw,toYaw:cfg.slice?nearestYaw(yaw):cam.yaw};
+ }else{cam.zoom=zoom;cam.yaw=yaw}
  cam.tp=cam.ty=null;
 }if(!prev){anim.revealFrom=anim.revealTo=1;anim.reveal=1;cam.pitch=pitch;if(writing)cam.yaw=0}
 else if(prev.view!==cfg.view){cam.tp=pitch;cam.ty=writing?nearestYaw(0):cam.yaw;cam.zoom=1;if(!motion){cam.pitch=cam.tp;cam.yaw=cam.ty}}
 tintTarget={t:[0,1,2].map(function(i){return lin((cfg.tiers[i]||cfg.tiers[cfg.tiers.length-1]).colour)}),acc:lin(cfg.accent)};
 if(!motion){tints={t:tintTarget.t.map(function(c){return c.slice()}),acc:tintTarget.acc.slice()}}else if(JSON.stringify(prev.tiers.map(function(t){return t.colour}))!==JSON.stringify(cfg.tiers.map(function(t){return t.colour}))||prev.accent!==cfg.accent)sparkle(8);
 note.textContent='';canvas.setAttribute('aria-label',describe(cfg));wake()}
-var portraitKey=null,snapshotKey=null;window.cakeSnapshot=function(key){if(typeof key==='string'&&key.length<10000){if(STUDIO)portraitKey=key;snapshotKey=key;wake()}};
+var snapshotKey=null;window.cakeSnapshot=function(key){if(typeof key==='string'&&key.length<10000){snapshotKey=key;wake()}};
 window.cakeUpdate=apply;window.addEventListener('message',function(e){var d=e&&e.data;if(d&&d.type==='cake-config')apply(d.config);else if(d&&d.type==='cake-snapshot-request')window.cakeSnapshot(d.key)});
 
 // ---------- render loop ----------
@@ -772,7 +814,7 @@ var frame=null,last=0,time=0,framing=null;
 // Flames and decorations animate independently of the camera. Only refit
 // after a design update, viewport resize or rotation.
 function cameraTarget(w,h){
- var yaw=canOrbit(cur)?0:cam.yaw;
+ var yaw=STUDIO||canOrbit(cur)?0:cam.yaw;
  if(!framing||framing.design!==cur||framing.w!==w||framing.h!==h||framing.yaw!==yaw||framing.pitch!==cam.pitch){
   framing={design:cur,w:w,h:h,yaw:yaw,pitch:cam.pitch,target:fitTarget(w/h,controlInset(w,h))};
  }
@@ -786,7 +828,10 @@ function useMesh(m){var A=MESH.a;[['aP','p',3],['aN','n',3],['aC','c',3],['aK','
 function tintFor(m){return m.tint==='acc'?tints.acc:typeof m.tint==='number'?tints.t[m.tint]:[1,1,1]}
 function sprite(tex,c,ax,ay,a){gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,tex);gl.uniform1i(SPRITE.u.uTex,0);gl.uniform1f(SPRITE.u.uMode,0);gl.uniform1f(SPRITE.u.uA,a);gl.uniform1f(SPRITE.u.uReveal,1.1);gl.uniform3fv(SPRITE.u.uWedge,[0,0,0]);gl.uniform3fv(SPRITE.u.uC,c);gl.uniform3fv(SPRITE.u.uAx,ax);gl.uniform3fv(SPRITE.u.uAy,ay);gl.drawArrays(gl.TRIANGLES,0,6)}
 function draw(now){frame=null;var dt=Math.min(.05,Math.max(0,(now-last)/1000));last=now;time+=dt;var reduce=cur&&cur.reduceMotion,busy=false;
-var dpr=Math.min(window.devicePixelRatio||1,lite?1.25:2),w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h||!cur){return}dpr=STUDIO?Math.min(4,(Object.keys(pointers).length?480:960)/Math.max(w,h)):Math.min(dpr,Math.sqrt((lite?480000:1350000)/(w*h)));if(canvas.width!==Math.round(w*dpr)||canvas.height!==Math.round(h*dpr)){canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr)}
+var turning=STUDIO&&(stepShot(dt)||stepTurn(dt));
+if(turning)busy=true;
+var interactive=STUDIO&&(turning||Object.keys(pointers).length>0);
+var dpr=Math.min(window.devicePixelRatio||1,lite?1.25:2),w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h||!cur){return}dpr=STUDIO?Math.min(4,960/Math.max(w,h)):Math.min(dpr,Math.sqrt((lite?480000:1350000)/(w*h)));if(canvas.width!==Math.round(w*dpr)||canvas.height!==Math.round(h*dpr)){canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr)}
 if(STUDIO)portraitDepth();
 gl.viewport(0,0,canvas.width,canvas.height);
 // Motion state
@@ -818,7 +863,7 @@ var plateR=plateRadius();if(cur.guide||cur.served)state.platePos=add(scl(right,(
 // Backdrop
 gl.disable(gl.DEPTH_TEST);gl.depthMask(false);gl.disable(gl.BLEND);gl.useProgram(SPRITE.p);gl.bindBuffer(gl.ARRAY_BUFFER,quad);gl.enableVertexAttribArray(SPRITE.a.aUV);gl.vertexAttribPointer(SPRITE.a.aUV,2,gl.FLOAT,false,0,0);
 if(CAMERA_MODE){gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT)}else{
-var bg=cur.backdrop;gl.uniform1f(SPRITE.u.uScreen,1);gl.uniform1f(SPRITE.u.uMode,4);gl.uniform1f(SPRITE.u.uAspect,w/h);if(STUDIO)gl.uniform1f(SPRITE.u.uPitch,cam.pitch);gl.uniform3fv(SPRITE.u.uCol,lin(bg[0]).map(function(c){return Math.pow(c,1/2.2)}));gl.uniform3fv(SPRITE.u.uCol2,lin(bg[1]).map(function(c){return Math.pow(c,1/2.2)}));gl.drawArrays(gl.TRIANGLES,0,6);
+var bg=cur.backdrop;gl.uniform1f(SPRITE.u.uScreen,1);gl.uniform1f(SPRITE.u.uMode,4);gl.uniform1f(SPRITE.u.uAspect,w/h);if(STUDIO)gl.uniform1f(SPRITE.u.uPitch,.42);gl.uniform3fv(SPRITE.u.uCol,lin(bg[0]).map(function(c){return Math.pow(c,1/2.2)}));gl.uniform3fv(SPRITE.u.uCol2,lin(bg[1]).map(function(c){return Math.pow(c,1/2.2)}));gl.drawArrays(gl.TRIANGLES,0,6);
 }
 gl.uniform1f(SPRITE.u.uScreen,0);gl.uniformMatrix4fv(SPRITE.u.uVP,false,VP);gl.uniform3fv(SPRITE.u.uSquash,squash);
 // Contact shadows
@@ -842,7 +887,7 @@ if((cur.guide||cur.served)&&state.platePos){gl.uniform1f(SPRITE.u.uA,.5);gl.unif
 gl.disable(gl.BLEND);gl.enable(gl.DEPTH_TEST);gl.depthMask(true);gl.clear(gl.DEPTH_BUFFER_BIT);
 // Cake
 gl.useProgram(MESH.p);
-if(STUDIO){gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,lamp.tex);gl.uniform1i(MESH.u.uDepth,1);gl.uniform2fv(MESH.u.uBounds,lamp.bounds);gl.activeTexture(gl.TEXTURE0)}
+if(STUDIO){gl.uniform1f(MESH.u.uInteractive,interactive?1:0);gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,lamp.tex);gl.uniform1i(MESH.u.uDepth,1);gl.uniform2fv(MESH.u.uBounds,lamp.bounds);gl.activeTexture(gl.TEXTURE0)}
 gl.uniformMatrix4fv(MESH.u.uVP,false,VP);gl.uniform3fv(MESH.u.uEye,E.e);gl.uniform3fv(MESH.u.uSquash,squash);
 var st=anim.sliceT*anim.sliceT*(3-2*anim.sliceT),off=[Math.cos(state.wc||0)*.42*(state.R||1)*st,.05*st,Math.sin(state.wc||0)*.42*(state.R||1)*st];
 // Lift the actual cut meshes, carry them across, and settle the base on the porcelain.
@@ -885,22 +930,23 @@ if(sparklers.length&&anim.candle>=1){var er=rng((now|0)+7),cap=lite?60:160;spark
 anim.sparks.forEach(function(s){if(s.t<0)return;var life=s.t/.9,a=Math.sin(life*PI),sz=.06+.07*life;gl.uniform1f(SPRITE.u.uMode,3);gl.uniform1f(SPRITE.u.uA,a);gl.uniform3fv(SPRITE.u.uCol,s.c);gl.uniform3fv(SPRITE.u.uC,add(s.p,[0,life*.15,0]));gl.uniform3fv(SPRITE.u.uAx,scl(L.x,sz));gl.uniform3fv(SPRITE.u.uAy,scl(L.y,sz));gl.drawArrays(gl.TRIANGLES,0,6)});
 gl.depthMask(true);gl.disable(gl.BLEND);
 if(cur.guide)drawGuide(VP,w,h,right,toward,gs);
-if(snapshotKey&&(!STUDIO||!Object.keys(pointers).length)){try{
+if(snapshotKey&&!interactive){try{
  var png=canvas.toDataURL('image/png');
- if(STUDIO&&png.length>2000000){
+ if(STUDIO&&(!png.startsWith("data:image/png;base64,")||png.length>1900000)){
   // Keep detailed scenes under the native bridge's payload ceiling.
   var smaller=document.createElement('canvas');
   smaller.width=smaller.height=580;
   smaller.getContext('2d').drawImage(canvas,0,0,580,580);
   png=smaller.toDataURL('image/png');
  }
- var capture={type:'cake-preview',key:snapshotKey,uri:png};if(window.ReactNativeWebView)window.ReactNativeWebView.postMessage(JSON.stringify(capture));else window.parent.postMessage(capture,'*')}catch(captureError){}snapshotKey=null}
+ if(STUDIO&&!png.startsWith("data:image/png;base64,"))throw Error("capture");
+ var capture={type:'cake-preview',key:snapshotKey,uri:png};if(window.ReactNativeWebView)window.ReactNativeWebView.postMessage(JSON.stringify(capture));else window.parent.postMessage(capture,'*')}catch(captureError){if(STUDIO){if(window.ReactNativeWebView)window.ReactNativeWebView.postMessage('cake-capture-failed');else window.parent.postMessage('cake-capture-failed','*')}}snapshotKey=null}
 if(busy||(!STUDIO&&Object.keys(pointers).length))frame=requestAnimationFrame(draw)}
 window.addEventListener('resize',wake);if(window.ResizeObserver)new ResizeObserver(wake).observe(canvas);document.addEventListener('visibilitychange',function(){
  pauseOrbit(750);
  if(document.hidden){
   if(frame)cancelAnimationFrame(frame);
-  if(STUDIO&&Object.keys(pointers).length)snapshotKey=portraitKey;
+  portraitTilt=portraitTurn=0;
   frame=null;pointers={};pinch=plateDrag=downAt=null;
  }else wake();
 });

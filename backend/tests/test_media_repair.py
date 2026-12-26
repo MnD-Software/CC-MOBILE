@@ -25,6 +25,10 @@ def test_only_copied_owner_images_are_public_and_upload_restores_listing(system)
         db.commit()
     assert 31 not in {p['id'] for p in s['client'].get('/v1/catalogue/products?per_page=100').json()}
     assert 31 not in {p['id'] for p in s['client'].get('/v1/diy/inventory').json()}
+    for query in ("", "&search=Photo%20Hold"):
+        rows = s["client"].get("/v1/catalogue/products?include_unpictured=true&per_page=100" + query).json()
+        item = next(row for row in rows if row["id"] == 31)
+        assert not item["images"] and not item["is_purchasable"] and not item["is_in_stock"]
     with Session(s['engine']) as db:
         assert db.get(AppProduct,31).enabled
         db.add(AppMedia(id="test-photo", source_url=source, mime="image/png", data=b"\x89PNG\r\n\x1a\nimage"))

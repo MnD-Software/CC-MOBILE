@@ -363,20 +363,26 @@ test("product tiles are one continuous fitted card surface", () => {
   );
 
   assert.match(tile, /memo\(function ProductTile/);
-  assert.match(tile, /<CakeArtwork\s+source=\{product\.images\[0\]\.src\}/);
-  assert.match(tile, /PRODUCT_TILE_CANVAS/);
-  assert.match(
-    tile,
-    /recyclingKey=\{`\$\{product\.id\}:\$\{product\.images\[0\]\.src\}`\}/,
+  assert.match(tile, /const photos = product.images/);
+  assert.ok(
+    tile.includes(
+      "const photo = photos[Math.min(index, photos.length - 1)]?.src",
+    ),
   );
+  assert.ok(
+    tile.includes("!searchResult && (!photo || index >= photos.length)"),
+  );
+  assert.ok(tile.includes('recyclingKey={product.id + ":" + photo}'));
+  assert.match(tile, /PRODUCT_TILE_CANVAS/);
   assert.doesNotMatch(tile, /margin: 8,/);
   assert.doesNotMatch(tile, /marginBottom: 0,/);
   assert.doesNotMatch(tile, /backgroundColor: "rgba\(255,245,250,0\.74\)"/);
   assert.match(artwork, /contentFit=\{fillFrame \? "cover" : "contain"\}/);
-  assert.equal(
-    (tile.match(/<CakeArtwork\b[^>]*\bfillFrame\b/g) ?? []).length,
-    2,
+  assert.match(
+    tile,
+    /<CakeArtwork\s+source=\{photo\}[^>]*fillFrame=\{fillPhoto\}/,
   );
+  assert.equal(tile.split("{artwork}").length - 1, 2);
   assert.match(card, /contentFit="cover"/);
   assert.match(artwork, /contentPosition="center"/);
   assert.match(artwork, /cachePolicy="memory-disk"/);

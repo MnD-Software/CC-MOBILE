@@ -72,6 +72,7 @@ export function CakeArtwork({
   compact = false,
   fillFrame = false,
   recyclingKey,
+  onLoad,
   onError,
 }: {
   source: string;
@@ -81,6 +82,7 @@ export function CakeArtwork({
   fillFrame?: boolean;
   /** Resets recycled product-image views before their next image is ready. */
   recyclingKey?: string;
+  onLoad?: () => void;
   onError?: () => void;
 }) {
   const [size, setSize] = useState({ width: 0, height: 0 });
@@ -89,6 +91,7 @@ export function CakeArtwork({
     requestedAt.current = Date.now();
   }, [source]);
   const reportLoad = () => {
+    onLoad?.();
     recordPerformanceMetric("image_load_ms", Date.now() - requestedAt.current, {
       compact,
       detail,

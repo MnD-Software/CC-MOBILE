@@ -170,74 +170,56 @@ export function CardMilestones({
                 current && { borderColor: ink },
               ]}
             >
-              {earned || current ? (
-                <LinearGradient
-                  colors={[
-                    palette.gradient[1],
-                    palette.gradient[0],
-                    palette.gradient[2],
-                    palette.gradient[1],
-                  ]}
-                  locations={[0, 0.32, 0.58, 1]}
-                  start={{ x: 0.12, y: 0 }}
-                  end={{ x: 0.88, y: 1 }}
-                  style={[
-                    badgeStyles.coin,
-                    {
-                      width: size - 4,
-                      height: size - 4,
-                      borderColor: palette.accent,
-                    },
-                  ]}
-                >
-                  <View
-                    style={[
-                      badgeStyles.stamp,
-                      {
-                        width: size - 7,
-                        height: size - 7,
-                        borderColor: palette.ink + "52",
-                      },
-                    ]}
-                  >
-                    <Ionicons
-                      name={symbol}
-                      size={Math.round(size * 0.48)}
-                      color={palette.ink}
-                    />
-                  </View>
-                </LinearGradient>
-              ) : (
+              <LinearGradient
+                colors={[
+                  palette.gradient[1],
+                  palette.gradient[0],
+                  palette.gradient[2],
+                  palette.gradient[1],
+                ]}
+                locations={[0, 0.32, 0.58, 1]}
+                start={{ x: 0.12, y: 0 }}
+                end={{ x: 0.88, y: 1 }}
+                style={[
+                  badgeStyles.coin,
+                  {
+                    width: size - 4,
+                    height: size - 4,
+                    borderColor: palette.accent,
+                  },
+                ]}
+              >
                 <View
                   style={[
-                    badgeStyles.coin,
+                    badgeStyles.stamp,
                     {
-                      width: size - 4,
-                      height: size - 4,
-                      borderColor: muted + "60",
-                      backgroundColor: ink + "0A",
+                      width: size - 7,
+                      height: size - 7,
+                      borderColor: palette.ink + "52",
                     },
                   ]}
                 >
                   <Ionicons
                     name={symbol}
                     size={Math.round(size * 0.48)}
-                    color={muted}
-                    style={{ opacity: 0.68 }}
+                    color={palette.ink}
                   />
                 </View>
-              )}
+              </LinearGradient>
               {current ? null : (
                 <View
                   style={[
                     badgeStyles.status,
-                    { backgroundColor: earned ? ink : muted },
+                    {
+                      backgroundColor: earned ? ink : palette.ink,
+                      borderColor: surface,
+                    },
                   ]}
                 >
                   <Ionicons
                     name={earned ? "checkmark" : "lock-closed"}
                     size={earned ? 9 : 7}
-                    color={surface}
+                    color={earned ? surface : palette.gradient[0]}
                   />
                 </View>
               )}
@@ -289,6 +271,7 @@ const badgeStyles = StyleSheet.create({
     justifyContent: "center",
   },
   status: {
+    borderWidth: StyleSheet.hairlineWidth,
     position: "absolute",
     right: -1,
     bottom: 0,

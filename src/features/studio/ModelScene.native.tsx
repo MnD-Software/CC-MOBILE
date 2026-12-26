@@ -13,7 +13,9 @@ export function ModelScene({
   config,
   onUnavailable,
   onPreviewImage,
-  onPortraitMove,
+  captureRequest,
+  onPortraitReady,
+  onCaptureFailed,
 }: {
   html: string;
   transparent?: boolean;
@@ -21,7 +23,10 @@ export function ModelScene({
   /** WebGL could not start or the GPU dropped the context. */
   onUnavailable?: () => void;
   onPreviewImage?: (uri: string) => void;
-  onPortraitMove?: () => void;
+  /** Portraits capture only on demand. Ordinary previews still update automatically. */
+  captureRequest?: number;
+  onPortraitReady?: () => void;
+  onCaptureFailed?: () => void;
 }) {
   const view = useRef<WebView<object>>(null);
   const source = useMemo(() => ({ html }), [html]);
@@ -33,6 +38,13 @@ export function ModelScene({
   }, [config]);
   useEffect(() => {
     if (!onPreviewImage) return;
+    if (captureRequest !== undefined) {
+      if (captureRequest && loaded.current)
+        view.current?.injectJavaScript(
+          `window.cakeSnapshot&&window.cakeSnapshot(${JSON.stringify(sceneJson(latest.current))});true;`,
+        );
+      return;
+    }
     const timer = setTimeout(() => {
       if (loaded.current)
         view.current?.injectJavaScript(
@@ -40,7 +52,7 @@ export function ModelScene({
         );
     }, 800);
     return () => clearTimeout(timer);
-  }, [config, onPreviewImage]);
+  }, [config, onPreviewImage, captureRequest]);
   return (
     <WebView
       ref={view}
@@ -50,14 +62,15 @@ export function ModelScene({
       onLoadEnd={() => {
         loaded.current = true;
         view.current?.injectJavaScript(cakeSceneUpdate(latest.current));
-        if (onPreviewImage)
+        if (captureRequest !== undefined) onPortraitReady?.();
+        else if (onPreviewImage)
           view.current?.injectJavaScript(
             `window.cakeSnapshot&&window.cakeSnapshot(${JSON.stringify(sceneJson(latest.current))});true;`,
           );
       }}
       onMessage={(event) => {
-        if (event.nativeEvent.data === "cake-portrait-moving")
-          onPortraitMove?.();
+        if (event.nativeEvent.data === "cake-capture-failed")
+          onCaptureFailed?.();
         else if (event.nativeEvent.data === "cake-webgl-unavailable")
           onUnavailable?.();
         else

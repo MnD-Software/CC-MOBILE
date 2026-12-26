@@ -268,6 +268,7 @@ function ShopContent({ searchOnly }: { searchOnly: boolean }) {
       shopApi.browseProducts(
         {
           page: pageParam,
+          includeUnpictured: true,
           perPage: 24,
           search: suggestedSearchTerm(debounced) ?? debounced,
           categories: selectedCategories,
@@ -414,7 +415,13 @@ function ShopContent({ searchOnly }: { searchOnly: boolean }) {
   const renderProduct = useCallback(
     ({ item }: { item: StoreProduct }) => (
       <View style={{ width: tileWidth }}>
-        <ProductTile product={item} compact layout="shop" width={tileWidth} />
+        <ProductTile
+          product={item}
+          searchResult={!!debounced}
+          compact
+          layout="shop"
+          width={tileWidth}
+        />
         {plan && catalogueKind(item) === "cake" && (
           <Text
             style={{
@@ -438,7 +445,15 @@ function ShopContent({ searchOnly }: { searchOnly: boolean }) {
         ) : null}
       </View>
     ),
-    [tileWidth, comparing, pair, choosePair, plan, colors.brandStrong],
+    [
+      tileWidth,
+      comparing,
+      pair,
+      choosePair,
+      plan,
+      colors.brandStrong,
+      debounced,
+    ],
   );
   const hasBudget =
     budget.minimumKes !== undefined || budget.maximumKes !== undefined;
