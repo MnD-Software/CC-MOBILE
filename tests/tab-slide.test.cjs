@@ -78,9 +78,11 @@ test("iPhone sliding tabs retain a coloured selection and top edge on narrow and
   for (const width of [280, 335, 390, 430]) {
     for (const dark of [true, false]) {
       const { TabRail } = loadTabs("src/components/ui/CompactTabs.tsx", false, {
-        os: "ios", width, dark,
+        os: "ios",
+        width,
+        dark,
       });
-      const rail = TabRail({index: 1, count: 3, onSlide() {}});
+      const rail = TabRail({ index: 1, count: 3, onSlide() {} });
       const indicator = rail.props.children[0].props.children;
       const style = Object.assign({}, ...indicator.props.children.props.style);
       assert.equal(style.backgroundColor, dark ? "#65153D" : "#FFCAE3");
@@ -116,7 +118,8 @@ test("Android tabs show a pink selection and contrasting text before and after l
         assert.equal(indicator.props.style.left, width ? 0 : "50%");
         assert.notEqual(indicator.props.style.opacity, 0);
         assert.equal(
-          Object.assign({}, ...indicator.props.children.props.style).backgroundColor,
+          Object.assign({}, ...indicator.props.children.props.style)
+            .backgroundColor,
           colors.action,
         );
         assert.equal(

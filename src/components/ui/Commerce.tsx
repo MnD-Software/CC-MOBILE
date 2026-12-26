@@ -283,7 +283,9 @@ export function CustomerBagButton() {
   const { customer } = useAuth();
   const path = usePathname();
   return customer?.role === "customer" ||
-    (customer?.role === "admin" && isShoppingRoute(path)) ? <BagButton /> : null;
+    (customer?.role === "admin" && isShoppingRoute(path)) ? (
+    <BagButton />
+  ) : null;
 }
 /**
  * Persistent browsing chrome for the catalogue surfaces. It intentionally

@@ -4,7 +4,11 @@ const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
 
-async function session(existing = false, failBackend = false, rewardsStatus = 401) {
+async function session(
+  existing = false,
+  failBackend = false,
+  rewardsStatus = 401,
+) {
   const launches = [],
     killed = [],
     signals = {},
@@ -71,20 +75,22 @@ async function session(existing = false, failBackend = false, rewardsStatus = 40
     clearTimeout,
     setTimeout: (callback) => setTimeout(callback, 1),
     fetch: async (url) =>
-      /\/v1\/preview\/(club|gift-cards)$/.test(url) ? { status: rewardsStatus } : url.includes("local-preview/status")
-        ? {
-            ok: true,
-            json: async () => ({
-              local_preview: !failBackend && (existing || ++checks > 1),
-              live_integrations: false,
-            }),
-          }
-        : {
-            ok: true,
-            json: async () => ({
-              extra: { expoClient: { hostUri: "review_user.exp.direct" } },
-            }),
-          },
+      /\/v1\/preview\/(club|gift-cards)$/.test(url)
+        ? { status: rewardsStatus }
+        : url.includes("local-preview/status")
+          ? {
+              ok: true,
+              json: async () => ({
+                local_preview: !failBackend && (existing || ++checks > 1),
+                live_integrations: false,
+              }),
+            }
+          : {
+              ok: true,
+              json: async () => ({
+                extra: { expoClient: { hostUri: "review_user.exp.direct" } },
+              }),
+            },
   });
   await new Promise((resolve) => setTimeout(resolve, 30));
   return { launches, killed, signals, files, state };

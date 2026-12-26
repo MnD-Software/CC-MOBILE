@@ -424,7 +424,9 @@ test("the navbar keeps its glass behind the controls and respects accessibility 
         assert.equal(tree.props.intensity, 42);
         assert.equal(
           tree.props.tint,
-          isDark ? "systemUltraThinMaterialDark" : "systemUltraThinMaterialLight",
+          isDark
+            ? "systemUltraThinMaterialDark"
+            : "systemUltraThinMaterialLight",
         );
         assert.equal(tree.props.children, undefined);
       }
@@ -609,24 +611,34 @@ test("the enlarged preview adds a real-size guide and a top view", () => {
 
 test("iOS floating glass keeps a clear center with reflections only along the rim", () => {
   for (const isDark of [true, false]) {
-    const { FloatingGlass } = loadFunctions("src/components/ui/FloatingGlass.tsx", ["FloatingGlass"], {
-      exports: {}, require: () => ({ jsx, jsxs: jsx }), Platform: { OS: "ios" },
-      View: "View", LinearGradient: "Highlight", GlassMaterial: "Material",
-      StyleSheet: { absoluteFill: {} }, useTheme: () => ({isDark}),
-    });
-    const [base, highlight] = FloatingGlass({solid:false}).props.children;
+    const { FloatingGlass } = loadFunctions(
+      "src/components/ui/FloatingGlass.tsx",
+      ["FloatingGlass"],
+      {
+        exports: {},
+        require: () => ({ jsx, jsxs: jsx }),
+        Platform: { OS: "ios" },
+        View: "View",
+        LinearGradient: "Highlight",
+        GlassMaterial: "Material",
+        StyleSheet: { absoluteFill: {} },
+        useTheme: () => ({ isDark }),
+      },
+    );
+    const [base, highlight] = FloatingGlass({ solid: false }).props.children;
     assert.equal(base.type, "Material");
     assert.equal(highlight.props.locations.join(","), "0,0.05,0.95,1");
     for (const stop of highlight.props.colors.slice(1, 3)) {
       assert.equal(stop, "rgba(255,255,255,0)");
     }
-    assert.equal(FloatingGlass({solid:true}).props.children[1], false);
+    assert.equal(FloatingGlass({ solid: true }).props.children[1], false);
   }
 });
 
 test("only the live DIY editor starts auto-rotation, including full screen", () => {
   const s = studio();
-  const config = () => findAll(s.render(), (n) => n.type === "ModelScene")[0].props.config;
+  const config = () =>
+    findAll(s.render(), (n) => n.type === "ModelScene")[0].props.config;
   assert.equal(config().autoRotate, true);
   s.props.reviewHeight = 132;
   assert.equal(config().autoRotate, false);
@@ -634,7 +646,10 @@ test("only the live DIY editor starts auto-rotation, including full screen", () 
   s.props.writing = true;
   assert.equal(config().autoRotate, false);
   s.props.writing = false;
-  findAll(s.render(), (n) => n.props?.label === "Enlarge preview")[0].props.onPress();
+  findAll(
+    s.render(),
+    (n) => n.props?.label === "Enlarge preview",
+  )[0].props.onPress();
   assert.equal(config().autoRotate, true);
   s.inactive();
   assert.equal(config().reduceMotion, true);

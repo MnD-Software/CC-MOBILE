@@ -20,15 +20,23 @@ const paid = {
 test("only a fresh delivery estimate can replace an update time", async () => {
   const now = Date.now();
   const order = {
-    ...paid, status: "out_for_delivery", fulfilment: "delivery",
+    ...paid,
+    status: "out_for_delivery",
+    fulfilment: "delivery",
     estimated_arrival_at: new Date(now + 900000).toISOString(),
     eta_valid_until: new Date(now + 60000).toISOString(),
   };
   assert.match(deliveryEstimate(order, now).label, /EAT$/);
   assert.equal(deliveryEstimate(order, now + 60001), undefined);
-  assert.equal(deliveryEstimate({ ...order, fulfilment: "pickup" }, now), undefined);
+  assert.equal(
+    deliveryEstimate({ ...order, fulfilment: "pickup" }, now),
+    undefined,
+  );
   assert.equal(deliveryEstimate({ ...order, status: "ready" }, now), undefined);
-  assert.equal(deliveryEstimate({ ...order, eta_valid_until: "bad" }, now), undefined);
+  assert.equal(
+    deliveryEstimate({ ...order, eta_valid_until: "bad" }, now),
+    undefined,
+  );
   const { sync, events } = device();
   await sync("member", order, now);
   assert.equal(events[0][3], now + 60000);
@@ -40,9 +48,13 @@ test("only the tracked order may show a completion tick", async () => {
   for (const match of [true, false]) {
     const { sync, events } = device();
     await sync("member", paid, Date.now() - 1000);
-    await sync("member", undefined, Date.now(), [{
-      ...paid, reference: match ? paid.reference : "APP-OTHER", status: "completed",
-    }]);
+    await sync("member", undefined, Date.now(), [
+      {
+        ...paid,
+        reference: match ? paid.reference : "APP-OTHER",
+        status: "completed",
+      },
+    ]);
     assert.equal(events.at(-1)[2]?.stage, match ? "completed" : undefined);
     if (!match) assert.equal(events[1][1], "immediate");
   }
@@ -123,11 +135,14 @@ function device(getSimba) {
 test("the confirmation uses a shared portrait and still starts if it is unavailable", async () => {
   const uri = "file:///shared/cake-city-chef-v1.png";
   for (const available of [true, false]) {
-    const {events,sync}=device(async()=>{ if (!available) throw Error("No app group"); return uri; });
-    await sync("member",paid,Date.now());
+    const { events, sync } = device(async () => {
+      if (!available) throw Error("No app group");
+      return uri;
+    });
+    await sync("member", paid, Date.now());
     assert.equal(events[0][1].simbaUri, available ? uri : undefined);
-    await sync("member",{...paid,status:"preparing"},Date.now()+1);
-    assert.equal(events[1][1].simbaUri,undefined);
+    await sync("member", { ...paid, status: "preparing" }, Date.now() + 1);
+    assert.equal(events[1][1].simbaUri, undefined);
   }
 });
 

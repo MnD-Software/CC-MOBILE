@@ -105,11 +105,12 @@ function AppStack() {
         animation: "none",
         contentStyle: { backgroundColor: colors.background },
         // Expo Go owns its Info.plist and uses the shell StatusBar instead.
-        ...(Platform.OS === "ios" && !isRunningInExpoGo() && {
-          statusBarStyle,
-          statusBarHidden: false,
-          statusBarAnimation: "none" as const,
-        }),
+        ...(Platform.OS === "ios" &&
+          !isRunningInExpoGo() && {
+            statusBarStyle,
+            statusBarHidden: false,
+            statusBarAnimation: "none" as const,
+          }),
       }}
     >
       <Stack.Screen name="(tabs)" />

@@ -52,7 +52,7 @@ function mount() {
         timing: (_, config) => ({
           start(complete) {
             assert.equal(config.useNativeDriver, true);
-            finishTurn = () => complete({finished: true});
+            finishTurn = () => complete({ finished: true });
             started++;
           },
           stop() {},

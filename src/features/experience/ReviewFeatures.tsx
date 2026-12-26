@@ -202,9 +202,7 @@ export function ClubHighlights({ owner }: { owner: string }) {
         { auth: true },
       );
       setNotice(
-        "Your one-use code is " +
-          result.code +
-          " · KSh 100 off at checkout.",
+        "Your one-use code is " + result.code + " · KSh 100 off at checkout.",
       );
     } catch {
       setNotice(
@@ -227,8 +225,7 @@ export function ClubHighlights({ owner }: { owner: string }) {
       {query.isError || query.isPaused ? (
         <>
           <Text>
-            We couldn’t refresh your rewards. You can still manage your
-            dates.
+            We couldn’t refresh your rewards. You can still manage your dates.
           </Text>
           <Button
             size="sm"
