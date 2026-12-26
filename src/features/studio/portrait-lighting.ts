@@ -15,7 +15,7 @@ const surface = `
 varying vec3 vN,vC,vW;
 varying vec2 vK;
 uniform vec3 uEye,uTint;
-uniform float uGloss,uMetal,uSheen;
+uniform float uGloss,uMetal,uSheen,uPiping;
 uniform sampler2D uDepth;
 float grain(vec3 p){
   p=fract(p*vec3(.1031,.103,.0973));
@@ -101,6 +101,13 @@ void main(){
   col+=cream*vec3(.029,.016,.009)*max(0.,dot(n,-key))*(.5+.5*soft);
   if(uGloss>.68&&uGloss<.76&&uMetal<.1){
     col+=base*(.08*crumb+.16*max(n.y,0.))+.034*vec3(1.,.33,.17)*rim;
+  }
+  // Soft fill on piped cream keeps the customer accent consistent around
+  // the cake. A narrow occlusion range leaves the folds visible in shade.
+  if(uPiping>.5){
+    float light=.747+.128*direct+.082*soft+.045*max(n.y,0.);
+    float fold=.03*rim+.013*(fleck-.5);
+    col=uTint*vC*vec3(1.,.995,.972)*(light+fold);
   }
   // Preserve folds in white piping instead of clipping sunlit ridges to white.
   vec3 shoulder=max(col-vec3(.68),vec3(0.));

@@ -122,6 +122,9 @@ test("a portrait stays interactive and recaptures only after the final touch", (
   const portrait = sceneHtml(config, false, true);
   assert.ok(!portrait.includes('"photo":"data:image/jpeg'));
   assert.ok(portrait.includes("if(STUDIO)return pipedCream"));
+  assert.ok(portrait.includes('m.kind==="rosette"||m.kind==="pipe"?1:0'));
+  assert.ok(portrait.includes("col=uTint*vC"));
+  assert.ok(!sceneHtml(config).includes("if(uPiping>.5)"));
   assert.ok(portrait.includes("vec3 paper=mix(aqua,pink"));
   assert.ok(!sceneHtml(config).includes("vec3 paper=mix(aqua,pink"));
   assert.ok(portrait.includes("plateShadow("));

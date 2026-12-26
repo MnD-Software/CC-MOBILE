@@ -416,9 +416,9 @@ function pipedCream(g,o,y,size){
    var r=coil+radius*Math.cos(t);
    var h=scale*(.115+.32*tip*tip)+rise*u+.9*radius*Math.sin(t);
    return [o.x+r*Math.cos(theta)+scale*.23*tip*Math.cos(a+1.6),y+h,o.z+r*Math.sin(theta)+scale*.23*tip*Math.sin(a+1.6)];
- },function(u,v){return scl(whiteCream,.76+.21*u+.045*Math.cos(-6*TAU*v-u*5+phase))},[1,0]);
+ },function(u,v){return scl(whiteCream,.956+.03*u+.014*Math.cos(-6*TAU*v-u*5+phase))},[1,0]);
 }
-var whiteCream=[1,.985,.946];
+var whiteCream=[1,.995,.978];
 // Place a fresh half at each strawberry position, leaning back towards the
 // centre. The cut surface and skin share a boundary when viewed from behind.
 function portraitBerry(g,x,y,z,index,radius){
@@ -865,7 +865,7 @@ meshes.forEach(function(m){var T=m.piece==='slice'?off.slice():[0,0,0],S=[gs[0],
  else if(m.kind==='balloon'){if(!reduce){T[1]+=Math.sin(time*1.3+m.seed)*.04;busy=true}}
  T[1]+=dropY(m.tier);
  if(m.kind==='candle'||m.kind==='wire')T[1]+=(1-bounce(anim.candle))*.9;if(m.kind==='sprinkle')T[1]+=(1-ease(anim.sprinkle))*.7;if(m.kind==='fruit')T[1]+=(1-bounce(anim.fruit))*.6;if(m.kind==='flower')T[1]+=(1-bounce(anim.deco))*.7;
- gl.uniform2f(MESH.u.uTurn,m.piece==="slice"?turnC:1,m.piece==="slice"?turnS:0);gl.uniform3fv(MESH.u.uT,T);gl.uniform3fv(MESH.u.uS,S);gl.uniform3fv(MESH.u.uTint,tintFor(m));gl.uniform1f(MESH.u.uGrow,m.kind==='drip'?ease(anim.drip):1);gl.uniform1f(MESH.u.uTop,m.kind==='drip'?state.top.y0+state.top.H-state.top.b:-99);gl.uniform1f(MESH.u.uGloss,m.mat.gloss);gl.uniform1f(MESH.u.uSheen,m.mat.sheen);gl.uniform1f(MESH.u.uMetal,m.mat.metal);useMesh(m);gl.drawArrays(gl.TRIANGLES,0,m.count)});
+ gl.uniform2f(MESH.u.uTurn,m.piece==="slice"?turnC:1,m.piece==="slice"?turnS:0);gl.uniform3fv(MESH.u.uT,T);gl.uniform3fv(MESH.u.uS,S);gl.uniform3fv(MESH.u.uTint,tintFor(m));gl.uniform1f(MESH.u.uGrow,m.kind==='drip'?ease(anim.drip):1);gl.uniform1f(MESH.u.uTop,m.kind==='drip'?state.top.y0+state.top.H-state.top.b:-99);gl.uniform1f(MESH.u.uGloss,m.mat.gloss);gl.uniform1f(MESH.u.uSheen,m.mat.sheen);if(STUDIO)gl.uniform1f(MESH.u.uPiping,m.kind==="rosette"||m.kind==="pipe"?1:0);gl.uniform1f(MESH.u.uMetal,m.mat.metal);useMesh(m);gl.drawArrays(gl.TRIANGLES,0,m.count)});
 [MESH.a.aN,MESH.a.aC,MESH.a.aK].forEach(function(a){gl.disableVertexAttribArray(a)});
 // Piped message, toppers, flames and sparkles
 gl.useProgram(SPRITE.p);gl.bindBuffer(gl.ARRAY_BUFFER,quad);gl.enableVertexAttribArray(SPRITE.a.aUV);gl.vertexAttribPointer(SPRITE.a.aUV,2,gl.FLOAT,false,0,0);gl.enable(gl.BLEND);gl.depthMask(false);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
