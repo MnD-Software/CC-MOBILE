@@ -105,9 +105,9 @@ void main(){
   // Soft fill on piped cream keeps the customer accent consistent around
   // the cake. A narrow occlusion range leaves the folds visible in shade.
   if(uPiping>.5){
-    float light=.747+.128*direct+.082*soft+.045*max(n.y,0.);
+    float light=.55+.275*direct+.145*soft+.105*max(n.y,0.);
     float fold=.03*rim+.013*(fleck-.5);
-    col=uTint*vC*vec3(1.,.995,.972)*(light+fold);
+    col=uTint*vC*vec3(1.,.986,.944)*(light+fold);
   }
   // Preserve folds in white piping instead of clipping sunlit ridges to white.
   vec3 shoulder=max(col-vec3(.68),vec3(0.));
