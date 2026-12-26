@@ -137,3 +137,57 @@ def test_scheduled_gift_release_and_replay(system):
     assert len(cards()) == 1
     login()
     assert client.get(URL).json()["purchases"][0]["state"] == "completed"
+
+
+def test_hosted_gift_custom_amount_is_private_and_cannot_be_used_live(system, monkeypatch):
+    client = system["client"]
+    settings = get_settings()
+    data = {**DATA, "kes": 1379}
+    path = URL + "/preview"
+    assert client.post(path, json=data).status_code == 403
+    monkeypatch.setattr(settings, "hosted_test_checkout_enabled", True)
+    history = client.get(URL).json()
+    assert history["hosted_preview"] and not history["enabled"]
+    for amount in [0, -1, 1.5, 100001, "500"]:
+        assert client.post(path, json={**data, "kes": amount}).status_code == 422
+    assert client.post(path, json={**data, "email": "missing@example.com"}).status_code == 422
+    result = client.post(path, json=data)
+    assert result.status_code == 200, result.text
+    row = result.json()
+    assert row["state"] == "completed" and not row["self"] and not row["payment_url"]
+    assert client.post(path, json=data).json() == row
+    assert client.post(path, json={**data, "kes": 2}).status_code == 409
+    code = "gift-demo-" + row["reference"][5:]
+    def gifts():
+        offers = client.post("/v1/account/coupons/available",
+                             json={"subtotal_minor": 0, "saved_codes": [code]}).json()["coupons"]
+        return [c for c in offers if c["code"] == code]
+
+    assert not gifts()
+    login("other")
+    card, = gifts()
+    assert card["amount_minor"] == 137900 and card["gift_message"] == data["message"]
+    assert card["gift_style"] == data["gift_style"] and card["gift_sender"] == "Test"
+    system["payload"]["coupon_code"] = code
+    quote_path = "/v1/app-checkout/quote"
+    assert client.post(quote_path, json=system["payload"]).status_code == 200
+    monkeypatch.setattr(settings, "hosted_test_checkout_enabled", False)
+    assert not gifts()
+    assert client.post(quote_path, json=system["payload"]).status_code == 409
+    login()
+    assert not client.get(URL).json()["purchases"]
+    assert not system["calls"]
+
+
+def test_hosted_self_and_scheduled_gifts(system, monkeypatch):
+    from datetime import datetime, UTC, timedelta
+    client = system["client"]
+    monkeypatch.setattr(get_settings(), "hosted_test_checkout_enabled", True)
+    later = (datetime.now(UTC) + timedelta(days=1)).isoformat()
+    for kes, delivery in [(1, None), (100000, later)]:
+        data = {**DATA, "request_id": str(uuid4()), "email": None, "kes": kes, "deliver_at": delivery}
+        row = client.post(URL + "/preview", json=data).json()
+        assert row["self"] and row["state"] == ("scheduled" if delivery else "completed")
+    offers = client.post("/v1/account/coupons/available", json={"subtotal_minor": 0}).json()["coupons"]
+    assert [c["amount_minor"] for c in offers if c["code"].startswith("gift-demo-")] == [100]
+    assert not system["calls"]

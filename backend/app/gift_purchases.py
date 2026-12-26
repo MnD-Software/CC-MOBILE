@@ -1,4 +1,4 @@
-"""Paid, single-use gifts. Never create credit from a client return URL."""
+"""Paid gifts and separately gated no-charge previews. Never create credit from a client return URL."""
 from datetime import UTC, datetime, timedelta
 from urllib.parse import urlsplit
 from uuid import UUID
@@ -6,7 +6,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import AwareDatetime, BaseModel, ConfigDict, EmailStr, Field
-from sqlalchemy import DateTime, ForeignKey, String, select, update
+from sqlalchemy import DateTime, ForeignKey, String, func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Mapped, Session, mapped_column, relationship
 
@@ -24,6 +24,7 @@ from .routes_club import member
 router = APIRouter(prefix="/v1/account/gift-cards", tags=["gifting"])
 
 
+HOSTED = "hosted-preview"
 DEFAULT_STYLE = "berry-gold-heart"
 GiftStyle = Annotated[str, Field(pattern=r"^(berry|ocean|jade|violet)-(gold|silver)-(heart|star|bloom)$")]
 
@@ -59,8 +60,8 @@ def gift_rule(gift):
     rule = {"title": "Cake City gift card", "description": gift.message or "A little joy for you"}
     if gift.deliver_at:
         rule["starts_at"] = gift.deliver_at
-    return PromotionRule(code=("gift-test-" if gift.account_id == "isolated-preview" else "gift-paid-")
-                          + gift.reference[5:], payload=rule)
+    prefix = {HOSTED: "gift-demo-", "isolated-preview": "gift-test-"}.get(gift.account_id, "gift-paid-")
+    return PromotionRule(code=prefix + gift.reference[5:], payload=rule)
 
 
 class GiftPurchase(Base):
@@ -104,6 +105,16 @@ class Purchase(BaseModel):
     request_id: UUID
 
 
+class HostedGift(Purchase):
+    email: EmailStr | None = None
+
+
+def hosted_gifts_enabled():
+    settings = get_settings()
+    return (settings.hosted_test_checkout_enabled and not settings.beta_sandbox_only
+            and not settings.odoo_enabled and not settings.odoo_loyalty_authority)
+
+
 def available(db):
     settings = get_settings()
     policy = db.get(AppPolicy, "checkout")
@@ -121,9 +132,63 @@ def view(gift, can_pay):
 @router.get("")
 def history(actor=Depends(member), db: Session = Depends(get_db)):
     ready = actor.role == "customer" and available(db)
-    rows = db.scalars(select(GiftPurchase).where(GiftPurchase.sender == actor.id)
-                      .order_by(GiftPurchase.created.desc()).limit(30))
-    return {"scheduling": True, "enabled": ready, "purchases": [view(g, ready) for g in rows]}
+    hosted = actor.role in {"customer", "admin"} and hosted_gifts_enabled()
+    query = select(GiftPurchase).where(GiftPurchase.sender == actor.id)
+    if not hosted:
+        query = query.where(GiftPurchase.account_id != HOSTED)
+    rows = db.scalars(query.order_by(GiftPurchase.created.desc()).limit(30))
+    return {"scheduling": True, "enabled": ready, "hosted_preview": hosted,
+            "purchases": [view(g, ready) for g in rows]}
+
+
+@router.post("/preview")
+def send_preview(data: HostedGift, actor=Depends(member), db: Session = Depends(get_db)):
+    from .customer_lifecycle import ClosedAccount
+    if actor.role not in {"customer", "admin"} or not hosted_gifts_enabled():
+        raise HTTPException(403, "No-charge gifts are unavailable.")
+    # Serialize retries and the hourly send limit for this sender.
+    sender = db.scalar(select(Customer).where(Customer.id == actor.id).with_for_update())
+    recipient = sender if data.email is None else db.scalar(select(Customer).where(
+        Customer.email == str(data.email).casefold(), Customer.role == "customer"))
+    if not recipient or db.get(ClosedAccount, recipient.id) or db.get(ClosedAccount, sender.id):
+        raise HTTPException(422, "Choose a registered Cake City customer.")
+    return issue_preview(db, sender, recipient, data, hosted=True)
+
+
+def issue_preview(db, actor, recipient, data, *, hosted):
+    key = digest([actor.id, str(data.request_id)])[:32]
+    reference = ("DEMO-" if hosted else "TEST-") + key
+    code = ("gift-demo-" if hosted else "gift-test-") + key
+    gift = db.get(GiftPurchase, reference)
+    if not gift:
+        if hosted:
+            recent = db.scalar(select(func.count()).select_from(GiftPurchase).where(
+                GiftPurchase.sender == actor.id, GiftPurchase.account_id == HOSTED,
+                GiftPurchase.created >= datetime.now(UTC) - timedelta(hours=1)))
+            if recent >= 20:
+                raise HTTPException(429, "Please wait before sending more gifts.")
+        gift = GiftPurchase(reference=reference, sender=actor.id, recipient=recipient.id,
+                            recipient_hint="My wallet" if recipient.id == actor.id
+                            else recipient.email[:1] + "***@" + recipient.email.split("@")[-1],
+                            kes=data.kes, message=data.message, state="completed",
+                            account_id=HOSTED if hosted else "isolated-preview", fingerprint=key)
+        schedule_gift(gift, data.deliver_at)
+        gift.design = GiftDesign(style=data.gift_style)
+        db.add(gift)
+        db.add(AppCoupon(code=code, customer_id=recipient.id, amount_minor=data.kes * 100,
+                         minimum_minor=data.kes * 100, usage_limit=1))
+        try:
+            db.flush()
+            db.add(gift_rule(gift))
+            db.commit()
+        except IntegrityError:
+            db.rollback()
+            gift = db.get(GiftPurchase, reference)
+            if not gift:
+                raise
+    if gift.deliver_at != delivery_time(data.deliver_at) or (gift.sender, gift.recipient, gift.kes, gift.message, gift.gift_style) != (actor.id, recipient.id, data.kes, data.message, data.gift_style):
+        raise HTTPException(409, "Check your previous test gift in Sent.")
+    return {**view(gift, False), "self": gift.recipient == actor.id}
 
 
 @router.post("")
@@ -241,7 +306,7 @@ async def reconcile_gift(db, reference, tracking):
 @router.post("/{reference}/verify")
 async def verify(reference: str, actor=Depends(member), db: Session = Depends(get_db)):
     gift = db.get(GiftPurchase, reference)
-    if not gift or gift.sender != actor.id:
+    if not gift or gift.sender != actor.id or (gift.account_id == HOSTED and not hosted_gifts_enabled()):
         raise HTTPException(404, "Gift not found.")
     if gift.tracking and gift.state == "pending":
         gift = await reconcile_gift(db, reference, gift.tracking)

@@ -25,6 +25,10 @@ def active(rule):
 
 
 def eligibility(db, coupon, customer_id):
+    if coupon.code.startswith("gift-demo-"):
+        from .gift_purchases import hosted_gifts_enabled
+        if not hosted_gifts_enabled() or not customer_id or coupon.customer_id != customer_id:
+            return False
     rule = rules(db, coupon.code)
     if not active(rule): return False
     from .marketing_crm import matches

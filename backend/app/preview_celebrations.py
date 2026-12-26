@@ -16,15 +16,14 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Mapped, Session, mapped_column
 
 from .app_catalogue import products
-from .app_commerce import digest
 from .app_delivery import delivery_fee
 from .commerce_models import AppCoupon, AppOrder, AppProduct, AppPolicy
 from .db import Base, get_db
 from .experience import MARKETING, permit
 from .journey import JourneySignal, consent
 from pydantic import AwareDatetime
-from .gift_purchases import delivery_time, schedule_gift, gift_rule
-from .gift_purchases import DEFAULT_STYLE, GiftDesign, GiftPurchase, GiftStyle, view as gift_view
+from .gift_purchases import issue_preview
+from .gift_purchases import DEFAULT_STYLE, GiftPurchase, GiftStyle, view as gift_view
 from .models import Celebration, Customer
 from .notification_models import OrderReview
 from .product_rules import has_image, media_index
@@ -68,33 +67,7 @@ def send_test_gift(data: PreviewGift, actor=Depends(member), db: Session = Depen
         Customer.email == data.email.casefold(), Customer.role == "customer"))
     if not recipient or db.get(ClosedAccount, recipient.id) or db.get(ClosedAccount, actor.id):
         raise HTTPException(422, "Choose a registered test customer.")
-    key = digest([actor.id, str(data.request_id)])[:32]
-    reference = "TEST-" + key
-    code = "gift-test-" + key
-    gift = db.get(GiftPurchase, reference)
-    if not gift:
-        gift = GiftPurchase(reference=reference, sender=actor.id, recipient=recipient.id,
-                            recipient_hint="My wallet" if recipient.id == actor.id
-                            else recipient.email[:1] + "***@" + recipient.email.split("@")[-1],
-                            kes=data.kes, message=data.message, state="completed",
-                            account_id="isolated-preview", fingerprint=key)
-        schedule_gift(gift, data.deliver_at)
-        gift.design = GiftDesign(style=data.gift_style)
-        db.add(gift)
-        db.add(AppCoupon(code=code, customer_id=recipient.id, amount_minor=data.kes * 100,
-                         minimum_minor=data.kes * 100, usage_limit=1))
-        try:
-            db.flush()
-            db.add(gift_rule(gift))
-            db.commit()
-        except IntegrityError:
-            db.rollback()
-            gift = db.get(GiftPurchase, reference)
-            if not gift:
-                raise
-    if gift.deliver_at != delivery_time(data.deliver_at) or (gift.sender, gift.recipient, gift.kes, gift.message, gift.gift_style) != (actor.id, recipient.id, data.kes, data.message, data.gift_style):
-        raise HTTPException(409, "Check your previous test gift in Sent.")
-    return {**gift_view(gift, False), "self": gift.recipient == actor.id}
+    return issue_preview(db, actor, recipient, data, hosted=False)
 
 
 async def measure(request, call_next):

@@ -50,6 +50,9 @@ def available(data: AvailableCoupons, actor=Depends(member), db: Session = Depen
         AppCoupon.customer_id == actor.id,
         (AppCoupon.customer_id.is_(None) & AppCoupon.code.in_(codes)),
     )).order_by(AppCoupon.amount_minor.desc(), AppCoupon.code).limit(100)
+    from .gift_purchases import hosted_gifts_enabled
+    if not hosted_gifts_enabled():
+        query = query.where(~AppCoupon.code.startswith("gift-demo-"))
     offers = []
     for coupon in db.scalars(query):
         if not eligibility(db,coupon,actor.id): continue
@@ -64,10 +67,11 @@ def available(data: AvailableCoupons, actor=Depends(member), db: Session = Depen
             "remaining_to_minimum_minor": max(0, coupon.minimum_minor - data.subtotal_minor)})
     # Only a verified purchase for this recipient may identify a sender.
     # Keep names and messages out of the public promotions endpoint.
-    gifts = {c["code"]: c for c in offers if c["personal"] and c["code"].startswith(("gift-paid-", "gift-test-"))}
+    prefixes = {"gift-paid-": "GIFT-", "gift-test-": "TEST-", "gift-demo-": "DEMO-"}
+    gifts = {c["code"]: c for c in offers if c["personal"] and c["code"][:10] in prefixes}
     if gifts:
         from .gift_purchases import DEFAULT_STYLE, GiftDesign, GiftPurchase
-        references = {("GIFT-" if code.startswith("gift-paid-") else "TEST-") + code[10:]: card
+        references = {prefixes[code[:10]] + code[10:]: card
                       for code, card in gifts.items()}
         rows = db.execute(select(GiftPurchase.reference, GiftPurchase.message, Customer.first_name, GiftDesign.style)
                           .join(Customer, Customer.id == GiftPurchase.sender)
