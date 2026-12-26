@@ -273,3 +273,13 @@ def test_discovery_prefers_upcoming_occasions_then_frequently_ordered_cakes():
     assert reason == "For your upcoming celebration"
     assert rank_discovery(cakes, orders, [("birthday", 2, 29)], date(2026, 12, 23)) == "Based on your past orders"
     assert cakes[0].id == 1
+
+
+def test_personal_insights_count_repeat_orders_not_line_quantity():
+    from types import SimpleNamespace
+    from app.experience import purchase_insights
+    def order(*names):
+        return SimpleNamespace(snapshot={"lines": [{"name": n, "quantity": 5} for n in names]})
+    assert purchase_insights([order("Lemon", "Lemon")])["favourite"] is None
+    assert purchase_insights([order("Lemon", "Lemon"), order("Lemon", "Vanilla")]) == {
+        "orders": 2, "distinct": 2, "favourite": "Lemon", "frequency": 2}

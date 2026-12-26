@@ -12,6 +12,7 @@ import { BottomSheet } from "@/components/ui/BottomSheet";
 import { Button } from "@/components/ui/Button";
 import { CompactTabs } from "@/components/ui/CompactTabs";
 import { Feedback, Notice, useToast } from "@/components/ui/Commerce";
+import { CampaignDateField } from "@/components/ui/CampaignDateField";
 import { Input } from "@/components/ui/Input";
 import { Text } from "@/components/ui/Typography";
 import { useTheme } from "@/theme/ThemeProvider";
@@ -28,6 +29,7 @@ const path = env.reviewCheckout
   ? "/v1/preview/gift-cards"
   : "/v1/account/gift-cards";
 type Purchase = {
+  deliver_at?: string | null;
   gift_style?: string;
   self?: boolean;
   reference: string;
@@ -37,6 +39,7 @@ type Purchase = {
   recipient_hint: string;
 };
 type History = {
+  scheduling?: boolean;
   preview?: boolean;
   enabled: boolean;
   purchases: Purchase[];
@@ -53,7 +56,8 @@ type Gift = {
 };
 type Page = "send" | "received" | "sent";
 const states: Record<string, string> = {
-  completed: "Sent",
+  completed: "Delivered to Club",
+  scheduled: "Scheduled",
   failed: "Payment failed",
   reversed: "Reversed",
   pending: "Awaiting payment",
@@ -67,6 +71,24 @@ const greetings = [
   ["Thank you", "A sweet thank-you for everything you do."],
   ["Just because", "A little joy, just for you."],
 ] as const;
+
+function midnightInKenya() {
+  const next = new Date(Date.now() + 3 * 3600000);
+  next.setUTCHours(21, 0, 0, 0);
+  return next.toISOString();
+}
+function deliveryLabel(iso: string) {
+  return (
+    new Date(iso).toLocaleString("en-GB", {
+      timeZone: "Africa/Nairobi",
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+    }) + " EAT"
+  );
+}
 
 export function GiftCards() {
   const { customer } = useAuth();
@@ -96,14 +118,21 @@ export function GiftCards() {
   const [review, setReview] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [delivery, setDelivery] = useState("");
   const [payment, setPayment] = useState<Purchase>();
   const goHome = useRef(false);
   const queued = useRef<Purchase | undefined>(undefined);
   const key = useRef("");
   const lock = useRef(false);
-  const history = useQuery({
+  const history = useQuery<History>({
     queryKey: ["gift-purchases", customer?.id, path],
     enabled: open && !!customer,
+    refetchInterval: (query) =>
+      open &&
+      page === "sent" &&
+      query.state.data?.purchases.some((row) => row.state === "scheduled")
+        ? 60000
+        : false,
     queryFn: async ({ signal }): Promise<History> => {
       try {
         return await api.get<History>(path, { auth: true, signal });
@@ -126,10 +155,14 @@ export function GiftCards() {
     !!customer?.email &&
     email.trim().toLowerCase() === customer.email.trim().toLowerCase();
   const self = test && (ownWallet || sameEmail);
+  const canSchedule =
+    history.data?.enabled && history.data.scheduling && (test || !sameEmail);
+  const scheduled = canSchedule ? delivery : "";
   const received = useQuery({
     queryKey: ["received-gifts", customer?.id],
     enabled: open && !!customer && page === "received",
-    refetchInterval: test && open && page === "received" ? 10000 : false,
+    refetchInterval:
+      open && page === "received" ? (test ? 10000 : 60000) : false,
     queryFn: async ({ signal }) => {
       const data = await api.post<{ coupons: Gift[] }>(
         "/v1/account/coupons/available",
@@ -192,6 +225,17 @@ export function GiftCards() {
       previewSelf();
       return;
     }
+    if (
+      scheduled &&
+      !(
+        Date.parse(scheduled) > Date.now() &&
+        Date.parse(scheduled) <= Date.now() + 366 * 86400000
+      )
+    ) {
+      setReview(false);
+      setError("Choose a future delivery time within one year.");
+      return;
+    }
     if (!review) {
       if (!self && !z.string().email().safeParse(email.trim()).success) {
         setError("Enter a valid recipient email.");
@@ -211,15 +255,17 @@ export function GiftCards() {
           kes,
           message: message.trim(),
           gift_style: design,
+          ...(scheduled ? { deliver_at: scheduled } : {}),
           request_id: key.current,
         },
         { auth: true },
       );
       key.current = "";
+      setDelivery("");
       setEmail("");
       setOwnWallet(false);
       setMessage("");
-      show(test && row.self ? "received" : "sent");
+      show(test && row.self && row.state !== "scheduled" ? "received" : "sent");
       void history.refetch();
       if (test) {
         for (const name of [
@@ -228,7 +274,13 @@ export function GiftCards() {
           "checkout-coupons",
         ])
           void client.invalidateQueries({ queryKey: [name, customer?.id] });
-        toast(row.self ? "Gift added to your wallet." : "Gift sent.");
+        toast(
+          row.state === "scheduled"
+            ? "Gift scheduled."
+            : row.self
+              ? "Gift added to your wallet."
+              : "Gift sent.",
+        );
       } else if (row.payment_url) pay(row);
     });
   }
@@ -241,6 +293,7 @@ export function GiftCards() {
       );
       await history.refetch();
       if (resume && latest.payment_url) pay(latest);
+      else if (latest.state === "scheduled") toast("Your gift is scheduled.");
       else if (latest.state === "completed") toast("Gift card sent.");
     });
   }
@@ -554,6 +607,45 @@ export function GiftCards() {
                           of Cake City.
                         </Text>
                       ) : null}
+                      {canSchedule ? (
+                        <View style={{ gap: 8 }}>
+                          <Text style={title}>Delivery to Club</Text>
+                          <CompactTabs<"now" | "later">
+                            vivid
+                            label="Gift delivery"
+                            items={[
+                              { id: "now", label: "Send now" },
+                              { id: "later", label: "Schedule" },
+                            ]}
+                            value={delivery ? "later" : "now"}
+                            onChange={(choice) => {
+                              key.current = "";
+                              setError("");
+                              setDelivery(
+                                choice === "later" ? midnightInKenya() : "",
+                              );
+                            }}
+                          />
+                          {delivery ? (
+                            <>
+                              <CampaignDateField
+                                label="Kenya time"
+                                minimumDate={new Date()}
+                                value={delivery}
+                                onChange={(iso) => {
+                                  key.current = "";
+                                  setError("");
+                                  setDelivery(iso);
+                                }}
+                              />
+                              <Text style={caption}>
+                                Set for {deliveryLabel(delivery)}. The card
+                                stays hidden until then.
+                              </Text>
+                            </>
+                          ) : null}
+                        </View>
+                      ) : null}
                       <Input
                         label="Personal message (optional)"
                         maxLength={160}
@@ -606,9 +698,13 @@ export function GiftCards() {
                   )}
                   {review ? (
                     <Text style={caption}>
-                      {test
-                        ? "Available immediately in Club."
-                        : "Sent to their Club account after payment."}{" "}
+                      {scheduled
+                        ? "Deliver to Club on " +
+                          deliveryLabel(scheduled) +
+                          (test ? "." : " after payment clears.")
+                        : test
+                          ? "Available immediately in Club."
+                          : "Sent to their Club account after payment."}{" "}
                       Use once on an order worth at least {money(kes)},
                       excluding delivery.
                     </Text>
@@ -631,11 +727,15 @@ export function GiftCards() {
                       !test && sameEmail
                         ? "Preview on Home"
                         : review
-                          ? test
-                            ? self
-                              ? "Add to my wallet"
-                              : "Send gift"
-                            : "Pay " + money(kes) + " & send"
+                          ? scheduled
+                            ? test
+                              ? "Schedule gift"
+                              : "Pay " + money(kes) + " & schedule"
+                            : test
+                              ? self
+                                ? "Add to my wallet"
+                                : "Send gift"
+                              : "Pay " + money(kes) + " & send"
                           : "Preview gift"
                     }
                     disabled={
@@ -679,6 +779,11 @@ export function GiftCards() {
                       <View style={{ flex: 1, gap: 3 }}>
                         <Text style={title}>{money(row.kes)}</Text>
                         <Text style={caption}>{row.recipient_hint}</Text>
+                        {row.deliver_at && row.state === "scheduled" ? (
+                          <Text style={caption}>
+                            {deliveryLabel(row.deliver_at)}
+                          </Text>
+                        ) : null}
                         <Text
                           style={{
                             color: colors.brandStrong,

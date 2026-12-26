@@ -93,6 +93,12 @@ type Prefs = {
   personalised: boolean;
 };
 export type Home = {
+  insights?: {
+    orders: number;
+    distinct: number;
+    favourite: string | null;
+    frequency: number;
+  } | null;
   personal_match?: boolean;
   preferences: Prefs;
   usual: {
@@ -303,6 +309,50 @@ export function ExperienceScreen() {
         ) : null}
         {tab === "usual" ? (
           <>
+            {query.data?.insights && query.data.insights.orders > 0 ? (
+              <View
+                style={{
+                  backgroundColor: colors.surface,
+                  borderColor: colors.border,
+                  borderWidth: 1,
+                  borderRadius: 18,
+                  padding: 14,
+                  gap: 8,
+                }}
+              >
+                <Text
+                  style={{
+                    fontSize: 12,
+                    fontWeight: "700",
+                    color: colors.muted,
+                  }}
+                >
+                  Your last {query.data.insights.orders}{" "}
+                  {query.data.insights.orders === 1 ? "order" : "orders"}
+                </Text>
+                <Text
+                  style={{ color: colors.ink, fontSize: 17, fontWeight: "800" }}
+                >
+                  {query.data.insights.favourite
+                    ? query.data.insights.favourite + " is a favourite"
+                    : query.data.insights.distinct +
+                      (query.data.insights.distinct === 1
+                        ? " product tried"
+                        : " products tried")}
+                </Text>
+                {query.data.insights.favourite ? (
+                  <Text
+                    style={{
+                      color: colors.brandStrong,
+                      fontWeight: "600",
+                      fontSize: 13,
+                    }}
+                  >
+                    Chosen in {query.data.insights.frequency} orders
+                  </Text>
+                ) : null}
+              </View>
+            ) : null}
             <PlannedOrders again={again} busy={busy} />
             {query.isPending ? (
               <Feedback loading />

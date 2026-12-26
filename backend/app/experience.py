@@ -163,6 +163,35 @@ def save_preferences(data: Preferences, actor=Depends(member), db: Session = Dep
     db.commit()
     return row.payload
 
+@router.get("/size-prices")
+def size_prices(actor=Depends(member), db: Session = Depends(get_db)):
+    """Only visible, purchasable variations. Final pricing still belongs to checkout."""
+    from .app_catalogue import products
+    return variation_index(db, products)
+
+
+def variation_index(db, products):
+    rows, _ = products(db, {"type": "variation", "per_page": 100000})
+    return {str(p["id"]): int(p["prices"]["price"]) / 100 for p in rows
+            if p.get("is_purchasable") and p.get("is_in_stock")
+            and p.get("prices", {}).get("currency_code") == "KES"
+            and p["prices"].get("currency_minor_unit") == 2
+            and str(p["prices"].get("price", "")).isdigit()}
+
+
+def purchase_insights(orders):
+    """Account-only frequency, never report test or refunded amounts as spend."""
+    from collections import Counter
+    favourites = Counter()
+    for order in orders:
+        names = {str(line.get("name") or "").strip() for line in order.snapshot.get("lines", [])}
+        favourites.update(sorted(name for name in names if name))
+    top = favourites.most_common(1)
+    return {"orders": len(orders), "distinct": len(favourites),
+            "favourite": top[0][0] if top and top[0][1] > 1 else None,
+            "frequency": top[0][1] if top else 0}
+
+
 def recent_orders(db, identity):
     return list(db.scalars(select(AppOrder).where(AppOrder.customer_id == identity,
         AppOrder.payment_state == 'completed', AppOrder.state.notin_(['cancelled','payment_failed']))
@@ -258,6 +287,7 @@ def home(response: Response, actor=Depends(member), db: Session = Depends(get_db
         occasions = db.execute(select(Celebration.occasion, Celebration.month, Celebration.day)
                                .where(Celebration.customer_id == actor.id))
         ranking = rank_discovery(rows, orders, occasions, datetime.now(NAIROBI).date())
+    insights = purchase_insights(orders) if prefs["personalised"] else None
     orders = orders[:3]
     ids = {line[key] for order in orders for line in order.snapshot.get('lines', [])
            for key in ('product_id', 'sku_id') if line.get(key)}
@@ -278,7 +308,7 @@ def home(response: Response, actor=Depends(member), db: Session = Depends(get_db
         })
     tailored = prefs["personalised"] and bool(prefs["flavours"] or prefs["budget_minor"])
     return {
-        "preferences": prefs, "usual": summaries, "products": [product_view(p) for p in rows[:6]],
+        "preferences": prefs, "insights": insights, "usual": summaries, "products": [product_view(p) for p in rows[:6]],
         "personal_match": bool(ranking or tailored),
         "reason": ranking or ("Your selected flavours and budget" if tailored else "Whole cakes, starting with lower prices"),
     }

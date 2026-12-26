@@ -174,6 +174,72 @@ export function ClubChallenges({ owner }: { owner: string }) {
               label="My celebrations"
               onPress={() => setCalendar(true)}
             />
+            {count != null && dates.data ? (
+              <View style={{ gap: 8 }}>
+                <Text style={{ fontSize: 16, fontWeight: "800" }}>
+                  Your badges
+                </Text>
+                <View
+                  style={{ flexDirection: "row", gap: 6, flexWrap: "wrap" }}
+                >
+                  {(
+                    [
+                      ["First order", "ribbon", count >= 1],
+                      ["Regular", "star", count >= 3],
+                      [
+                        "Planner",
+                        "calendar",
+                        dates.data.some((d) => d.occasion === "birthday") &&
+                          dates.data.some((d) => d.occasion === "anniversary"),
+                      ],
+                    ] as const
+                  ).map(([name, icon, earned]) => (
+                    <View
+                      key={name}
+                      accessible
+                      accessibilityLabel={
+                        name + (earned ? ", earned" : ", locked")
+                      }
+                      style={{
+                        flexGrow: 1,
+                        flexBasis: 80,
+                        borderRadius: 16,
+                        padding: 10,
+                        gap: 5,
+                        alignItems: "center",
+                        backgroundColor: earned
+                          ? colors.brandLight
+                          : colors.surfaceRaised,
+                      }}
+                    >
+                      <Ionicons
+                        name={earned ? icon : "lock-closed-outline"}
+                        size={19}
+                        color={earned ? colors.brandStrong : colors.muted}
+                      />
+                      <Text
+                        style={{
+                          fontWeight: "700",
+                          fontSize: 12,
+                          color: earned ? colors.brandStrong : colors.muted,
+                        }}
+                      >
+                        {name}
+                      </Text>
+                      <Text style={{ fontSize: 11, color: colors.muted }}>
+                        {earned
+                          ? "Earned"
+                          : name === "Regular"
+                            ? count + " / 3"
+                            : name === "Planner"
+                              ? "Both dates"
+                              : "1 order"}
+                      </Text>
+                    </View>
+                  ))}
+                </View>
+              </View>
+            ) : null}
             {env.reviewCheckout ? (
               <ClubHighlights owner={owner} />
             ) : (

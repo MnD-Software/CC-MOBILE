@@ -140,3 +140,22 @@ def test_reward_is_scoped_and_repeated_claim_uses_same_coupon(review):
     assert client.post(url).status_code == 409
     row = db.get(preview.AppCoupon, response.json()["code"])
     assert row.customer_id == "one" and row.usage_limit == 1
+
+
+def test_scheduled_preview_stays_hidden_until_due(review):
+    from uuid import uuid4
+    from app.checkout_coupons import available, AvailableCoupons
+    from app.models import Customer
+    client, db, actor = review
+    db.add(Customer(id=actor.id, email="one@example.com", first_name="One",
+                    last_name="Test", role="customer", password_hash="unused"))
+    db.commit()
+    url = "/v1/preview/gift-cards"
+    data = {"request_id": str(uuid4()), "kes": 500, "email": None,
+            "deliver_at": (datetime.now(UTC) + timedelta(days=1)).isoformat()}
+    response = client.post(url, json=data).json()
+    assert response["state"] == "scheduled"
+    assert client.post(url, json=data).json() == response
+    assert client.post(url, json={**data, "deliver_at": None}).status_code == 409
+    assert not any(c["code"].startswith("gift-") for c in
+                   available(AvailableCoupons(subtotal_minor=50000), actor, db)["coupons"])

@@ -1,3 +1,5 @@
+import { useQuery } from "@tanstack/react-query";
+import { customerApi } from "./api";
 import { checkoutPlan, useCakePlan } from "./cake-plan";
 import { performHaptic } from "@/design/haptics";
 import { OrderConfirmationCard } from "./OrderConfirmationCard";
@@ -1283,6 +1285,13 @@ function AppCheckout({
               Use the time selected above. After payment you can share this card
               from Orders without prices.
             </Text>
+            <SavedGiftRecipients
+              owner={owner}
+              onChoose={(name, phone) => {
+                setRecipient(name);
+                setRecipientPhone(phone);
+              }}
+            />
             <Input
               label="Recipient name (for a gift)"
               value={recipient}
@@ -1520,6 +1529,75 @@ function AppCheckout({
           </CheckoutSection>
         </View>
       </View>
+    </View>
+  );
+}
+
+function SavedGiftRecipients({
+  owner,
+  onChoose,
+}: {
+  owner: string;
+  onChoose: (name: string, phone: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const saved = useQuery({
+    queryKey: ["addresses", owner],
+    queryFn: customerApi.addresses,
+    enabled: open,
+    staleTime: 60000,
+    retry: false,
+  });
+  const contacts = (saved.data ?? []).filter(
+    (address, index, list) =>
+      address.recipient_name?.trim() &&
+      address.phone?.trim() &&
+      list.findIndex(
+        (a) =>
+          a.phone === address.phone &&
+          a.recipient_name === address.recipient_name,
+      ) === index,
+  );
+  return (
+    <View style={{ gap: 6 }}>
+      <Button
+        size="sm"
+        variant="outline"
+        label={open ? "Close contacts" : "Choose from saved addresses"}
+        onPress={() => setOpen(!open)}
+      />
+      {open ? (
+        saved.isPending ? (
+          <Text>Checking saved contacts...</Text>
+        ) : saved.isError ? (
+          <Button
+            size="sm"
+            label="Retry saved contacts"
+            onPress={() => void saved.refetch()}
+          />
+        ) : contacts.length ? (
+          <>
+            <Text style={{ fontSize: 13 }}>
+              This fills the name and phone only. Your pickup or delivery
+              location stays the same.
+            </Text>
+            {contacts.map((a) => (
+              <Button
+                variant="ghost"
+                size="sm"
+                key={a.id}
+                label={a.recipient_name + " / ending " + a.phone.slice(-4)}
+                onPress={() => {
+                  onChoose(a.recipient_name, a.phone);
+                  setOpen(false);
+                }}
+              />
+            ))}
+          </>
+        ) : (
+          <Text>No contacts saved. Enter their details below.</Text>
+        )
+      ) : null}
     </View>
   );
 }

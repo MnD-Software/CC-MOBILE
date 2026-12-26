@@ -80,3 +80,34 @@ test("a low base price cannot qualify an unaffordable serving size", () => {
   ]);
   assert.deepEqual(rankedMatches([product], plan, now, {}), []);
 });
+
+test("an eggless plan prices the matching size and recipe together", () => {
+  const eggless = {
+    ...product,
+    variations: [
+      ...product.variations,
+      {
+        id: 16,
+        attributes: [
+          ...product.variations[0].attributes,
+          { name: "Recipe", value: "eggless" },
+        ],
+      },
+    ],
+  };
+  const choice = { ...plan, eggless: true };
+  assert.deepEqual(
+    rankedMatches([product, eggless], choice, now, { 15: 1000, 16: 3300 }),
+    [],
+  );
+  assert.deepEqual(
+    rankedMatches([product, eggless], choice, now, { 15: 1000, 16: 3100 }),
+    [eggless],
+  );
+  assert.deepEqual(
+    rankedMatches([product, eggless], { ...choice, guests: 0 }, now, {
+      15: 1000,
+    }),
+    [],
+  );
+});

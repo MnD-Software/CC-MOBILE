@@ -102,3 +102,38 @@ def test_non_customer_cannot_issue_a_paid_gift(system):
     login("buyer", "rider")
     assert system["client"].post(URL, json=DATA).status_code == 409
     assert not system["calls"]
+
+
+def test_scheduled_gift_release_and_replay(system):
+    from datetime import UTC, datetime, timedelta
+    from app.gift_purchases import GiftSchedule
+    from app.promotions import PromotionRule, eligibility
+    client = system["client"]
+    now = datetime.now(UTC)
+    for bad in [now.isoformat(), "2031-02-02T00:00:00", (now + timedelta(days=367)).isoformat()]:
+        assert client.post(URL, json={**DATA, "deliver_at": bad}).status_code == 422
+    when = (now + timedelta(days=1)).isoformat()
+    data = {**DATA, "deliver_at": when}
+    gift = client.post(URL, json=data).json()
+    assert gift["state"] == "pending"
+    assert client.post(URL, json=DATA).status_code == 409
+    assert ipn(system).status_code == 200
+    assert client.post(URL, json=data).json()["state"] == "scheduled"
+    assert client.get(URL).json()["purchases"][0]["deliver_at"] == when
+    login("other")
+    url = "/v1/account/coupons/available"
+    def cards():
+        rows = client.post(url, json={"subtotal_minor": 0}).json()["coupons"]
+        return [row for row in rows if row["code"].startswith("gift-")]
+    assert not cards()
+    with Session(system["engine"]) as db:
+        card = db.scalar(select(AppCoupon).where(AppCoupon.code.startswith("gift-paid-")))
+        assert not eligibility(db, card, "other")
+        past = (now - timedelta(minutes=1)).isoformat()
+        rule = db.get(PromotionRule, card.code)
+        rule.payload = {**rule.payload, "starts_at": past}
+        db.get(GiftSchedule, gift["reference"]).deliver_at = past
+        db.commit()
+    assert len(cards()) == 1
+    login()
+    assert client.get(URL).json()["purchases"][0]["state"] == "completed"

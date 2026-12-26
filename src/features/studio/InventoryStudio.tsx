@@ -1,3 +1,4 @@
+import { readDesignCode } from "./design-copy";
 import { useDesignHistory } from "./useDesignHistory";
 import { SimbaBadge } from "@/features/account/PinkSimba";
 import { SavedDesignCard } from "./SavedDesignCard";
@@ -357,6 +358,8 @@ export function InventoryEditor({
   useEffect(() => {
     if (previewsLoaded) savePreviews(owner, drafts, thumbnails);
   }, [owner, drafts, thumbnails, previewsLoaded]);
+  const [invitation, setInvitation] = useState<string | null>(null);
+  const imported = invitation ? readDesignCode(invitation.trim()) : null;
   const [galleryFilter, setGalleryFilter] = useState<
     "all" | "drafts" | "ready"
   >("all");
@@ -693,6 +696,7 @@ export function InventoryEditor({
   async function restoreDraft(
     draft: (typeof drafts)[number],
     requestQuote = false,
+    shared = false,
   ) {
     setBusy(true);
     setError("");
@@ -735,6 +739,11 @@ export function InventoryEditor({
         draft.selections.icing?.[0] === "hard" ? "hard" : "soft";
       const savedBorder = draft.selections.border?.[0] as Border | undefined;
       if (cake && !saved && draftId !== draft.id) saveDraft(true);
+      if (shared) {
+        setSaved(false);
+        setInvitation(null);
+        toast("Copy opened. Your changes stay separate.");
+      }
       setDraftId(draft.id);
       setCake(chosen);
       setVariant(chosenVariant || null);
@@ -1375,6 +1384,69 @@ export function InventoryEditor({
                     {designs.length} {designs.length === 1 ? "cake" : "cakes"}
                   </Text>
                 ) : null}
+              </View>
+              <View style={{ gap: 8 }}>
+                {invitation === null ? (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    label="Open a shared design"
+                    disabled={busy}
+                    onPress={() => setInvitation("")}
+                  />
+                ) : (
+                  <>
+                    <Input
+                      label="Paste a Cake City design code"
+                      value={invitation}
+                      autoCapitalize="none"
+                      autoCorrect={false}
+                      maxLength={4096}
+                      onChangeText={setInvitation}
+                      placeholder="CC25-..."
+                    />
+                    {imported ? (
+                      <Text style={{ fontSize: 13, color: colors.ink }}>
+                        {imported.name}
+                        {" / "}
+                        {imported.selections.shape[0]}
+                        {" / "}
+                        {imported.selections.tiers[0]} tier(s). Edit a separate
+                        copy using current prices.
+                      </Text>
+                    ) : invitation ? (
+                      <Text style={{ color: colors.muted }}>
+                        Paste the full message including the CC25 code.
+                      </Text>
+                    ) : null}
+                    <View style={{ flexDirection: "row", gap: 10 }}>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        label="Cancel"
+                        disabled={busy}
+                        onPress={() => setInvitation(null)}
+                      />
+                      <Button
+                        size="sm"
+                        label="Open a copy"
+                        disabled={!imported || busy}
+                        onPress={() => {
+                          if (!imported || busy) return;
+                          void restoreDraft(
+                            {
+                              ...imported,
+                              id: randomUUID(),
+                              updated_at: new Date().toISOString(),
+                            },
+                            false,
+                            true,
+                          );
+                        }}
+                      />
+                    </View>
+                  </>
+                )}
               </View>
               {showFilters ? (
                 <CompactTabs

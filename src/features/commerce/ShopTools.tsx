@@ -1,3 +1,4 @@
+import { discoveryHome } from "../experience/ExperienceScreen";
 import { InviteVote, PreviewDistance } from "../experience/ReviewFeatures";
 import { Input } from "@/components/ui/Input";
 import { PickupBranchPicker } from "./PickupBranchPicker";
@@ -48,6 +49,14 @@ export function PlanSheet({
   const [slot, setSlot] = useState(todayOnly ? "" : (plan?.slot ?? ""));
   const [guests, setGuests] = useState(plan?.guests ?? 0);
   const [occasion, setOccasion] = useState(plan?.occasion ?? "");
+  const [eggless, setEggless] = useState(plan?.eggless ?? false);
+  const taste = useQuery({
+    queryKey: ["experience", customer?.id],
+    queryFn: discoveryHome,
+    enabled: !!customer,
+    staleTime: 60000,
+    retry: false,
+  }).data?.preferences;
   const [preference, setPreference] = useState(plan?.preference ?? "");
   const [budget, setBudget] = useState(
     plan?.budgetKes ? String(plan.budgetKes) : "",
@@ -94,6 +103,7 @@ export function PlanSheet({
         slot,
         occasion: occasion.trim(),
         preference: preference.trim(),
+        eggless,
         budgetKes: budget ? Number(budget) : undefined,
         branchId:
           mode === "pickup" && branches.some((b) => b.id === branchId)
@@ -224,6 +234,20 @@ export function PlanSheet({
           onChangeText={setOccasion}
           maxLength={40}
         />
+        {taste?.personalised &&
+        (taste.flavours.length || taste.budget_minor) ? (
+          <Button
+            size="sm"
+            variant="outline"
+            label="Use my flavours & budget"
+            onPress={() => {
+              if (taste.flavours.length)
+                setPreference(taste.flavours.join(", ").slice(0, 60));
+              if (taste.budget_minor)
+                setBudget(String(Math.floor(taste.budget_minor / 100)));
+            }}
+          />
+        ) : null}
         <Input
           label="Favourite flavour or theme"
           value={preference}
@@ -239,6 +263,36 @@ export function PlanSheet({
           maxLength={7}
           placeholder="Any budget"
         />
+        <Pressable
+          accessibilityRole="checkbox"
+          accessibilityState={{ checked: eggless }}
+          accessibilityLabel="Show eggless options only"
+          onPress={() => setEggless(!eggless)}
+          style={{
+            minHeight: 44,
+            flexDirection: "row",
+            alignItems: "center",
+            gap: 10,
+            paddingHorizontal: 12,
+            borderRadius: 14,
+            backgroundColor: eggless ? colors.brandLight : colors.surfaceRaised,
+          }}
+        >
+          <Ionicons
+            name={eggless ? "checkbox" : "square-outline"}
+            color={colors.brandStrong}
+            size={20}
+          />
+          <Text style={{ fontSize: 14, fontWeight: "700", flex: 1 }}>
+            Show eggless options only
+          </Text>
+        </Pressable>
+        {eggless ? (
+          <Text style={{ fontSize: 12, color: colors.muted }}>
+            Choose Eggless when selecting your cake. Ask the bakery about
+            allergies and cross-contact.
+          </Text>
+        ) : null}
         {mode === "delivery" ? <PreviewDistance /> : null}
         {mode === "pickup" && branches.length > 0 ? (
           <PickupBranchPicker

@@ -11,6 +11,7 @@ export type CakePlan = {
   guests: number;
   occasion?: string;
   preference?: string;
+  eggless?: boolean;
   budgetKes?: number;
   branchId?: string;
 };
@@ -25,6 +26,14 @@ export function needsDay(product: StoreProduct) {
   );
 }
 
+export function egglessOption(value: string | null | undefined) {
+  return /^(eggless|without[ -]eggs?|no[ -]eggs?)$/i.test(value?.trim() ?? "");
+}
+export function egglessIds(product: StoreProduct) {
+  return product.variations
+    .filter((v) => v.attributes.some((a) => egglessOption(a.value)))
+    .map((v) => v.id);
+}
 export function fitsPlan(
   product: StoreProduct,
   plan: CakePlan,
@@ -34,6 +43,12 @@ export function fitsPlan(
     !product.is_purchasable ||
     !product.is_in_stock ||
     product.payment_test ||
+    (plan.eggless &&
+      !(product.variations.length
+        ? egglessIds(product).length
+        : product.attributes.some((a) =>
+            a.terms.some((t) => egglessOption(t.name)),
+          ))) ||
     (plan.budgetKes != null &&
       (productPrice(product) ?? Infinity) > plan.budgetKes) ||
     catalogueKind(product) !== "cake" ||

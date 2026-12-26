@@ -118,6 +118,7 @@ function checkout(optionOverrides = {}, queryState = {}, recovered = null) {
   };
   const jsx = (type, props) => ({ type, props });
   const modules = {
+    "./api": { customerApi: { addresses: async () => [] } },
     "./checkout-options": {
       useCheckoutOptions: () => modules["@tanstack/react-query"].useQuery(),
     },

@@ -67,6 +67,7 @@ function setup(enabled = true, preview = false) {
     "@/components/ui/Commerce": { useToast: () => () => {} },
     "@/components/ui/Button": { Button: "Button" },
     "@/components/ui/Input": { Input: "Input" },
+    "@/components/ui/CampaignDateField": { CampaignDateField: "DateField" },
     "@/components/ui/CompactTabs": { CompactTabs: "Tabs" },
     "@/components/ui/BottomSheet": { BottomSheet: "Sheet" },
     "@/theme/ThemeProvider": { useTheme: () => ({ colors: {} }) },
@@ -89,7 +90,7 @@ function setup(enabled = true, preview = false) {
         refetch: async () => {},
         data:
           queryKey[0] === "gift-purchases"
-            ? { enabled, preview, purchases: [] }
+            ? { enabled, preview, scheduling: true, purchases: [] }
             : [{ code: "gift-test", amount_minor: 50000 }],
       }),
     },
@@ -216,4 +217,17 @@ test("an own email maps to the isolated wallet or a private preview, never a pay
       assert.equal(previews.length, 1);
     }
   }
+});
+
+test("scheduled gifts require review and submit the chosen instant", async () => {
+  const { get, posts } = setup(true, true);
+  get("Tabs", "Recipient").onChange("me");
+  get("Tabs", "Gift delivery").onChange("later");
+  const when = new Date(Date.now() + 86400000).toISOString();
+  get("DateField").onChange(when);
+  get("Button", "Preview gift").onPress();
+  assert.equal(posts.length, 0);
+  get("Button", "Schedule gift").onPress();
+  await settle();
+  assert.equal(posts[0][1].deliver_at, when);
 });

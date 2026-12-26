@@ -22,6 +22,8 @@ from .commerce_models import AppCoupon, AppOrder, AppProduct, AppPolicy
 from .db import Base, get_db
 from .experience import MARKETING, permit
 from .journey import JourneySignal, consent
+from pydantic import AwareDatetime
+from .gift_purchases import delivery_time, schedule_gift, gift_rule
 from .gift_purchases import DEFAULT_STYLE, GiftDesign, GiftPurchase, GiftStyle, view as gift_view
 from .models import Celebration, Customer
 from .notification_models import OrderReview
@@ -41,6 +43,7 @@ class PreviewGift(BaseModel):
     email: str | None = Field(default=None, min_length=3, max_length=320)
     kes: int = Field(strict=True, ge=1, le=100000)
     message: str = Field(default="", max_length=160)
+    deliver_at: AwareDatetime | None = None
     gift_style: GiftStyle = DEFAULT_STYLE
     request_id: UUID
 
@@ -51,7 +54,7 @@ def gift_history(actor=Depends(member), db: Session = Depends(get_db)):
     rows = db.scalars(select(GiftPurchase).where(
         GiftPurchase.sender == actor.id, GiftPurchase.account_id == "isolated-preview"
     ).order_by(GiftPurchase.created.desc()).limit(30))
-    return {"enabled": True, "preview": True, "purchases": [gift_view(g, False) for g in rows]}
+    return {"scheduling": True, "enabled": True, "preview": True, "purchases": [gift_view(g, False) for g in rows]}
 
 
 @router.post("/gift-cards")
@@ -75,21 +78,21 @@ def send_test_gift(data: PreviewGift, actor=Depends(member), db: Session = Depen
                             else recipient.email[:1] + "***@" + recipient.email.split("@")[-1],
                             kes=data.kes, message=data.message, state="completed",
                             account_id="isolated-preview", fingerprint=key)
+        schedule_gift(gift, data.deliver_at)
         gift.design = GiftDesign(style=data.gift_style)
         db.add(gift)
         db.add(AppCoupon(code=code, customer_id=recipient.id, amount_minor=data.kes * 100,
                          minimum_minor=data.kes * 100, usage_limit=1))
         try:
             db.flush()
-            db.add(PromotionRule(code=code, payload={"title": "Cake City gift card",
-                             "description": data.message or "A little joy for you"}))
+            db.add(gift_rule(gift))
             db.commit()
         except IntegrityError:
             db.rollback()
             gift = db.get(GiftPurchase, reference)
             if not gift:
                 raise
-    if (gift.sender, gift.recipient, gift.kes, gift.message, gift.gift_style) != (actor.id, recipient.id, data.kes, data.message, data.gift_style):
+    if gift.deliver_at != delivery_time(data.deliver_at) or (gift.sender, gift.recipient, gift.kes, gift.message, gift.gift_style) != (actor.id, recipient.id, data.kes, data.message, data.gift_style):
         raise HTTPException(409, "Check your previous test gift in Sent.")
     return {**gift_view(gift, False), "self": gift.recipient == actor.id}
 
@@ -345,10 +348,5 @@ def estimate(metres: int, actor=Depends(member)):
 
 @router.get("/size-prices")
 def size_prices(actor=Depends(member), db: Session = Depends(get_db)):
-    """One compact response, using the same visibility and stock rules as the shop."""
-    rows, _ = products(db, {"type": "variation", "per_page": 100000})
-    return {str(p["id"]): int(p["prices"]["price"]) / 100 for p in rows
-            if p.get("is_purchasable") and p.get("is_in_stock")
-            and p.get("prices", {}).get("currency_code") == "KES"
-            and p["prices"].get("currency_minor_unit") == 2
-            and str(p["prices"].get("price", "")).isdigit()}
+    from .experience import variation_index
+    return variation_index(db, products)

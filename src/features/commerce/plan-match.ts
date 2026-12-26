@@ -1,6 +1,6 @@
 import { catalogueKind } from "./catalogue-kind";
 import { type StoreProduct, productPrice } from "./contracts";
-import { fitsPlan, type CakePlan } from "./shopping-tools";
+import { egglessIds, fitsPlan, type CakePlan } from "./shopping-tools";
 import { cakeSizes } from "../celebrations/planning";
 
 export function rankedMatches(
@@ -34,7 +34,10 @@ export function rankedMatches(
   return products
     .filter((p) => fitsPlan(p, plan, now))
     .filter(
-      (p) => !prices || !plan.guests || planPrice(p, plan, prices) != null,
+      (p) =>
+        !prices ||
+        (!plan.guests && !plan.eggless) ||
+        planPrice(p, plan, prices) != null,
     )
     .map((p) => ({ p, s: score(p) }))
     .sort((a, b) => b.s - a.s)
@@ -47,12 +50,21 @@ export function planPrice(
   prices?: Record<string, number>,
 ) {
   const starting = productPrice(product);
-  if (!plan.guests || !prices || !product.variations.length) return starting;
+  if (!prices || !product.variations.length) return starting;
+  const eligible = plan.eggless ? new Set(egglessIds(product)) : null;
+  if (!plan.guests) {
+    if (!eligible) return starting;
+    const values = Array.from(eligible, (id) => prices[id]).filter(
+      (price) => price > 0 && price <= (plan.budgetKes ?? Infinity),
+    );
+    return values.length ? Math.min(...values) : null;
+  }
   const valid = cakeSizes(product).flatMap((size) => {
     if (size.kg == null || !size.serves) return [];
     const portions = size.serves.match(/\d+/g)?.map(Number) ?? [];
     if (!portions.some((n) => n >= plan.guests)) return [];
     return sizeIds(product, size.kg)
+      .filter((id) => !eligible || eligible.has(id))
       .map((id) => prices[id])
       .filter((price) => price > 0 && price <= (plan.budgetKes ?? Infinity));
   });

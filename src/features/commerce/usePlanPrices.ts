@@ -4,14 +4,19 @@ import { env } from "@/config/env";
 import type { CakePlan } from "./shopping-tools";
 
 export function usePlanPrices(plan?: CakePlan) {
-  const enabled = env.reviewCheckout && !!plan?.guests;
+  const enabled = !!(plan?.guests || plan?.eggless);
   const query = useQuery({
-    queryKey: ["catalogue", "review-size-prices"],
+    queryKey: ["catalogue", "size-prices", env.reviewCheckout],
     queryFn: ({ signal }) =>
-      api.get<Record<string, number>>("/v1/preview/size-prices", {
-        auth: true,
-        signal,
-      }),
+      api.get<Record<string, number>>(
+        env.reviewCheckout
+          ? "/v1/preview/size-prices"
+          : "/v1/experience/size-prices",
+        {
+          auth: true,
+          signal,
+        },
+      ),
     enabled,
     staleTime: 60000,
     retry: 1,

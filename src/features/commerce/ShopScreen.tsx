@@ -334,7 +334,11 @@ function ShopContent({ searchOnly }: { searchOnly: boolean }) {
               Date.parse(s.starts_at) === Date.parse(plan.time),
           )
         : !!capacity.data.length));
-  const { prices: planPrices } = usePlanPrices(plan);
+  const {
+    prices: planPrices,
+    pending: pricingPlan,
+    error: pricingUnavailable,
+  } = usePlanPrices(plan);
   const exactRows = useMemo(
     () =>
       closed
