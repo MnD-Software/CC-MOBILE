@@ -42,11 +42,12 @@ void main(){
   float crumb=grain(floor(vW*112.));
   float cream=(1.-smoothstep(.19,.45,uGloss))*uSheen;
   // Uneven turns of a palette knife, with the fine pores of buttercream.
-  float stroke=vW.y*83.+1.4*sin(4.7*vW.x+2.4*vW.z)+.7*sin(vW.y*12.+vW.x*7.);
+  float stroke=vW.y*115.+1.4*sin(4.7*vW.x+2.4*vW.z)+.7*sin(vW.y*12.+vW.x*7.);
   float swipe=sin(stroke)+.32*sin(2.7*stroke+6.*vW.z);
   float swirl=sin(length(vW.xz)*50.+sin(vW.x*8.+vW.z*4.));
   float ridge=mix(swipe,swirl,abs(n.y));
-  float pore=smoothstep(.955,1.,crumb);
+  ridge*=.48+.3*sin(vW.x*5.2-vW.z*4.8+vW.y*9.)+.2*sin(vW.y*25.+vW.z*14.);
+  float pore=smoothstep(.943,1.,crumb);
   n=normalize(n+cream*(vec3(fleck-.5,crumb-.5,.5-fleck)*.071+
     mix(vec3(0.,1.,0.),vec3(vW.x,0.,vW.z),abs(n.y))*.084*ridge));
   base*=1.+cream*(.031*ridge+.07*(fleck-.5)-.24*pore);
@@ -54,7 +55,7 @@ void main(){
   vec3 key=normalize(vec3(-.78,.98,.48));
   float direct=max(0.,dot(n,key));
   float soft=lightAmount(n,grain(vec3(gl_FragCoord.xy,.7)));
-  float bounce=.24+.14*n.y+.15*max(0.,dot(n,normalize(vec3(.9,.1,.4))));
+  float bounce=.33+.135*n.y+.15*max(0.,dot(n,normalize(vec3(.9,.1,.4))));
   vec3 col=base*(vec3(1.,.92,.88)*bounce*(.68+.32*soft)+
     vec3(1.04,1.,.96)*direct*soft*.90);
   float rim=pow(1.-clamp(dot(n,v),0.,1.),3.);
@@ -66,23 +67,47 @@ void main(){
   // Broad studio reflections wrap the glaze and fruit. Icing has a diffuse rim.
   float strip=exp(-14.*pow(abs(reflected.x+.67),2.)-6.*pow(abs(reflected.y-.58),2.));
   col+=vec3(1.,.953,.902)*strip*soft*(.016+.12*uGloss*uGloss);
-  col+=base*(.034*max(n.y,0.)+.085*cream*pow(1.-direct,2.));
+  // Preserve the editor's Cake City pink all the way around the board.
+  if(uMetal>.88&&uMetal<.92){
+    float bevel=1.-smoothstep(.08,.92,n.y);
+    float gloss=.5+.5*sin(4.8*reflected.x+3.7*reflected.z);
+    float grainFoil=.013*(fleck-.5)+.005*sin(485.*length(vW.xz));
+    vec3 pinkBoard=base*(.48+.51*soft+.13*gloss);
+    col=pinkBoard*(1.-.34*bevel)+vec3(1.,.71,.82)*(.096*strip+.013*gloss+grainFoil);
+    col+=vec3(.13,.04,.07)*bevel*gloss;
+  }
+  // Porcelain gets soft reflected colour from the aqua table. vK.y runs
+  // across the narrow raised lip so the inlaid band follows even square cakes.
+  if(vW.y<-.015&&uMetal<.1&&uGloss>.91){
+    float shine=pow(max(0.,dot(reflected,normalize(vec3(.72,.17,.65)))),36.);
+    float along=.5+.5*sin(5.*reflected.x+3.7*reflected.z);
+    float gilding=smoothstep(.27,.72,vK.y);
+    vec3 ivory=vec3(1.,.948,.837)*(.48+.17*n.y+.26*direct*soft+.13*soft-.094*n.x);
+    ivory+=vec3(.045,.116,.123)*max(0.,-n.y)+vec3(.17,.145,.11)*strip;
+    vec3 gold=mix(vec3(.265,.105,.019),vec3(1.,.646,.187),along)*(.67+.49*soft);
+    col=mix(ivory,gold,gilding)+vec3(.29,.26,.23)*shine;
+  }
+  if(uMetal<.88)col+=base*(.034*max(n.y,0.)+.085*cream*pow(1.-direct,2.));
   col+=cream*vec3(.029,.016,.009)*max(0.,dot(n,-key))*(.5+.5*soft);
+  // Preserve folds in white piping instead of clipping sunlit ridges to white.
+  vec3 shoulder=max(col-vec3(.68),vec3(0.));
+  col=min(col,vec3(.68))+shoulder/(1.+1.62*shoulder);
   col=pow(clamp(col/(.94+.13*col),0.,1.),vec3(.45455));
   gl_FragColor=vec4(col+(fleck-.5)*.011,1.);
 }
 `;
 
-// Seamless warm ivory paper, with a broad falloff behind the board.
+// Match the pink paper and aqua tabletop in the Cake City signature photos.
 const backdrop = `
 else {
   vec2 q=vec2(p.x*uAspect,p.y);
-  vec2 fromKey=q-vec2(-.64,.47);
-  float softbox=exp(-.78*dot(fromKey,fromKey));
-  vec3 paper=mix(vec3(.83,.78,.76),vec3(1.,.99,.965),softbox);
-  paper+=vec3(.106,.11,.118)*(1.-smoothstep(-.8,.04,q.y));
-  paper-=.055*exp(-6.*dot(q-vec2(.31,-.12),q-vec2(.31,-.12)));
-  gl_FragColor=vec4(paper,1.);
+  float softbox=exp(-.92*dot(q-vec2(.03,.72),q-vec2(.03,.72)));
+  vec3 pink=mix(vec3(.79,.555,.665),vec3(.962,.775,.866),softbox);
+  vec3 aqua=mix(vec3(.53,.793,.824),vec3(.79,.906,.936),smoothstep(-1.4,.26,q.y));
+  float falloff=.026*q.x+.025*dot(q,q);
+  vec3 paper=mix(aqua,pink,smoothstep(-.044,-.024,q.y));
+  paper+=.011*sin(5.*q.x+2.*q.y)*cos(q.y*8.+q.x)+.004*sin(15.*q.x+q.y*9.);
+  gl_FragColor=vec4(paper-falloff+.012*sin(q.x*3.+q.y),1.);
 }}
 `;
 

@@ -1,7 +1,8 @@
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { router } from "expo-router";
 import { useAuth } from "@/auth/AuthProvider";
 import { useCallback, useEffect, useMemo, useState, useRef } from "react";
-import { Platform, View } from "react-native";
+import { Platform, View, useWindowDimensions } from "react-native";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/Button";
 import { BottomSheet } from "@/components/ui/BottomSheet";
@@ -54,6 +55,8 @@ export function DesignActions({ draft }: { draft: Draft }) {
 
 function Portrait({ draft, onGift }: { draft: Draft; onGift: () => void }) {
   const { colors } = useTheme();
+  const { width, fontScale } = useWindowDimensions();
+  const stackActions = width < 380 || fontScale > 1.05 || Platform.OS === "web";
   const [image, setImage] = useState("");
   const [ready, setReady] = useState(false);
   const receivePicture = useCallback((uri: string) => {
@@ -84,10 +87,10 @@ function Portrait({ draft, onGift }: { draft: Draft; onGift: () => void }) {
     return { config, html: sceneHtml(config, false, true) };
   }, [draft, legacy, details.data]);
   useEffect(() => {
-    if (image || error) return;
+    if (ready || error) return;
     const timer = setTimeout(() => setError(true), 15000);
     return () => clearTimeout(timer);
-  }, [attempt, error, image]);
+  }, [attempt, error, ready]);
   const unavailable =
     error || (legacy && !details.data && (details.isPaused || details.isError));
   async function share() {
@@ -105,12 +108,14 @@ function Portrait({ draft, onGift }: { draft: Draft; onGift: () => void }) {
     }
   }
   return (
-    <View style={{ gap: 12 }}>
+    <View
+      style={{ gap: 12, width: "100%", maxWidth: 410, alignSelf: "center" }}
+    >
       <View
         pointerEvents={sharing ? "none" : "auto"}
         style={{
           width: "100%",
-          maxWidth: 390,
+          maxWidth: 410,
           alignSelf: "center",
           aspectRatio: 1,
           overflow: "hidden",
@@ -139,22 +144,67 @@ function Portrait({ draft, onGift }: { draft: Draft; onGift: () => void }) {
       </View>
       {ready && !unavailable ? (
         <>
-          <Text style={{ fontSize: 13, lineHeight: 19, color: colors.muted }}>
-            Drag to rotate. Your picture will include this angle and any cake
-            message.
-          </Text>
-          <Button
-            label={Platform.OS === "web" ? "Download picture" : "Share picture"}
-            loading={sharing}
-            disabled={sharing || !image}
-            onPress={() => void share()}
-          />
-          <Button
-            label="Send a gift card"
-            variant="outline"
-            disabled={sharing}
-            onPress={onGift}
-          />
+          <View
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: 7,
+            }}
+          >
+            <Ionicons
+              name="swap-horizontal-outline"
+              color={colors.brandStrong}
+              size={18}
+            />
+            <Text
+              style={{
+                flexShrink: 1,
+                textAlign: "center",
+                fontSize: 13,
+                lineHeight: 18,
+                color: colors.muted,
+              }}
+            >
+              Drag to rotate and share your favourite angle
+            </Text>
+          </View>
+          <View
+            style={{ flexDirection: stackActions ? "column" : "row", gap: 10 }}
+          >
+            <Button
+              label={
+                Platform.OS === "web" ? "Download picture" : "Share picture"
+              }
+              icon={
+                <Ionicons
+                  name={
+                    Platform.OS === "web" ? "download-outline" : "share-outline"
+                  }
+                  size={17}
+                  color="#FFF"
+                />
+              }
+              style={stackActions ? undefined : { flex: 1 }}
+              loading={sharing}
+              disabled={sharing || !image}
+              onPress={() => void share()}
+            />
+            <Button
+              label="Send a gift card"
+              variant="outline"
+              style={stackActions ? undefined : { flex: 1 }}
+              icon={
+                <Ionicons
+                  name="gift-outline"
+                  color={colors.brandStrong}
+                  size={16}
+                />
+              }
+              disabled={sharing}
+              onPress={onGift}
+            />
+          </View>
           {shareError ? (
             <Text
               accessibilityLiveRegion="polite"
