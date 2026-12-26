@@ -958,11 +958,16 @@ function ShopContent({ searchOnly }: { searchOnly: boolean }) {
                     : "matches"}{" "}
                   · {plan.mode === "pickup" ? "Pickup" : "Delivery"}
                   {plan.guests ? ` · ${plan.guests} guests` : ""}
-                  {customer && capacity.isPending
-                    ? " · Checking times…"
-                    : !validRequestTime(plan.time, true, now)
-                      ? " · Custom cakes need 24 hours"
-                      : " · Confirm availability at checkout"}
+                  {plan.eggless ? " / Eggless" : ""}
+                  {pricingPlan
+                    ? " / Checking size prices"
+                    : pricingUnavailable
+                      ? " / Confirm size prices on the cake"
+                      : customer && capacity.isPending
+                        ? " · Checking times…"
+                        : !validRequestTime(plan.time, true, now)
+                          ? " · Custom cakes need 24 hours"
+                          : " · Confirm availability at checkout"}
                 </Text>
                 <Text
                   style={{
