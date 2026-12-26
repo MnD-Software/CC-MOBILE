@@ -79,6 +79,7 @@ export type CakeSceneConfig = {
   quality: "full" | "lite";
   look: CakeLook;
   interior: CakeBand[];
+  portraitView?: "whole" | "angle" | "slice" | "macro";
   sizeKg: number;
   backdrop: [string, string];
   shape: CakeShape;
@@ -343,13 +344,13 @@ function portraitDepth(){
 
 var SPRITE=program(
 'attribute vec2 aUV;uniform mat4 uVP;uniform vec3 uC;uniform vec3 uAx;uniform vec3 uAy;uniform float uScreen;'+SQ+'varying vec2 vUV;varying vec3 vW;void main(){vUV=aUV;if(uScreen>.5){vW=vec3(0.);gl_Position=vec4(aUV,.9999,1.);return;}vec3 w=squash(uC+uAx*aUV.x+uAy*aUV.y);vW=w;gl_Position=uVP*vec4(w,1.);}',
-'varying vec2 vUV;varying vec3 vW;uniform float uMode;uniform sampler2D uTex;uniform float uReveal;uniform float uTime;uniform vec3 uCol;uniform vec3 uCol2;uniform float uA;uniform vec3 uWedge;uniform float uAspect;'+
+'varying vec2 vUV;varying vec3 vW;uniform float uMode;uniform sampler2D uTex;uniform float uReveal;uniform float uTime;uniform vec3 uCol;uniform vec3 uCol2;uniform float uA;uniform vec3 uWedge;uniform float uAspect;uniform float uPitch;'+
 'void main(){vec2 p=vUV;'+
 'if(uMode<.5){if(uWedge.x>.5){float d=abs(mod(atan(vW.z,vW.x)-uWedge.y+3.14159265,6.2831853)-3.14159265);if(d<uWedge.z)discard;}vec2 t=vec2(p.x*.5+.5,.5-p.y*.5);float e=1.-smoothstep(uReveal-.035,uReveal,t.x);gl_FragColor=texture2D(uTex,t)*e*uA;}'+
 'else if(uMode<1.5){float fl=sin(uTime*17.+uCol.x*9.)*.5+sin(uTime*7.3+uCol.x*3.)*.5;p.x+=fl*.06*(p.y+1.);float wdt=max(.06,.5*(1.-(p.y+1.)*.42));float f=1.-length(vec2(p.x/wdt,(p.y+.3)/.72));float core=smoothstep(0.,.55,f);float inner=smoothstep(.45,.9,f);float g=exp(-dot(p,p)*2.6)*.4;vec3 c=mix(vec3(1.,.42,.08),vec3(1.,.93,.66),inner)*core*1.25+vec3(1.,.62,.28)*g;c+=vec3(.15,.25,.9)*smoothstep(.2,.6,f)*(1.-smoothstep(-.75,-.35,p.y))*.6;gl_FragColor=vec4(c*uA,0.);}'+
 (STUDIO?'else if(uMode<2.5){vec2 b=p*p;b*=b;float d=uMode>2.1?pow(dot(b,b),.125):length(p);float a=(1.-smoothstep(uA>.9?.77:.48,1.,d))*uA;gl_FragColor=vec4(vec3(.13,.19,.21)*a,a);}':'else if(uMode<2.5){float d=length(p);float a=1.-smoothstep(0.,1.,d);a=a*a*uA;gl_FragColor=vec4(vec3(.17,.08,.1)*a,a);}')+
 'else if(uMode<3.5){float a=exp(-abs(p.x)*14.)*exp(-abs(p.y)*1.6)+exp(-abs(p.y)*14.)*exp(-abs(p.x)*1.6)+exp(-dot(p,p)*9.)*.8;gl_FragColor=vec4(uCol*a*uA,0.);}'+
-(STUDIO?LAMP.backdrop:'else{vec2 q=vec2(p.x*uAspect,p.y)-vec2(0.,.12);float d=length(q*vec2(.62,1.05));vec3 c=mix(uCol,uCol2,smoothstep(.0,1.25,d));c=mix(c,uCol2*.93,(1.-smoothstep(-1.,.15,p.y))*.35);gl_FragColor=vec4(c,1.);}}'));
+(STUDIO?LAMP.backdrop:'else{float wash=.69-.13*p.y+.035*p.x*min(uAspect,2.);vec3 c=mix(uCol,uCol2,wash);gl_FragColor=vec4(c,1.);}}'));
 
 var quad=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,quad);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,1,1,-1,-1,1,1,-1,1]),gl.STATIC_DRAW);
 
@@ -400,25 +401,31 @@ var MATS={stand:PORCELAIN,drip:GLAZE,cut:CUT,fruit:BERRY,candle:WAX,sprinkle:WAX
 // The piping tip twists and lifts away. Vary pressure and direction by position
 // so that the same design stays consistent when turned or shared.
 function pipedCream(g,o,y,size){
- var a=o.th,phase=Math.sin(a*19.)*.52+a;
- var scale=size*(1.+.055*Math.sin(17.*a));
- var height=scale*(1.21+.14*Math.cos(a*13.));
- grid(g,15,36,true,function(u,v){
-  var t=v*TAU,flute=6.*(t+phase)-u*9.6;
-  var r=scale*Math.pow(1-u,.65)*(.81+.26*Math.sin(PI*Math.min(u*2.,1.)));
-  r*=1.+(.22*Math.cos(flute)+.046*Math.cos(flute*2.))*(1.-u*.32);
-  var lean=scale*.58*u*u;
-  return[o.x+r*Math.cos(t)+lean*Math.cos(phase),y+height*u,o.z+r*Math.sin(t)+lean*Math.sin(phase)];
- },function(u,v){return scl(whiteCream,.78+.22*Math.sqrt(u))},[1,0],function(){return[o.x,y,o.z]});
+ // Follow a pastry bag spiralling inward. The overlapping folds and contact
+ // shadows come from the shape of the ribbon rather than a painted texture.
+ var a=o.th,phase=a+1.38+Math.sin(a*43)*.39,scale=size*(1+.067*Math.sin(a*21.));
+ var rise=scale*(.87+.125*Math.cos(a*13.)),turn=TAU*(1.42+.09*Math.sin(29*a));
+ grid(g,36,24,true,function(u,v){
+   var theta=phase+u*turn,t=-TAU*v;
+   var taper=Math.pow(Math.min(1,(1-u)*4.7),.75);
+   var tip=Math.max(0,(u-.82)/.18);
+   var coil=scale*(.635*(1-u)+.066);
+   var radius=scale*(.445-.1*u)*taper*Math.min(1,.55+8*u);
+   var flute=6*t-u*5+phase;
+   radius*=1+.21*Math.cos(flute)+.055*Math.cos(2*flute);
+   var r=coil+radius*Math.cos(t);
+   var h=scale*(.115+.32*tip*tip)+rise*u+.9*radius*Math.sin(t);
+   return [o.x+r*Math.cos(theta)+scale*.23*tip*Math.cos(a+1.6),y+h,o.z+r*Math.sin(theta)+scale*.23*tip*Math.sin(a+1.6)];
+ },function(u,v){return scl(whiteCream,.76+.21*u+.045*Math.cos(-6*TAU*v-u*5+phase))},[1,0]);
 }
 var whiteCream=[1,.985,.946];
 // Place a fresh half at each strawberry position, leaning back towards the
 // centre. The cut surface and skin share a boundary when viewed from behind.
 function portraitBerry(g,x,y,z,index,radius){
- var random=rng(index+407),s=Math.min(.102,radius*.115)*(.9+.15*random());
+ var random=rng(index+407),s=Math.min(.113,radius*.123)*(.9+.15*random());
  var a=Math.atan2(z,x)+.35+(random()-.5)*1.1,dx=Math.cos(a),dz=Math.sin(a);
- var slope=.37+.42*random(),sn=Math.sin(slope),cs=Math.cos(slope),skew=(random()-.5)*s;
- var h=s*(2.07+.34*random()),low=lin('#BB0412'),high=lin('#FB2330'),seed=lin('#FFC86F');
+ var slope=.46+.49*random(),sn=Math.sin(slope),cs=Math.cos(slope),skew=(random()-.5)*s;
+ var h=s*(1.98+.44*random()),low=lin('#BB0412'),high=lin('#FB2330'),seed=lin('#FFC86F');
  var heart=lin('#FFDFBD'),pulp=lin('#FF7055');
  function local(u,w,d){
    var along=h*u,across=w+skew*(u-.5),depth=d*cs-along*sn+s*.65;
@@ -439,10 +446,10 @@ function portraitBerry(g,x,y,z,index,radius){
    return local(u,width(u)*t,s*.02*(1-t*t)*Math.sin(PI*u));
  },function(u,v){
    var w=Math.abs(v*2-1),d=Math.min(1,Math.sqrt(w*w+u*u*.62));
-   var lines=.09*Math.sin(87*u-9*w+index)+.038*Math.cos(w*30+37*u);
+   var lines=.15*Math.sin(72*u-11*w+index)+.049*Math.cos(w*30+37*u);
    var core=Math.max(0,1.-2.85*d+lines);
    var rim=Math.min(1,Math.max(0,(d-.53+lines*.5)*2.7));
-   return mixv(mixv(pulp,heart,core),mixv(high,low,w*.65),rim);
+   return mixv(mixv(pulp,heart,Math.max(core,.16+.8*lines)),mixv(high,low,w*.65),rim);
  },[0,0],function(){return local(.48,0,-s*2)});
 
 }
@@ -479,15 +486,24 @@ if(STUDIO){
 lathe(grp('board','main',null,null),function(u,th){var pts=[[0,0],[Rb-.015,0],[Rb,-.012],[Rb,-.045],[Rb-.015,-.06]];var f=u*(pts.length-1),i=Math.min(pts.length-2,Math.floor(f)),t=f-i,k=sf(th);return[(pts[i][0]+(pts[i+1][0]-pts[i][0])*t)*k,pts[i][1]+(pts[i+1][1]-pts[i][1])*t]},0,TAU,16,cols(Rb,TAU),function(u,v,p){var r=Math.sqrt(p[0]*p[0]+p[2]*p[2]);return scl(mixv(lin(BOARD_COLOURS[0]),lin(BOARD_COLOURS[1]),Math.max(0,Math.min(1,(p[0]+p[2])/(Rb*2.8)+.5))),.96+.04*Math.sin(r*140))},[0,0],{refY:-.5});
 T.forEach(function(tr,ti){var R=tr.R,H=tr.H,b=tr.b,y0=tr.y0,isTop=ti===last,s=.05;
  function profR(yy){if(yy<=H-b)return R;var d=yy-(H-b);return R-b+Math.sqrt(Math.max(0,b*b-d*d))}
+ function surfaceRadius(r,th,yy){
+   if(hard)return r;
+   if(STUDIO)r+=.0024*Math.sin(th*19+yy*4.7)+.0006*Math.sin(yy*65+Math.cos(th*5));
+   return r*(1+(.005*Math.sin(3*th+1.3+ti)+.003*Math.sin(7*th+.4))*Math.min(1,yy/.2));
+ }
  ranges.forEach(function(rg){var span=rg.a1-rg.a0;
   // Icing: a hand-finished wobble and scraper lines for cream, taut and smooth for fondant.
-  lathe(grp('body',rg.piece,ti,ti),function(u,th){var yy,r;if(u<.45){yy=u/.45*(H-b);r=R}else if(u<.75){var a=(u-.45)/.3*PI/2;r=R-b+b*Math.cos(a);yy=H-b+b*Math.sin(a)}else{r=(R-b)*(1-(u-.75)/.25);yy=H}if(STUDIO&&!hard&&u<.75){r+=.0024*Math.sin(th*19+yy*4.7)+.0006*Math.sin(yy*65+Math.cos(th*5));if(u>.45)yy+=.0025*Math.sin(r*25+Math.sin(th*4))*r/R;}var wob=hard?1:1+(.005*Math.sin(3*th+1.3+ti)+.003*Math.sin(7*th+.4))*Math.min(1,yy/.2);return[r*wob*sf(th),y0+yy]},rg.a0,rg.a1,STUDIO&&!hard?96:Math.round((hard?22:34)*Q)+4,cols(R,span),function(u,v,p){var yy=p[1]-y0,ao=.74+.26*Math.min(1,yy/.16);return scl(white,ao*(hard?1:1-.012*Math.sin(yy*95)))},[1,0],{refY:y0+H*.4});
+  lathe(grp('body',rg.piece,ti,ti),function(u,th){var yy,r;if(u<.45){yy=u/.45*(H-b);r=R}else if(u<.75){var a=(u-.45)/.3*PI/2;r=R-b+b*Math.cos(a);yy=H-b+b*Math.sin(a)}else{r=(R-b)*(1-(u-.75)/.25);yy=H}return[(u<.75?surfaceRadius(r,th,yy):r*surfaceRadius(R,th,yy)/R)*sf(th),y0+yy]},rg.a0,rg.a1,STUDIO&&!hard?96:Math.round((hard?22:34)*Q)+4,cols(R,span),function(u,v,p){var yy=p[1]-y0,ao=.74+.26*Math.min(1,yy/.16);return scl(white,ao*(hard?1:1-.012*Math.sin(yy*95)))},[1,0],{refY:y0+H*.4});
   if(cfg.border==='rosettes'||cfg.border==='shells'){var big=cfg.border==='shells',bead=big?.048:.04,nb=Math.max(12,Math.round(ARC.L*R/(big?.085:.07)));
-   lathe(grp('pipe',rg.piece,'acc',ti),function(u,th){var phi=u*TAU,f=arcAt(th),wave=Math.abs(Math.sin(f*nb*PI)),bb=bead*(.55+.45*Math.pow(wave,big?.9:.6)),rr=R*sf(th)+.012;if(STUDIO){bb*=1+.092*Math.cos(phi*7+wave*1.4)+.053*Math.sin(th*23);return[rr+Math.cos(phi)*bb,y0+.029+Math.sin(phi)*bb*.86]}return[rr+Math.cos(phi)*bb,y0+.034+Math.sin(phi)*bb]},rg.a0,rg.a1,STUDIO?20:Math.round(6*Q)+3,Math.max(16,Math.round(nb*(STUDIO?9:6*Q)*span/TAU)),function(u){return scl(white,.82+.18*Math.max(0,Math.sin(u*TAU)))},[1,0],{ref:function(p){var a=Math.atan2(p[2],p[0]),rr=R*sf(a)+.012;return[Math.cos(a)*rr,y0+.034,Math.sin(a)*rr]}});
+   lathe(grp('pipe',rg.piece,'acc',ti),function(u,th){var phi=u*TAU,f=arcAt(th),wave=Math.abs(Math.sin(f*nb*PI)),bb=bead*(.55+.45*Math.pow(wave,big?.9:.6)),rr=R*sf(th)+.012;if(STUDIO){
+     var pull=(f*nb)%1;
+     bb=bead*(.72+.32*Math.sin(PI*Math.pow(pull,.65)))*(1+.13*Math.cos(phi*6+pull*2.2)+.06*Math.sin(th*23));
+     return[rr+Math.cos(phi)*bb,y0+.027+.005*Math.sin(th*17)+Math.sin(phi)*bb*.82];
+   }return[rr+Math.cos(phi)*bb,y0+.034+Math.sin(phi)*bb]},rg.a0,rg.a1,STUDIO?20:Math.round(6*Q)+3,Math.max(16,Math.round(nb*(STUDIO?9:6*Q)*span/TAU)),function(u){return scl(white,.82+.18*Math.max(0,Math.sin(u*TAU)))},[1,0],{ref:function(p){var a=Math.atan2(p[2],p[0]),rr=R*sf(a)+.012;return[Math.cos(a)*rr,y0+.034,Math.sin(a)*rr]}});
    if(big)lathe(grp('pipe',rg.piece,'acc',ti),function(u,th){var phi=u*TAU,f=arcAt(th),wave=Math.abs(Math.sin(f*nb*PI)),bb=.034*(.5+.5*Math.pow(wave,.9)),rr=(R-.03)*sf(th);return[rr+Math.cos(phi)*bb,y0+H+Math.sin(phi)*bb*.8]},rg.a0,rg.a1,Math.round(6*Q)+3,Math.max(16,Math.round(nb*6*Q*span/TAU)),white,[1,0],{ref:function(p){var a=Math.atan2(p[2],p[0]),rr=(R-.03)*sf(a);return[Math.cos(a)*rr,y0+H,Math.sin(a)*rr]}})}
   if(cfg.border==='ribbon')lathe(grp('ribbon',rg.piece,'acc',ti),function(u,th){return[R*sf(th)+.007,y0+.02+u*Math.min(.17,H*.22)]},rg.a0,rg.a1,2,cols(R,span),white,[1,0],{refY:y0+.1});
   // Glossy ganache or caramel drip over the top tier (soft icing only).
-  if(isTop&&drip){var rd=rng(7),nd=Math.round(ARC.L*R/.12),dr=[];for(var k=0;k<nd;k++)dr.push({th:thAt(k/nd)+rd()*.08,len:(.05+rd()*.27)*H,w:.035+rd()*.03});
+  if(isTop&&drip){var rd=rng(7),nd=Math.round(ARC.L*R/(STUDIO?.18:.12)),dr=[];for(var k=0;k<nd;k++)dr.push({th:thAt(k/nd)+rd()*.08,len:(.05+rd()*(STUDIO?.38:.27))*H,w:.035+rd()*.03});
    // The portrait uses a round meniscus at the end of each ribbon of ganache.
    function glazeLength(th){
     var d=.03;
@@ -501,7 +517,7 @@ T.forEach(function(tr,ti){var R=tr.R,H=tr.H,b=tr.b,y0=tr.y0,isTop=ti===last,s=.0
     });
     return d;
    }
-   var e=.014;lathe(grp('drip',rg.piece,null,ti),function(u,th){var r,yy,k2=sf(th);if(u<.32){r=(R-b)*u/.32;yy=H+e}else if(u<.58){var a=PI/2-(u-.32)/.26*PI/2;r=R-b+(b+e)*Math.cos(a);yy=H-b+(b+e)*Math.sin(a)}else{var t=(u-.58)/.42,d=glazeLength(th);yy=H-b-d*t;
+   var e=.014;lathe(grp('drip',rg.piece,null,ti),function(u,th){var r,yy,k2=sf(th);if(u<.32){r=(R-b)*u/.32;yy=H+e+(STUDIO?.0023*Math.cos(th*4+r*14)*r:0)}else if(u<.58){var a=PI/2-(u-.32)/.26*PI/2;r=R-b+(b+e)*Math.cos(a);yy=H-b+(b+e)*Math.sin(a)}else{var t=(u-.58)/.42,d=glazeLength(th);yy=H-b-d*t;
    if(STUDIO){
      var lip=Math.min(.016,d*.4),a=Math.max(0,t-.76)/.24*PI/2;
      yy=H-b-(d-lip)*Math.min(1,t/.76)-lip*Math.sin(a);
@@ -514,19 +530,29 @@ T.forEach(function(tr,ti){var R=tr.R,H=tr.H,b=tr.b,y0=tr.y0,isTop=ti===last,s=.0
   var bands=cfg.interior.map(function(l){return [l[0]/total,lin(l[1]),l[2]]});
   [[rg.a0,1],[rg.a1,-1]].forEach(function(face){var th=face[0],kf=sf(th),n=scl([Math.sin(th),0,-Math.cos(th)],face[1]),dx=Math.cos(th)*kf,dz=Math.sin(th)*kf,g=grp('cut',rg.piece,ti,ti),Hi=H-s,layers=bands,ys=[0],acc=0;layers.forEach(function(l){acc+=l[0];ys.push(Math.min(Hi,acc*Hi))});for(var q=1;q<=6;q++)ys.push(H-b+b*q/6);ys.push(Hi,H);ys=ys.filter(function(v,i,a){return a.indexOf(v)===i}).sort(function(a,b){return a-b});
    function P(r,yy){return[dx*r,y0+yy,dz*r]}function layerAt(yy){var a=0;for(var i=0;i<layers.length;i++){a+=layers[i][0]*Hi;if(yy<=a+1e-6)return layers[i]}return layers[layers.length-1]}
-   for(var i=0;i<ys.length-1;i++){var ya=ys[i],yb=ys[i+1],m=(ya+yb)/2,o0=profR(ya),o1=profR(yb);if(m<Hi){var L=layerAt(m);var steps=lite?14:28;
+   for(var i=0;i<ys.length-1;i++){var ya=ys[i],yb=ys[i+1],m=(ya+yb)/2,o0=surfaceRadius(profR(ya),th,ya),o1=surfaceRadius(profR(yb),th,yb);if(m<Hi){var L=layerAt(m);var steps=lite?14:28;
     function seam(t,h){
       var irregular=.004*Math.sin(t*18+h*8.)+.0023*Math.sin(t*43.-h*21.)+.0023*Math.sin(85*t+143*h);
-      return P(t*(profR(h)-s),h+(h<=0||h>=Hi-.00001?0:irregular*Math.sin(t*PI)));
+      return P(t*(surfaceRadius(profR(h),th,h)-s),h+(h<=0||h>=Hi-.00001?0:irregular*Math.sin(t*PI)));
     }
     for(var j=0;j<steps;j++){
       var left=j/steps,right=(j+1)/steps;
       quadFace(g,seam(left,ya),seam(right,ya),seam(right,yb),seam(left,yb),n,L[1],[0,L[2]]);
     }
-    quadFace(g,P(o0-s,ya),P(o0,ya),P(o1,yb),P(o1-s,yb),n,white,[1,0])}else quadFace(g,P(0,ya),P(o0,ya),P(o1,yb),P(0,yb),n,white,[1,0])}})
+    quadFace(g,P(o0-s,ya),P(o0,ya),P(o1,yb),P(o1-s,yb),n,white,[1,0])}else quadFace(g,P(0,ya),P(o0,ya),P(o1,yb),P(0,yb),n,white,[1,0])}
+   if(isTop&&drip){
+    var glaze=lin(look.drip);
+    quadFace(g,P(0,H),P(R-b,H),P(R-b,H+.014),P(0,H+.014),n,glaze,[0,.1]);
+    for(var step=0;step<10;step++){
+     function edge(t,depth){return P(R-b+(b+depth)*Math.sin(t),H-b+(b+depth)*Math.cos(t))}
+     var a0=step*PI/20,a1=a0+PI/20;
+     quadFace(g,edge(a0,-.009),edge(a1,-.009),edge(a1,.014),edge(a0,.014),n,glaze,[0,.1]);
+    }
+   }
+  })
  });
  // Piped star rosettes around each tier's top edge.
- if(cfg.border==='rosettes'){var rr=R-.075,nr=Math.max(10,Math.round(ARC.L*rr/.155)),size=STUDIO?.086:.064,ty=y0+H+(isTop&&drip?.012:0);outline(rr,nr,0).forEach(function(o){var icingGroup=grp('rosette',inPiece(o.th,rr),'acc',ti);if(STUDIO)return pipedCream(icingGroup,o,ty-.006,size);lathe(icingGroup,function(u,t){var r=size*Math.pow(1-u,.75)*(.72+.28*Math.sin(Math.min(1,u*2.6)*PI/2));r*=1+.2*Math.cos(8*t+u*5.5)*(1-u*.55);return[r,u*size*1.3]},0,TAU,Math.round(9*Q)+3,Math.round(26*Q)+6,function(u){return scl(white,.86+.14*u)},[1,0],{x:o.x,y:ty-.006,z:o.z})})}
+ if(cfg.border==='rosettes'){var rr=R-(STUDIO?.106:.075),nr=Math.max(10,Math.round(ARC.L*rr/.155)),size=STUDIO?.094:.064,ty=y0+H+(isTop&&drip?.012:0);outline(rr,nr,0).forEach(function(o){var icingGroup=grp('rosette',inPiece(o.th,rr),'acc',ti);if(STUDIO)return pipedCream(icingGroup,o,ty-.006,size);lathe(icingGroup,function(u,t){var r=size*Math.pow(1-u,.75)*(.72+.28*Math.sin(Math.min(1,u*2.6)*PI/2));r*=1+.2*Math.cos(8*t+u*5.5)*(1-u*.55);return[r,u*size*1.3]},0,TAU,Math.round(9*Q)+3,Math.round(26*Q)+6,function(u){return scl(white,.86+.14*u)},[1,0],{x:o.x,y:ty-.006,z:o.z})})}
  // Sugar pearls around the base of fondant tiers.
  if(cfg.border==='pearls'){var pr=.024,np=Math.max(16,Math.round(ARC.L*R/(pr*2.15)));outline(R+pr*.55,np,0).forEach(function(o){sphere(grp('pearl',inPiece(o.th,R),'acc',ti),o.x,y0+pr,o.z,pr,white,[1,0],1,lite?4:6,lite?6:8)})}
 });
@@ -654,6 +680,7 @@ function nearestYaw(angle){return angle+Math.round((cam.yaw-angle)/TAU)*TAU}
 function plateRadius(){return cur&&cur.served?Math.max(1,state.R*.87):1}
 // Keep the toolbar clear without cropping the render or changing the touch coordinates.
 function controlInset(w,h){
+ if(STUDIO)return {x:0,y:0};
  var horizontal=cur.slice&&h<150;
  return {x:cur.slice&&!horizontal?Math.min(.2,48/w):0,y:horizontal?Math.min(.4,43/h):0};
 }
@@ -728,8 +755,9 @@ else if(prev.topper!==cfg.topper)drawTopper(cfg);
 if(prev&&prev.message!==cfg.message){if(!structural)drawMessage(cfg);var reveal=messageReveal(prev.message||'',cfg.message,state.msgX0||0,state.msgX1||1,motion);anim.revealTo=reveal.to;anim.revealFrom=reveal.from;anim.reveal=reveal.progress}
 var writing=cfg.view==='message'||cfg.view==='front',pitch=cfg.view==='top'?1.38:cfg.view==='message'?1.16:.42;
 if(STUDIO&&!prev){
- pitch=cfg.slice?.35:cfg.message?.46:.375;
- cam.yaw=cfg.slice?-.22:cfg.message?-.08:-.39;
+ pitch=cfg.portraitView==='angle'?PI/4:cfg.portraitView==='macro'?.235:cfg.slice?.35:cfg.message?.46:.375;
+ cam.zoom=cfg.portraitView==='macro'?.61:1;
+ cam.yaw=cfg.portraitView==="macro"?-.36:cfg.slice?-.155:cfg.message?-.08:-.39;
  cam.tp=cam.ty=null;
 }if(!prev){anim.revealFrom=anim.revealTo=1;anim.reveal=1;cam.pitch=pitch;if(writing)cam.yaw=0}
 else if(prev.view!==cfg.view){cam.tp=pitch;cam.ty=writing?nearestYaw(0):cam.yaw;cam.zoom=1;if(!motion){cam.pitch=cam.tp;cam.yaw=cam.ty}}
@@ -790,7 +818,7 @@ var plateR=plateRadius();if(cur.guide||cur.served)state.platePos=add(scl(right,(
 // Backdrop
 gl.disable(gl.DEPTH_TEST);gl.depthMask(false);gl.disable(gl.BLEND);gl.useProgram(SPRITE.p);gl.bindBuffer(gl.ARRAY_BUFFER,quad);gl.enableVertexAttribArray(SPRITE.a.aUV);gl.vertexAttribPointer(SPRITE.a.aUV,2,gl.FLOAT,false,0,0);
 if(CAMERA_MODE){gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT)}else{
-var bg=cur.backdrop;gl.uniform1f(SPRITE.u.uScreen,1);gl.uniform1f(SPRITE.u.uMode,4);gl.uniform1f(SPRITE.u.uAspect,w/h);gl.uniform3fv(SPRITE.u.uCol,lin(bg[0]).map(function(c){return Math.pow(c,1/2.2)}));gl.uniform3fv(SPRITE.u.uCol2,lin(bg[1]).map(function(c){return Math.pow(c,1/2.2)}));gl.drawArrays(gl.TRIANGLES,0,6);
+var bg=cur.backdrop;gl.uniform1f(SPRITE.u.uScreen,1);gl.uniform1f(SPRITE.u.uMode,4);gl.uniform1f(SPRITE.u.uAspect,w/h);if(STUDIO)gl.uniform1f(SPRITE.u.uPitch,cam.pitch);gl.uniform3fv(SPRITE.u.uCol,lin(bg[0]).map(function(c){return Math.pow(c,1/2.2)}));gl.uniform3fv(SPRITE.u.uCol2,lin(bg[1]).map(function(c){return Math.pow(c,1/2.2)}));gl.drawArrays(gl.TRIANGLES,0,6);
 }
 gl.uniform1f(SPRITE.u.uScreen,0);gl.uniformMatrix4fv(SPRITE.u.uVP,false,VP);gl.uniform3fv(SPRITE.u.uSquash,squash);
 // Contact shadows

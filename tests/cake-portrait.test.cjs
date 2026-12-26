@@ -19,7 +19,11 @@ test("portrait lights are opt-in, preserve the design and run without a camera",
   const editor = sceneHtml(config);
   assert.match(editor, /STUDIO=false;var LAMP=null/);
   assert.doesNotMatch(editor, /float softbox=|float lightAmount\(/);
-  assert.match(portrait, /float softbox=/);
+  assert.match(portrait, /float sideLight=/);
+  assert.ok(portrait.includes("gl.uniform1f(SPRITE.u.uPitch,cam.pitch)"));
+  assert.ok(portrait.includes("p.y-horizon"));
+  assert.doesNotMatch(portrait, /float softbox=/);
+  assert.match(editor, /float wash=/);
   assert.match(portrait, /float lightAmount\(/);
   new vm.Script(editor.split("<script>")[1].split("</script>")[0]);
   assert.match(portrait, /CAMERA_MODE=false;var STUDIO=true/);
@@ -138,6 +142,9 @@ test("a portrait stays interactive and recaptures only after the final touch", (
     "utf8",
   );
   assert.ok(actions.includes("onPortraitMove="));
+  assert.ok(actions.includes("portraitView: shot"));
+  assert.ok(portrait.includes("cfg.portraitView==='angle'?PI/4"));
+  assert.ok(portrait.includes("cfg.portraitView==='macro'?.61"));
   assert.ok(actions.includes("shareCakePortrait(image)"));
   assert.ok(actions.includes("/loyalty?gifts=send"));
   assert.ok(!actions.includes("<Image"));

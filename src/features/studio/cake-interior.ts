@@ -133,16 +133,17 @@ vec3 cutSurface(vec3 base,float kind){
  vec2 p=vec2(length(vCake.xz),vCake.y);
  float fine=crumbHash(floor(p*347.));
  if(kind<.5){
-   float ripple=sin(p.x*92.+sin(p.y*62.)*2.);
-   return base*(.968+.062*fine+(kind>.15?.11:.014)*ripple);
+   float ripple=sin(p.x*92.+sin(p.y*62.)*2.)*.65+.55*crumbHash(floor(p*118.));
+   return base*(.88+.16*fine+(kind>.15?.19:.076)*ripple);
  }
  float r=crumbHash(floor(p*107.));
- vec2 grain=p*vec2(61.,72.);
+ vec2 grain=p*vec2(66.,82.)+.16*vec2(sin(p.x*47.+p.y*124.),cos(p.y*152.+p.x*61.));
+ grain+=.19*(fine-.5);
  float cell=crumbHash(floor(grain));
  vec2 cavity=fract(grain)-vec2(.5+.18*sin(51.*cell),.5+.09*cos(37.*cell));
  float pores=length(cavity);
- float shade=.69+.38*fine+.19*r+.08*cell;
- shade-=(.39+.36*cell)*(1.-smoothstep(.04,.36,pores))*step(.56,cell);
+ float shade=.62+.38*fine+.21*r+.13*cell+.10*crumbHash(floor(p*35.));
+ shade-=(.24+.39*cell)*(1.-smoothstep(.02,.13+.28*cell,pores))*step(.44,cell);
  shade+=.14*(1.-smoothstep(.02,.12,abs(pores-.34)))*step(.5,cell);
  vec3 chocolate=vec3(.071,.024,.012);
  if(kind>1.5&&kind<2.5){

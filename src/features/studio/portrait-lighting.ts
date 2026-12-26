@@ -28,7 +28,7 @@ float lightAmount(vec3 n,float random){
   float visibility=0.;
   for(int j=0;j<16;j++){
     float radius=(float(j)+.5)/16.;
-    vec2 sampleAt=pos.xy+offset*(.002+.012*radius)/uBounds.x;
+    vec2 sampleAt=pos.xy+offset*(.002+.021*radius)/uBounds.x;
     vec2 z=texture2D(uDepth,sampleAt).rg;
     visibility+=smoothstep(-.001,.001,dot(z,vec2(1.,1./255.))-pos.z+.0008+radius*.004);
     offset=mat2(-.737,.675,-.675,-.737)*offset;
@@ -40,24 +40,28 @@ void main(){
   vec3 base=mix(vC,vC*uTint,vK.x);
   float fleck=grain(floor(vW*294.));
   float crumb=grain(floor(vW*112.));
-  float cream=(1.-smoothstep(.19,.45,uGloss))*uSheen;
+  float cream=(1.-smoothstep(.19,.45,uGloss))*uSheen*smoothstep(.05,.15,uGloss);
   // Uneven turns of a palette knife, with the fine pores of buttercream.
-  float stroke=vW.y*115.+1.4*sin(4.7*vW.x+2.4*vW.z)+.7*sin(vW.y*12.+vW.x*7.);
+  float stroke=vW.y*158.+1.4*sin(4.7*vW.x+2.4*vW.z)+.7*sin(vW.y*12.+vW.x*7.);
   float swipe=sin(stroke)+.32*sin(2.7*stroke+6.*vW.z);
   float swirl=sin(length(vW.xz)*50.+sin(vW.x*8.+vW.z*4.));
   float ridge=mix(swipe,swirl,abs(n.y));
   ridge*=.48+.3*sin(vW.x*5.2-vW.z*4.8+vW.y*9.)+.2*sin(vW.y*25.+vW.z*14.);
-  float pore=smoothstep(.943,1.,crumb);
-  n=normalize(n+cream*(vec3(fleck-.5,crumb-.5,.5-fleck)*.071+
-    mix(vec3(0.,1.,0.),vec3(vW.x,0.,vW.z),abs(n.y))*.084*ridge));
-  base*=1.+cream*(.031*ridge+.07*(fleck-.5)-.24*pore);
+  float pore=smoothstep(.892,1.,crumb);
+  // Long, shallow strokes over a fine porous surface.
+  float patchiness=sin(vW.x*21.+sin(vW.y*13.))*cos(17.*vW.z-vW.y*9.);
+  ridge=.57*ridge+.23*patchiness+.24*sin(vW.y*291.+vW.z*12.);
+  float swipeNoise=grain(floor(vW*vec3(34.,295.,35.)))-.5;
+  n=normalize(n+cream*(vec3(fleck-.5,crumb-.5,.5-fleck)* .12+
+    mix(vec3(0.,1.,0.),vec3(vW.x,0.,vW.z),abs(n.y))*.12*(ridge+.26*swipeNoise)));
+  base*=1.+cream*(.052*ridge+.095*(fleck-.5)-.27*pore+.041*swipeNoise);
   if(vK.y>0.&&uGloss<.05)base=cutSurface(base,vK.y);
   vec3 key=normalize(vec3(-.78,.98,.48));
   float direct=max(0.,dot(n,key));
   float soft=lightAmount(n,grain(vec3(gl_FragCoord.xy,.7)));
-  float bounce=.33+.135*n.y+.15*max(0.,dot(n,normalize(vec3(.9,.1,.4))));
+  float bounce=.294+.13*n.y+.15*max(0.,dot(n,normalize(vec3(.9,.1,.4))));
   vec3 col=base*(vec3(1.,.92,.88)*bounce*(.68+.32*soft)+
-    vec3(1.04,1.,.96)*direct*soft*.90);
+    vec3(1.04,1.,.96)*direct*soft*.84);
   float rim=pow(1.-clamp(dot(n,v),0.,1.),3.);
   col+=vec3(1.,.85,.72)*rim*(.035+.18*max(0.,dot(n,vec3(.6,.4,-.7))));
   vec3 reflected=reflect(-v,n);
@@ -67,11 +71,17 @@ void main(){
   // Broad studio reflections wrap the glaze and fruit. Icing has a diffuse rim.
   float strip=exp(-14.*pow(abs(reflected.x+.67),2.)-6.*pow(abs(reflected.y-.58),2.));
   col+=vec3(1.,.953,.902)*strip*soft*(.016+.12*uGloss*uGloss);
+  if(uGloss>.94&&uMetal<.1){
+    float pool=sin(27.*length(vW.xz)+sin(vW.z*8.+vW.x*7.)+2.*sin(vW.x*4.));
+    float pane=exp(-11.*pow(abs(reflected.x-.38),2.)-32.*pow(abs(reflected.y-.39),2.));
+    col+=vec3(.31,.27,.225)*pane+.012*vec3(.96,.75,.65)*(.5+.5*pool)*max(0.,n.y);
+    col+=vec3(.12,.105,.092)*pow(max(0.,dot(reflected,normalize(vec3(-.55,.1,-.84)))),14.);
+  }
   // Preserve the editor's Cake City pink all the way around the board.
   if(uMetal>.88&&uMetal<.92){
     float bevel=1.-smoothstep(.08,.92,n.y);
     float gloss=.5+.5*sin(4.8*reflected.x+3.7*reflected.z);
-    float grainFoil=.013*(fleck-.5)+.005*sin(485.*length(vW.xz));
+    float grainFoil=.005*(fleck-.5);
     vec3 pinkBoard=base*(.48+.51*soft+.13*gloss);
     col=pinkBoard*(1.-.34*bevel)+vec3(1.,.71,.82)*(.096*strip+.013*gloss+grainFoil);
     col+=vec3(.13,.04,.07)*bevel*gloss;
@@ -89,6 +99,9 @@ void main(){
   }
   if(uMetal<.88)col+=base*(.034*max(n.y,0.)+.085*cream*pow(1.-direct,2.));
   col+=cream*vec3(.029,.016,.009)*max(0.,dot(n,-key))*(.5+.5*soft);
+  if(uGloss>.68&&uGloss<.76&&uMetal<.1){
+    col+=base*(.08*crumb+.16*max(n.y,0.))+.034*vec3(1.,.33,.17)*rim;
+  }
   // Preserve folds in white piping instead of clipping sunlit ridges to white.
   vec3 shoulder=max(col-vec3(.68),vec3(0.));
   col=min(col,vec3(.68))+shoulder/(1.+1.62*shoulder);
@@ -100,14 +113,19 @@ void main(){
 // Match the pink paper and aqua tabletop in the Cake City signature photos.
 const backdrop = `
 else {
-  vec2 q=vec2(p.x*uAspect,p.y);
-  float softbox=exp(-.92*dot(q-vec2(.03,.72),q-vec2(.03,.72)));
-  vec3 pink=mix(vec3(.79,.555,.665),vec3(.962,.775,.866),softbox);
-  vec3 aqua=mix(vec3(.53,.793,.824),vec3(.79,.906,.936),smoothstep(-1.4,.26,q.y));
-  float falloff=.026*q.x+.025*dot(q,q);
-  vec3 paper=mix(aqua,pink,smoothstep(-.044,-.024,q.y));
-  paper+=.011*sin(5.*q.x+2.*q.y)*cos(q.y*8.+q.x)+.004*sin(15.*q.x+q.y*9.);
-  gl_FragColor=vec4(paper-falloff+.012*sin(q.x*3.+q.y),1.);
+  // The back of the table moves up as the lens tilts down. The camera
+  // sees only the work surface when looking directly down at the cake.
+  float horizon=-.025+1.68*(uPitch-.435);
+  vec2 q=vec2(p.x*uAspect,p.y-horizon);
+  float sideLight=smoothstep(-1.5,1.65,q.x+.26*q.y);
+  float wash=sin(3.7*q.x+.65*q.y)*cos(3.1*q.y-.4*q.x);
+  float tooth=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))))-.5;
+  vec3 pink=mix(vec3(.941,.73,.809),vec3(.855,.646,.742),sideLight);
+  pink+=.012*wash+.014*q.y+.007*sin(8.*q.x-3.*q.y+.53*wash);
+  vec3 aqua=mix(vec3(.555,.817,.846),vec3(.72,.868,.909),smoothstep(-1.45,.1,q.y));
+  aqua+=.007*wash-.019*sideLight+vec3(.035,.006,.015)*exp(-4.*abs(q.y));
+  vec3 paper=mix(aqua,pink,smoothstep(-.028,.023,q.y));
+  gl_FragColor=vec4(paper+.009*tooth,1.);
 }}
 `;
 
