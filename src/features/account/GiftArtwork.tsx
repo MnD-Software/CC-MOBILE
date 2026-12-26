@@ -12,7 +12,7 @@ const themes = [
   {
     id: "berry",
     name: "Berry",
-    colors: ["#53022E", "#980444", "#CC075B", "#851043"],
+    colors: ["#35001E", "#810437", "#BF1059", "#74143B"],
     glow: "#FF6C97",
     stage: ["#130D1F", "#42122E", "#1E0B21"],
   },
@@ -128,7 +128,7 @@ function sceneFor(theme: string) {
         <linearGradient id="jadeLeaf" x1="0" y1=".7" x2="1" y2=".1"><stop stop-color="#033C40"/><stop offset=".53" stop-color="#168D75"/><stop offset="1" stop-color="#82E3A3"/></linearGradient>
       </defs>
       ${[
-        [118, 211, -47, 1.05],
+        [139, 211, -47, 1.01],
         [194, -22, 137, 1.04],
         [110, 2, 38, 0.56],
         [336, 210, -124, 0.96],
@@ -162,11 +162,11 @@ function sceneFor(theme: string) {
         <linearGradient id="petal" x2=".3" y2="1"><stop stop-color="#FFF5F7"/><stop offset=".42" stop-color="#FFAEDC"/><stop offset="1" stop-color="#B22D95"/></linearGradient>
       </defs>
       <g fill="none" stroke="url(#band)" stroke-width="1.6">
-        <path d="M110 204C175 148 99 93 187 56Q220 42 250 -8 M141 153Q157 102 194 103 M144 93Q120 64 118 25 M169 66Q169 39 157 0 M298 194Q321 142 359 151 M301 189Q307 132 341 110"/>
+        <path d="M126 204C188 148 107 93 187 56Q220 42 250 -8 M141 153Q157 102 194 103 M144 93Q120 64 118 25 M169 66Q169 39 157 0 M298 194Q321 142 359 151 M301 189Q307 132 341 110"/>
       </g>
       ${[
-        [134, 162, 0.58],
-        [143, 120, 1.07],
+        [149, 162, 0.52],
+        [152, 120, 1.02],
         [178, 108, 0.54],
         [135, 71, 0.44],
         [115, 39, 0.56],
@@ -203,25 +203,65 @@ function sceneFor(theme: string) {
   }
 }
 
-function giftWrap({ theme, ribbon, charm }: ReturnType<typeof giftFinish>) {
-  const key = [theme.id, ribbon, charm].join("-");
-  const cached = wraps.get(key);
-  if (cached) return cached;
-  const xml = `<svg xmlns="http://www.w3.org/2000/svg" width="720" height="380" viewBox="0 0 360 190" preserveAspectRatio="none">
-<defs>
+type Finish = ReturnType<typeof giftFinish>;
+const metalStops = `
 <linearGradient id="band"><stop stop-color="#98451f"/><stop offset=".06" stop-color="#ffe6a2"/><stop offset=".16" stop-color="#da873d"/><stop offset=".57" stop-color="#fff0b2"/><stop offset=".93" stop-color="#edab52"/><stop offset="1" stop-color="#fff3bd"/></linearGradient>
 <linearGradient id="gold" x1="0" y1="0" x2=".9" y2=".45"><stop stop-color="#ad501d"/><stop offset=".19" stop-color="#ffda83"/><stop offset=".36" stop-color="#fff1b9"/><stop offset=".59" stop-color="#edab46"/><stop offset=".85" stop-color="#aa4b18"/><stop offset="1" stop-color="#ffe69e"/></linearGradient>
 <linearGradient id="fold" x2=".2" y2="1"><stop stop-color="#642116"/><stop offset=".46" stop-color="#ba6226"/><stop offset="1" stop-color="#ffd582"/></linearGradient>
 <radialGradient id="ruby" cx=".29" cy=".23" r=".86"><stop stop-color="#FF849C"/><stop offset=".32" stop-color="#F0095E"/><stop offset=".73" stop-color="#AE003A"/><stop offset="1" stop-color="#610630"/></radialGradient>
-<radialGradient id="halo"><stop stop-color="${theme.glow}" stop-opacity=".62"/><stop offset="1" stop-color="#ff5189" stop-opacity="0"/></radialGradient>
+`;
+function jewel(charm: Finish["charm"], ink: string) {
+  return `<circle cy="2" r="22" fill="#160920" opacity=".38"/>
+<circle r="22" fill="url(#gold)" stroke="#fff1b9" stroke-width=".85"/>
+<circle r="18.9" fill="${ink}" stroke="url(#fold)" stroke-width="1.1"/>
+<circle r="17.2" stroke="url(#band)" stroke-width="1.35" stroke-dasharray="1.25 2.35" fill="none"/>
+<g transform="scale(.60)">${charm === "heart" ? heart : jewels[charm]}</g>
+<path d="M-14 -21Q-14 -14 -7 -14Q-14 -14 -14 -7Q-14 -14 -21 -14Q-14 -14 -14 -21" fill="#fff"/>`;
+}
+
+function metalSource(xml: string, ribbon: Finish["ribbon"]) {
+  return {
+    uri: svgUri(
+      ribbon === "gold"
+        ? xml
+        : xml.replace(
+            /#[a-f0-9]{6}/gi,
+            (hex) => silver[hex.toLowerCase()] ?? hex,
+          ),
+    ),
+  };
+}
+function charmSource({ theme, ribbon, charm }: Finish) {
+  const key = ["pin", theme.id, ribbon, charm].join("-");
+  const cached = wraps.get(key);
+  if (cached) return cached;
+  const source = metalSource(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="-25 -25 50 50"><defs>${metalStops}</defs>${jewel(charm, theme.colors[0])}</svg>`,
+    ribbon,
+  );
+  wraps.set(key, source);
+  return source;
+}
+function giftWrap({ theme, ribbon, charm }: Finish) {
+  const key = [theme.id, ribbon, charm].join("-");
+  const cached = wraps.get(key);
+  if (cached) return cached;
+  const xml = `<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="570" viewBox="0 0 360 190" preserveAspectRatio="none">
+<defs>${metalStops}<radialGradient id="halo"><stop stop-color="${theme.glow}" stop-opacity=".62"/><stop offset="1" stop-color="#ff5189" stop-opacity="0"/></radialGradient>
 </defs>
-<ellipse cx="291" cy="63" rx="180" ry="151" fill="url(#halo)"/>
-${sceneFor(theme.id)}
-<defs><linearGradient id="veil"><stop stop-color="${theme.colors[0]}" stop-opacity=".8"/><stop offset="1" stop-color="${theme.colors[0]}" stop-opacity="0"/></linearGradient></defs>
-<rect width="147" height="190" fill="url(#veil)"/>
-<rect x="6" y="6" width="348" height="178" rx="15" stroke="#FFE1AA" stroke-width=".85" fill="none" opacity=".64"/>
-<path d="M264 0h31v190h-31z" fill="#53012b" opacity=".36"/>
-<path d="M263 0h27v190h-27z" fill="url(#band)"/>
+<ellipse cx="272" cy="53" rx="180" ry="151" fill="url(#halo)"/>
+<g opacity=".86">${sceneFor(theme.id)}</g>
+<defs>
+<linearGradient id="satin" x1=".17" y1="0" x2=".79" y2="1"><stop stop-color="#FFF" stop-opacity=".11"/><stop offset=".34" stop-color="#FFF" stop-opacity="0"/><stop offset=".7" stop-color="#1C0017" stop-opacity=".12"/><stop offset="1" stop-color="#fff" stop-opacity=".07"/></linearGradient>
+<radialGradient id="shade"><stop stop-color="#190719" stop-opacity=".6"/><stop offset="1" stop-color="#190719" stop-opacity="0"/></radialGradient>
+</defs>
+<rect width="360" height="190" fill="url(#satin)"/>
+<ellipse cx="272" cy="89" rx="92" ry="75" fill="url(#shade)"/>
+<defs><linearGradient id="veil"><stop stop-color="${theme.colors[0]}" stop-opacity=".82"/><stop offset=".56" stop-color="${theme.colors[0]}" stop-opacity=".53"/><stop offset="1" stop-color="${theme.colors[0]}" stop-opacity="0"/></linearGradient></defs>
+<rect width="176" height="190" fill="url(#veil)"/>
+<rect x="6" y="6" width="348" height="178" rx="15" stroke="#FFE1AA" stroke-width=".85" fill="none" opacity=".44"/>
+<path d="M266 0h26v190h-26z" fill="#53012b" opacity=".36"/>
+<path d="M265 0h23v190h-23z" fill="url(#band)"/>
 <g transform="translate(276 75) rotate(-12)">
 ${[1, -1]
   .map(
@@ -239,12 +279,7 @@ ${Array.from({ length: 8 }, (_, j) => `<path d="M-5 ${-j * 0.79}Q-32 ${-18 - j *
   .join("")}
 <rect x="-12" y="-13" width="25" height="25" rx="7" transform="rotate(8)" fill="url(#band)" stroke="#ffda90"/>
 <g transform="rotate(12) scale(1 1.24)">
-<circle cy="2" r="22" fill="#160920" opacity=".38"/>
-<circle r="22" fill="url(#gold)" stroke="#fff1b9" stroke-width=".85"/>
-<circle r="18.9" fill="${theme.colors[0]}" stroke="url(#fold)" stroke-width="1.1"/>
-<circle r="17.2" stroke="url(#band)" stroke-width="1.35" stroke-dasharray="1.25 2.35" fill="none"/>
-<g transform="scale(.60)">${charm === "heart" ? heart : jewels[charm]}</g>
-<path d="M-14 -21Q-14 -14 -7 -14Q-14 -14 -14 -7Q-14 -14 -21 -14Q-14 -14 -14 -21" fill="#fff"/>
+${jewel(charm, theme.colors[0])}
 </g>
 </g>
 <g fill="#fff4c3">
@@ -266,16 +301,7 @@ ${[
   )
   .join("")}
 </g></svg>`;
-  const source = {
-    uri: svgUri(
-      ribbon === "gold"
-        ? xml
-        : xml.replace(
-            /#[a-f0-9]{6}/gi,
-            (hex) => silver[hex.toLowerCase()] ?? hex,
-          ),
-    ),
-  };
+  const source = metalSource(xml, ribbon);
   wraps.set(key, source);
   return source;
 }
@@ -311,22 +337,54 @@ export function GiftDesigner({
               }}
               onPress={() => set(t.id, ribbon, charm)}
             >
-              <LinearGradient
-                colors={t.colors}
-                start={{ x: 0, y: 1 }}
-                end={{ x: 1, y: 0 }}
+              <View
                 style={{
                   width: "100%",
-                  height: 23,
-                  alignItems: "center",
-                  justifyContent: "center",
-                  borderRadius: 8,
+                  padding: 2,
+                  borderWidth: 1.5,
+                  borderColor: selected ? colors.brandStrong : "transparent",
+                  borderRadius: 11,
                 }}
               >
-                {selected ? (
-                  <Ionicons name="checkmark" size={16} color="#FFF" />
-                ) : null}
-              </LinearGradient>
+                <LinearGradient
+                  colors={t.colors}
+                  start={{ x: 0, y: 1 }}
+                  end={{ x: 1, y: 0 }}
+                  style={{
+                    width: "100%",
+                    height: 30,
+                    borderRadius: 7,
+                    overflow: "hidden",
+                    justifyContent: "center",
+                    paddingHorizontal: 5,
+                  }}
+                >
+                  <Image
+                    source={giftWrap({ theme: t, ribbon, charm })}
+                    contentFit="fill"
+                    accessible={false}
+                    style={StyleSheet.absoluteFill}
+                  />
+                  {selected ? (
+                    <View
+                      style={{
+                        width: 16,
+                        height: 16,
+                        backgroundColor: "#FFFFFF",
+                        borderRadius: 8,
+                        alignItems: "center",
+                        justifyContent: "center",
+                      }}
+                    >
+                      <Ionicons
+                        name="checkmark"
+                        size={12}
+                        color={t.colors[0]}
+                      />
+                    </View>
+                  ) : null}
+                </LinearGradient>
+              </View>
               <Text
                 style={{
                   fontSize: 11.5,
@@ -399,10 +457,11 @@ export function GiftDesigner({
                 },
               ]}
             >
-              <Ionicons
-                name={c === "bloom" ? "flower" : c}
-                size={17}
-                color={c === charm ? colors.brandStrong : colors.muted}
+              <Image
+                source={charmSource({ theme, ribbon, charm: c })}
+                style={{ width: 27, height: 27 }}
+                contentFit="contain"
+                accessible={false}
               />
             </Pressable>
           ))}
@@ -446,7 +505,7 @@ export function GiftArtwork({
           style={compact ? styles.miniLogo : styles.logo}
         />
         {!compact ? (
-          <View style={{ width: "59%", gap: 2 }}>
+          <View style={{ width: "59%", gap: 3 }}>
             <Text
               style={[
                 styles.label,
@@ -499,18 +558,18 @@ const styles = StyleSheet.create({
     minHeight: 112,
     maxHeight: 160,
     paddingVertical: 12,
-    paddingHorizontal: 17,
+    paddingHorizontal: 19,
   },
   logo: { width: 58, height: 38 },
   miniLogo: { width: 20, height: 15 },
   label: {
     fontSize: 9,
-    letterSpacing: 2.1,
+    letterSpacing: 2.35,
     fontWeight: "700",
     color: "#FFDF9B",
   },
   picker: {
-    flexBasis: 136,
+    flexBasis: 129,
     flexGrow: 1,
     flexDirection: "row",
     padding: 3,
@@ -518,7 +577,7 @@ const styles = StyleSheet.create({
   },
   choice: {
     flex: 1,
-    minHeight: 38,
+    minHeight: 39,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
@@ -527,16 +586,16 @@ const styles = StyleSheet.create({
   },
   currency: {
     fontSize: 12,
-    fontWeight: "600",
-    letterSpacing: 0.4,
+    fontWeight: "500",
+    letterSpacing: 0.5,
     color: "#FFE3A6",
   },
   value: {
     color: "#FFFCF3",
-    fontWeight: "600",
+    fontWeight: "500",
     fontVariant: ["tabular-nums"],
-    fontSize: 25,
-    letterSpacing: -0.4,
+    fontSize: 26,
+    letterSpacing: -0.65,
     fontFamily:
       Platform.OS === "ios"
         ? "System"

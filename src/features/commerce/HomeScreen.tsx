@@ -112,6 +112,13 @@ type OccasionIdea = {
  */
 const occasionIdeas: readonly OccasionIdea[] = [
   {
+    id: "pink-simba",
+    title: "Pink Simba",
+    query: "pink simba",
+    image: schoolPartyPhoto,
+    tint: "#FFF0F8",
+  },
+  {
     id: "birthday",
     title: "Birthday",
     query: "birthday",
@@ -139,15 +146,6 @@ const occasionIdeas: readonly OccasionIdea[] = [
     tint: "#EAF8FE",
   },
   {
-    id: "graduation",
-    title: "Graduation",
-    query: "graduation",
-    image: appMedia(
-      "https://cakecity.co.ke/wp-content/uploads/2025/08/GRAD-4-300x300.avif",
-    ),
-    tint: "#FFF6DF",
-  },
-  {
     id: "anniversary",
     title: "Anniversary",
     // The public catalogue does not return a reliable generic anniversary
@@ -161,11 +159,13 @@ const occasionIdeas: readonly OccasionIdea[] = [
     tint: "#FFF5F7",
   },
   {
-    id: "pink-simba",
-    title: "Pink Simba",
-    query: "pink simba",
-    image: schoolPartyPhoto,
-    tint: "#FFF0F8",
+    id: "graduation",
+    title: "Graduation",
+    query: "graduation",
+    image: appMedia(
+      "https://cakecity.co.ke/wp-content/uploads/2025/08/GRAD-4-300x300.avif",
+    ),
+    tint: "#FFF6DF",
   },
 ];
 

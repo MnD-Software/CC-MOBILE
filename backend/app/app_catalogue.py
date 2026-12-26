@@ -134,9 +134,10 @@ def products(db, params):
     copied = media_index(db)
     policies = visibility_policies(db)
     from .catalogue_source import active_query
+    searching = bool((params.get("search") or "").strip())
     include_unpictured = (
         params.get("include_unpictured") == "true"
-        and bool((params.get("search") or "").strip())
+        and searching
         and not params.get("pairing_for")
     )
     exact_lookup = bool(params.get("include") or params.get("slug"))
@@ -155,7 +156,7 @@ def products(db, params):
         and r.slug != "test-celebration-cake"
         and product_visible(db, r, policies)
         and (has_image(db.get(AppProduct, r.parent_id) if r.parent_id else r, copied)
-             or (is_accessory(r) and exact_lookup)
+             or (is_accessory(r) and (exact_lookup or (searching and not params.get("pairing_for"))))
              or (include_unpictured and not r.parent_id))
     ]
     if params.get("pairing_for"):
@@ -220,7 +221,7 @@ def products(db, params):
     items = []
     for row in rows[(page-1)*per_page:page*per_page]:
         item = product_view(row, copied)
-        if include_unpictured and not row.parent_id and not has_image(row, copied):
+        if searching and not row.parent_id and not has_image(row, copied):
             # Browsing must never bypass checkout or expose an unverified source.
             item.update(images=[], is_purchasable=False, is_in_stock=False)
         items.append(item)

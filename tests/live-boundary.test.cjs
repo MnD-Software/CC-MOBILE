@@ -204,7 +204,17 @@ test("home puts live Deals & Steals ahead of a visual collection navigator", () 
   );
   assert.match(home, /department: "Anniversary cakes"/);
   assert.match(home, /FLORAL-27\.avif/);
-  assert.match(home, /id: "anniversary"[\s\S]+id: "pink-simba"/);
+  const occasions = home.slice(
+    home.indexOf("const occasionIdeas:"),
+    home.indexOf("type OccasionProps"),
+  );
+  const ids = [...occasions.matchAll(/id: "([^"]+)"/g)].map(
+    (match) => match[1],
+  );
+  assert.equal(ids[0], "pink-simba");
+  assert.equal(ids.at(-1), "graduation");
+  assert.match(occasions, /image: schoolPartyPhoto/);
+  assert.match(home, /<SimbaSlide/);
   assert.doesNotMatch(home, /QuickAction/);
   assert.match(home, /OccasionRail/);
   assert.match(home, /styles\.occasionChip/);

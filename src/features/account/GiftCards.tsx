@@ -462,7 +462,7 @@ export function GiftCards() {
                     </View>
                   ) : (
                     <>
-                      <Text style={title}>Choose an amount · KSh</Text>
+                      <Text style={title}>Amount · KSh</Text>
                       <View
                         style={{
                           flexDirection: "row",
@@ -481,25 +481,25 @@ export function GiftCards() {
                             }}
                             style={{
                               flexGrow: 1,
-                              minHeight: 42,
-                              paddingHorizontal: 9,
-                              borderRadius: 13,
+                              minHeight: 40,
+                              paddingHorizontal: 8,
+                              borderRadius: 20,
                               borderWidth: 1,
                               borderColor:
-                                n === kes ? colors.action : colors.border,
+                                n === kes ? colors.brandStrong : colors.border,
                               backgroundColor:
-                                n === kes
-                                  ? colors.action
-                                  : colors.surfaceRaised,
+                                n === kes ? colors.brandLight : colors.surface,
                               justifyContent: "center",
                               alignItems: "center",
                             }}
                           >
                             <Text
                               style={{
-                                fontWeight: "700",
+                                fontWeight: n === kes ? "700" : "500",
                                 fontSize: 13,
-                                color: n === kes ? colors.onAction : colors.ink,
+                                fontVariant: ["tabular-nums"],
+                                color:
+                                  n === kes ? colors.brandStrong : colors.ink,
                               }}
                             >
                               {n.toLocaleString("en-KE")}

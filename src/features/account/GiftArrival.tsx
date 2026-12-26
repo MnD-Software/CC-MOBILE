@@ -39,6 +39,13 @@ type Props = {
 };
 
 const foil = ["#C38938", "#FFE7A2", "#FFF9D9", "#EDBB64", "#FFEAAC"] as const;
+const platinum = [
+  "#98A5BE",
+  "#E2EBFE",
+  "#FFFFFF",
+  "#BED1E6",
+  "#EEF5FF",
+] as const;
 const native = Platform.OS !== "web";
 const ease = Easing.bezier(0.18, 0.81, 0.24, 1);
 // One transparent layer keeps the foil arcs and pinlights off the animation thread.
@@ -263,6 +270,8 @@ export function GiftArrival({
   const lights = useRef(new Animated.Value(0)).current;
   const burst = useRef(new Animated.Value(0)).current;
   const narrow = height - insets.top - insets.bottom < 645;
+  const finish = giftFinish(gift.gift_style);
+  const trim = finish.ribbon === "silver" ? platinum : foil;
   const cardWidth = Math.min(368, width - 44);
   const bottom = Math.max(102, insets.bottom + 84);
   const note =
@@ -449,7 +458,7 @@ export function GiftArrival({
               ]}
             >
               <LinearGradient
-                colors={giftFinish(gift.gift_style).theme.stage}
+                colors={finish.theme.stage}
                 style={StyleSheet.absoluteFill}
               />
               <Image
@@ -502,13 +511,13 @@ export function GiftArrival({
                 {!narrow ? (
                   <View style={styles.crest}>
                     <View style={styles.rule} />
-                    <Ionicons name="sparkles" size={19} color="#FFDA8C" />
+                    <Ionicons name="sparkles" size={19} color={trim[1]} />
                     <View style={styles.rule} />
                   </View>
                 ) : null}
                 <Text
                   accessibilityRole="header"
-                  style={[styles.headline, { fontSize: narrow ? 22 : 26 }]}
+                  style={[styles.headline, { fontSize: narrow ? 24 : 30 }]}
                 >
                   A gift for you
                 </Text>
@@ -533,7 +542,7 @@ export function GiftArrival({
                   }}
                 >
                   <LinearGradient
-                    colors={foil}
+                    colors={trim}
                     start={{ x: 0, y: 0 }}
                     end={{ x: 0.95, y: 1 }}
                     style={styles.frame}
@@ -578,7 +587,11 @@ export function GiftArrival({
                     </Text>
                     {!preview && gift.gift_sender ? (
                       <Text
-                        style={[styles.signature, narrow && { marginTop: 7 }]}
+                        style={[
+                          styles.signature,
+                          { color: trim[1] },
+                          narrow && { marginTop: 7 },
+                        ]}
                       >
                         From {gift.gift_sender}
                       </Text>
@@ -599,21 +612,21 @@ export function GiftArrival({
                   onPress={close}
                 >
                   <LinearGradient
-                    colors={foil}
+                    colors={trim}
                     start={{ x: 0, y: 0.5 }}
                     end={{ x: 1, y: 0.5 }}
                     style={styles.done}
                   >
                     <Text
                       style={{
-                        fontWeight: "800",
-                        fontSize: 15,
+                        fontWeight: "600",
+                        fontSize: 14,
                         color: "#421629",
                       }}
                     >
                       Done
                     </Text>
-                    <Ionicons name="checkmark" size={16} color="#901849" />
+                    <Ionicons name="checkmark" size={16} color="#421629" />
                   </LinearGradient>
                 </Pressable>
               </Animated.View>
@@ -740,7 +753,13 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   rule: { width: 40, height: 1, backgroundColor: "#FFDC9059" },
-  headline: { textAlign: "center", color: "#FFF4DA", fontWeight: "800" },
+  headline: {
+    textAlign: "center",
+    color: "#FFF4DA",
+    fontFamily: Platform.OS === "ios" ? "Georgia" : "serif",
+    fontWeight: "500",
+    letterSpacing: 0.25,
+  },
   frame: { zIndex: 1, borderRadius: 16, overflow: "hidden", padding: 1 },
   letter: {
     paddingHorizontal: 15,
@@ -750,7 +769,7 @@ const styles = StyleSheet.create({
   message: {
     textAlign: "center",
     fontSize: 17,
-    lineHeight: 23,
+    lineHeight: 25,
     color: "#FFFAF0",
     fontFamily: Platform.OS === "ios" ? "Georgia" : "serif",
     fontStyle: "italic",
@@ -770,7 +789,7 @@ const styles = StyleSheet.create({
     color: "#ECD5DB",
   },
   done: {
-    minWidth: 174,
+    minWidth: 148,
     minHeight: 46,
     paddingHorizontal: 23,
     paddingVertical: 10,

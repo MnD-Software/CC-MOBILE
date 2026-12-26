@@ -128,12 +128,13 @@ def test_referrals_from_completed_review_orders_can_be_redeemed_as_app_coupons(r
     assert not s['calls']
 
 
-def test_all_available_accessories_reach_studio_and_product_pairings(system):
+def test_studio_keeps_available_decor_but_product_pairings_require_photos(system):
     with Session(system["engine"]) as db:
         for i in range(100, 147):
             db.add(AppProduct(id=i, slug=f"party-{i}", payload={
                 "id": i, "name": f"Party item {i}", "categories": [{"id": 109, "name": "Party items"}],
-                "type": "simple", "images": []}, price_minor=5000, allocation=1 if i != 146 else 0, enabled=i != 145))
+                "type": "simple", "images": [] if i == 101 else [{"src": f"https://images.example.com/{i}.jpg"}]},
+                price_minor=5000, allocation=1 if i != 146 else 0, enabled=i != 145))
         db.commit()
     client = system["client"]
     decor = client.get("/v1/diy/inventory?group=decor")
@@ -144,5 +145,6 @@ def test_all_available_accessories_reach_studio_and_product_pairings(system):
     pairings = client.get("/v1/catalogue/products/12/pairings")
     assert pairings.status_code == 200
     ids = {d["id"] for d in pairings.json()["products"]}
-    assert set(range(100, 145)) <= ids
+    assert 101 not in ids
+    assert set(range(100, 145)) - {101} <= ids
     assert not {145, 146} & ids

@@ -10,6 +10,7 @@ test("cold product links use targeted lookups and subsequent taps reuse validate
   const calls = [];
   const product = contracts.storeProductSchema.parse({
     id: 42,
+    images: [{ id: 12, src: "https://images.example.com/cake.jpg" }],
     name: "Chocolate cake",
     slug: "chocolate-cake",
     is_in_stock: true,
@@ -108,4 +109,13 @@ test("cold product links use targeted lookups and subsequent taps reuse validate
     [42],
   );
   assert.equal(browse.nextPage, 2);
+  product.images = [];
+  const hidden = await shop.browseProducts({ perPage: 2 });
+  assert.equal(hidden.data.length, 0);
+  assert.equal(hidden.nextPage, 2);
+  const searched = await shop.browseProducts({
+    search: "chocolate",
+    includeUnpictured: true,
+  });
+  assert.equal(searched.data[0].id, 42);
 });
