@@ -18,7 +18,8 @@ import {
   catalogueSelectionSize,
 } from "@/features/commerce/catalogue-kind";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { router } from "expo-router";
+import { router, usePathname } from "expo-router";
+import { isShoppingRoute } from "@/auth/staff-routing";
 import {
   Component,
   createContext,
@@ -280,7 +281,9 @@ export function BagButton() {
 /** Customer essentials never appear in department-only workspaces. */
 export function CustomerBagButton() {
   const { customer } = useAuth();
-  return customer?.role === "customer" ? <BagButton /> : null;
+  const path = usePathname();
+  return customer?.role === "customer" ||
+    (customer?.role === "admin" && isShoppingRoute(path)) ? <BagButton /> : null;
 }
 /**
  * Persistent browsing chrome for the catalogue surfaces. It intentionally

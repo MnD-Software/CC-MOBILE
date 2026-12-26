@@ -118,6 +118,9 @@ function checkout(optionOverrides = {}, queryState = {}, recovered = null) {
   };
   const jsx = (type, props) => ({ type, props });
   const modules = {
+    "./checkout-options": {
+      useCheckoutOptions: () => modules["@tanstack/react-query"].useQuery(),
+    },
     "./cake-plan": require("../src/features/commerce/cake-plan.ts"),
     "@/design/haptics": { performHaptic() {} },
     "@/components/storefront/GlassSurface": { GlassSurface: "View" },

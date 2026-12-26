@@ -13,6 +13,7 @@ export function ModelScene({
   config,
   onUnavailable,
   onPreviewImage,
+  onPortraitMove,
 }: {
   html: string;
   transparent?: boolean;
@@ -20,6 +21,7 @@ export function ModelScene({
   /** WebGL could not start or the GPU dropped the context. */
   onUnavailable?: () => void;
   onPreviewImage?: (uri: string) => void;
+  onPortraitMove?: () => void;
 }) {
   const view = useRef<WebView<object>>(null);
   const source = useMemo(() => ({ html }), [html]);
@@ -54,7 +56,9 @@ export function ModelScene({
           );
       }}
       onMessage={(event) => {
-        if (event.nativeEvent.data === "cake-webgl-unavailable")
+        if (event.nativeEvent.data === "cake-portrait-moving")
+          onPortraitMove?.();
+        else if (event.nativeEvent.data === "cake-webgl-unavailable")
           onUnavailable?.();
         else
           try {

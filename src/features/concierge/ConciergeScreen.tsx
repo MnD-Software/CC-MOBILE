@@ -1,3 +1,4 @@
+import { PlanPicks } from "./PlanPicks";
 import { CakeCityLoader as ActivityIndicator } from "@/components/ui/CakeCityLoader";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import {
@@ -182,6 +183,7 @@ function Conversation({ signedIn }: { signedIn: boolean }) {
                 conversation at a time.
               </Text>
             </LinearGradient>
+            {signedIn ? <PlanPicks /> : null}
             <View style={{ gap: 10 }}>
               {suggestions.map((text, index) => (
                 <Pressable

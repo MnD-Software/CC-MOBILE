@@ -1,5 +1,6 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { z } from "zod";
+import { env } from "@/config/env";
 import { recordPerformanceMetric } from "@/observability/commerce-events";
 import {
   isAppProductVisible,
@@ -7,7 +8,10 @@ import {
   type StoreProduct,
 } from "./contracts";
 
-const CATALOGUE_CACHE_KEY = "cakecity.live-catalogue.v2";
+// Accounts share public artwork within a catalogue, never across test/live servers.
+const CATALOGUE_CACHE_KEY = env.reviewCheckout
+  ? "cakecity.review-catalogue.v2"
+  : "cakecity.live-catalogue.v2";
 const MAX_PRODUCTS = 72;
 const MAX_CACHE_AGE_MS = 24 * 60 * 60_000;
 

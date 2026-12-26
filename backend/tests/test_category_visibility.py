@@ -44,3 +44,18 @@ def test_retired_christmas_log_is_not_browsable_or_orderable(system):
         product.payload={**product.payload,'slug':product.slug,'name':'Chocolate Log Cake'}
         db.commit()
     assert len(c.get('/v1/catalogue/products').json())==1
+
+def test_themed_cakes_browse_under_custom_and_respect_operator_visibility(system):
+    from app.preparation import custom_cake
+    client = system["client"]
+    with Session(system["engine"]) as db:
+        cake = db.get(AppProduct, 12)
+        cake.payload = {**cake.payload, "categories": [{"id": 266, "name": "Spiderman",
+                        "link": "https://cakecity.co.ke/product-category/custom-cakes/birthday-cakes/spiderman/"}]}
+        assert custom_cake(cake)
+        db.commit()
+    result = client.get("/v1/catalogue/products?category=123").json()
+    assert len(result) == 1 and [c["id"] for c in result[0]["categories"]] == [266, 123]
+    actor()
+    assert client.put("/v1/admin/app-categories/123", json={"enabled":False,"revision":0}).is_success
+    assert not client.get("/v1/catalogue/products?category=266").json()

@@ -1,5 +1,5 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { randomUUID } from "expo-crypto";
 import { LinearGradient } from "expo-linear-gradient";
 import { router, useLocalSearchParams } from "expo-router";
@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { Pressable, View } from "react-native";
 import { z } from "zod";
 import { api, ApiError } from "@/api/client";
+import { env } from "@/config/env";
 import { useAuth } from "@/auth/AuthProvider";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { Button } from "@/components/ui/Button";
@@ -20,8 +21,11 @@ import { selectCouponCode, useCouponWallet } from "../commerce/coupon-wallet";
 import { InAppPayment } from "../commerce/InAppPayment";
 import { SimbaBadge } from "./PinkSimba";
 
-const path = "/v1/account/gift-cards";
+const path = env.reviewCheckout
+  ? "/v1/preview/gift-cards"
+  : "/v1/account/gift-cards";
 type Purchase = {
+  self?: boolean;
   reference: string;
   state: string;
   kes: number;
@@ -29,6 +33,7 @@ type Purchase = {
   recipient_hint: string;
 };
 type History = {
+  preview?: boolean;
   enabled: boolean;
   purchases: Purchase[];
   unavailable?: boolean;
@@ -45,20 +50,147 @@ const states: Record<string, string> = {
   review: "Contact Cake City",
 };
 
+const greetings = [
+  ["Birthday", "Happy birthday! Pick a cake you love."],
+  ["Thank you", "A sweet thank-you for everything you do."],
+  ["Just because", "A little joy, just for you."],
+] as const;
+
+function GiftArtwork({
+  amount,
+  note,
+  compact = false,
+}: {
+  amount?: number;
+  note?: string;
+  compact?: boolean;
+}) {
+  const ribbon = compact ? 9 : 18;
+  return (
+    <LinearGradient
+      colors={["#52052F", "#98004D", "#DA1D70", "#F7628D"]}
+      locations={[0, 0.44, 0.78, 1]}
+      start={{ x: 0, y: 0.85 }}
+      end={{ x: 1, y: 0 }}
+      style={{
+        position: "relative",
+        overflow: "hidden",
+        borderRadius: compact ? 12 : 20,
+        width: compact ? 78 : "100%",
+        minHeight: compact ? 52 : 148,
+        padding: compact ? 0 : 17,
+        justifyContent: "center",
+        gap: 12,
+        borderWidth: 1,
+        borderColor: "#E9749C",
+      }}
+    >
+      <View
+        pointerEvents="none"
+        style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }}
+      >
+        {[0, 1, 2, 3].map((i) => (
+          <View
+            key={i}
+            style={{
+              position: "absolute",
+              width: 210 + i * 21,
+              height: 210 + i * 21,
+              borderRadius: 170,
+              borderWidth: 1,
+              borderColor: "#FFFFFF24",
+              right: -97 - i * 10,
+              bottom: -122 - i * 10,
+            }}
+          />
+        ))}
+        <LinearGradient
+          colors={["#CA843F", "#FFF1BB", "#F5BE6A", "#FFE6A9"]}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 0 }}
+          style={{
+            width: ribbon,
+            position: "absolute",
+            top: 0,
+            bottom: 0,
+            right: compact ? 13 : 38,
+          }}
+        />
+        <View
+          style={{
+            position: "absolute",
+            top: compact ? 7 : 14,
+            right: compact ? 2 : 14,
+            width: compact ? 31 : 66,
+            height: compact ? 31 : 66,
+            alignItems: "center",
+            justifyContent: "center",
+            backgroundColor: "#76013F",
+            borderRadius: 40,
+            borderWidth: compact ? 1 : 2,
+            borderColor: "#FFDC95",
+          }}
+        >
+          <SimbaBadge kind="rewards" size={compact ? 27 : 56} />
+        </View>
+      </View>
+      {compact ? (
+        <Ionicons
+          name="gift-outline"
+          color="#FFE9BB"
+          size={23}
+          style={{ marginLeft: 10 }}
+        />
+      ) : (
+        <View style={{ gap: 9, paddingRight: 68 }}>
+          <Text
+            style={{
+              color: "#FFE7B5",
+              fontSize: 11,
+              fontWeight: "800",
+              letterSpacing: 1.3,
+            }}
+          >
+            CAKE CITY · GIFT
+          </Text>
+          <Text
+            adjustsFontSizeToFit
+            numberOfLines={1}
+            style={{ fontSize: 28, fontWeight: "800", color: "white" }}
+          >
+            {money(amount ?? 0)}
+          </Text>
+          <Text style={{ color: "#FFF3F7", fontSize: 14, lineHeight: 19 }}>
+            {note?.trim() || "A little joy for you"}
+          </Text>
+        </View>
+      )}
+    </LinearGradient>
+  );
+}
+
 export function GiftCards() {
   const { customer } = useAuth();
+  const client = useQueryClient();
   const { colors } = useTheme();
   const wallet = useCouponWallet(customer?.id);
   const toast = useToast();
   const [open, setOpen] = useState(false);
   const { gifts } = useLocalSearchParams<{ gifts?: string }>();
   useEffect(() => {
-    if (gifts !== "open" || !customer) return;
+    if ((gifts !== "open" && gifts !== "send") || !customer) return;
+    if (gifts === "send") {
+      setPage("send");
+      setReview(false);
+      setOwnWallet(false);
+      setError("");
+    }
     setOpen(true);
     router.setParams({ gifts: undefined });
   }, [gifts, customer]);
   const [page, setPage] = useState<Page>("send");
   const [email, setEmail] = useState("");
+  const [ownWallet, setOwnWallet] = useState(false);
   const [kes, setKes] = useState(2500);
   const [message, setMessage] = useState("");
   const [review, setReview] = useState(false);
@@ -69,14 +201,18 @@ export function GiftCards() {
   const key = useRef("");
   const lock = useRef(false);
   const history = useQuery({
-    queryKey: ["gift-purchases", customer?.id],
+    queryKey: ["gift-purchases", customer?.id, path],
     enabled: open && !!customer,
     queryFn: async ({ signal }): Promise<History> => {
       try {
         return await api.get<History>(path, { auth: true, signal });
       } catch (error) {
         // Older servers still support received cards through the coupon wallet.
-        if (error instanceof ApiError && error.status === 404)
+        if (
+          !env.reviewCheckout &&
+          error instanceof ApiError &&
+          error.status === 404
+        )
           return { enabled: false, purchases: [], unavailable: true };
         throw error;
       }
@@ -84,9 +220,12 @@ export function GiftCards() {
     retry: false,
     staleTime: 0,
   });
+  const test = env.reviewCheckout && history.data?.preview === true;
+  const self = test && ownWallet;
   const received = useQuery({
     queryKey: ["received-gifts", customer?.id],
     enabled: open && !!customer && page === "received",
+    refetchInterval: test && open && page === "received" ? 10000 : false,
     queryFn: async ({ signal }) => {
       const data = await api.post<{ coupons: Gift[] }>(
         "/v1/account/coupons/available",
@@ -118,7 +257,9 @@ export function GiftCards() {
     } catch (e) {
       setError(
         e instanceof ApiError && e.status === 422
-          ? "Enter another customer’s registered Cake City email."
+          ? test
+            ? "We couldn't find that email. Ask them to register in this version of Cake City."
+            : "Enter another customer’s registered Cake City email."
           : "We couldn’t confirm this. Check Sent before trying again.",
       );
     } finally {
@@ -128,7 +269,7 @@ export function GiftCards() {
   }
   async function purchase() {
     if (!review) {
-      if (!z.string().email().safeParse(email.trim()).success) {
+      if (!self && !z.string().email().safeParse(email.trim()).success) {
         setError("Enter a valid recipient email.");
         return;
       }
@@ -136,12 +277,13 @@ export function GiftCards() {
       setReview(true);
       return;
     }
+    if (!history.data?.enabled || (env.reviewCheckout && !test)) return;
     await run(async () => {
       key.current ||= randomUUID();
       const row = await api.post<Purchase>(
         path,
         {
-          email: email.trim(),
+          email: self ? null : email.trim(),
           kes,
           message: message.trim(),
           request_id: key.current,
@@ -150,10 +292,19 @@ export function GiftCards() {
       );
       key.current = "";
       setEmail("");
+      setOwnWallet(false);
       setMessage("");
-      show("sent");
+      show(test && row.self ? "received" : "sent");
       void history.refetch();
-      if (row.payment_url) pay(row);
+      if (test) {
+        for (const name of [
+          "received-gifts",
+          "discoverable-promotions",
+          "checkout-coupons",
+        ])
+          void client.invalidateQueries({ queryKey: [name, customer?.id] });
+        toast(row.self ? "Gift added to your wallet." : "Gift sent.");
+      } else if (row.payment_url) pay(row);
     });
   }
   function verify(row: Purchase, resume = false) {
@@ -193,34 +344,10 @@ export function GiftCards() {
           borderColor: colors.border,
         })}
       >
-        <LinearGradient
-          colors={["#DE287B", "#90094D"]}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={{
-            width: 66,
-            height: 44,
-            borderRadius: 10,
-            justifyContent: "center",
-            alignItems: "center",
-          }}
-        >
-          <View
-            style={{
-              position: "absolute",
-              left: 10,
-              width: 5,
-              height: "100%",
-              backgroundColor: "#FFD396",
-            }}
-          />
-          <View style={{ marginLeft: 12 }}>
-            <SimbaBadge kind="rewards" size={39} />
-          </View>
-        </LinearGradient>
+        <GiftArtwork compact />
         <View style={{ flex: 1, gap: 3 }}>
           <Text style={title}>Gift cards</Text>
-          <Text style={caption}>Send a gift or use one you received</Text>
+          <Text style={caption}>Send a treat or open your gifts</Text>
         </View>
         <Ionicons name="chevron-forward" size={18} color={colors.brandStrong} />
       </Pressable>
@@ -268,18 +395,16 @@ export function GiftCards() {
                     <View
                       key={card.code}
                       style={{
-                        padding: 15,
+                        padding: 10,
                         borderRadius: 16,
                         gap: 9,
-                        backgroundColor: colors.brandLight,
+                        backgroundColor: colors.surfaceRaised,
                       }}
                     >
-                      <Text style={title}>
-                        {money(card.amount_minor / 100)} gift card
-                      </Text>
-                      {!!card.description && (
-                        <Text style={caption}>{card.description}</Text>
-                      )}
+                      <GiftArtwork
+                        amount={card.amount_minor / 100}
+                        note={card.description}
+                      />
                       <Text style={caption}>
                         Use once on an order of {money(card.amount_minor / 100)}{" "}
                         or more before delivery.
@@ -324,51 +449,24 @@ export function GiftCards() {
               ) : null}
               {page === "send" ? (
                 <>
-                  <LinearGradient
-                    colors={["#780341", "#C90C6C", "#EB487C"]}
-                    start={{ x: 0, y: 0 }}
-                    end={{ x: 1, y: 1 }}
-                    style={{ borderRadius: 19, padding: 18, gap: 7 }}
-                  >
+                  <GiftArtwork amount={kes} note={message} />
+                  {review ? (
                     <View
                       style={{
-                        flexDirection: "row",
-                        alignItems: "center",
-                        gap: 8,
+                        gap: 4,
+                        backgroundColor: colors.surfaceRaised,
+                        padding: 12,
+                        borderRadius: 15,
                       }}
                     >
-                      <View style={{ flex: 1, gap: 6 }}>
-                        <Text
-                          style={{
-                            color: "#FFE9C4",
-                            fontWeight: "600",
-                            fontSize: 13,
-                          }}
-                        >
-                          Cake City gift card
-                        </Text>
-                        <Text
-                          style={{
-                            fontSize: 25,
-                            fontWeight: "800",
-                            color: "white",
-                          }}
-                        >
-                          {money(kes)}
-                        </Text>
-                      </View>
-                      <SimbaBadge kind="rewards" size={62} />
+                      <Text style={caption}>Sending to</Text>
+                      <Text selectable style={title}>
+                        {self ? "My wallet" : email.trim()}
+                      </Text>
                     </View>
-                    <Text
-                      style={{ color: "white", fontSize: 14, lineHeight: 19 }}
-                    >
-                      {message.trim() || "A little joy for you"}
-                    </Text>
-                  </LinearGradient>
-                  {review ? (
-                    <Text style={title}>For {email.trim()}</Text>
                   ) : (
                     <>
+                      <Text style={title}>Choose an amount · KSh</Text>
                       <View
                         style={{
                           flexDirection: "row",
@@ -389,7 +487,10 @@ export function GiftCards() {
                               flexGrow: 1,
                               minHeight: 42,
                               paddingHorizontal: 9,
-                              borderRadius: 21,
+                              borderRadius: 13,
+                              borderWidth: 1,
+                              borderColor:
+                                n === kes ? colors.action : colors.border,
                               backgroundColor:
                                 n === kes
                                   ? colors.action
@@ -410,18 +511,47 @@ export function GiftCards() {
                           </Pressable>
                         ))}
                       </View>
-                      <Input
-                        label="Recipient’s Cake City email"
-                        keyboardType="email-address"
-                        autoCapitalize="none"
-                        autoCorrect={false}
-                        value={email}
-                        onChangeText={(v) => {
-                          key.current = "";
-                          setEmail(v);
-                        }}
-                        maxLength={320}
-                      />
+                      {test ? (
+                        <CompactTabs<"friend" | "me">
+                          label="Recipient"
+                          items={[
+                            { id: "friend", label: "Someone else" },
+                            { id: "me", label: "My wallet" },
+                          ]}
+                          value={self ? "me" : "friend"}
+                          onChange={(target) => {
+                            key.current = "";
+                            setOwnWallet(target === "me");
+                            setError("");
+                          }}
+                          disabled={busy}
+                          vivid
+                        />
+                      ) : null}
+                      {!self ? (
+                        <Input
+                          label={
+                            test
+                              ? "Recipient email"
+                              : "Recipient’s Cake City email"
+                          }
+                          keyboardType="email-address"
+                          autoCapitalize="none"
+                          autoCorrect={false}
+                          value={email}
+                          onChangeText={(v) => {
+                            key.current = "";
+                            setEmail(v);
+                          }}
+                          maxLength={320}
+                        />
+                      ) : null}
+                      {test && !self ? (
+                        <Text style={caption}>
+                          Enter the email they registered with in this version
+                          of Cake City.
+                        </Text>
+                      ) : null}
                       <Input
                         label="Personal message (optional)"
                         maxLength={160}
@@ -431,24 +561,82 @@ export function GiftCards() {
                           setMessage(v);
                         }}
                       />
+                      <View
+                        style={{
+                          flexDirection: "row",
+                          gap: 6,
+                          flexWrap: "wrap",
+                        }}
+                      >
+                        {greetings.map(([label, text]) => (
+                          <Pressable
+                            key={label}
+                            accessibilityRole="button"
+                            accessibilityLabel={"Use " + label + " message"}
+                            accessibilityState={{ selected: message === text }}
+                            onPress={() => {
+                              key.current = "";
+                              setMessage(text);
+                            }}
+                            style={{
+                              paddingHorizontal: 10,
+                              paddingVertical: 9,
+                              borderRadius: 14,
+                              backgroundColor:
+                                message === text
+                                  ? colors.brandLight
+                                  : colors.surfaceRaised,
+                            }}
+                          >
+                            <Text
+                              style={{
+                                fontSize: 12,
+                                fontWeight: "700",
+                                color: colors.brandStrong,
+                              }}
+                            >
+                              {label}
+                            </Text>
+                          </Pressable>
+                        ))}
+                      </View>
                     </>
                   )}
                   <Text style={caption}>
-                    After payment, the card goes straight to their Club account.
-                    They can use it once on an order worth at least the gift
-                    amount before delivery.
+                    {test
+                      ? "Available immediately in Club."
+                      : "Sent to their Club account after payment."}{" "}
+                    Use once on an order worth at least {money(kes)}, excluding
+                    delivery.
                   </Text>
+                  {test && review ? (
+                    <Text style={caption}>
+                      No charge. This card only works here and has no cash
+                      value.
+                    </Text>
+                  ) : null}
                   {history.data && !history.data.enabled ? (
                     <Text style={caption}>
-                      Purchases are currently paused. You can still preview your
-                      gift and view received cards.
+                      {customer?.role === "admin"
+                        ? "Gift purchases require a customer account."
+                        : "Gift purchases are unavailable here. You can still preview a gift or use a received card."}
                     </Text>
                   ) : null}
                   <Button
                     label={
-                      review ? "Pay " + money(kes) + " & send" : "Preview gift"
+                      review
+                        ? test
+                          ? self
+                            ? "Add to my wallet"
+                            : "Send gift"
+                          : "Pay " + money(kes) + " & send"
+                        : "Preview gift"
                     }
-                    disabled={busy || (review && !history.data?.enabled)}
+                    disabled={
+                      busy ||
+                      (env.reviewCheckout && !test) ||
+                      (review && !history.data?.enabled)
+                    }
                     onPress={() => void purchase()}
                   />
                   {review ? (
@@ -473,10 +661,28 @@ export function GiftCards() {
                       backgroundColor: colors.surfaceRaised,
                     }}
                   >
-                    <Text style={title}>
-                      {money(row.kes)} · {states[row.state] ?? "Checking"}
-                    </Text>
-                    <Text style={caption}>{row.recipient_hint}</Text>
+                    <View
+                      style={{
+                        flexDirection: "row",
+                        gap: 12,
+                        alignItems: "center",
+                      }}
+                    >
+                      <GiftArtwork compact />
+                      <View style={{ flex: 1, gap: 3 }}>
+                        <Text style={title}>{money(row.kes)}</Text>
+                        <Text style={caption}>{row.recipient_hint}</Text>
+                        <Text
+                          style={{
+                            color: colors.brandStrong,
+                            fontSize: 12,
+                            fontWeight: "700",
+                          }}
+                        >
+                          {states[row.state] ?? "Checking"}
+                        </Text>
+                      </View>
+                    </View>
                     {row.payment_url ? (
                       <Button
                         size="sm"

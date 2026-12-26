@@ -4,7 +4,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
 
-async function session(existing = false, failBackend = false) {
+async function session(existing = false, failBackend = false, rewardsStatus = 401) {
   const launches = [],
     killed = [],
     signals = {},
@@ -71,7 +71,7 @@ async function session(existing = false, failBackend = false) {
     clearTimeout,
     setTimeout: (callback) => setTimeout(callback, 1),
     fetch: async (url) =>
-      url.includes("local-preview/status")
+      /\/v1\/preview\/(club|gift-cards)$/.test(url) ? { status: rewardsStatus } : url.includes("local-preview/status")
         ? {
             ok: true,
             json: async () => ({
@@ -112,6 +112,12 @@ test("one command starts the isolated API before Metro and saves the current QR"
   assert.equal(s.killed.length, 2);
   s.signals.SIGINT();
   assert.equal(s.killed.length, 2);
+});
+test("an outdated rewards API cannot pass the health check or launch Metro", async () => {
+  const s = await session(true, false, 404);
+  assert.equal(s.state.exitCode, 1);
+  assert.equal(s.launches.length, 0);
+  assert.equal(s.killed.length, 0);
 });
 test("reusing an existing isolated API does not stop someone else's backend", async () => {
   const s = await session(true);

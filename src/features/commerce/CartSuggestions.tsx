@@ -1,3 +1,6 @@
+import { validRequestTime } from "./preparation";
+import { useCakePlan } from "./cake-plan";
+import { suggestedExtras } from "./plan-match";
 import { CakeCityLoader as ActivityIndicator } from "@/components/ui/CakeCityLoader";
 import { useQuery } from "@tanstack/react-query";
 import { ScrollView, View } from "react-native";
@@ -60,6 +63,7 @@ export function CartSuggestions({ lines }: { lines: BagLine[] }) {
       const results = await Promise.allSettled([
         load({ accessoriesOnly: true }),
         load({ search: "cupcake" }),
+        load({ search: "cookie" }),
       ]);
       if (signal.aborted) throw new Error("Request cancelled");
       const successful = results.filter((r) => r.status === "fulfilled");
@@ -82,6 +86,16 @@ export function CartSuggestions({ lines }: { lines: BagLine[] }) {
     (query) => query.isPending && query.isFetching,
   );
   const failed = activeQueries.some((query) => query.isError);
+  const budget = useCakePlan((s) =>
+    s.plan && validRequestTime(s.plan.time, false)
+      ? s.plan.budgetKes
+      : undefined,
+  );
+  const left =
+    budget == null
+      ? undefined
+      : budget - lines.reduce((sum, l) => sum + l.price * l.quantity, 0);
+  suggestions.pairings = suggestedExtras(suggestions.pairings, left);
   const hasPairings = lines.length > 0 && suggestions.pairings.length > 0;
   const pairedIds = new Set(
     hasPairings ? suggestions.pairings.map((product) => product.id) : [],
@@ -124,7 +138,11 @@ export function CartSuggestions({ lines }: { lines: BagLine[] }) {
       {hasPairings
         ? rail(
             "Complete your celebration",
-            "A few extras to go with your picks.",
+            left == null
+              ? "A few extras to go with your picks."
+              : "Up to KSh " +
+                  left.toLocaleString() +
+                  " left before delivery. Check sizes for final prices.",
             suggestions.pairings,
           )
         : null}

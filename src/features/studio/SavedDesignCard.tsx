@@ -1,3 +1,4 @@
+import { DesignActions } from "./DesignActions";
 import { useState, type ReactNode } from "react";
 import { Pressable, View, useWindowDimensions } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
@@ -153,6 +154,7 @@ export function SavedDesignCard({
           ) : null}
         </View>
       </View>
+      {finished ? <DesignActions draft={draft} /> : null}
       {confirm ? (
         <View style={{ gap: 6 }}>
           <Text

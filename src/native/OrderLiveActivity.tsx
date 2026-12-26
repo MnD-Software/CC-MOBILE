@@ -14,6 +14,7 @@ import {
 } from "@/features/commerce/store";
 import { homeOrdersOptions } from "@/features/commerce/useHomeOrders";
 import { bindActivity } from "./activity-registration";
+import { islandSimba } from "./island-simba";
 import {
   createOrderActivitySync,
   selectActivityOrder,
@@ -33,6 +34,7 @@ const sync = createOrderActivitySync(
     ).default,
   () => AppState.currentState === "active",
   bindActivity,
+  islandSimba,
 );
 
 export function OrderLiveActivity() {

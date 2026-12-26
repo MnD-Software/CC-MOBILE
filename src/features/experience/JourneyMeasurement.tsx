@@ -165,9 +165,9 @@ export function JourneyConsentControl() {
         />
       </View>
       <Text style={{ color: colors.muted, fontSize: 12, lineHeight: 18 }}>
-        Optional usage and loading measurements, kept for 30 days. No searches,
-        messages or payment details are sent. Turning this off deletes your
-        measurements.
+        Optional usage and loading measurements, kept for 30 days. Includes
+        broad search categories in local preview. No search text, messages or
+        payment details are sent. Turning this off deletes your measurements.
       </Text>
       {error ? <Text style={{ color: colors.error }}>{error}</Text> : null}
     </View>

@@ -138,7 +138,25 @@ export function useCouponWallet(customerId?: string | number | null) {
   const wallet = wallets((state) => state.byScope[scope] ?? EMPTY);
   const ready = wallets((state) => state.ready[scope] ?? false);
   useEffect(() => {
-    void loadCouponWallet(scope).catch(() => undefined);
-  }, [scope]);
+    // Keychain access can be briefly unavailable when a phone unlocks.
+    // Retry reads without overwriting a saved selection or dismissal.
+    if (ready) return;
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const load = (attempt: number) => {
+      void loadCouponWallet(scope).catch(() => {
+        if (!cancelled)
+          timer = setTimeout(
+            () => load(attempt + 1),
+            Math.min(30000, 1000 * 2 ** attempt),
+          );
+      });
+    };
+    load(0);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [scope, ready]);
   return { ...wallet, ready, scope };
 }

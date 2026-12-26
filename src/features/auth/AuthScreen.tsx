@@ -38,6 +38,7 @@ import { authArtwork, onArtworkReady } from "./authArtwork";
 import { Text } from "@/components/ui/Typography";
 import { z } from "zod";
 import { ApiError } from "@/api/client";
+import { env } from "@/config/env";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Screen, Notice, ui as baseUi } from "@/components/ui/Commerce";
@@ -104,6 +105,8 @@ export function AuthScreen({
   const form = useRef<HTMLFormElement>(null);
   const routed = useRef<string | null>(null);
   const params = useLocalSearchParams<{ token?: string }>();
+  const localAccess =
+    env.reviewCheckout && (mode === "login" || mode === "register");
   const [resetCode, setResetCode] = useState("");
   const [email, setEmail] = useState("");
   const [passwordText, setPassword] = useState("");
@@ -127,7 +130,8 @@ export function AuthScreen({
   const byCode = mode === "login" && codeLogin;
   // iOS can offer Keychain authentication from either field in a login pair.
   const manualSignIn =
-    Platform.OS === "ios" && mode === "login" && !byCode && !auth.customer;
+    localAccess ||
+    (Platform.OS === "ios" && mode === "login" && !byCode && !auth.customer);
   const verifying = byCode && !!sentTo;
   const collage = (mode === "login" || mode === "register") && !verifying;
   useEffect(() => {
@@ -291,7 +295,7 @@ export function AuthScreen({
           rider: rider.signInRider,
           ridersEnabled: rider.odooRiderEnabled,
         });
-        void finishPasswordEntry(loginKey, password);
+        if (!localAccess) void finishPasswordEntry(loginKey, password);
         if (result === "rider") {
           router.replace("/odoo-rider");
         }
@@ -306,7 +310,7 @@ export function AuthScreen({
           last_name: last.trim(),
           phone: contactNumber,
         });
-        void finishPasswordEntry(loginKey, password);
+        if (!localAccess) void finishPasswordEntry(loginKey, password);
         return;
       }
       if (byCode) {
@@ -343,6 +347,16 @@ export function AuthScreen({
       }
     } catch (e) {
       if (
+        localAccess &&
+        mode === "login" &&
+        !byCode &&
+        e instanceof ApiError &&
+        e.status === 401
+      ) {
+        setError(
+          "Check your email and password. You'll need an account registered in this version of Cake City.",
+        );
+      } else if (
         mode === "register" &&
         e instanceof ApiError &&
         e.code === "REQUEST_TIMEOUT"
@@ -473,24 +487,17 @@ export function AuthScreen({
               {title}
             </Text>
             <Text style={{ color: "#FFE8F3", fontSize: 13, lineHeight: 18 }}>
-              {typeof __DEV__ !== "undefined" &&
-              __DEV__ &&
-              process.env.EXPO_PUBLIC_LOCAL_REVIEW === "1" &&
-              mode === "login" &&
-              !verifying &&
-              !codeLogin
-                ? "Local preview. Use your test account to sign in."
-                : verifying
-                  ? "Your code expires in 10 minutes."
-                  : mode === "register"
-                    ? "Save your designs and earn Club rewards."
-                    : mode === "forgot"
-                      ? "We'll email you a reset link."
-                      : mode === "reset"
-                        ? "Choose a new password."
-                        : codeLogin
-                          ? "Use your account email for a one-time code."
-                          : "Your cakes, orders and rewards await."}
+              {verifying
+                ? "Your code expires in 10 minutes."
+                : mode === "register"
+                  ? "Save your designs and earn Club rewards."
+                  : mode === "forgot"
+                    ? "We'll email you a reset link."
+                    : mode === "reset"
+                      ? "Choose a new password."
+                      : codeLogin
+                        ? "Use your account email for a one-time code."
+                        : "Your cakes, orders and rewards await."}
             </Text>
           </View>
           <View
@@ -683,7 +690,7 @@ export function AuthScreen({
                   }
                   autoCorrect={false}
                   editable={!busy || Platform.OS === "android"}
-                  importantForAutofill="yes"
+                  importantForAutofill={localAccess ? "no" : "yes"}
                   maxLength={320}
                 />
                 {feedback("email")}
@@ -810,7 +817,7 @@ export function AuthScreen({
                           ? "password"
                           : "newPassword"
                     }
-                    importantForAutofill="yes"
+                    importantForAutofill={localAccess ? "no" : "yes"}
                     passwordRules={
                       Platform.OS === "ios" && mode !== "login"
                         ? "minlength: 8; maxlength: 128;"
@@ -884,9 +891,11 @@ export function AuthScreen({
               <Text
                 style={{ color: colors.muted, fontSize: 13, lineHeight: 18 }}
               >
-                {pause?.network
-                  ? "Sign-in is busy right now. You can also use an email code."
-                  : "Password sign-in is paused briefly. You can also use an email code."}
+                {localAccess
+                  ? "Please wait for the countdown before signing in again."
+                  : pause?.network
+                    ? "Sign-in is busy right now. You can also use an email code."
+                    : "Password sign-in is paused briefly. You can also use an email code."}
               </Text>
             ) : error && !invalidField ? (
               <AuthFeedback error message={error} />
@@ -934,7 +943,7 @@ export function AuthScreen({
                 onPress={() => router.replace("/sign-in")}
               />
             ) : null}
-            {mode === "login" ? (
+            {mode === "login" && !localAccess ? (
               <View
                 style={{
                   flexDirection: "row",

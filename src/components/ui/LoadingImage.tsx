@@ -137,7 +137,7 @@ function ImageRequest({ style, onDisplay, onError, ...props }: ImageProps) {
           key={attempt}
           style={StyleSheet.absoluteFill}
           cachePolicy={attempt ? "none" : (props.cachePolicy ?? "memory-disk")}
-          transition={props.transition ?? 180}
+          transition={props.transition ?? 110}
           onLoadStart={() => {
             started.current = Date.now();
             props.onLoadStart?.();

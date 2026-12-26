@@ -1,3 +1,7 @@
+import { usePlanPrices } from "./usePlanPrices";
+import { usePreviewSearch } from "../experience/ReviewFeatures";
+import { rankedMatches, planPrice } from "./plan-match";
+import { catalogueKind } from "./catalogue-kind";
 import type { Slot } from "../experience/FulfilmentSlots";
 import { api } from "@/api/client";
 import { useAuth } from "@/auth/AuthProvider";
@@ -329,14 +333,33 @@ function ShopContent({ searchOnly }: { searchOnly: boolean }) {
               Date.parse(s.starts_at) === Date.parse(plan.time),
           )
         : !!capacity.data.length));
+  const { prices: planPrices } = usePlanPrices(plan);
   const exactRows = useMemo(
     () =>
       closed
         ? []
         : plan
-          ? collectionRows.filter((p) => fitsPlan(p, plan, now))
+          ? [
+              ...rankedMatches(collectionRows, plan, now, planPrices),
+              ...collectionRows.filter(
+                (p) =>
+                  catalogueKind(p) !== "cake" &&
+                  p.is_in_stock &&
+                  p.is_purchasable &&
+                  !p.payment_test,
+              ),
+            ]
           : collectionRows,
-    [closed, plan, collectionRows, now],
+    [closed, plan, collectionRows, now, planPrices],
+  );
+  usePreviewSearch(
+    debounced,
+    active &&
+      products.isSuccess &&
+      !products.isFetching &&
+      (!products.hasNextPage || exactRows.length > 0) &&
+      !closed,
+    exactRows.length === 0,
   );
   const needIdeas =
     !!debounced &&
@@ -348,10 +371,12 @@ function ShopContent({ searchOnly }: { searchOnly: boolean }) {
   const alternatives = useMemo(() => {
     if (!needIdeas) return null;
     const eligible = browseSnapshot(ideas.data?.data ?? [], budget).filter(
-      (p) => !plan || fitsPlan(p, plan, now),
+      (p) =>
+        !plan ||
+        (fitsPlan(p, plan, now) && planPrice(p, plan, planPrices) != null),
     );
     return closestCakes(eligible, debounced);
-  }, [needIdeas, ideas.data, budget, plan, now, debounced]);
+  }, [needIdeas, ideas.data, budget, plan, now, debounced, planPrices]);
   const rows = alternatives ? alternatives.items.slice(0, 8) : exactRows;
   useEffect(() => {
     if (
@@ -390,7 +415,7 @@ function ShopContent({ searchOnly }: { searchOnly: boolean }) {
     ({ item }: { item: StoreProduct }) => (
       <View style={{ width: tileWidth }}>
         <ProductTile product={item} compact layout="shop" width={tileWidth} />
-        {plan && (
+        {plan && catalogueKind(item) === "cake" && (
           <Text
             style={{
               fontSize: 11,

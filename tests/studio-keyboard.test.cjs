@@ -323,6 +323,7 @@ function editor(width, height, extras = []) {
     "Ionicons",
     "TextInput",
     "CakeStage",
+    "DesignActions",
     "ScrollView",
     "TypingScrollView",
     "TabRail",
@@ -345,6 +346,7 @@ function editor(width, height, extras = []) {
     "TierStackPreview",
   ])
     context[name] = name;
+  context.useDesignHistory = require("./helpers/studio-history.cjs")(context);
   const file = "src/features/studio/InventoryStudio.tsx";
   const ast = ts.createSourceFile(
     file,
@@ -839,6 +841,8 @@ test("the build sheet displays a capture of the current 3D cake instead of the g
   tree = s.render();
   assert.equal(find(tree, (n) => n.type === "CakeStage").length, 0);
   const sheet = find(tree, (n) => n.props?.testID === "diy-summary")[0];
+  const actions = find(sheet, (n) => n.type === "DesignActions")[0];
+  assert.ok(actions.props.draft.selections.cake.length);
   assert.equal(find(sheet, (n) => n.type === "TierStackPreview").length, 0);
   assert.equal(
     find(sheet, (n) => n.props?.testID === "diy-build-sheet-preview")[0].props

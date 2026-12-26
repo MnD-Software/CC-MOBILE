@@ -1,8 +1,14 @@
+import { InviteVote, PreviewDistance } from "../experience/ReviewFeatures";
+import { Input } from "@/components/ui/Input";
+import { PickupBranchPicker } from "./PickupBranchPicker";
+import { useCheckoutOptions } from "./checkout-options";
+import { guestCost, sizeIds } from "./plan-match";
+import { fetchLiveVariations, liveVariationPrice } from "./store-variations";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useState } from "react";
 import { View, Pressable, ScrollView, useWindowDimensions } from "react-native";
 import { router } from "expo-router";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/auth/AuthProvider";
 import { Text } from "@/components/ui/Typography";
 import { BottomSheet } from "@/components/ui/BottomSheet";
@@ -41,6 +47,14 @@ export function PlanSheet({
   );
   const [slot, setSlot] = useState(todayOnly ? "" : (plan?.slot ?? ""));
   const [guests, setGuests] = useState(plan?.guests ?? 0);
+  const [occasion, setOccasion] = useState(plan?.occasion ?? "");
+  const [preference, setPreference] = useState(plan?.preference ?? "");
+  const [budget, setBudget] = useState(
+    plan?.budgetKes ? String(plan.budgetKes) : "",
+  );
+  const [branchId, setBranchId] = useState(plan?.branchId ?? "");
+  const options = useCheckoutOptions(customer?.id ?? "", []);
+  const branches = options.data?.distance_delivery?.pickup_stores ?? [];
   const [error, setError] = useState("");
   function confirm() {
     const windows = cache.getQueryData<Slot[]>([
@@ -67,16 +81,31 @@ export function PlanSheet({
       setError("Choose an available future time before applying.");
       return;
     }
+    if (budget && (!Number(budget) || Number(budget) > 1000000)) {
+      setError("Enter a budget between KSh 1 and 1,000,000.");
+      return;
+    }
     useCakePlan.setState({
       owner: customer?.id,
-      plan: { mode, time: start, guests, slot },
+      plan: {
+        mode,
+        time: start,
+        guests,
+        slot,
+        occasion: occasion.trim(),
+        preference: preference.trim(),
+        budgetKes: budget ? Number(budget) : undefined,
+        branchId:
+          mode === "pickup" && branches.some((b) => b.id === branchId)
+            ? branchId
+            : undefined,
+      },
     });
     void performHaptic("selection");
     setVisible(false);
   }
   const guestOptions = (
     <>
-      {" "}
       <Text style={{ color: colors.ink, fontWeight: "700" }}>
         How many guests?
       </Text>
@@ -188,6 +217,36 @@ export function PlanSheet({
           />
         )}
         {shortcut !== "guests" ? guestOptions : null}
+        <Input
+          label="Occasion"
+          placeholder="Birthday, wedding..."
+          value={occasion}
+          onChangeText={setOccasion}
+          maxLength={40}
+        />
+        <Input
+          label="Favourite flavour or theme"
+          value={preference}
+          onChangeText={setPreference}
+          maxLength={60}
+          placeholder="Chocolate, flowers..."
+        />
+        <Input
+          label="Budget in KSh"
+          keyboardType="number-pad"
+          value={budget}
+          onChangeText={(v) => setBudget(v.replace(/\D/g, ""))}
+          maxLength={7}
+          placeholder="Any budget"
+        />
+        {mode === "delivery" ? <PreviewDistance /> : null}
+        {mode === "pickup" && branches.length > 0 ? (
+          <PickupBranchPicker
+            branches={branches}
+            selected={branchId}
+            onSelect={setBranchId}
+          />
+        ) : null}
         <Text style={{ color: colors.muted, fontSize: 13, lineHeight: 19 }}>
           Custom cakes need 24 hours.{" "}
           {guests
@@ -313,8 +372,34 @@ export function CompareSheet({
   const { colors } = useTheme();
   const facts = pair.map(cakeFacts);
   const sizes = compareWeights(pair);
-  const [weight, setWeight] = useState<number | null>(null);
+  const [weight, setWeight] = useState<number | null>(
+    () =>
+      sizes.find((s) => s.columns.every((v) => /^\d+$/.test(v)))?.kg ??
+      sizes[0]?.kg ??
+      null,
+  );
   const selected = sizes.find((row) => row.kg === weight);
+  const ids = selected ? pair.flatMap((p) => sizeIds(p, selected.kg)) : [];
+  const live = useQuery({
+    queryKey: ["comparison-prices", ids],
+    queryFn: ({ signal }) => fetchLiveVariations(ids, signal),
+    enabled: ids.length > 0,
+    staleTime: 30000,
+    retry: false,
+  });
+  const prices = new Map<number, number>();
+  for (const v of live.data ?? []) {
+    const price = liveVariationPrice(v);
+    if (
+      price &&
+      v.is_in_stock &&
+      v.is_purchasable &&
+      pair.some(
+        (p) => p.id === v.parent && p.variations.some((x) => x.id === v.id),
+      )
+    )
+      prices.set(v.id, price);
+  }
   const [after, setAfter] = useState<null | (() => void)>(null);
   const { width } = useWindowDimensions();
   const small = width < 365;
@@ -356,6 +441,15 @@ export function CompareSheet({
       icon: "ice-cream-outline",
       values: facts.map((f) => f.flavour),
     });
+  if (selected) {
+    const costs = pair.map((p) => guestCost(p, selected.kg, prices));
+    if (costs.some(Boolean))
+      rows.splice(1, 0, {
+        label: "Per guest from (" + selected.label + ")",
+        icon: "wallet-outline",
+        values: costs.map((x) => (x ? money(x) : "Check options")),
+      });
+  }
   if (!sharedPrep)
     rows.push({ label: "Prep", icon: "time-outline", values: prep });
   function comparisonValue(
@@ -612,6 +706,10 @@ export function CompareSheet({
             </Text>
           </View>
         ) : null}
+        <InviteVote
+          key={pair.map((p) => p.id).join("-")}
+          ids={pair.map((p) => p.id)}
+        />
         <Button
           label="Done comparing"
           variant="outline"

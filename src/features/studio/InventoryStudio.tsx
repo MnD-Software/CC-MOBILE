@@ -1,5 +1,7 @@
+import { useDesignHistory } from "./useDesignHistory";
 import { SimbaBadge } from "@/features/account/PinkSimba";
 import { SavedDesignCard } from "./SavedDesignCard";
+import { DesignActions } from "./DesignActions";
 import { readPreviews, savePreviews, warmPreviews } from "./design-previews";
 import { SearchIcon } from "@/components/ui/SearchIcon";
 import { searchHeight, searchStyles } from "@/components/ui/search-styles";
@@ -407,6 +409,43 @@ export function InventoryEditor({
     [topperText, setTopperText] = useState(""),
     [number, setNumber] = useState(""),
     [showNumberCandles, setShowNumberCandles] = useState(false);
+  const history = useDesignHistory(
+    draftId + "-" + cake?.id,
+    {
+      variant,
+      extras,
+      message,
+      shape,
+      tierCount,
+      icing,
+      border,
+      tierColours,
+      accent,
+      linked,
+      activeTier,
+      topperText,
+      number,
+      showNumberCandles,
+    },
+    (v) => {
+      setVariant(v.variant);
+      setExtras(v.extras);
+      setMessage(v.message);
+      setShape(v.shape);
+      setTierCount(v.tierCount);
+      setIcing(v.icing);
+      setBorder(v.border);
+      setTierColours(v.tierColours);
+      setAccent(v.accent);
+      setLinked(v.linked);
+      setActiveTier(v.activeTier);
+      setTopperText(v.topperText);
+      setNumber(v.number);
+      setShowNumberCandles(v.showNumberCandles);
+      setQuote(null);
+      setSaved(false);
+    },
+  );
   const writingMessage = mode === "diy" && step === MESSAGE_STEP && !!cake;
   const reviewing = mode === "diy" && step === REVIEW_STEP;
   const onCakeTyping =
@@ -568,13 +607,9 @@ export function InventoryEditor({
     setMode("diy");
     setSaved(false);
   }
-  function saveDraft(quiet = false) {
-    if (!cake) return;
-    const at = new Date().toISOString();
-    saveDesign(owner, {
-      id: draftId,
+  function currentDesign(cake: Item, quiet = false) {
+    return {
       name: cake.name,
-      version: "inventory-v2",
       selections: {
         cake: [String(cake.id)],
         weight_kg: kg ? [String(kg)] : [],
@@ -602,7 +637,15 @@ export function InventoryEditor({
         candle_ring: scene.candleStyle ? ["yes"] : [],
       },
       message,
-      updated_at: at,
+    };
+  }
+  function saveDraft(quiet = false) {
+    if (!cake) return;
+    saveDesign(owner, {
+      id: draftId,
+      version: "inventory-v2",
+      ...currentDesign(cake, quiet),
+      updated_at: new Date().toISOString(),
     });
     if (!quiet) {
       saveOnLeave.current = null;
@@ -859,8 +902,8 @@ export function InventoryEditor({
       >
         <CakeStage
           key={cake?.id || "new"}
+          history={busy || reviewing || !cake ? undefined : history}
           onInteracting={setRotating}
-          onInspiration={() => selectMode("inspo")}
           reviewHeight={reviewing ? reviewHeight : undefined}
           previewLimit={previewLimit}
           onSearch={() => {
@@ -2427,6 +2470,7 @@ export function InventoryEditor({
                     ) : (
                       cakePreview
                     )}
+                    <DesignActions key={draftId} draft={currentDesign(cake)} />
                     <Text style={{ color: colors.ink, fontWeight: "700" }}>
                       {cake.name}
                       {kg ? ` · ${kg} kg` : ""}

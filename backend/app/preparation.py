@@ -3,7 +3,7 @@ from datetime import UTC, datetime, timedelta, timezone
 
 from fastapi import HTTPException
 
-from .category_visibility import custom_category
+from .category_visibility import catalogue_categories, custom_category
 
 NAIROBI = timezone(timedelta(hours=3))
 CUSTOM_PREP = timedelta(hours=24)
@@ -19,7 +19,7 @@ def requested_time_label(snapshot):
 
 def custom_cake(parent):
     # The custom cake department is category 123 in the app catalogue.
-    categories = parent.payload.get("categories") or []
+    categories = catalogue_categories(parent)
     return any(str(c.get("id")) == "123" or custom_category(c) or
                str(c.get("slug") or c.get("name")).lower().replace("-", " ").strip()
                in {"inspiration cakes", "inspo cakes"}

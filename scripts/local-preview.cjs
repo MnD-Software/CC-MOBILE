@@ -6,6 +6,9 @@ const { spawn, spawnSync } = require("node:child_process");
 const { randomBytes } = require("node:crypto");
 const root = path.resolve(__dirname, "..");
 const directory = path.join(root, "artifacts", "local-preview");
+// A second review server may share the isolated SQLite database. The media
+// origin remains canonical so both Metro proxies can rewrite it.
+const apiPort = process.argv.includes("--second-review") ? 8011 : 8010;
 const apiUrl = "http://127.0.0.1:8010";
 const webUrl = "http://localhost:8082";
 const children = [];
@@ -76,8 +79,8 @@ async function ready(url, timeoutMs, validate = () => true) {
 }
 
 async function main() {
-  const apiOnly = process.argv.includes("--api-only");
-  await available(8010);
+  const apiOnly = process.argv.includes("--api-only") || apiPort === 8011;
+  await available(apiPort);
   if (!apiOnly) await available(8082, "localhost");
   fs.mkdirSync(directory, { recursive: true });
   const candidates = [];
@@ -223,7 +226,7 @@ async function main() {
       "--host",
       "127.0.0.1",
       "--port",
-      "8010",
+      String(apiPort),
       "--no-access-log",
     ],
     {
@@ -233,7 +236,7 @@ async function main() {
     },
   );
   await ready(
-    apiUrl + "/local-preview/status",
+    "http://127.0.0.1:" + apiPort + "/local-preview/status",
     180000,
     async (response) => (await response.json()).local_preview === true,
   );
@@ -243,7 +246,7 @@ async function main() {
       JSON.stringify(
         {
           startedAt: new Date().toISOString(),
-          apiUrl,
+          apiUrl: "http://127.0.0.1:" + apiPort,
           webUrl: null,
           pid: process.pid,
         },

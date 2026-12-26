@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { Animated, Platform, View } from "react-native";
+import { Animated, Easing, Platform, View } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { MessageSurface } from "./MessageSurface";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -22,7 +22,8 @@ export function ToastMessage({ message }: { message: string }) {
     progress.setValue(reduced ? 1 : 0);
     const animation = Animated.timing(progress, {
       toValue: 1,
-      duration: reduced ? 0 : 160,
+      duration: reduced ? 0 : 155,
+      easing: Easing.out(Easing.cubic),
       useNativeDriver: true,
       isInteraction: false,
     });

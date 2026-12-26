@@ -9,12 +9,14 @@ export function ModelScene({
   config,
   onUnavailable,
   onPreviewImage,
+  onPortraitMove,
 }: {
   html: string;
   transparent?: boolean;
   config: CakeSceneConfig;
   onUnavailable?: () => void;
   onPreviewImage?: (uri: string) => void;
+  onPortraitMove?: () => void;
 }) {
   const frame = useRef<HTMLIFrameElement | null>(null);
   const latest = useRef(config);
@@ -27,6 +29,8 @@ export function ModelScene({
   useEffect(send, [config]);
   const fallback = useRef(onUnavailable);
   fallback.current = onUnavailable;
+  const move = useRef(onPortraitMove);
+  move.current = onPortraitMove;
   const preview = useRef(onPreviewImage);
   preview.current = onPreviewImage;
   const capture = () =>
@@ -47,6 +51,7 @@ export function ModelScene({
         event.data?.type === "cake-webgl-unavailable"
       )
         fallback.current?.();
+      if (event.data === "cake-portrait-moving") move.current?.();
       const image = cakePreviewImage(event.data, latest.current);
       if (image) preview.current?.(image);
     };

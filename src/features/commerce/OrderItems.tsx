@@ -297,7 +297,7 @@ export function OrderItems({
               Preview order · No charge
             </Text>
           ) : order.payment_test ? (
-            <Text style={{ color: colors.muted }}>Test payment</Text>
+            <Text style={{ color: colors.muted }}>Payment simulation</Text>
           ) : null}
         </View>
       )}

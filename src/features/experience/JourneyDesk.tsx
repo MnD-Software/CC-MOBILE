@@ -1,3 +1,4 @@
+import { ReviewInsights } from "./ReviewFeatures";
 import { useState } from "react";
 import { View } from "react-native";
 import { SquashSwitch as Switch } from "@/components/ui/InteractionMotion";
@@ -301,6 +302,7 @@ export function JourneyDesk() {
       ) : null}
       {canMeasure ? (
         <Disclosure title="Customer journey & loading performance">
+          <ReviewInsights />
           <View style={{ flexDirection: "row", gap: 8 }}>
             {(["live", "development"] as const).map((env) => (
               <Button

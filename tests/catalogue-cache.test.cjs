@@ -38,6 +38,7 @@ test("offline catalogue expires in memory as well as on disk, including future t
     exports: {},
     Date: { now: () => now },
     require(name) {
+      if (name === "@/config/env") return { env: { reviewCheckout: false } };
       if (name === "@react-native-async-storage/async-storage")
         return {
           getItem: async () => saved,

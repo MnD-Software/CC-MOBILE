@@ -80,7 +80,7 @@ test("direct tracking honours older orders, closed orders and newer detail respo
   );
 });
 
-function device() {
+function device(getSimba) {
   const events = [];
   const instances = new Set();
   let next = 0;
@@ -107,6 +107,8 @@ function device() {
   const sync = createOrderActivitySync(
     () => factory,
     () => active,
+    undefined,
+    getSimba,
   );
   return {
     events,
@@ -117,6 +119,17 @@ function device() {
     },
   };
 }
+
+test("the confirmation uses a shared portrait and still starts if it is unavailable", async () => {
+  const uri = "file:///shared/cake-city-chef-v1.png";
+  for (const available of [true, false]) {
+    const {events,sync}=device(async()=>{ if (!available) throw Error("No app group"); return uri; });
+    await sync("member",paid,Date.now());
+    assert.equal(events[0][1].simbaUri, available ? uri : undefined);
+    await sync("member",{...paid,status:"preparing"},Date.now()+1);
+    assert.equal(events[1][1].simbaUri,undefined);
+  }
+});
 
 test("paid order starts once, links to the correct order, updates and ends", async () => {
   const { events, sync } = device();

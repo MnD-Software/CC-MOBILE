@@ -54,6 +54,9 @@ def create_app():
     )):
         raise RuntimeError("Live integration credentials are forbidden in the local preview")
     credentials = json.loads((directory / "credentials.json").read_text(encoding="utf-8"))
+    from .preview_celebrations import measure, router as celebration_preview
+    app.include_router(celebration_preview)
+    app.middleware('http')(measure)
     Base.metadata.create_all(engine)
     with SessionLocal() as db:
         from .review_checkout import prepare_checkout

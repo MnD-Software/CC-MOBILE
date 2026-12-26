@@ -29,6 +29,36 @@ def place_review(s, key=None):
     return result.json(), q
 
 
+def test_local_gift_reaches_other_account_and_redeems_once_without_charge(review_routes):
+    from app import preview_celebrations
+    s = review_routes
+    app.include_router(preview_celebrations.router)
+    client = s["client"]
+    url = "/v1/preview/gift-cards"
+    data = {"email": "other@example.com", "kes": 500, "message": "For you", "request_id": uuid4().hex}
+    result = client.post(url, json=data)
+    assert result.status_code == 200, result.text
+    assert not result.json()["self"] and not result.json()["payment_url"]
+
+    def gifts():
+        wallet = client.post("/v1/account/coupons/available", json={"subtotal_minor": 250000}).json()
+        return [c for c in wallet["coupons"] if c["code"].startswith("gift-test-")]
+
+    assert not gifts()
+    actor("other", "customer")
+    gift, = gifts()
+    assert gift["description"] == "For you"
+    s["payload"]["coupon_code"] = gift["code"]
+    actor("buyer", "customer")
+    assert client.post("/v1/app-checkout/quote",json=s["payload"]).status_code == 409
+    actor("other", "customer")
+    order, q = place_review(s)
+    assert q["total_minor"] == 200000 and order["due_now_minor"] == 0
+    assert not gifts()
+    assert client.post("/v1/app-checkout/quote",json=s["payload"]).status_code == 409
+    assert not s["calls"]
+
+
 def test_normal_app_does_not_mount_review_checkout_and_guard_rejects_test_settings(system):
     assert system["client"].get("/v1/review-checkout/config").status_code == 404
     with pytest.raises(Exception) as error:

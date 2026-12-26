@@ -125,6 +125,10 @@ function controls(
     );
     return context.exports[exported];
   }
+  mocks["./DismissButton"] = {
+    DismissButton: load("DismissButton"),
+    dismissTarget: platform === "android" ? 48 : 44,
+  };
   mocks["./FloatingGlass"] = { FloatingGlass: load("FloatingGlass") };
   mocks["./MessageSurface"] = { MessageSurface: load("MessageSurface") };
   mocks["@/components/ui/CakeCityLoader"] = {

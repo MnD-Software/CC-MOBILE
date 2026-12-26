@@ -9,6 +9,10 @@ export type CakePlan = {
   time: string;
   slot: string;
   guests: number;
+  occasion?: string;
+  preference?: string;
+  budgetKes?: number;
+  branchId?: string;
 };
 
 export function needsDay(product: StoreProduct) {
@@ -30,6 +34,8 @@ export function fitsPlan(
     !product.is_purchasable ||
     !product.is_in_stock ||
     product.payment_test ||
+    (plan.budgetKes != null &&
+      (productPrice(product) ?? Infinity) > plan.budgetKes) ||
     catalogueKind(product) !== "cake" ||
     !validRequestTime(plan.time, needsDay(product), now)
   )

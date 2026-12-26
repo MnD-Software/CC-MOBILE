@@ -142,7 +142,9 @@ function AppCheckout({
     plan?.mode ?? null,
   );
   const [zone, setZone] = useState("");
-  const [pickupLocation, setPickupLocation] = useState("");
+  const [pickupLocation, setPickupLocation] = useState(
+    plan?.mode === "pickup" ? (plan.branchId ?? "") : "",
+  );
   const [deliveryLocation, setDeliveryLocation] = useState<AddressPoint | null>(
     null,
   );
@@ -235,6 +237,16 @@ function AppCheckout({
   const deliveryAvailable = Boolean(
     options.data?.delivery_zones.length || routeAvailable,
   );
+  useEffect(() => {
+    if (
+      distance &&
+      !distance.enabled &&
+      pickupLocation &&
+      pickupLocation !== "hq" &&
+      !distance.pickup_stores.some((b) => b.id === pickupLocation)
+    )
+      setPickupLocation("");
+  }, [distance, pickupLocation]);
   const autoAddress = useRef("");
   function chooseFulfilment(next: "pickup" | "delivery") {
     if (fulfilment !== next) {

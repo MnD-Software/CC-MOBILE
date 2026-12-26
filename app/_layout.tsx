@@ -1,9 +1,11 @@
 import "react-native-gesture-handler";
 import "@/native/rider-background";
 import "@/native/odoo-rider-location";
+import { isRunningInExpoGo } from "expo";
 import { Image } from "expo-image";
 import { BlurTargetView } from "expo-blur";
 import { ReorderReview } from "@/features/commerce/ReorderReview";
+import { warmOnOpen } from "@/platform/foreground-warmup";
 import { GlassProvider } from "@/design/GlassProvider";
 import { router, Stack, usePathname } from "expo-router";
 import {
@@ -102,7 +104,8 @@ function AppStack() {
         headerShown: false,
         animation: "none",
         contentStyle: { backgroundColor: colors.background },
-        ...(Platform.OS === "ios" && {
+        // Expo Go owns its Info.plist and uses the shell StatusBar instead.
+        ...(Platform.OS === "ios" && !isRunningInExpoGo() && {
           statusBarStyle,
           statusBarHidden: false,
           statusBarAnimation: "none" as const,
@@ -135,6 +138,7 @@ function AppShell() {
   }, []);
 
   useEffect(() => observeNativeConnectivity(), []);
+  useEffect(warmOnOpen, []);
 
   return (
     <SafeAreaProvider>

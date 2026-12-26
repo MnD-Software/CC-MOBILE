@@ -96,6 +96,7 @@ test("review proxy forwards only API paths to a fixed local backend and preserve
     passed = false;
   const context = {
     module: { exports: {} },
+    process: { env: {} },
     require: () => ({
       request: (options) => {
         request = options;

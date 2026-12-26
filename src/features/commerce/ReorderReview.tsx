@@ -11,7 +11,10 @@ import { Button } from "@/components/ui/Button";
 import { LoadingImage } from "@/components/ui/LoadingImage";
 import { money, plainText, type BagLine } from "./contracts";
 import { useBag } from "./store";
-import { syncPlanOwner } from "./cake-plan";
+import { useCakePlan } from "./cake-plan";
+import { restorePlan } from "./saved-plan";
+import { PlanSheet } from "./ShopTools";
+import { requestTimeLabel } from "./preparation";
 
 const hints = z.array(
   z.object({
@@ -67,7 +70,7 @@ export function ReorderReview() {
     };
   }, [customer?.id, request]);
   useEffect(() => {
-    syncPlanOwner(customer?.id);
+    void restorePlan(customer?.id);
   }, [customer?.id]);
   return request && request.owner === customer?.id ? (
     <ReviewForm request={request} />
@@ -76,6 +79,10 @@ export function ReorderReview() {
 
 function ReviewForm({ request }: { request: Review }) {
   const { colors } = useTheme();
+  const plan = useCakePlan((s) =>
+    s.owner === request.owner ? s.plan : undefined,
+  );
+  const [schedule, setSchedule] = useState(false);
   const [decision, setDecision] = useState<BagLine[] | null>(null);
   const [lines, setLines] = useState(() =>
     request.lines.map((line) => ({
@@ -96,6 +103,8 @@ function ReviewForm({ request }: { request: Review }) {
       ),
     );
   }
+  if (schedule)
+    return <PlanSheet plan={plan} close={() => setSchedule(false)} />;
   return (
     <BottomSheet
       visible={decision === null}
@@ -112,9 +121,17 @@ function ReviewForm({ request }: { request: Review }) {
     >
       <View style={{ gap: 14 }}>
         <Text style={{ color: colors.muted, fontSize: 13 }}>
-          Current item prices before delivery and discounts. Choose a new date
-          and recipient at checkout.
+          Current item prices before delivery and discounts. Confirm the
+          recipient at checkout.
         </Text>
+        <Button
+          variant="outline"
+          size="sm"
+          label={
+            plan ? requestTimeLabel(new Date(plan.time)) : "Choose a new date"
+          }
+          onPress={() => setSchedule(true)}
+        />
         {lines.map((line, i) => {
           const hint = request.previous[i];
           const old = hint?.previous_unit_minor;

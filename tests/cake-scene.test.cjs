@@ -174,6 +174,7 @@ test("dragging the served slice keeps the cake still and locks the target until 
   });
   const events = {};
   const ctx = {
+    STUDIO: false,
     canvas: {
       addEventListener: (kind, fn) => {
         events[kind] = fn;
@@ -241,6 +242,7 @@ function renderedOrbit() {
   const ctx = {
     cur: config,
     CAMERA_MODE: false,
+    STUDIO: false,
     TAU: 2 * Math.PI,
     document: { hidden: false },
     anim: { sliceT: 0 },

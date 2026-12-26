@@ -24,7 +24,12 @@ function session(id) {
     expires_in: 300,
   };
 }
-function load(storageOverrides = {}, apiOverrides = {}, timers = {}) {
+function load(
+  storageOverrides = {},
+  apiOverrides = {},
+  timers = {},
+  reviewCheckout = false,
+) {
   const calls = { claimed: [], wiped: [], revoked: [] };
   class ApiError extends Error {
     constructor(message, init = {}) {
@@ -69,6 +74,7 @@ function load(storageOverrides = {}, apiOverrides = {}, timers = {}) {
     ...timers,
     exports: {},
     require(name) {
+      if (name === "@/config/env") return { env: { reviewCheckout } };
       if (name === "react") return react;
       if (name === "react/jsx-runtime") return { jsx: (_type, props) => props };
       if (name === "react-native")
@@ -150,6 +156,19 @@ function load(storageOverrides = {}, apiOverrides = {}, timers = {}) {
     token: () => token,
   };
 }
+
+test("a local review login and logout never replace the live session", async () => {
+  const value = load({}, {}, {}, true);
+  value.storage.set("cakecity.refresh-token", "production");
+  await value.render().login("first", "password");
+  assert.equal(
+    value.storage.get("cakecity.review.refresh-token"),
+    "refresh-first",
+  );
+  await value.render().logout();
+  assert.equal(value.storage.has("cakecity.review.refresh-token"), false);
+  assert.equal(value.storage.get("cakecity.refresh-token"), "production");
+});
 
 test("late login storage cannot delete the newer account's refresh token", async () => {
   let finishFirst;

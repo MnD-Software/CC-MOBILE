@@ -46,16 +46,17 @@ function RewardsCapsule({
   selected: boolean;
 }) {
   const { width, fontScale } = useWindowDimensions();
+
   const reduced = useReducedMotion();
-  const badgeWidth = count > 99 && !selected ? 28 : 20;
+  const countWidth = count < 10 ? 16 : count > 99 ? 27 : 21;
   const labelWidth = Math.max(
     0,
     Math.min(
       Math.ceil(62 * Math.min(fontScale, 1.35)),
-      Math.floor(width * 0.75) - dismissTarget - 44 - badgeWidth,
+      Math.floor(width * 0.75) - dismissTarget - 44 - countWidth,
     ),
   );
-  const travel = 44 + labelWidth + badgeWidth - dismissTarget;
+  // Keep the trailing count fixed while the capsule collapses.
   const progress = useDerivedValue(() => {
     const compact = collapsed?.value;
     const target = compact ? 0 : 1;
@@ -66,21 +67,12 @@ function RewardsCapsule({
           easing: Easing.bezier(0.22, 0.78, 0.24, 1),
         });
   });
-  // One reversible animation owns the hit area, copy and badge. The right edge
-  // stays fixed while the mascot travels with the leading edge of the capsule.
   const frame = useAnimatedStyle(() => ({
-    width: dismissTarget + travel * progress.value,
+    width: 43 + countWidth + (labelWidth + 1) * progress.value,
   }));
   const label = useAnimatedStyle(() => ({
     opacity: Math.max(0, (progress.value - 0.68) / 0.32),
-    width: Math.max(0, labelWidth - travel * (1 - progress.value)),
-  }));
-  const badge = useAnimatedStyle(() => ({
-    transform: [
-      { translateX: 2 * (1 - progress.value) },
-      { translateY: -13 * (1 - progress.value) },
-      { scale: 0.88 + 0.12 * progress.value },
-    ],
+    width: labelWidth * progress.value,
   }));
   return (
     <Animated.View
@@ -120,42 +112,41 @@ function RewardsCapsule({
           Rewards
         </Text>
       </Animated.View>
-      <Animated.View
-        style={[
-          {
-            position: "absolute",
-            right: 0,
-            top: 9,
-            width: badgeWidth,
-            height: 20,
-            borderRadius: 10,
-            alignItems: "center",
-            justifyContent: "center",
-            backgroundColor: "#FFF1CE",
-            borderColor: "#FFFFFF",
-            borderWidth: 1,
-          },
-          badge,
-        ]}
+      <LinearGradient
+        testID="home-reward-count"
+        colors={selected ? ["#F0FFFA", "#A2F2D5"] : ["#FFFFFF", "#FFE3F1"]}
+        start={{ x: 0.15, y: 0 }}
+        end={{ x: 0.8, y: 1 }}
+        style={{
+          position: "absolute",
+          right: 0,
+          top: 11,
+          width: countWidth,
+          height: 16,
+          borderRadius: 8,
+          justifyContent: "center",
+          alignItems: "center",
+          overflow: "hidden",
+        }}
       >
-        {selected ? (
-          <Ionicons name="checkmark" size={13} color="#821047" />
-        ) : (
-          <Text
-            numberOfLines={1}
-            adjustsFontSizeToFit
-            maxFontSizeMultiplier={1.15}
-            style={{
-              fontSize: 11,
-              fontWeight: "800",
-              color: "#821047",
-              fontVariant: ["tabular-nums"],
-            }}
-          >
-            {count > 99 ? "99+" : count}
-          </Text>
-        )}
-      </Animated.View>
+        <Text
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          maxFontSizeMultiplier={1.1}
+          style={{
+            width: countWidth - 2,
+            fontSize: count > 99 ? 9 : 10.5,
+            lineHeight: 13,
+            fontWeight: "800",
+            color: selected ? "#005642" : "#94004A",
+            textAlign: "center",
+            includeFontPadding: false,
+            fontVariant: ["tabular-nums"],
+          }}
+        >
+          {count > 99 ? "99+" : count}
+        </Text>
+      </LinearGradient>
     </Animated.View>
   );
 }
@@ -163,9 +154,9 @@ function RewardsCapsule({
 const offer = z.object({
   code: z.string().min(1).max(100),
   personal: z.boolean().optional(),
-  title: z.string().optional(),
-  description: z.string().optional(),
-  banner_url: z.string().optional(),
+  title: z.string().optional().catch(undefined),
+  description: z.string().optional().catch(undefined),
+  banner_url: z.string().optional().catch(undefined),
   amount_minor: z.number(),
   minimum_minor: z.number(),
   discount_type: z.string().optional(),
@@ -175,6 +166,17 @@ const offer = z.object({
   expires_at: z.string().nullable().optional(),
   first_order_only: z.boolean().optional(),
 });
+// A malformed promotion must not take down the rest of a member's wallet.
+function parseOffers(rows: unknown) {
+  return z
+    .array(z.unknown())
+    .parse(rows)
+    .flatMap((row) => {
+      const result = offer.safeParse(row);
+      return result.success ? [result.data] : [];
+    });
+}
+
 export function PromotionsShelf({
   floating = false,
   collapsed,
@@ -200,7 +202,8 @@ export function PromotionsShelf({
   const query = useQuery({
     queryKey: ["discoverable-promotions", customer?.id, wallet.codes],
     enabled: active && wallet.ready && (!floating || !!customer),
-    staleTime: 30000,
+    staleTime: 0,
+    refetchOnReconnect: true,
     refetchInterval: active ? 60000 : false,
     queryFn: async ({ signal }) => {
       if (!customer)
@@ -212,7 +215,7 @@ export function PromotionsShelf({
         { saved_codes: wallet.codes, subtotal_minor: 0 },
         { auth: true, signal },
       );
-      return z.array(offer).parse(result.coupons);
+      return parseOffers(result.coupons);
     },
   });
   const [expiryTick, refreshExpiry] = useState(0);
@@ -283,9 +286,17 @@ export function PromotionsShelf({
   };
   if (floating && (!customer || !wallet.ready)) return null;
   // Keep an open sheet mounted through refetches and its closing animation.
+  // Keep recent account-scoped data through a failed background refresh.
+  // Never reuse it after an auth failure or after a reward expires.
+  const status = (query.error as { status?: number } | null)?.status;
+  const recent =
+    query.isRefetchError &&
+    status !== 401 &&
+    status !== 403 &&
+    now - query.dataUpdatedAt < 5 * 60_000;
   const showEntry =
     !query.isPending &&
-    !query.isError &&
+    (!query.isError || recent) &&
     offers.length > 0 &&
     (!floating || !hidden);
   if (!open && !showEntry) return null;
@@ -336,7 +347,7 @@ export function PromotionsShelf({
           )}
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={`Your rewards, ${offers.length} available offers${selected ? ", one selected for checkout" : ""}`}
+            accessibilityLabel={`Your rewards, ${offers.length} available ${offers.length === 1 ? "offer" : "offers"}${selected ? ", one selected for checkout" : ""}`}
             onPress={() => setOpen(true)}
             style={({ pressed }) =>
               floating
@@ -436,6 +447,14 @@ export function PromotionsShelf({
           )}
         </View>
       )}
+      {!floating && hidden && !open && (
+        <Button
+          label="Show rewards on Home"
+          variant="outline"
+          size="sm"
+          onPress={() => void changeVisibility(false)}
+        />
+      )}
       <BottomSheet
         visible={open}
         slideFromBottom
@@ -448,7 +467,7 @@ export function PromotionsShelf({
         }}
       >
         <View style={{ gap: 8 }}>
-          {!floating && hidden && (
+          {!floating && hidden && open && (
             <Button
               label="Show rewards on Home"
               variant="outline"
@@ -462,7 +481,7 @@ export function PromotionsShelf({
               one order that meets the minimum spend. No code needed.
             </Text>
           ) : null}
-          {query.isError ? (
+          {query.isError && !recent ? (
             <Feedback
               error={query.error}
               onRetry={() => void query.refetch()}

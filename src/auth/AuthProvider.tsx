@@ -30,7 +30,12 @@ import {
   connectivityState,
   subscribeToConnectivity,
 } from "@/platform/connectivity";
-const REFRESH_KEY = "cakecity.refresh-token";
+import { env } from "@/config/env";
+
+// Switching Expo Go projects must never send a live token to the test server.
+const REFRESH_KEY = env.reviewCheckout
+  ? "cakecity.review.refresh-token"
+  : "cakecity.refresh-token";
 type AuthContextValue = {
   customer: Customer | null;
   isGuest: boolean;

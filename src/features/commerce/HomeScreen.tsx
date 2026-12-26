@@ -1,3 +1,6 @@
+import { usePlanPrices } from "./usePlanPrices";
+import { rankedMatches } from "./plan-match";
+import { useCakePlan } from "./cake-plan";
 import { discoveryHome } from "../experience/ExperienceScreen";
 import { storeProductSchema } from "./contracts";
 import { SimbaSlide } from "@/features/editorial/SimbaSlide";
@@ -428,6 +431,9 @@ function HomeContent() {
         : [];
     });
   }, [discovery.data]);
+  const planForHome = useCakePlan((s) =>
+    s.owner === ownerKey ? s.plan : undefined,
+  );
   const signatureProducts = useMemo(
     () =>
       (signatures.data ?? [])
@@ -439,6 +445,23 @@ function HomeContent() {
         )
         .slice(0, 6),
     [signatures.data],
+  );
+  const { prices: planPrices } = usePlanPrices(planForHome);
+  const plannedPicks = useMemo(
+    () =>
+      planForHome
+        ? rankedMatches(
+            [
+              ...new Map(
+                [...picks, ...(signatures.data ?? [])].map((p) => [p.id, p]),
+              ).values(),
+            ],
+            planForHome,
+            Date.now(),
+            planPrices,
+          ).slice(0, 3)
+        : [],
+    [picks, signatures.data, planForHome, planPrices],
   );
   const recent = useQuery({
     queryKey: ["recent-cakes", ownerKey, recentSlugs.slice(0, 6)],
@@ -862,23 +885,27 @@ function HomeContent() {
                   <View style={styles.sectionPadding}>
                     <HomeSectionTitle
                       onPress={() =>
-                        picks.length
-                          ? router.push("/for-you")
-                          : router.push({
-                              pathname: "/(tabs)/shop",
-                              params: {
-                                categoryName: "signature cakes",
-                                department: "Signature Cakes",
-                              },
-                            })
+                        plannedPicks.length
+                          ? router.push("/(tabs)/shop")
+                          : picks.length
+                            ? router.push("/for-you")
+                            : router.push({
+                                pathname: "/(tabs)/shop",
+                                params: {
+                                  categoryName: "signature cakes",
+                                  department: "Signature Cakes",
+                                },
+                              })
                       }
                       title={
-                        picks.length
-                          ? discovery.data?.reason ===
-                            "For your upcoming celebration"
-                            ? "For your celebration"
-                            : "Picked for you"
-                          : "Signature Cakes"
+                        plannedPicks.length
+                          ? "For your celebration"
+                          : picks.length
+                            ? discovery.data?.reason ===
+                              "For your upcoming celebration"
+                              ? "For your celebration"
+                              : "Picked for you"
+                            : "Signature Cakes"
                       }
                     />
                   </View>
@@ -920,7 +947,13 @@ function HomeContent() {
                               )
                         }
                         contentContainerStyle={styles.productRail}
-                        data={picks.length ? picks : signatureProducts}
+                        data={
+                          plannedPicks.length
+                            ? plannedPicks
+                            : picks.length
+                              ? picks
+                              : signatureProducts
+                        }
                         horizontal
                         initialNumToRender={3}
                         keyExtractor={(product) => String(product.id)}

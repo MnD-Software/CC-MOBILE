@@ -1,0 +1,134 @@
+require("./register.cjs");
+const { test } = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const vm = require("node:vm");
+const ts = require("typescript");
+const {
+  cakeSceneConfig,
+  sceneHtml,
+} = require("../src/features/studio/cake-scene.ts");
+
+test("portrait lights are opt-in, preserve the design and run without a camera", () => {
+  const config = cakeSceneConfig({
+    flavour: "Chocolate",
+    colour: "#DD5099",
+    message: "Happy 30th",
+  });
+  const portrait = sceneHtml(config, false, true);
+  const editor = sceneHtml(config);
+  assert.match(editor, /STUDIO=false;var LAMP=null/);
+  assert.doesNotMatch(editor, /float marble=|float lightAmount\(/);
+  assert.match(portrait, /float marble=/);
+  assert.match(portrait, /float lightAmount\(/);
+  new vm.Script(editor.split("<script>")[1].split("</script>")[0]);
+  assert.match(portrait, /CAMERA_MODE=false;var STUDIO=true/);
+  assert.ok(portrait.includes(JSON.stringify(config)));
+  new vm.Script(portrait.split("<script>")[1].split("</script>")[0]);
+});
+
+const png = fs.readFileSync("assets/simba-chef.png");
+const uri = "data:image/png;base64," + png.toString("base64");
+function setup(os) {
+  const calls = [];
+  class File {
+    constructor(folder, name) {
+      this.uri = folder.path + "/" + name;
+    }
+    create() {}
+    write(value, options) {
+      this.bytes = Buffer.from(value, options.encoding);
+      this.size = this.bytes.length;
+      calls.push(this);
+    }
+    delete() {
+      calls.push("deleted");
+    }
+  }
+  class Directory {
+    constructor(root, sub) {
+      this.path = root + "/" + sub;
+    }
+    create() {}
+    list() {
+      return [];
+    }
+  }
+  const modules = {
+    "expo-file-system": { File, Directory, Paths: { cache: "cache" } },
+    "expo-crypto": { randomUUID: () => "test" },
+    "expo-sharing": {
+      isAvailableAsync: async () => true,
+      shareAsync: async (path, options) => calls.push({ path, ...options }),
+    },
+    "react-native": { Platform: { OS: os } },
+  };
+  const ctx = {
+    exports: {},
+    require: (id) => modules[id],
+    document: {
+      createElement: () => ({
+        click() {
+          calls.push(this);
+        },
+      }),
+    },
+  };
+  vm.runInNewContext(
+    ts.transpileModule(
+      fs.readFileSync("src/features/studio/share-cake-portrait.ts", "utf8"),
+      {
+        compilerOptions: {
+          module: ts.ModuleKind.CommonJS,
+          target: ts.ScriptTarget.ES2022,
+        },
+      },
+    ).outputText,
+    ctx,
+  );
+  return { calls, share: ctx.exports.shareCakePortrait };
+}
+
+for (const os of ["ios", "android", "web"]) {
+  test(
+    os +
+      " shares only the actual PNG and leaves it available for the recipient",
+    async () => {
+      const { calls, share } = setup(os);
+      await assert.rejects(share(""));
+      await assert.rejects(share("data:text/html,<html></html>"));
+      assert.equal(calls.length, 0);
+      await share(uri);
+      if (os === "web") {
+        assert.equal(calls[0].href, uri);
+        assert.match(calls[0].download, /\.png$/);
+      } else {
+        assert.deepEqual(calls[0].bytes, png);
+        assert.equal(calls[1].path, calls[0].uri);
+        assert.equal(calls[1].mimeType, "image/png");
+        assert.equal(calls[1].UTI, "public.png");
+        assert.equal(calls.length, 2);
+      }
+    },
+  );
+}
+
+test("a portrait stays interactive and recaptures only after the final touch", () => {
+  const config = cakeSceneConfig({ flavour: "Chocolate", colour: "#904229" });
+  const portrait = sceneHtml(config, false, true);
+  assert.ok(portrait.includes("data:image/jpeg;base64,"));
+  assert.ok(!sceneHtml(config).includes('"photo":"data:image/jpeg'));
+  assert.ok(
+    portrait.includes(
+      "if(STUDIO&&!Object.keys(pointers).length)snapshotKey=portraitKey",
+    ),
+  );
+  const actions = fs.readFileSync(
+    "src/features/studio/DesignActions.tsx",
+    "utf8",
+  );
+  assert.ok(actions.includes("onPortraitMove="));
+  assert.ok(actions.includes("shareCakePortrait(image)"));
+  assert.ok(actions.includes("/loyalty?gifts=send"));
+  assert.ok(!actions.includes("<Image"));
+});

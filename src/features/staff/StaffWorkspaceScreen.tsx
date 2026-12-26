@@ -1,5 +1,8 @@
 import { ComplianceDesk } from "./ComplianceDesk";
 import { ExperienceDesk } from "@/features/experience/ExperienceDesk";
+import { ReviewInsights } from "@/features/experience/ReviewFeatures";
+import { IslandPreview } from "./IslandPreview";
+import { Disclosure } from "@/components/ui/Disclosure";
 import { AdminFunnel } from "./MarketingSegments";
 import { useEffect, useState } from "react";
 import { BackHandler, Pressable, ScrollView, View } from "react-native";
@@ -161,6 +164,51 @@ export function StaffWorkspaceScreen() {
             : undefined
         }
       />
+      {section === "overview" && customer?.role === "admin" ? (
+        <View
+          style={{
+            gap: 10,
+            padding: 14,
+            borderRadius: 20,
+            borderWidth: 1,
+            borderColor: colors.border,
+            backgroundColor: colors.surface,
+          }}
+        >
+          <Text style={{ fontSize: 16, fontWeight: "800", color: colors.ink }}>
+            Customer app
+          </Text>
+          <Text style={{ fontSize: 13, lineHeight: 19, color: colors.muted }}>
+            {env.livePreview
+              ? "Live account · Changes here affect real data. "
+              : ""}
+            Browse cakes or start a design. Return here from Club.
+          </Text>
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+            <Button
+              size="sm"
+              label="Cake Studio · DIY"
+              onPress={() => router.push("/(tabs)/custom")}
+            />
+            <Button
+              size="sm"
+              variant="outline"
+              label="Open storefront"
+              onPress={() => router.push("/(tabs)")}
+            />
+          </View>
+          {env.reviewCheckout || env.livePreview ? (
+            <Disclosure title="Dynamic Island preview">
+              <IslandPreview />
+            </Disclosure>
+          ) : null}
+          {env.reviewCheckout ? (
+            <Disclosure title="New insights & Club first look">
+              <ReviewInsights key={customer.id} />
+            </Disclosure>
+          ) : null}
+        </View>
+      ) : null}
       {section === "overview" && customer?.role === "admin" ? (
         <IssueGift key={customer.id} />
       ) : null}

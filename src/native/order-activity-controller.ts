@@ -100,6 +100,7 @@ export function createOrderActivitySync(
     instance: ReturnType<ActivityFactory["start"]>,
     reference: string,
   ) => { refresh: () => void; stop: () => void },
+  getSimba?: () => Promise<string | undefined>,
 ) {
   let current:
     | {
@@ -196,7 +197,18 @@ export function createOrderActivitySync(
       const fulfilment =
         mode === "pickup" || mode === "delivery" ? mode : undefined;
       const estimate = deliveryEstimate(order);
+      const simbaUri =
+        order.status === "paid" && getSimba
+          ? await getSimba().catch(() => undefined)
+          : undefined;
+      if (
+        request !== generation ||
+        !foreground() ||
+        Date.now() - checkedAt >= 120_000
+      )
+        return;
       const props: OrderActivityProps = {
+        ...(simbaUri ? { simbaUri } : {}),
         arrivalLabel: estimate?.label,
         orderNumber: orderLabel(order),
         stage: order.status,

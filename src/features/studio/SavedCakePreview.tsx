@@ -25,7 +25,7 @@ type Inventory = {
 };
 
 // Older drafts only recorded catalogue IDs. New ones retain the drawing inputs offline.
-async function legacyDetails(draft: Draft, signal: AbortSignal) {
+export async function legacyDetails(draft: Draft, signal: AbortSignal) {
   const s = draft.selections;
   const cakes = await api.get<Inventory[]>(
     "/v1/diy/inventory?search=" + encodeURIComponent(draft.name),

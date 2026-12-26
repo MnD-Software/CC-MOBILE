@@ -203,10 +203,12 @@ test("auth boundary waits for root navigation and does not compete with login ro
 });
 /** Sandbox for InventoryEditor: hooks, inventory and the studio helpers. */
 function studioContext(h, prefs, cakes, overrides = {}) {
+  const useDesignHistory = require("./helpers/studio-history.cjs")(h);
   return {
     exports: {},
     require: () => ({ jsx, jsxs: jsx }),
     ...h,
+    useDesignHistory,
     useSafeAreaInsets: () => ({ bottom: 0 }),
     useTheme: () => ({ colors: {} }),
     useAuth: () => ({ customer: { id: "alice" } }),
@@ -219,6 +221,7 @@ function studioContext(h, prefs, cakes, overrides = {}) {
     SearchIcon: "SearchIcon",
     searchHeight: 44,
     searchStyles: { frame: {}, field: { minHeight: 44 } },
+    DesignActions: "DesignActions",
     SavedCakePreview: "SavedCakePreview",
     SavedDesignCard: "SavedDesignCard",
     warmPreviews: () => ({}),

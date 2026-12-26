@@ -18,7 +18,7 @@ function reviewApiProxy(middleware) {
     const upstream = http.request(
       {
         hostname: "127.0.0.1",
-        port: 8010,
+        port: process.env.CAKECITY_SECOND_REVIEW === "1" ? 8011 : 8010,
         path,
         method: req.method,
         headers,

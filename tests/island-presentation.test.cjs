@@ -26,6 +26,13 @@ test("the same milestone survives a stale Live Activity without an expired arriv
       get: (_, key) => key === "Animation" ? { easeInOut: () => 1 } : (...args) => [key, ...args],
     }),
   });
+  const simbaUri = "file:///shared/cake-city-chef-v1.png";
+  const confirmation = render({stage:"paid",fulfilment:"pickup",orderNumber:"CC123456",statusLabel:"Order confirmed",compactLabel:"Confirmed",updatedAt:"10:30",simbaUri},{colorScheme:"dark"});
+  for (const area of ["compactLeading","minimal","expandedBottom","banner"]) {
+    assert.ok(JSON.stringify(confirmation[area]).includes(simbaUri),area);
+  }
+  assert.match(JSON.stringify(confirmation.expandedBottom),/Next · In the kitchen/);
+  assert.equal(confirmation.compactTrailing.props.children,"Confirmed");
   const stages = [
     ["paid", "delivery", "birthday.cake.fill"],
     ["preparing", "pickup", "oven.fill"],

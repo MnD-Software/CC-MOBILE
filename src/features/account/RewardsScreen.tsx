@@ -1,3 +1,4 @@
+import { ClubChallenges } from "./ClubChallenges";
 import { GiftCards } from "./GiftCards";
 import { LoyaltyExtras } from "./LoyaltyExtras";
 import { ClubPageTheme } from "./ClubAppearance";
@@ -85,6 +86,9 @@ function RewardsContent() {
           revealToken={milestone}
         />
       </View>
+      {customer?.role === "customer" || customer?.role === "admin" ? (
+        <ClubChallenges key={customer.id} owner={customer.id} />
+      ) : null}
       <GiftCards key={wallet.scope} />
       <LoyaltyExtras />
       {customer && customer.role !== "customer" ? (

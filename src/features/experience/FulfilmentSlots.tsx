@@ -1,7 +1,7 @@
-import { isNairobiToday } from "../commerce/preparation";
 import { View, Pressable } from "react-native";
 import { RequestedTime } from "@/features/commerce/RequestedTime";
 import {
+  isNairobiToday,
   validRequestTime,
   requestTimeLabel,
 } from "@/features/commerce/preparation";

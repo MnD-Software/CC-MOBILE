@@ -43,7 +43,9 @@ function entry(query, floating = true, selected, changes = [], motion = {}) {
       useSafeAreaInsets: () => ({ bottom: 34 }),
     },
     "@tanstack/react-query": { useQuery: () => query },
-    "@/theme/ThemeProvider": { useTheme: () => ({ colors: {} }) },
+    "@/theme/ThemeProvider": {
+      useTheme: () => ({ colors: {}, isDark: motion.dark }),
+    },
     "@/theme/tokens": { tokens: { shadow: { floating: {} } } },
     "@/auth/AuthProvider": {
       useAuth: () => ({ customer: motion.guest ? null : { id: "buyer" } }),
@@ -110,9 +112,52 @@ function entry(query, floating = true, selected, changes = [], motion = {}) {
   return { tree, nodes: all(tree), routes };
 }
 
+test("the count stays centred, with a fixed height and no extra icon in its space", () => {
+  for (const [count, width] of [
+    [1, 16],
+    [9, 16],
+    [10, 21],
+    [99, 21],
+    [100, 27],
+  ]) {
+    const data = Array.from({ length: count }, (_, i) => ({
+      code: "offer-" + i,
+      personal: true,
+    }));
+    for (const selected of [undefined, "offer-0"]) {
+      const { nodes } = entry({ data }, true, selected, [], {
+        collapsed: true,
+        dark: !!selected,
+      });
+      const frame = nodes.find((n) => n.type === "AnimatedView");
+      assert.equal(frame.props.style[1].width, 43 + width);
+      const badge = nodes.find((n) => n.props.testID === "home-reward-count");
+      assert.equal(badge.props.style.width, width);
+      assert.equal(badge.props.style.height, 16);
+      const digits = badge.props.children.props;
+      assert.equal(digits.children, count > 99 ? "99+" : count);
+      assert.equal(digits.style.textAlign, "center");
+      assert.equal(digits.style.color, selected ? "#005642" : "#94004A");
+      assert.ok(nodes.some((n) => n.props.children === "Rewards"));
+      assert.equal(
+        nodes.find((n) => n.type === "Gradient").props.colors[0],
+        "#D41076",
+      );
+      assert.equal(badge.props.style.right, 0);
+      assert.ok(
+        nodes.some((n) =>
+          n.props.accessibilityLabel?.startsWith(
+            "Your rewards, " + count + " available ",
+          ),
+        ),
+      );
+    }
+  }
+});
+
 test("rewards contract continuously to a tappable Simba without dropping the label or count", () => {
   const widths = [];
-  for (const at of [1, 0.8, 0.5, 0]) {
+  for (const at of [1, 0.7, 0.5, 0]) {
     const motion = { collapsed: true, at };
     const { nodes } = entry(
       { data: [{ code: "A", personal: true }] },
@@ -121,17 +166,16 @@ test("rewards contract continuously to a tappable Simba without dropping the lab
       [],
       motion,
     );
-    const [frame, label, badge] = nodes.filter(
-      (n) => n.type === "AnimatedView",
-    );
+    const [frame, label] = nodes.filter((n) => n.type === "AnimatedView");
     widths.push(frame.props.style[1].width);
     assert.ok(nodes.some((n) => n.props.children === "Rewards"));
     assert.ok(nodes.some((n) => n.props.children === 1));
-    assert.equal(badge.props.style[1].transform[2].scale > 0, true);
+    assert.ok(nodes.some((n) => n.props.testID === "home-reward-count"));
     if (at <= 0.5) assert.equal(label.props.style[1].opacity, 0);
     assert.equal(motion.timing.duration, 210);
   }
-  assert.equal(widths.at(-1), 44);
+  // The count stays inset in the bar, clear of the portrait.
+  assert.equal(widths.at(-1), 59);
   assert.ok(widths.slice(1).every((w, i) => w < widths[i]));
   const reduced = { collapsed: true, reduced: true };
   const { nodes } = entry(
@@ -144,7 +188,7 @@ test("rewards contract continuously to a tappable Simba without dropping the lab
   assert.equal(reduced.timing, undefined);
   assert.equal(
     nodes.filter((n) => n.type === "AnimatedView")[0].props.style[1].width,
-    44,
+    widths.at(-1),
   );
 });
 
@@ -319,7 +363,9 @@ test("Rewards and dismiss have separate full-size targets even when the pill is 
         26,
       );
       assert.ok(width >= target && width + target <= 240);
-      if (collapsed) assert.equal(width, target);
+      const badge = nodes.find((n) => n.props.testID === "home-reward-count");
+      assert.ok(width >= 43 + badge.props.style.width);
+      assert.ok(badge.props.style.height < 38);
       assert.ok(nodes.some((n) => n.props.children === "99+"));
     }
   }
@@ -345,5 +391,30 @@ test("the Club coupon card counts live offers and reports checkout selection", (
     entry(offers, false, "OLD").nodes.some(
       (n) => n.props?.children === "Available at checkout",
     ),
+  );
+});
+
+test("recent personal rewards survive a network hiccup, never auth failures or expiry", () => {
+  const cached = {
+    data: [{ code: "gift-active", personal: true }],
+    isError: true,
+    isRefetchError: true,
+    dataUpdatedAt: Date.now(),
+  };
+  assert.ok(entry(cached).tree);
+  assert.equal(entry({ ...cached, error: { status: 401 } }).tree, null);
+  assert.equal(entry({ ...cached, error: { status: 403 } }).tree, null);
+  assert.equal(
+    entry({ ...cached, dataUpdatedAt: Date.now() - 301000 }).tree,
+    null,
+  );
+  assert.equal(
+    entry({ ...cached, data: [{ code: "gift-old", expires_at: "2020-01-01" }] })
+      .tree,
+    null,
+  );
+  assert.equal(
+    entry(cached, true, null, [], { hidden: ["gift-active"] }).tree,
+    null,
   );
 });

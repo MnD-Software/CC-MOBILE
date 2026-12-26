@@ -23,6 +23,7 @@ function openForm(
   OS,
   result = { channel: "email", resend_after: 60 },
   finishPasswordEntry = async () => {},
+  reviewCheckout = false,
 ) {
   const hooks = [],
     calls = [],
@@ -33,6 +34,7 @@ function openForm(
   const jsx = (type, props) => ({ type, props });
   class ApiError extends Error {}
   const modules = {
+    "@/config/env": { env: { reviewCheckout } },
     "./signup-phone": phoneHelpers,
     "./SignupCountryPicker": { SignupCountryPicker: "country-picker" },
     react: {
@@ -190,6 +192,22 @@ test("email login uses the final keyboard or autofill value without trimming pas
         { email: "cake@example.com", password: " final value " },
       ]);
     }
+  }
+});
+
+test("the login form hides preview account shortcuts and setup instructions", () => {
+  for (const review of [true, false]) {
+    const fields = openForm("ios", undefined, undefined, review).render(
+      "login",
+    );
+    assert.ok(fields.some((n) => n.props.label === "Email or phone number"));
+    assert.ok(
+      !fields.some(
+        (n) =>
+          n.props.label === "Use test customer email" ||
+          String(n.props.children).includes("LOGIN.txt"),
+      ),
+    );
   }
 });
 

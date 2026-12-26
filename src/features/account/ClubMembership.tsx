@@ -630,6 +630,7 @@ export function Celebrations() {
   const client = useQueryClient();
   const key = ["celebrations", customer?.id];
   const [notice, setNotice] = useState("");
+  const [notes, setNotes] = useState("");
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<Celebration | null>(null);
   const [managed, setManaged] = useState<string | null>(null);
@@ -645,6 +646,7 @@ export function Celebrations() {
   const reset = () => {
     setFormOpen(false);
     setEditing(null);
+    setNotes("");
     setName("");
     setDate(null);
     setOccasion("birthday");
@@ -658,7 +660,7 @@ export function Celebrations() {
         month: date.getMonth() + 1,
         day: date.getDate(),
         occasion,
-        notes: editing?.notes ?? "",
+        notes: notes.trim(),
       };
       const result = editing
         ? await clubApi.updateCelebration(editing.id, body)
@@ -680,7 +682,12 @@ export function Celebrations() {
             : "A lovely date to look forward to. Celebration saved.",
       );
       reset();
-      await client.invalidateQueries({ queryKey: key });
+      await Promise.all([
+        client.invalidateQueries({ queryKey: key }),
+        client.invalidateQueries({
+          queryKey: ["club", customer?.id, "challenge-highlights"],
+        }),
+      ]);
     },
   });
   const remove = useMutation({
@@ -690,7 +697,12 @@ export function Celebrations() {
     },
     onSuccess: async () => {
       setManaged(null);
-      await client.invalidateQueries({ queryKey: key });
+      await Promise.all([
+        client.invalidateQueries({ queryKey: key }),
+        client.invalidateQueries({
+          queryKey: ["club", customer?.id, "challenge-highlights"],
+        }),
+      ]);
     },
   });
   const next = (item: Celebration) => {
@@ -808,6 +820,11 @@ export function Celebrations() {
                     >
                       {item.name}
                     </Text>
+                    {item.notes ? (
+                      <Text style={{ fontSize: 13, color: colors.muted }}>
+                        {item.notes}
+                      </Text>
+                    ) : null}
                     <Text
                       style={{
                         color: colors.muted,
@@ -876,6 +893,7 @@ export function Celebrations() {
                         size="sm"
                         onPress={() => {
                           setEditing(item);
+                          setNotes(item.notes);
                           setName(item.name);
                           setOccasion(item.occasion);
                           setDate(new Date(2000, item.month - 1, item.day));
@@ -938,6 +956,13 @@ export function Celebrations() {
             value={name}
             onChangeText={setName}
             maxLength={100}
+          />
+          <Input
+            label="Relationship and favourite flavours"
+            placeholder="Sister, vanilla and strawberry"
+            value={notes}
+            onChangeText={setNotes}
+            maxLength={400}
           />
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
             {(["birthday", "anniversary", "other"] as const).map((value) => (

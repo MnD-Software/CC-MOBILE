@@ -19,6 +19,7 @@ import {
   lineLimit,
   minimumScaleFactor,
   padding,
+  resizable,
 } from "@expo/ui/swift-ui/modifiers";
 import { createLiveActivity, type LiveActivityEnvironment } from "expo-widgets";
 
@@ -30,6 +31,7 @@ export type OrderActivityProps = {
   compactLabel: string;
   updatedAt: string;
   arrivalLabel?: string;
+  simbaUri?: string;
 };
 
 function OrderActivity(
@@ -115,7 +117,13 @@ function OrderActivity(
       short: props.compactLabel,
     },
   } as const;
-  const display = stage[props.stage as keyof typeof stage] ?? stage.previous;
+  const confirmed =
+    props.stage === "paid" ||
+    props.stage === "confirmed" ||
+    props.stage === "processing";
+  const display = confirmed
+    ? stage.paid
+    : (stage[props.stage as keyof typeof stage] ?? stage.previous);
   const { step, symbol, title, short } = display;
   const transition =
     dim || environment.isActivityUpdateReduced
@@ -143,6 +151,10 @@ function OrderActivity(
   const wide = travelling || symbol === "birthday.cake.fill";
   const badge = (color: string, diameter: number) => {
     const small = diameter < 30;
+    const simba =
+      confirmed &&
+      props.simbaUri?.startsWith("file://") &&
+      props.simbaUri.endsWith("/cake-city-chef-v1.png");
     const face = dim ? "#19191C" : small || dark ? "#251925" : "#FFFFFF";
     return (
       <ZStack modifiers={[accessibilityLabel(spokenStatus)]}>
@@ -155,7 +167,7 @@ function OrderActivity(
         <Circle
           modifiers={[
             frame({ width: diameter - 2, height: diameter - 2 }),
-            foregroundStyle(face),
+            foregroundStyle(simba ? "#AD0058" : face),
           ]}
         />
         <Circle
@@ -164,12 +176,22 @@ function OrderActivity(
             foregroundStyle(color + (dim ? "00" : "18")),
           ]}
         />
-        <Image
-          systemName={symbol}
-          color={color}
-          size={small ? (wide ? 13 : 14) : wide ? 21 : 23}
-          modifiers={transition}
-        />
+        {simba ? (
+          <Image
+            uiImage={props.simbaUri}
+            modifiers={[
+              resizable(),
+              frame({ width: diameter - 2, height: diameter - 2 }),
+            ]}
+          />
+        ) : (
+          <Image
+            systemName={symbol}
+            color={color}
+            size={small ? (wide ? 13 : 14) : wide ? 21 : 23}
+            modifiers={transition}
+          />
+        )}
       </ZStack>
     );
   };
@@ -184,13 +206,31 @@ function OrderActivity(
     </Text>
   );
   // Only verified milestones, never elapsed time or an estimated delivery date.
-  const steps = pickup ? [1, 2, 3] : [1, 2, 3, 4];
+  const steps = pickup ? [1, 2, 3, 4] : [1, 2, 3, 4, 5];
+  const position = props.stage === "completed" ? steps.length : step;
+  const next = confirmed
+    ? "In the kitchen"
+    : props.stage === "preparing"
+      ? pickup
+        ? "Ready for pickup"
+        : delivery
+          ? "Packed for delivery"
+          : "Ready"
+      : ready
+        ? pickup
+          ? "Collect your cake"
+          : delivery
+            ? "On the way"
+            : ""
+        : travelling
+          ? "Delivery"
+          : "";
   const rail =
     (pickup || delivery) && step > 0 ? (
       <HStack
         spacing={4}
         modifiers={[
-          accessibilityLabel("Stage " + step + " of " + steps.length),
+          accessibilityLabel("Stage " + position + " of " + steps.length),
         ]}
       >
         {steps.map((n) => (
@@ -198,7 +238,15 @@ function OrderActivity(
             key={n}
             modifiers={[
               frame({ height: 4 }),
-              foregroundStyle(n <= step ? accent : "#3A3842"),
+              foregroundStyle(
+                n < position
+                  ? dim
+                    ? "#DADAE0"
+                    : "#65E5BE"
+                  : n === position
+                    ? accent
+                    : "#3A3842",
+              ),
               ...transition,
             ]}
           />
@@ -221,7 +269,14 @@ function OrderActivity(
       </Text>
     ),
     minimal: badge(accent, 22),
-    expandedLeading: brand,
+    expandedLeading: (
+      <HStack spacing={4}>
+        {confirmed ? (
+          <Image systemName="checkmark.seal.fill" color={pink} size={14} />
+        ) : null}
+        {brand}
+      </HStack>
+    ),
     expandedTrailing: (
       <Text
         modifiers={[
@@ -237,8 +292,8 @@ function OrderActivity(
     expandedBottom: (
       <VStack
         alignment="leading"
-        spacing={12}
-        modifiers={[padding({ horizontal: 6, top: 8, bottom: 5 })]}
+        spacing={8}
+        modifiers={[padding({ horizontal: 6, top: 5, bottom: 4 })]}
       >
         <HStack spacing={11}>
           {badge(accent, 42)}
@@ -269,6 +324,38 @@ function OrderActivity(
           <Image systemName="chevron.right" color="#B1AEBB" size={11} />
         </HStack>
         {rail}
+        {next && !stale ? (
+          <HStack spacing={6}>
+            <Image
+              systemName={
+                confirmed ? "oven.fill" : pickup ? "bag.fill" : "box.truck.fill"
+              }
+              color={accent}
+              size={12}
+            />
+            <Text
+              modifiers={[
+                font({ size: 12, weight: "semibold", design: "rounded" }),
+                foregroundStyle("#E6E3ED"),
+                lineLimit(1),
+                minimumScaleFactor(0.8),
+              ]}
+            >
+              {"Next · " + next}
+            </Text>
+            <Spacer />
+            {mode ? (
+              <Text
+                modifiers={[
+                  font({ size: 11, weight: "semibold" }),
+                  foregroundStyle(accent),
+                ]}
+              >
+                {mode}
+              </Text>
+            ) : null}
+          </HStack>
+        ) : null}
       </VStack>
     ),
     banner: (

@@ -14,13 +14,14 @@ const script = ts.transpileModule(
   },
 ).outputText;
 const settle = () => new Promise((resolve) => setImmediate(resolve));
-function setup(enabled = true) {
+function setup(enabled = true, preview = false) {
   const state = [],
     posts = [],
     selected = [];
   let index = 0;
   const jsx = (type, props) => ({ type, props });
   const modules = {
+    "@/config/env": { env: { reviewCheckout: preview } },
     "react/jsx-runtime": { jsx, jsxs: jsx },
     react: {
       useEffect() {},
@@ -43,6 +44,12 @@ function setup(enabled = true) {
       api: {
         post: async (path, data) => {
           posts.push([path, data]);
+          if (preview)
+            return {
+              state: "completed",
+              payment_url: null,
+              self: data.email === null,
+            };
           return {
             payment_url: "https://pay.pesapal.com/pay",
             reference: "GIFT-test",
@@ -67,11 +74,12 @@ function setup(enabled = true) {
     "../commerce/InAppPayment": { InAppPayment: "Payment" },
     "./PinkSimba": { SimbaBadge: "Simba" },
     "@tanstack/react-query": {
+      useQueryClient: () => ({ invalidateQueries() {} }),
       useQuery: ({ queryKey }) => ({
         refetch: async () => {},
         data:
           queryKey[0] === "gift-purchases"
-            ? { enabled, purchases: [] }
+            ? { enabled, preview, purchases: [] }
             : [{ code: "gift-test", amount_minor: 50000 }],
       }),
     },
@@ -88,19 +96,57 @@ function setup(enabled = true) {
   function get(type, label) {
     index = 0;
     const node = flat(ctx.exports.GiftCards()).find(
-      (n) => n.type === type && (!label || n.props.label === label),
+      (n) =>
+        n.type === type &&
+        (!label ||
+          n.props.label === label ||
+          n.props.accessibilityLabel === label),
     );
     return node?.props;
   }
   get("Pressable").onPress();
   return { get, posts, selected };
 }
+test("isolated self-gifting requires confirmation and opens Received without payment", async () => {
+  const { get, posts } = setup(true, true);
+  get("Tabs", "Recipient").onChange("me");
+  get("Button", "Preview gift").onPress();
+  assert.equal(posts.length, 0);
+  get("Button", "Add to my wallet").onPress();
+  await settle();
+  assert.equal(posts[0][0], "/v1/preview/gift-cards");
+  assert.equal(posts[0][1].email, null);
+  assert.equal(get("Tabs").value, "received");
+  assert.equal(get("Payment"), undefined);
+});
+test("another local test customer can receive a gift without a payment redirect", async () => {
+  const { get, posts } = setup(true, true);
+  get("Input").onChangeText("friend@example.com");
+  get("Button", "Preview gift").onPress();
+  get("Button", "Send gift").onPress();
+  await settle();
+  assert.equal(posts[0][1].email, "friend@example.com");
+  assert.equal(get("Tabs").value, "sent");
+  assert.equal(get("Payment"), undefined);
+});
 test("Club opens without an existing gift and preview is free even when purchases are paused", () => {
   const { get, posts } = setup(false);
   assert.equal(get("Sheet").visible, true);
   get("Input").onChangeText("recipient@example.com");
   get("Button", "Preview gift").onPress();
   assert.equal(get("Button", "Pay KSh 2500 & send").disabled, true);
+  assert.equal(posts.length, 0);
+});
+test("choosing a greeting and previewing the gift leaves payment untouched", () => {
+  const { get, posts } = setup();
+  get("Input").onChangeText("recipient@example.com");
+  get("Pressable", "Use Birthday message").onPress();
+  assert.equal(
+    get("Input", "Personal message (optional)").value,
+    "Happy birthday! Pick a cake you love.",
+  );
+  get("Button", "Preview gift").onPress();
+  assert.ok(get("Button", "Edit gift"));
   assert.equal(posts.length, 0);
 });
 test("pay waits for the sheet to close and repeated presses create one payment", async () => {

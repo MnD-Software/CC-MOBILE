@@ -46,13 +46,30 @@ function launch(args, env = process.env, onExit) {
   });
   return child;
 }
+async function checkRewards(origin) {
+  // This protected route should challenge an anonymous request. A generic
+  // health response cannot distinguish an older API or Metro's HTML fallback.
+  const responses = await Promise.all(
+    ["club", "gift-cards"].map((route) =>
+      fetch(origin + "/v1/preview/" + route, {
+        redirect: "error",
+        signal: AbortSignal.timeout(5000),
+      }),
+    ),
+  );
+  if (responses.some((response) => response.status !== 401))
+    throw new Error(
+      "This preview is missing the current Club rewards API. Restart the local API with node scripts/local-preview.cjs --api-only, then reopen Expo Go.",
+    );
+}
 async function backendReady() {
+  let ready;
   try {
     const response = await fetch("http://127.0.0.1:8010/local-preview/status", {
       signal: AbortSignal.timeout(2000),
     });
     const status = await response.json();
-    return (
+    ready = (
       response.ok &&
       status.local_preview === true &&
       status.live_integrations === false
@@ -60,6 +77,8 @@ async function backendReady() {
   } catch {
     return false;
   }
+  if (ready) await checkRewards("http://127.0.0.1:8010");
+  return ready;
 }
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 async function saveQr(port, generation) {
@@ -135,6 +154,7 @@ async function main() {
   process.once("exit", ownership.release);
   const existing = await existingPreview(port);
   if (existing) {
+    await checkRewards(`http://127.0.0.1:${port}/__cakecity-review`);
     fs.writeFileSync(
       path.join(root, "artifacts/local-preview/EXPO-GO-REVIEW-URL.txt"),
       existing,

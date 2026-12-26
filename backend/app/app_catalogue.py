@@ -75,8 +75,9 @@ def own_media(value):
 
 
 def product_view(row, copied=None):
+    from .category_visibility import catalogue_categories
     from .product_rules import image_available
-    payload = row.payload
+    payload = {**row.payload, 'categories': catalogue_categories(row)}
     preview = payload.get("woo_preview")
     if copied is not None and not preview:
         payload = {**payload, 'images': [image for image in (payload.get('images') or []) if image_available(image, copied)]}
@@ -128,7 +129,7 @@ def is_cookie(row):
 
 
 def products(db, params):
-    from .category_visibility import product_visible, visibility_policies
+    from .category_visibility import catalogue_categories, product_visible, visibility_policies
     from .product_rules import has_image, media_index
     copied = media_index(db)
     policies = visibility_policies(db)
@@ -186,7 +187,7 @@ def products(db, params):
         rows = [r for r in rows if r.id in ids]
     if params.get("category"):
         ids = {int(i) for i in str(params["category"]).split(",") if i.isdigit()}
-        rows = [r for r in rows if any(c.get("id") in ids for c in r.payload.get("categories", []))]
+        rows = [r for r in rows if any(c.get("id") in ids for c in catalogue_categories(r))]
     if params.get("search"):
         rows = [r for r in rows if search_matches(r, params["search"])]
     if str(params.get("on_sale", "")).lower() == "true":
@@ -234,7 +235,7 @@ def media(identity: str, db: Session = Depends(get_db)):
 
 @router.get("/v1/catalogue/categories")
 def categories(db: Session = Depends(get_db)):
-    from .category_visibility import product_visible, category_enabled, visibility_policies
+    from .category_visibility import catalogue_categories, product_visible, category_enabled, visibility_policies
     from .product_rules import has_image, media_index
     copied = media_index(db)
     policies = visibility_policies(db)
@@ -242,7 +243,7 @@ def categories(db: Session = Depends(get_db)):
     from .catalogue_source import active_query
     for row in browse_rows(db, active_query(db, policies).where(AppProduct.parent_id.is_(None), AppProduct.enabled.is_(True))):
         if not row.enabled or not has_image(row, copied) or not product_visible(db, row, policies): continue
-        for category in row.payload.get("categories", []):
+        for category in catalogue_categories(row):
             if not category_enabled(db, category, policies): continue
             found[category["id"]] = {**category, "count": found.get(category["id"], {}).get("count", 0) + 1}
     return sorted(found.values(), key=lambda item: item.get("name", ""))

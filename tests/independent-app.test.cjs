@@ -74,6 +74,21 @@ test("imported artwork is served by the app even when its original website is un
     appMedia("/v1/app-media/abc"),
     "https://app.example.com/v1/app-media/abc",
   );
+  for (const old of [
+    "/__cakecity-review",
+    "http://old-laptop.local:8085/__cakecity-review",
+    "https://cc-mobile-1.onrender.com",
+  ]) {
+    assert.equal(
+      appMedia(old + "/v1/app-media/source?url=" + encodeURIComponent(image)),
+      "https://app.example.com/v1/app-media/source?url=" +
+        encodeURIComponent(image),
+    );
+  }
+  assert.equal(
+    appMedia("https://example.org/other.jpg"),
+    "https://example.org/other.jpg",
+  );
 });
 
 test("order and payment requests address only app-owned routes with authenticated access", async () => {

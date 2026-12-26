@@ -1,3 +1,4 @@
+import { useShortlists } from "@/features/commerce/Shortlists";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { useWindowDimensions, View } from "react-native";
@@ -18,6 +19,7 @@ import { selectSavedSlugs, usePreferences } from "@/features/commerce/store";
  */
 export default function Favourites() {
   const { customer } = useAuth();
+  const lists = useShortlists(customer?.id);
   const saved = usePreferences(selectSavedSlugs);
   const { fontScale } = useWindowDimensions();
   const [available, setAvailable] = useState(0);
@@ -41,6 +43,7 @@ export default function Favourites() {
       }
       back
     >
+      {lists.header}
       <Feedback
         art="saved"
         loading={query.isPending && saved.length > 0}
@@ -65,15 +68,19 @@ export default function Favourites() {
           }}
         >
           {tileWidth > 0 &&
-            query.data.map((cake) => (
-              <ProductTile
-                key={cake.id}
-                product={cake}
-                compact
-                layout="shop"
-                width={tileWidth}
-              />
-            ))}
+            query.data
+              .filter((cake) => lists.show(cake.slug))
+              .map((cake) => (
+                <View key={cake.id} style={{ width: tileWidth, gap: 6 }}>
+                  <ProductTile
+                    product={cake}
+                    compact
+                    layout="shop"
+                    width={tileWidth}
+                  />
+                  {lists.action(cake.slug)}
+                </View>
+              ))}
         </View>
       ) : null}
     </Screen>

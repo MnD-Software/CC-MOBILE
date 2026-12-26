@@ -27,7 +27,11 @@ test("native screen and shell agree on contrast at launch, on navigation and aft
     config.ios.infoPlist.UIViewControllerBasedStatusBarAppearance,
     true,
   );
-  for (const OS of ["ios", "android"]) {
+  for (const [OS, expoGo] of [
+    ["ios", false],
+    ["ios", true],
+    ["android", true],
+  ]) {
     let opening = 0,
       isDark = false,
       path = "/",
@@ -84,6 +88,7 @@ test("native screen and shell agree on contrast at launch, on navigation and aft
       );
     const context = {
       exports: {},
+      isRunningInExpoGo: () => expoGo,
       Platform: { OS },
       ...theme,
       ...status,
@@ -109,14 +114,17 @@ test("native screen and shell agree on contrast at launch, on navigation and aft
         options.contentStyle.backgroundColor,
         theme.useTheme().colors.background,
       );
-      if (OS === "ios") {
+      if (OS === "ios" && !expoGo) {
         assert.equal(options.statusBarStyle, expected);
         assert.equal(options.statusBarHidden, false);
         assert.equal(options.statusBarAnimation, "none");
         assert.equal(nativeStyle, undefined);
       } else {
-        assert.equal(options.statusBarStyle, undefined);
-        assert.equal(nativeStyle, expected);
+        assert.equal(
+          Object.keys(options).some((key) => key.startsWith("statusBar")),
+          false,
+        );
+        assert.equal(nativeStyle, OS === "android" ? expected : undefined);
       }
     };
     check("light");

@@ -17,6 +17,7 @@ const item = (id, name, on_sale = false) =>
     name,
     slug: `p-${id}`,
     on_sale,
+    images: [{ id, src: "/test-photo/" + id }],
     is_in_stock: true,
     is_purchasable: true,
     prices: {
@@ -74,6 +75,12 @@ function render(states, lines = []) {
         return { useTheme: () => ({ colors: {} }) };
       if (name === "./api")
         return { shopApi: {}, CATALOGUE_STALE_TIME_MS: 300000 };
+      if (name === "./preparation")
+        return require("../src/features/commerce/preparation.ts");
+      if (name === "./cake-plan")
+        return { useCakePlan: (selector) => selector({}) };
+      if (name === "./plan-match")
+        return require("../src/features/commerce/plan-match.ts");
       if (name === "./cart-upselling") return { cartSuggestions };
       return require(name);
     },
