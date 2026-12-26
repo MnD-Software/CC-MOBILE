@@ -72,10 +72,12 @@ export function ClubMembership({
   walletScope,
   compact = false,
   couponWallet,
+  quickActions,
   revealToken,
 }: {
   walletScope: string;
   compact?: boolean;
+  quickActions?: import("react").ReactNode;
   couponWallet?: import("react").ReactNode;
   revealToken?: string;
 }) {
@@ -192,27 +194,8 @@ export function ClubMembership({
       <Notice message="Sign in to see your Club membership and save celebrations across devices." />
     );
   return (
-    <View testID="club-membership" style={{ gap: compact ? 9 : 12 }}>
+    <View testID="club-membership" style={{ gap: compact ? 7 : 9 }}>
       {!data && <ClubWelcome name={customer.first_name} />}
-      {!data ? <ClubTools couponWallet={couponWallet} /> : null}
-      {query.isPending ? <LoadingBar label="Loading membership" /> : null}
-      {query.isError ? (
-        <>
-          <Notice
-            error
-            message={
-              query.error instanceof Error
-                ? query.error.message
-                : "Membership could not be loaded. Please retry."
-            }
-          />
-          <Button
-            variant="outline"
-            label="Retry membership"
-            onPress={() => void query.refetch()}
-          />
-        </>
-      ) : null}
       {data ? (
         <>
           <ClubWelcome name={customer.first_name} perched />
@@ -236,14 +219,38 @@ export function ClubMembership({
               data.coupons.filter((coupon) => coupon.status === "issued").length
             }
           />
+        </>
+      ) : null}
+      {quickActions}
+      {!data ? <ClubTools couponWallet={couponWallet} /> : null}
+      {query.isPending ? <LoadingBar label="Loading membership" /> : null}
+      {query.isError ? (
+        <>
+          <Notice
+            error
+            message={
+              query.error instanceof Error
+                ? query.error.message
+                : "Membership could not be loaded. Please retry."
+            }
+          />
+          <Button
+            variant="outline"
+            label="Retry membership"
+            onPress={() => void query.refetch()}
+          />
+        </>
+      ) : null}
+      {data ? (
+        <>
           <SuccessBurst trigger={celebrationTrigger} />
           <View
             style={{
               flexDirection: "row",
               alignItems: "flex-start",
-              paddingVertical: compact ? 7 : 9,
+              paddingVertical: compact ? 4 : 5,
               marginTop: 2,
-              marginBottom: 6,
+              marginBottom: 3,
               backgroundColor: colors.surface,
               borderColor: colors.border,
               borderWidth: 1,
@@ -296,17 +303,17 @@ export function ClubMembership({
                 }
                 style={({ pressed }) => ({
                   flex: 1,
-                  gap: compact ? 3 : 5,
-                  minHeight: 48,
+                  gap: 2,
+                  minHeight: 44,
                   alignItems: "center",
                   transform: [{ scale: pressed ? 0.94 : 1 }],
                 })}
               >
                 <View
                   style={{
-                    width: compact ? 36 : 42,
-                    height: compact ? 32 : 38,
-                    borderRadius: compact ? 12 : 14,
+                    width: compact ? 30 : 33,
+                    height: compact ? 26 : 29,
+                    borderRadius: 10,
                     borderTopWidth: 1,
                     borderTopColor: isDark ? "#FFFFFF29" : "#FFFFFFB5",
                     borderBottomWidth: 2,
@@ -331,7 +338,7 @@ export function ClubMembership({
                 >
                   <Ionicons
                     name={item.icon}
-                    size={compact ? 17 : 20}
+                    size={compact ? 15 : 17}
                     color={
                       item.id === "history"
                         ? colors.accentStrong
@@ -343,7 +350,7 @@ export function ClubMembership({
                 </View>
                 <Text
                   style={{
-                    fontSize: compact ? 11.5 : 12.5,
+                    fontSize: compact ? 11 : 12,
                     fontWeight: "600",
                     color: colors.ink,
                     textAlign: "center",
@@ -355,7 +362,7 @@ export function ClubMembership({
             ))}
           </View>
           <ClubRewardTicket
-            compact={compact}
+            compact
             remaining={Math.max(0, minimumPoints - data.points)}
             value={
               (data.points >= minimumPoints ? maximumPoints : minimumPoints) *

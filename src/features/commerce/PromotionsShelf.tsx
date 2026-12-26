@@ -1,3 +1,4 @@
+import { GiftArrival } from "../account/GiftArrival";
 import { performHaptic } from "@/design/haptics";
 import { LinearGradient } from "expo-linear-gradient";
 import { ClubArtwork } from "@/components/ui/ClubArtwork";
@@ -30,6 +31,8 @@ import { Skeleton } from "@/components/ui/Skeleton";
 import { useToast, Feedback } from "@/components/ui/Commerce";
 import { useTheme } from "@/theme/ThemeProvider";
 import {
+  clearGiftPreview,
+  rememberOpenedGift,
   saveCouponCode,
   selectCouponCode,
   setHiddenHomeRewards,
@@ -154,6 +157,8 @@ function RewardsCapsule({
 const offer = z.object({
   code: z.string().min(1).max(100),
   personal: z.boolean().optional(),
+  gift_sender: z.string().max(80).optional().catch(undefined),
+  gift_message: z.string().max(160).optional().catch(undefined),
   title: z.string().optional().catch(undefined),
   description: z.string().optional().catch(undefined),
   banner_url: z.string().optional().catch(undefined),
@@ -299,7 +304,50 @@ export function PromotionsShelf({
     (!query.isError || recent) &&
     offers.length > 0 &&
     (!floating || !hidden);
+  if (floating && !open && wallet.preview) {
+    const dismiss = () => clearGiftPreview(wallet.scope);
+    return (
+      <GiftArrival
+        key={"preview:" + wallet.scope}
+        preview
+        active={active}
+        gift={wallet.preview}
+        count={1}
+        onHide={dismiss}
+        onRead={dismiss}
+      />
+    );
+  }
   if (!open && !showEntry) return null;
+  if (floating && !open && showEntry) {
+    const pending = offers.filter(
+      (item) =>
+        item.personal === true &&
+        item.code.startsWith("gift-") &&
+        Number.isSafeInteger(item.amount_minor) &&
+        item.amount_minor > 0 &&
+        !wallet.openedGifts?.includes(item.code) &&
+        !wallet.hiddenOnHome?.includes(item.code),
+    );
+    const gift = pending[0];
+    if (gift)
+      return (
+        <GiftArrival
+          key={wallet.scope + ":" + gift.code}
+          gift={gift}
+          count={pending.length}
+          active={active}
+          onHide={() => void changeVisibility(true)}
+          onRead={() => {
+            void rememberOpenedGift(wallet.scope, gift.code).catch(() =>
+              toast(
+                "Your gift is in Club. Please try dismissing the reminder again.",
+              ),
+            );
+          }}
+        />
+      );
+  }
   return (
     <>
       {showEntry && (
@@ -366,9 +414,9 @@ export function PromotionsShelf({
                     transform: [{ translateY: pressed ? 2 : 0 }],
                     borderBottomWidth: 2,
                     gap: 10,
-                    paddingHorizontal: 13,
-                    paddingVertical: 10,
-                    borderRadius: 19,
+                    paddingHorizontal: 10,
+                    paddingVertical: 6,
+                    borderRadius: 15,
                     backgroundColor: pressed
                       ? colors.surfaceRaised
                       : colors.surface,
@@ -385,13 +433,17 @@ export function PromotionsShelf({
               />
             ) : (
               <>
-                <ClubArtwork motif="coupon" />
+                <View style={{ width: 38, alignItems: "center" }}>
+                  <View style={{ transform: [{ scale: 0.8 }] }}>
+                    <ClubArtwork motif="coupon" />
+                  </View>
+                </View>
                 <View style={{ flex: 1, gap: 3 }}>
                   <Text
                     style={{
                       color: colors.ink,
                       fontWeight: "700",
-                      fontSize: 15,
+                      fontSize: 14,
                     }}
                   >
                     {hasGift ? "Coupons & gift cards" : "My coupons"}

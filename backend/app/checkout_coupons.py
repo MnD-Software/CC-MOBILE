@@ -62,5 +62,22 @@ def available(data: AvailableCoupons, actor=Depends(member), db: Session = Depen
             "personal": coupon.customer_id == actor.id,
             "eligible": data.subtotal_minor >= coupon.minimum_minor,
             "remaining_to_minimum_minor": max(0, coupon.minimum_minor - data.subtotal_minor)})
+    # Only a verified purchase for this recipient may identify a sender.
+    # Keep names and messages out of the public promotions endpoint.
+    gifts = {c["code"]: c for c in offers if c["personal"] and c["code"].startswith(("gift-paid-", "gift-test-"))}
+    if gifts:
+        from .gift_purchases import GiftPurchase
+        references = {("GIFT-" if code.startswith("gift-paid-") else "TEST-") + code[10:]: card
+                      for code, card in gifts.items()}
+        rows = db.execute(select(GiftPurchase.reference, GiftPurchase.message, Customer.first_name)
+                          .join(Customer, Customer.id == GiftPurchase.sender)
+                          .where(GiftPurchase.reference.in_(references), GiftPurchase.state == "completed",
+                                 GiftPurchase.recipient == actor.id))
+        for reference, message, first_name in rows:
+            card = references[reference]
+            card["gift_message"] = message
+            name = (first_name or "").strip()
+            if name and "@" not in name and not any(ch.isdigit() for ch in name):
+                card["gift_sender"] = name
     offers.sort(key=lambda c:c['saving_minor'],reverse=True)
     return {"coupons": offers, "discount_confirmed_at_quote": True}

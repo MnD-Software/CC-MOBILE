@@ -34,7 +34,7 @@ function challenges(reviewCheckout) {
         ];
       },
     },
-    "react-native": { View: "View" },
+    "react-native": { View: "View", Pressable: "Pressable" },
     "expo-router": { router: {} },
     "@expo/vector-icons/Ionicons": { default: "icon" },
     "@/theme/ThemeProvider": { useTheme: () => ({ colors: {} }) },
@@ -71,7 +71,9 @@ function challenges(reviewCheckout) {
   }
   const tap = (label) =>
     render()
-      .find((n) => n.props.label === label)
+      .find(
+        (n) => n.props.label === label || n.props.accessibilityLabel === label,
+      )
       .props.onPress();
   return { render, tap, dates, requests, retries: () => retry };
 }
@@ -83,6 +85,9 @@ for (const review of [false, true]) {
       const app = challenges(review);
       app.tap("Club challenges");
       assert.equal(app.requests.length, 0);
+      const sheet = () => app.render().find((n) => n.type === "Sheet").props;
+      assert.equal(sheet().visible, true);
+      assert.equal(sheet().title, "Club challenges");
       app.tap("Retry celebration dates");
       assert.equal(app.retries(), 1);
       assert.equal(
@@ -92,6 +97,9 @@ for (const review of [false, true]) {
       assert.equal(app.requests.includes("club/member1/"), !review);
       app.tap("My celebrations");
       assert.ok(app.render().some((n) => n.type === "Calendar"));
+      assert.equal(sheet().title, "My celebrations");
+      assert.equal(app.render().filter((n) => n.type === "Sheet").length, 1);
+      app.tap("Back to challenges");
       app.dates.isPaused = false;
       app.dates.data = [
         { occasion: "birthday" },
@@ -107,6 +115,9 @@ for (const review of [false, true]) {
         app.render().filter((n) => n.props.children === "Saved").length,
         2,
       );
+      sheet().onClose();
+      sheet().onClosed();
+      assert.equal(sheet().visible, false);
     },
   );
 }

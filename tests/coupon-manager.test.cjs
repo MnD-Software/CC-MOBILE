@@ -40,6 +40,9 @@ const {
   loadCouponWallet,
   saveCouponCode,
   setHiddenHomeRewards,
+  rememberOpenedGift,
+  previewMyGift,
+  clearGiftPreview,
   selectCouponCode,
   removeCouponCode,
   readCouponWallet,
@@ -480,4 +483,23 @@ test("coupon wallet is account-isolated; guest selection is never persisted or t
   assert.equal(readCouponWallet(alice).selected, null);
   await removeCouponCode(alice, "my-code");
   assert.deepEqual(readCouponWallet(alice), { codes: [], selected: null });
+});
+
+test("reading a gift persists only its acknowledgement and self-previews stay out of checkout", async () => {
+  const scope = couponWalletScope("recipient");
+  await saveCouponCode(scope, "other", true);
+  await rememberOpenedGift(scope, "gift-paid-card");
+  await rememberOpenedGift(scope, "gift-paid-card");
+  previewMyGift(scope, 5000, "A private message");
+  assert.deepEqual(readCouponWallet(scope).openedGifts, ["gift-paid-card"]);
+  assert.deepEqual(readCouponWallet(scope).codes, ["other"]);
+  assert.equal(readCouponWallet(scope).selected, "other");
+  assert.equal(
+    readCouponWallet(couponWalletScope("another")).openedGifts,
+    undefined,
+  );
+  assert.ok(
+    ![...storage.values()].some((text) => text.includes("A private message")),
+  );
+  clearGiftPreview(scope);
 });

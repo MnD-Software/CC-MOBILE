@@ -58,11 +58,19 @@ function RewardsContent() {
   const { customer } = useAuth();
   const wallet = useCouponWallet(customer?.id);
   const { colors } = useTheme();
+  const quickActions = (
+    <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+      <GiftCards key={wallet.scope} />
+      {customer?.role === "customer" || customer?.role === "admin" ? (
+        <ClubChallenges key={"challenges:" + customer.id} owner={customer.id} />
+      ) : null}
+    </View>
+  );
   return (
     <Screen
       backgroundColor={colors.background}
       contentStyle={{
-        gap: compact ? 8 : 10,
+        gap: compact ? 6 : 8,
         paddingTop: compact ? 2 : 5,
         maxWidth: 500,
         paddingHorizontal: compact ? 12 : 16,
@@ -82,14 +90,12 @@ function RewardsContent() {
           compact={compact}
           key={wallet.scope}
           walletScope={wallet.scope}
+          quickActions={quickActions}
           couponWallet={<PromotionsShelf />}
           revealToken={milestone}
         />
       </View>
-      {customer?.role === "customer" || customer?.role === "admin" ? (
-        <ClubChallenges key={customer.id} owner={customer.id} />
-      ) : null}
-      <GiftCards key={wallet.scope} />
+      {!customer ? quickActions : null}
       <LoyaltyExtras />
       {customer && customer.role !== "customer" ? (
         <Button

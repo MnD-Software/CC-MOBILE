@@ -15,6 +15,8 @@ const script = ts.transpileModule(
 ).outputText;
 const settle = () => new Promise((resolve) => setImmediate(resolve));
 function setup(enabled = true, preview = false) {
+  const previews = [],
+    routes = [];
   const state = [],
     posts = [],
     selected = [];
@@ -35,7 +37,10 @@ function setup(enabled = true, preview = false) {
       },
     },
     "react-native": { View: "View", Pressable: "Pressable" },
-    "expo-router": { useLocalSearchParams: () => ({}) },
+    "expo-router": {
+      router: { navigate: (path) => routes.push(path) },
+      useLocalSearchParams: () => ({}),
+    },
     "expo-crypto": { randomUUID: () => "request" },
     "expo-linear-gradient": { LinearGradient: "Gradient" },
     "@expo/vector-icons/Ionicons": { default: "Icon" },
@@ -67,12 +72,13 @@ function setup(enabled = true, preview = false) {
     "@/theme/ThemeProvider": { useTheme: () => ({ colors: {} }) },
     "@/auth/AuthProvider": { useAuth: () => ({ customer: { id: "member" } }) },
     "../commerce/coupon-wallet": {
+      previewMyGift: (...args) => previews.push(args),
       useCouponWallet: () => ({ ready: true, scope: "member" }),
       selectCouponCode: async (...args) => selected.push(args),
     },
     "../commerce/contracts": { money: (v) => "KSh " + v },
     "../commerce/InAppPayment": { InAppPayment: "Payment" },
-    "./PinkSimba": { SimbaBadge: "Simba" },
+    "./GiftArtwork": { GiftArtwork: "GiftArtwork" },
     "@tanstack/react-query": {
       useQueryClient: () => ({ invalidateQueries() {} }),
       useQuery: ({ queryKey }) => ({
@@ -105,7 +111,7 @@ function setup(enabled = true, preview = false) {
     return node?.props;
   }
   get("Pressable").onPress();
-  return { get, posts, selected };
+  return { get, posts, selected, previews, routes };
 }
 test("isolated self-gifting requires confirmation and opens Received without payment", async () => {
   const { get, posts } = setup(true, true);
@@ -169,4 +175,18 @@ test("received cards use the signed-in customer's checkout wallet", async () => 
   get("Button", "Use at checkout").onPress();
   await settle();
   assert.deepEqual(selected, [["member", "gift-test"]]);
+});
+
+test("a self-preview sends no credit or payment and opens Home only after the sheet has closed", () => {
+  const { get, posts, selected, previews, routes } = setup(false);
+  get("Input", "Personal message (optional)").onChangeText("For my birthday");
+  const preview = get("Button", "Send to myself");
+  preview.onPress();
+  preview.onPress();
+  assert.deepEqual(previews, [["member", 2500, "For my birthday"]]);
+  assert.deepEqual(routes, []);
+  get("Sheet").onClosed();
+  assert.deepEqual(routes, ["/(tabs)"]);
+  assert.deepEqual(posts, []);
+  assert.deepEqual(selected, []);
 });

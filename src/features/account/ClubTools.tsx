@@ -31,13 +31,13 @@ export function ClubTools({
     (compact ? 134 : 150) * Math.max(1, fontScale),
   );
   return (
-    <View style={{ gap: compact ? 10 : 14, paddingBottom: 6 }}>
+    <View style={{ gap: 8, paddingBottom: 2 }}>
       {couponWallet}
       <View
         style={{
           flexDirection: "row",
           flexWrap: "wrap",
-          gap: compact ? 8 : 12,
+          gap: 8,
         }}
       >
         {tools.map((tool) => {
@@ -53,10 +53,13 @@ export function ClubTools({
                 flexBasis: minimumWidth,
                 flexGrow: 1,
                 maxWidth: "100%",
-                paddingHorizontal: compact ? 9 : 12,
-                paddingVertical: compact ? 7 : 10,
-                gap: compact ? 3 : 5,
-                borderRadius: 19,
+                paddingHorizontal: compact ? 7 : 9,
+                paddingVertical: 7,
+                gap: 5,
+                flexDirection: "row",
+                alignItems: "center",
+                minHeight: 52,
+                borderRadius: 15,
                 shadowColor: isDark
                   ? "#000000"
                   : tool.key === "points"
@@ -93,28 +96,28 @@ export function ClubTools({
             >
               <View
                 style={{
-                  flexDirection: "row",
+                  width: 32,
+                  height: 32,
                   alignItems: "center",
-                  justifyContent: "space-between",
+                  justifyContent: "center",
                 }}
               >
-                <ClubArtwork motif={tool.key} />
-                <Ionicons
-                  name="chevron-forward"
-                  size={17}
-                  color={colors.muted}
-                />
+                <View style={{ transform: [{ scale: 0.62 }] }}>
+                  <ClubArtwork motif={tool.key} />
+                </View>
               </View>
               <Text
                 style={{
-                  fontSize: compact ? 12.5 : 14,
-                  lineHeight: compact ? 16 : 19,
+                  flex: 1,
+                  fontSize: compact ? 12 : 13,
+                  lineHeight: 16,
                   fontWeight: "700",
                   color: colors.ink,
                 }}
               >
                 {tool.label}
               </Text>
+              <Ionicons name="chevron-forward" size={13} color={colors.muted} />
             </Pressable>
           );
         })}

@@ -56,7 +56,10 @@ function entry(query, floating = true, selected, changes = [], motion = {}) {
     "@/components/ui/ClubArtwork": { ClubArtwork: "ClubArtwork" },
     "@/features/account/PinkSimba": { SimbaBadge: "SimbaBadge" },
     "@/components/ui/Typography": { Text: "Text" },
+    "../account/GiftArrival": { GiftArrival: "GiftArrival" },
     "./coupon-wallet": {
+      rememberOpenedGift: async (...args) => changes.push(args),
+      clearGiftPreview: (scope) => changes.push(scope),
       setHiddenHomeRewards: async (...args) => changes.push(args),
       saveCouponCode: async (...args) => changes.push(args),
       selectCouponCode: async (...args) => changes.push(args),
@@ -64,6 +67,8 @@ function entry(query, floating = true, selected, changes = [], motion = {}) {
         ready: !motion.loading,
         codes: motion.codes ?? [],
         hiddenOnHome: motion.hidden,
+        openedGifts: motion.opened,
+        preview: motion.preview,
         scope: "buyer",
         selected,
       }),
@@ -417,4 +422,52 @@ test("recent personal rewards survive a network hiccup, never auth failures or e
     entry(cached, true, null, [], { hidden: ["gift-active"] }).tree,
     null,
   );
+});
+
+test("Home reserves the gold reveal for unopened, unexpired personal gifts and queues the next", () => {
+  const changes = [];
+  const item = {
+    code: "gift-paid-1",
+    personal: true,
+    amount_minor: 125000,
+    gift_sender: "Anne",
+    gift_message: "Well done!",
+  };
+  const data = [
+    { ...item, code: "gift-public", personal: false },
+    { ...item, expires_at: "2020-01-01" },
+    item,
+    { ...item, code: "gift-paid-2" },
+  ];
+  const get = (motion = {}) =>
+    entry({ data }, true, null, changes, motion).nodes.find(
+      (n) => n.type === "GiftArrival",
+    )?.props;
+  assert.equal(get().count, 2);
+  assert.equal(get().gift.gift_message, "Well done!");
+  get().onRead();
+  assert.deepEqual(changes, [["buyer", "gift-paid-1"]]);
+  assert.equal(get({ opened: [item.code] }).gift.code, "gift-paid-2");
+  assert.equal(get({ opened: [item.code, "gift-paid-2"] }), undefined);
+  assert.equal(get({ hidden: [item.code, "gift-paid-2"] }), undefined);
+  assert.equal(get({ guest: true }), undefined);
+  assert.equal(get({ loading: true }), undefined);
+  assert.equal(
+    entry({ isError: true, error: { status: 401 }, data }, true).tree,
+    null,
+  );
+  assert.ok(
+    !entry({ data }, false).nodes.some((n) => n.type === "GiftArrival"),
+  );
+});
+test("a local preview can be opened and dismissed even when the rewards server is unavailable", () => {
+  const changes = [];
+  const preview = { amount_minor: 50000, gift_message: "Private" };
+  const props = entry({ isError: true }, true, null, changes, {
+    preview,
+  }).nodes.find((n) => n.type === "GiftArrival").props;
+  assert.equal(props.preview, true);
+  assert.equal(props.gift, preview);
+  props.onRead();
+  assert.deepEqual(changes, ["buyer"]);
 });

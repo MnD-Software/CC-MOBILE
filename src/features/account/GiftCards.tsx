@@ -1,7 +1,6 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { randomUUID } from "expo-crypto";
-import { LinearGradient } from "expo-linear-gradient";
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { Pressable, View } from "react-native";
@@ -17,9 +16,13 @@ import { Input } from "@/components/ui/Input";
 import { Text } from "@/components/ui/Typography";
 import { useTheme } from "@/theme/ThemeProvider";
 import { money } from "../commerce/contracts";
-import { selectCouponCode, useCouponWallet } from "../commerce/coupon-wallet";
+import {
+  previewMyGift,
+  selectCouponCode,
+  useCouponWallet,
+} from "../commerce/coupon-wallet";
 import { InAppPayment } from "../commerce/InAppPayment";
-import { SimbaBadge } from "./PinkSimba";
+import { GiftArtwork } from "./GiftArtwork";
 
 const path = env.reviewCheckout
   ? "/v1/preview/gift-cards"
@@ -38,7 +41,14 @@ type History = {
   purchases: Purchase[];
   unavailable?: boolean;
 };
-type Gift = { code: string; amount_minor: number; description?: string };
+type Gift = {
+  code: string;
+  amount_minor: number;
+  description?: string;
+  gift_sender?: string;
+  gift_message?: string;
+  personal?: boolean;
+};
 type Page = "send" | "received" | "sent";
 const states: Record<string, string> = {
   completed: "Sent",
@@ -56,123 +66,10 @@ const greetings = [
   ["Just because", "A little joy, just for you."],
 ] as const;
 
-function GiftArtwork({
-  amount,
-  note,
-  compact = false,
-}: {
-  amount?: number;
-  note?: string;
-  compact?: boolean;
-}) {
-  const ribbon = compact ? 9 : 18;
-  return (
-    <LinearGradient
-      colors={["#52052F", "#98004D", "#DA1D70", "#F7628D"]}
-      locations={[0, 0.44, 0.78, 1]}
-      start={{ x: 0, y: 0.85 }}
-      end={{ x: 1, y: 0 }}
-      style={{
-        position: "relative",
-        overflow: "hidden",
-        borderRadius: compact ? 12 : 20,
-        width: compact ? 78 : "100%",
-        minHeight: compact ? 52 : 148,
-        padding: compact ? 0 : 17,
-        justifyContent: "center",
-        gap: 12,
-        borderWidth: 1,
-        borderColor: "#E9749C",
-      }}
-    >
-      <View
-        pointerEvents="none"
-        style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }}
-      >
-        {[0, 1, 2, 3].map((i) => (
-          <View
-            key={i}
-            style={{
-              position: "absolute",
-              width: 210 + i * 21,
-              height: 210 + i * 21,
-              borderRadius: 170,
-              borderWidth: 1,
-              borderColor: "#FFFFFF24",
-              right: -97 - i * 10,
-              bottom: -122 - i * 10,
-            }}
-          />
-        ))}
-        <LinearGradient
-          colors={["#CA843F", "#FFF1BB", "#F5BE6A", "#FFE6A9"]}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 0 }}
-          style={{
-            width: ribbon,
-            position: "absolute",
-            top: 0,
-            bottom: 0,
-            right: compact ? 13 : 38,
-          }}
-        />
-        <View
-          style={{
-            position: "absolute",
-            top: compact ? 7 : 14,
-            right: compact ? 2 : 14,
-            width: compact ? 31 : 66,
-            height: compact ? 31 : 66,
-            alignItems: "center",
-            justifyContent: "center",
-            backgroundColor: "#76013F",
-            borderRadius: 40,
-            borderWidth: compact ? 1 : 2,
-            borderColor: "#FFDC95",
-          }}
-        >
-          <SimbaBadge kind="rewards" size={compact ? 27 : 56} />
-        </View>
-      </View>
-      {compact ? (
-        <Ionicons
-          name="gift-outline"
-          color="#FFE9BB"
-          size={23}
-          style={{ marginLeft: 10 }}
-        />
-      ) : (
-        <View style={{ gap: 9, paddingRight: 68 }}>
-          <Text
-            style={{
-              color: "#FFE7B5",
-              fontSize: 11,
-              fontWeight: "800",
-              letterSpacing: 1.3,
-            }}
-          >
-            CAKE CITY · GIFT
-          </Text>
-          <Text
-            adjustsFontSizeToFit
-            numberOfLines={1}
-            style={{ fontSize: 28, fontWeight: "800", color: "white" }}
-          >
-            {money(amount ?? 0)}
-          </Text>
-          <Text style={{ color: "#FFF3F7", fontSize: 14, lineHeight: 19 }}>
-            {note?.trim() || "A little joy for you"}
-          </Text>
-        </View>
-      )}
-    </LinearGradient>
-  );
-}
-
 export function GiftCards() {
   const { customer } = useAuth();
   const client = useQueryClient();
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
   const wallet = useCouponWallet(customer?.id);
   const toast = useToast();
   const [open, setOpen] = useState(false);
@@ -197,6 +94,7 @@ export function GiftCards() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [payment, setPayment] = useState<Purchase>();
+  const goHome = useRef(false);
   const queued = useRef<Purchase | undefined>(undefined);
   const key = useRef("");
   const lock = useRef(false);
@@ -232,7 +130,9 @@ export function GiftCards() {
         { saved_codes: [], subtotal_minor: 0 },
         { auth: true, signal },
       );
-      return data.coupons.filter((c) => c.code.startsWith("gift-"));
+      return data.coupons.filter(
+        (c) => c.personal !== false && c.code.startsWith("gift-"),
+      );
     },
     staleTime: 0,
   });
@@ -336,20 +236,30 @@ export function GiftCards() {
           opacity: pressed ? 0.8 : 1,
           flexDirection: "row",
           alignItems: "center",
-          gap: 12,
-          padding: 12,
-          borderRadius: 19,
-          backgroundColor: colors.surface,
+          gap: 7,
+          flexBasis: 144,
+          flexGrow: 1.2,
+          paddingHorizontal: 9,
+          minHeight: 52,
+          paddingVertical: 7,
+          borderRadius: 15,
+          backgroundColor: isDark ? "#39182C" : "#FFF0F5",
           borderWidth: 1,
-          borderColor: colors.border,
+          borderColor: isDark ? "#773351" : "#F3CCDB",
         })}
       >
         <GiftArtwork compact />
-        <View style={{ flex: 1, gap: 3 }}>
-          <Text style={title}>Gift cards</Text>
-          <Text style={caption}>Send a treat or open your gifts</Text>
-        </View>
-        <Ionicons name="chevron-forward" size={18} color={colors.brandStrong} />
+        <Text
+          style={{
+            fontSize: 14,
+            fontWeight: "700",
+            flex: 1,
+            color: colors.brandStrong,
+          }}
+        >
+          Gift cards
+        </Text>
+        <Ionicons name="chevron-forward" size={14} color={colors.brandStrong} />
       </Pressable>
       <BottomSheet
         title="Gift cards"
@@ -359,6 +269,11 @@ export function GiftCards() {
           if (!lock.current) setOpen(false);
         }}
         onClosed={() => {
+          if (goHome.current) {
+            goHome.current = false;
+            router.navigate("/(tabs)");
+            return;
+          }
           if (queued.current) {
             setPayment(queued.current);
             queued.current = undefined;
@@ -401,9 +316,12 @@ export function GiftCards() {
                         backgroundColor: colors.surfaceRaised,
                       }}
                     >
+                      {card.gift_sender ? (
+                        <Text style={title}>From {card.gift_sender}</Text>
+                      ) : null}
                       <GiftArtwork
                         amount={card.amount_minor / 100}
-                        note={card.description}
+                        note={card.gift_message ?? card.description}
                       />
                       <Text style={caption}>
                         Use once on an order of {money(card.amount_minor / 100)}{" "}
@@ -449,7 +367,54 @@ export function GiftCards() {
               ) : null}
               {page === "send" ? (
                 <>
-                  <GiftArtwork amount={kes} note={message} />
+                  <View style={{ gap: 9 }}>
+                    <GiftArtwork
+                      amount={kes}
+                      note={review ? message : undefined}
+                    />
+                    {!test && customer ? (
+                      <View
+                        style={{
+                          flexDirection: "row",
+                          alignItems: "center",
+                          gap: 10,
+                          flexWrap: "wrap",
+                        }}
+                      >
+                        <Button
+                          label="Send to myself"
+                          variant="secondary"
+                          size="sm"
+                          icon={
+                            <Ionicons
+                              name="gift-outline"
+                              size={16}
+                              color={colors.brandStrong}
+                            />
+                          }
+                          style={{ borderRadius: 22 }}
+                          disabled={busy || !wallet.ready}
+                          onPress={() => {
+                            if (lock.current || goHome.current) return;
+                            previewMyGift(wallet.scope, kes, message);
+                            goHome.current = true;
+                            setOpen(false);
+                          }}
+                        />
+                        <Text
+                          style={{
+                            ...caption,
+                            minWidth: 110,
+                            flex: 1,
+                            fontSize: 12,
+                            lineHeight: 16,
+                          }}
+                        >
+                          Home preview only. No charge or credit.
+                        </Text>
+                      </View>
+                    ) : null}
+                  </View>
                   {review ? (
                     <View
                       style={{
@@ -602,13 +567,15 @@ export function GiftCards() {
                       </View>
                     </>
                   )}
-                  <Text style={caption}>
-                    {test
-                      ? "Available immediately in Club."
-                      : "Sent to their Club account after payment."}{" "}
-                    Use once on an order worth at least {money(kes)}, excluding
-                    delivery.
-                  </Text>
+                  {review ? (
+                    <Text style={caption}>
+                      {test
+                        ? "Available immediately in Club."
+                        : "Sent to their Club account after payment."}{" "}
+                      Use once on an order worth at least {money(kes)},
+                      excluding delivery.
+                    </Text>
+                  ) : null}
                   {test && review ? (
                     <Text style={caption}>
                       No charge. This card only works here and has no cash
@@ -619,7 +586,7 @@ export function GiftCards() {
                     <Text style={caption}>
                       {customer?.role === "admin"
                         ? "Gift purchases require a customer account."
-                        : "Gift purchases are unavailable here. You can still preview a gift or use a received card."}
+                        : "Sending to others is currently unavailable."}
                     </Text>
                   ) : null}
                   <Button

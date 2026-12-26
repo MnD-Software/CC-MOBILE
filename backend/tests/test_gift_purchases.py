@@ -46,7 +46,13 @@ def test_gift_is_issued_once_only_after_verification(system):
     assert client.post("/v1/app-checkout/quote", json=s["payload"]).status_code == 409
     login("other")
     wallet = client.post("/v1/account/coupons/available", json={"subtotal_minor": 0}).json()
-    assert any(c["description"] == "For you" for c in wallet["coupons"])
+    received = next(c for c in wallet["coupons"] if c["code"] == card.code)
+    assert received["gift_message"] == "For you" and received["gift_sender"] == "Test"
+    assert "buyer@example.com" not in str(received)
+    login()
+    other = client.post("/v1/account/coupons/available", json={"subtotal_minor": 0, "saved_codes": [card.code]}).json()
+    assert all("gift_sender" not in c and "gift_message" not in c for c in other["coupons"])
+    login("other")
     assert place(s, quote(s)).json()["total_minor"] == 0
     assert client.post("/v1/app-checkout/quote", json=s["payload"]).status_code == 409
     s["state"] = 3

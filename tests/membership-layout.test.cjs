@@ -270,7 +270,8 @@ test("Club tools wrap on compact screens, open the correct sheet and keep appear
   assert.equal(render().sheet.visible, false);
   const fallback = render(null);
   assert.equal(fallback.tiles.length, 1);
-  const artwork = fallback.tiles[0].props.children[0].props.children[0];
+  const artwork =
+    fallback.tiles[0].props.children[0].props.children.props.children;
   assert.equal(artwork.type, "ClubArtwork");
   assert.equal(artwork.props.motif, "appearance");
   fallback.tiles[0].props.onPress();
