@@ -64,6 +64,7 @@ function Portrait({ draft, onGift }: { draft: Draft; onGift: () => void }) {
     setReady(true);
   }, []);
   const [error, setError] = useState(false);
+  const [inside, setInside] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [sharing, setSharing] = useState(false);
   const [shareError, setShareError] = useState(false);
@@ -83,9 +84,12 @@ function Portrait({ draft, onGift }: { draft: Draft; onGift: () => void }) {
   });
   const scene = useMemo(() => {
     if (legacy && !details.data) return null;
-    const config = savedScene(draft, ["#FFF5E8", "#E4A1BA"], details.data);
+    const config = {
+      ...savedScene(draft, ["#F0C4D7", "#A8D8E1"], details.data),
+      slice: inside,
+    };
     return { config, html: sceneHtml(config, false, true) };
-  }, [draft, legacy, details.data]);
+  }, [draft, legacy, details.data, inside]);
   useEffect(() => {
     if (ready || error) return;
     const timer = setTimeout(() => setError(true), 15000);
@@ -130,7 +134,7 @@ function Portrait({ draft, onGift }: { draft: Draft; onGift: () => void }) {
           </Text>
         ) : scene ? (
           <ModelScene
-            key={attempt}
+            key={String(inside) + attempt}
             html={scene.html}
             config={scene.config}
             onPreviewImage={receivePicture}
@@ -166,8 +170,21 @@ function Portrait({ draft, onGift }: { draft: Draft; onGift: () => void }) {
                 color: colors.muted,
               }}
             >
-              Drag to rotate and share your favourite angle
+              {inside ? "Illustrative layers" : "Drag to rotate"}
             </Text>
+            <Button
+              size="sm"
+              variant="outline"
+              style={{ marginLeft: "auto" }}
+              label={inside ? "Whole cake" : "See inside"}
+              disabled={sharing}
+              onPress={() => {
+                setShareError(false);
+                setReady(false);
+                setImage("");
+                setInside((value) => !value);
+              }}
+            />
           </View>
           <View
             style={{ flexDirection: stackActions ? "column" : "row", gap: 10 }}
@@ -219,6 +236,7 @@ function Portrait({ draft, onGift }: { draft: Draft; onGift: () => void }) {
           label="Try again"
           onPress={() => {
             setReady(false);
+            setInside(false);
             setError(false);
             setAttempt((n) => n + 1);
             if (legacy && !details.data) void details.refetch();

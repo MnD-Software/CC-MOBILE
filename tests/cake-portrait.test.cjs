@@ -142,3 +142,65 @@ test("a portrait stays interactive and recaptures only after the final touch", (
   assert.ok(actions.includes("/loyalty?gifts=send"));
   assert.ok(!actions.includes("<Image"));
 });
+
+test("cut and served slices use the same catalogue-specific bands", () => {
+  const bands = (flavour, served = false) =>
+    cakeSceneConfig({ flavour, slice: true, served, colour: "#FF84AE" })
+      .interior;
+  for (const flavour of [
+    "Black Forest",
+    "Red Velvet Supreme",
+    "Lemon Berry",
+    "Strawberry Gateau",
+    "Checkerboard Cake",
+    "BlueBerry Velvet",
+    "Milky Caramel",
+    "Marble Cake",
+    "Tres Leches",
+    "Rainbow Magic Soothe",
+    "Tiramisu",
+    "Chocolate Orange Seville",
+    "Dubai Chocolate Cake",
+  ]) {
+    const recipe = bands(flavour);
+    assert.deepEqual(recipe, bands(flavour, true));
+    assert.ok(
+      recipe.every(
+        ([weight, colour]) => weight > 0 && /^#[0-9A-F]{6}$/i.test(colour),
+      ),
+    );
+  }
+  assert.equal(bands("Vanilla Pound Cake").length, 1);
+  assert.equal(bands("Tres Leches").length, 1);
+  assert.equal(bands("Red Velvet").length, 1);
+  assert.equal(bands("Red Velvet Supreme").length, 5);
+  assert.equal(
+    bands("Rainbow Magic Soothe").filter((b) => b[2] === 1).length,
+    5,
+  );
+  assert.deepEqual(
+    bands("Checkerboard Cake").map((b) => b[2]),
+    [3, 4, 3, 4],
+  );
+  assert.equal(bands("Marble Cake")[0][2], 2);
+  assert.notDeepEqual(
+    bands("Chocolate Orange"),
+    bands("Chocolate Orange Seville"),
+  );
+  assert.notDeepEqual(bands("White Forest"), bands("Black Forest"));
+  assert.equal(bands("Unknown cake").length, 1);
+});
+
+test("portrait cutaway keeps the board and drops only the detached wedge", () => {
+  const config = cakeSceneConfig({
+    flavour: "Red Velvet Supreme",
+    slice: true,
+  });
+  for (const studio of [false, true]) {
+    const source = sceneHtml(config, false, studio);
+    new vm.Script(source.split("<script>")[1].split("</script>")[0]);
+    assert.ok(source.includes("vCake=aP"));
+    assert.ok(source.includes('if(STUDIO&&gr.piece==="slice")continue'));
+    assert.ok(source.includes("cutSurface("));
+  }
+});

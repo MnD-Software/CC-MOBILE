@@ -51,7 +51,7 @@ void main(){
   n=normalize(n+cream*(vec3(fleck-.5,crumb-.5,.5-fleck)*.071+
     mix(vec3(0.,1.,0.),vec3(vW.x,0.,vW.z),abs(n.y))*.084*ridge));
   base*=1.+cream*(.031*ridge+.07*(fleck-.5)-.24*pore);
-  base*=mix(1.,.6+.65*crumb,vK.y);
+  if(vK.y>0.&&uGloss<.05)base=cutSurface(base,vK.y);
   vec3 key=normalize(vec3(-.78,.98,.48));
   float direct=max(0.,dot(n,key));
   float soft=lightAmount(n,grain(vec3(gl_FragCoord.xy,.7)));
