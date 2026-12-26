@@ -23,6 +23,7 @@ import { useReducedMotion } from "@/design/useReducedMotion";
 import { GiftArtwork, giftFinish } from "./GiftArtwork";
 
 type Present = {
+  code?: string;
   amount_minor: number;
   gift_sender?: string;
   gift_style?: string;
@@ -601,7 +602,9 @@ export function GiftArrival({
                 <Text style={styles.caption}>
                   {preview
                     ? "Private preview · No charge or credit"
-                    : "Saved in Club · Gift cards · Received"}
+                    : gift.code?.startsWith("gift-demo-")
+                      ? "Saved in Club · Test checkout only"
+                      : "Saved in Club · Gift cards · Received"}
                 </Text>
                 <Pressable
                   style={({ pressed }) => ({

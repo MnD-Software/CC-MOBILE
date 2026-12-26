@@ -14,7 +14,7 @@ const script = ts.transpileModule(
   },
 ).outputText;
 const settle = () => new Promise((resolve) => setImmediate(resolve));
-function setup(enabled = true, preview = false) {
+function setup(enabled = true, preview = false, hosted = false) {
   const previews = [],
     routes = [];
   const state = [],
@@ -49,7 +49,7 @@ function setup(enabled = true, preview = false) {
       api: {
         post: async (path, data) => {
           posts.push([path, data]);
-          if (preview)
+          if (preview || hosted)
             return {
               state: "completed",
               payment_url: null,
@@ -90,7 +90,13 @@ function setup(enabled = true, preview = false) {
         refetch: async () => {},
         data:
           queryKey[0] === "gift-purchases"
-            ? { enabled, preview, scheduling: true, purchases: [] }
+            ? {
+                enabled,
+                preview,
+                hosted_preview: hosted,
+                scheduling: true,
+                purchases: [],
+              }
             : [{ code: "gift-test", amount_minor: 50000 }],
       }),
     },
@@ -109,6 +115,7 @@ function setup(enabled = true, preview = false) {
     const node = flat(ctx.exports.GiftCards()).find(
       (n) =>
         n.type === type &&
+        (type !== "GiftArtwork" || n.props.amount !== undefined) &&
         (!label ||
           n.props.label === label ||
           n.props.accessibilityLabel === label),
@@ -134,7 +141,7 @@ test("isolated self-gifting requires confirmation and opens Received without pay
 });
 test("another local test customer can receive a gift without a payment redirect", async () => {
   const { get, posts } = setup(true, true);
-  get("Input").onChangeText("friend@example.com");
+  get("Input", "Recipient email").onChangeText("friend@example.com");
   get("Button", "Preview gift").onPress();
   get("Button", "Send gift").onPress();
   await settle();
@@ -205,7 +212,9 @@ test("a self-preview sends no credit or payment and opens Home only after the sh
 test("an own email maps to the isolated wallet or a private preview, never a payment", async () => {
   for (const local of [true, false]) {
     const { get, posts, previews } = setup(true, local);
-    get("Input").onChangeText(" OWNER@example.com ");
+    get("Input", local ? "Recipient email" : undefined).onChangeText(
+      " OWNER@example.com ",
+    );
     get("Button", local ? "Preview gift" : "Preview on Home").onPress();
     if (local) {
       get("Button", "Add to my wallet").onPress();
@@ -230,4 +239,27 @@ test("scheduled gifts require review and submit the chosen instant", async () =>
   get("Button", "Schedule gift").onPress();
   await settle();
   assert.equal(posts[0][1].deliver_at, when);
+});
+
+test("shared checkout sends an exact custom amount to a registered account without payment", async () => {
+  const { get, posts } = setup(false, false, true);
+  get("Input", "Recipient email").onChangeText("friend@example.com");
+  for (const invalid of ["", "0", "-50", "2.50", "1e3", "100001"]) {
+    get("Input", "Custom amount (KSh)").onChangeText(invalid);
+    const button = get("Button", "Preview gift");
+    assert.ok(button.disabled);
+    button.onPress();
+    assert.ok(get("Button", "Preview gift"));
+  }
+  get("Input", "Custom amount (KSh)").onChangeText("1379");
+  get("Button", "Preview gift").onPress();
+  assert.equal(posts.length, 0);
+  assert.equal(get("GiftArtwork").amount, 1379);
+  get("Button", "Send gift").onPress();
+  await settle();
+  assert.equal(posts[0][0], "/v1/account/gift-cards/preview");
+  assert.equal(posts[0][1].kes, 1379);
+  assert.equal(posts[0][1].email, "friend@example.com");
+  assert.equal(get("Tabs").value, "sent");
+  assert.equal(get("Payment"), undefined);
 });

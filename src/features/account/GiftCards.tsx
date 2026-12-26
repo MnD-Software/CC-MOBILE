@@ -41,6 +41,7 @@ type Purchase = {
 type History = {
   scheduling?: boolean;
   preview?: boolean;
+  hosted_preview?: boolean;
   enabled: boolean;
   purchases: Purchase[];
   unavailable?: boolean;
@@ -113,7 +114,10 @@ export function GiftCards() {
   const [email, setEmail] = useState("");
   const [ownWallet, setOwnWallet] = useState(false);
   const [design, setDesign] = useState("berry-gold-heart");
-  const [kes, setKes] = useState(2500);
+  const [amount, setAmount] = useState("2500");
+  const kes =
+    /^\d{1,6}$/.test(amount) && Number(amount) <= 100000 ? Number(amount) : 0;
+  const reviewedPath = useRef("");
   const [message, setMessage] = useState("");
   const [review, setReview] = useState(false);
   const [error, setError] = useState("");
@@ -150,13 +154,16 @@ export function GiftCards() {
     retry: false,
     staleTime: 0,
   });
-  const test = env.reviewCheckout && history.data?.preview === true;
+  const hosted = !env.reviewCheckout && history.data?.hosted_preview === true;
+  const test = hosted || (env.reviewCheckout && history.data?.preview === true);
+  const canSend = hosted || history.data?.enabled === true;
+  const sendPath = hosted ? path + "/preview" : path;
   const sameEmail =
     !!customer?.email &&
     email.trim().toLowerCase() === customer.email.trim().toLowerCase();
   const self = test && (ownWallet || sameEmail);
   const canSchedule =
-    history.data?.enabled && history.data.scheduling && (test || !sameEmail);
+    canSend && history.data?.scheduling && (test || !sameEmail);
   const scheduled = canSchedule ? delivery : "";
   const received = useQuery({
     queryKey: ["received-gifts", customer?.id],
@@ -183,7 +190,8 @@ export function GiftCards() {
     setReview(false);
   }
   function previewSelf() {
-    if (lock.current || goHome.current || !wallet.ready || !customer) return;
+    if (!kes || lock.current || goHome.current || !wallet.ready || !customer)
+      return;
     previewMyGift(wallet.scope, kes, message, design);
     goHome.current = true;
     setOpen(false);
@@ -213,6 +221,12 @@ export function GiftCards() {
               ? "We couldn't add the card to your wallet. Refresh Club and try again."
               : "We couldn't validate this gift. Review your card and try again.",
         );
+      } else if (e instanceof ApiError && e.status === 429) {
+        setError("Please wait before sending more gifts.");
+      } else if (hosted && e instanceof ApiError && e.status === 403) {
+        setReview(false);
+        void history.refetch();
+        setError("No-charge gifts are unavailable. Review your card again.");
       } else
         setError("We couldn't confirm this. Check Sent before trying again.");
     } finally {
@@ -221,6 +235,12 @@ export function GiftCards() {
     }
   }
   async function purchase() {
+    if (!kes) return;
+    if (review && reviewedPath.current !== sendPath) {
+      setReview(false);
+      setError("Gift options have changed. Please review your card again.");
+      return;
+    }
     if (!test && sameEmail) {
       previewSelf();
       return;
@@ -242,14 +262,15 @@ export function GiftCards() {
         return;
       }
       setError("");
+      reviewedPath.current = sendPath;
       setReview(true);
       return;
     }
-    if (!history.data?.enabled || (env.reviewCheckout && !test)) return;
+    if (!canSend || (env.reviewCheckout && !test)) return;
     await run(async () => {
       key.current ||= randomUUID();
       const row = await api.post<Purchase>(
-        path,
+        sendPath,
         {
           email: self ? null : email.trim(),
           kes,
@@ -403,6 +424,9 @@ export function GiftCards() {
                         note={card.gift_message ?? card.description}
                       />
                       <Text style={caption}>
+                        {card.code.startsWith("gift-demo-")
+                          ? "Test checkout only. "
+                          : null}
                         Use once on an order of {money(card.amount_minor / 100)}{" "}
                         or more before delivery.
                       </Text>
@@ -482,7 +506,7 @@ export function GiftCards() {
                             />
                           }
                           style={{ borderRadius: 22 }}
-                          disabled={busy || !wallet.ready}
+                          disabled={!kes || busy || !wallet.ready}
                           onPress={previewSelf}
                         />
                         <Text
@@ -530,7 +554,8 @@ export function GiftCards() {
                             key={n}
                             onPress={() => {
                               key.current = "";
-                              setKes(n);
+                              setAmount(String(n));
+                              setError("");
                             }}
                             style={{
                               flexGrow: 1,
@@ -560,6 +585,27 @@ export function GiftCards() {
                           </Pressable>
                         ))}
                       </View>
+                      {test ? (
+                        <Input
+                          label="Custom amount (KSh)"
+                          value={amount}
+                          placeholder="1 to 100,000"
+                          selectTextOnFocus
+                          keyboardType="number-pad"
+                          inputMode="numeric"
+                          editable={!busy}
+                          error={
+                            kes
+                              ? undefined
+                              : "Enter a whole amount from KSh 1 to 100,000."
+                          }
+                          onChangeText={(value) => {
+                            key.current = "";
+                            setAmount(value.trim());
+                            setError("");
+                          }}
+                        />
+                      ) : null}
                       {test ? (
                         <CompactTabs<"friend" | "me">
                           label="Recipient"
@@ -603,8 +649,7 @@ export function GiftCards() {
                         </Text>
                       ) : test && !self ? (
                         <Text style={caption}>
-                          Enter the email they registered with in this version
-                          of Cake City.
+                          Use the email they registered with Cake City.
                         </Text>
                       ) : null}
                       {canSchedule ? (
@@ -711,11 +756,10 @@ export function GiftCards() {
                   ) : null}
                   {test && review ? (
                     <Text style={caption}>
-                      No charge. This card only works here and has no cash
-                      value.
+                      No charge. Only valid at test checkout. No cash value.
                     </Text>
                   ) : null}
-                  {history.data && !history.data.enabled ? (
+                  {history.data && !canSend ? (
                     <Text style={caption}>
                       {customer?.role === "admin"
                         ? "Gift purchases require a customer account."
@@ -742,7 +786,8 @@ export function GiftCards() {
                       busy ||
                       (!test && sameEmail && !wallet.ready) ||
                       (env.reviewCheckout && !test) ||
-                      (review && !history.data?.enabled)
+                      !kes ||
+                      (review && !canSend)
                     }
                     onPress={() => void purchase()}
                   />
