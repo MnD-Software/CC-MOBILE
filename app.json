@@ -5,7 +5,7 @@
     "scheme": "cakecity",
     "version": "2.5.0",
     "orientation": "portrait",
-    "icon": "./assets/cake-city-app-icon.png",
+    "icon": "./assets/cake-city-signature.png",
     "userInterfaceStyle": "automatic",
     "backgroundColor": "#FCFAFB",
     "primaryColor": "#EC008C",
@@ -22,8 +22,8 @@
     "android": {
       "softwareKeyboardLayoutMode": "resize",
       "adaptiveIcon": {
-        "backgroundColor": "#FFC4E4",
-        "foregroundImage": "./assets/cake-city-icon-foreground.png"
+        "backgroundColor": "#FDEDEE",
+        "foregroundImage": "./assets/cake-city-signature-foreground.png"
       },
       "versionCode": 20,
       "predictiveBackGestureEnabled": true,
