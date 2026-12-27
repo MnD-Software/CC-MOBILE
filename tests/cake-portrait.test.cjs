@@ -146,7 +146,6 @@ test("a portrait exports only on request and waits for the turn to settle", () =
   assert.ok(!actions.includes("setImage("));
   assert.ok(actions.includes("portraitView: shot"));
   assert.ok(!actions.includes("key={shot"));
-  assert.ok(portrait.includes("if(uInteractive<.5)soft=lightAmount"));
   assert.ok(!portrait.includes("480:960"));
   assert.ok(portrait.includes("if(lamp){gl.deleteTexture(lamp.tex)"));
   assert.ok(portrait.includes("cfg.portraitView==='angle'?PI/4"));
@@ -154,6 +153,16 @@ test("a portrait exports only on request and waits for the turn to settle", () =
   assert.ok(actions.includes("shareCakePortrait(image)"));
   assert.ok(actions.includes("/loyalty?gifts=send"));
   assert.ok(!actions.includes("<Image"));
+});
+
+test("portrait lighting stays fixed on touch, rotation and release", () => {
+  const { portraitLighting } = require("../src/features/studio/portrait-lighting.ts");
+  const portrait = sceneHtml(cakeSceneConfig({ flavour: "Chocolate" }), false, true);
+  assert.doesNotMatch(portrait, /uInteractive/);
+  assert.doesNotMatch(portraitLighting.surface, /gl_FragCoord/);
+  assert.match(portraitLighting.surface, /float soft=lightAmount\(n\);/);
+  assert.match(portrait, /if\(lamp\)return;/);
+  assert.match(portrait, /if\(snapshotKey&&!interactive\)/);
 });
 
 test("cut and served slices use the same catalogue-specific bands", () => {

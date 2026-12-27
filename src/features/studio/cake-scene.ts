@@ -899,7 +899,7 @@ if((cur.guide||cur.served)&&state.platePos){gl.uniform1f(SPRITE.u.uA,.5);gl.unif
 gl.disable(gl.BLEND);gl.enable(gl.DEPTH_TEST);gl.depthMask(true);gl.clear(gl.DEPTH_BUFFER_BIT);
 // Cake
 gl.useProgram(MESH.p);
-if(STUDIO){gl.uniform1f(MESH.u.uMood,cur.lighting==="golden"?1:cur.lighting==="soft"?-1:0);gl.uniform1f(MESH.u.uInteractive,interactive?1:0);gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,lamp.tex);gl.uniform1i(MESH.u.uDepth,1);gl.uniform2fv(MESH.u.uBounds,lamp.bounds);gl.activeTexture(gl.TEXTURE0)}
+if(STUDIO){gl.uniform1f(MESH.u.uMood,cur.lighting==="golden"?1:cur.lighting==="soft"?-1:0);gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,lamp.tex);gl.uniform1i(MESH.u.uDepth,1);gl.uniform2fv(MESH.u.uBounds,lamp.bounds);gl.activeTexture(gl.TEXTURE0)}
 gl.uniformMatrix4fv(MESH.u.uVP,false,VP);gl.uniform3fv(MESH.u.uEye,E.e);gl.uniform3fv(MESH.u.uSquash,squash);
 var st=anim.sliceT*anim.sliceT*(3-2*anim.sliceT),off=[Math.cos(state.wc||0)*.42*(state.R||1)*st,.05*st,Math.sin(state.wc||0)*.42*(state.R||1)*st];
 // Lift the actual cut meshes, carry them across, and settle the base on the porcelain.

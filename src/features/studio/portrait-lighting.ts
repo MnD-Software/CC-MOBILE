@@ -15,25 +15,27 @@ const surface = `
 varying vec3 vN,vC,vW;
 varying vec2 vK;
 uniform vec3 uEye,uTint;
-uniform float uGloss,uMetal,uSheen,uPiping,uInteractive,uMood;
+uniform float uGloss,uMetal,uSheen,uPiping,uMood;
 uniform sampler2D uDepth;
 float grain(vec3 p){
   p=fract(p*vec3(.1031,.103,.0973));
   p+=dot(p,p.yxz+33.33);
   return fract((p.x+p.y)*p.z);
 }
-float lightAmount(vec3 n,float random){
+float lightAmount(vec3 n){
   vec3 pos=windowSpace(vW+n*.004)*.5+.5;
-  vec2 offset=vec2(cos(random*6.283),sin(random*6.283));
+  // A fixed spiral in light space keeps the filter attached to the icing.
+  vec2 offset=vec2(1.,0.);
   float visibility=0.;
-  for(int j=0;j<16;j++){
-    float radius=(float(j)+.5)/16.;
+  const int samples=8;
+  for(int j=0;j<samples;j++){
+    float radius=(float(j)+.5)/float(samples);
     vec2 sampleAt=pos.xy+offset*(.002+.021*radius)/uBounds.x;
     vec2 z=texture2D(uDepth,sampleAt).rg;
     visibility+=smoothstep(-.001,.001,dot(z,vec2(1.,1./255.))-pos.z+.0008+radius*.004);
     offset=mat2(-.737,.675,-.675,-.737)*offset;
   }
-  return visibility/16.;
+  return mix(.35,1.,visibility/float(samples));
 }
 void main(){
   vec3 n=normalize(vN),v=normalize(uEye-vW);
@@ -58,9 +60,8 @@ void main(){
   if(vK.y>0.&&uGloss<.05)base=cutSurface(base,vK.y);
   vec3 key=normalize(vec3(-.78,.98,.48));
   float direct=max(0.,dot(n,key));
-  // Use diffuse light during the turn. The table keeps its contact shadow.
-  float soft=1.;
-  if(uInteractive<.5)soft=lightAmount(n,grain(vec3(gl_FragCoord.xy,.7)));
+  // The camera can move without changing the exposure or shadow pass.
+  float soft=lightAmount(n);
   float bounce=.294+.13*n.y+.15*max(0.,dot(n,normalize(vec3(.9,.1,.4))));
   vec3 col=base*(vec3(1.,.92,.88)*bounce*(.68+.32*soft)+
     vec3(1.04,1.,.96)*direct*soft*.84);
@@ -68,8 +69,8 @@ void main(){
   col+=vec3(1.,.85,.72)*rim*(.035+.18*max(0.,dot(n,vec3(.6,.4,-.7))));
   vec3 reflected=reflect(-v,n);
   float windowLight=max(0.,dot(reflected,key));
-  float spec=pow(windowLight,10.+uGloss*48.)*soft;
-  col+=mix(vec3(1.),base,uMetal)*spec*(.036+uGloss*uGloss*.65);
+  float spec=pow(windowLight,10.+uGloss*32.)*soft;
+  col+=mix(vec3(1.),base,uMetal)*spec*(.032+uGloss*uGloss*.40);
   // Broad studio reflections wrap the glaze and fruit. Icing has a diffuse rim.
   float strip=exp(-14.*pow(abs(reflected.x+.67),2.)-6.*pow(abs(reflected.y-.58),2.));
   col+=vec3(1.,.953,.902)*strip*soft*(.016+.12*uGloss*uGloss);
