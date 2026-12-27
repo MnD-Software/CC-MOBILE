@@ -4,7 +4,7 @@ import { CompactTabs, TabSwipeArea } from "@/components/ui/CompactTabs";
 import { CakeArtwork } from "@/components/ui/ReferenceArtwork";
 import { mediaSource } from "@/features/editorial/content";
 import { BakeryArt } from "@/components/ui/BakeryArt";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import { SquashSwitch as Switch } from "@/components/ui/InteractionMotion";
 import { router, useLocalSearchParams } from "expo-router";
@@ -152,6 +152,9 @@ export function ExperienceScreen() {
     queryFn: discoveryHome,
     enabled: !!customer,
   });
+  useEffect(() => {
+    if (params.tab === "usual") setTab("usual");
+  }, [params.tab]);
   const care = useQuery({
     queryKey: ["experience-care", customer?.id],
     queryFn: () =>

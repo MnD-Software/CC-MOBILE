@@ -1,3 +1,5 @@
+import { changedDetails } from "./design-copy";
+import { shareDesign } from "./share-design";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { router } from "expo-router";
 import { useAuth } from "@/auth/AuthProvider";
@@ -28,9 +30,11 @@ type Draft = Parameters<typeof savedScene>[0];
 export function DesignActions({
   draft,
   inline = false,
+  original,
 }: {
   draft: Draft;
   inline?: boolean;
+  original?: Parameters<typeof changedDetails>[0] | null;
 }) {
   const { colors } = useTheme();
   const [open, setOpen] = useState(false);
@@ -95,6 +99,7 @@ export function DesignActions({
       >
         {open ? (
           <Portrait
+            original={original}
             key={JSON.stringify([draft.name, draft.selections, draft.message])}
             draft={draft}
             onTouch={setTouching}
@@ -110,15 +115,22 @@ export function DesignActions({
 }
 
 function Portrait({
+  original,
   draft,
   onGift,
   onTouch,
 }: {
   draft: Draft;
+  original?: Parameters<typeof changedDetails>[0] | null;
   onGift: () => void;
   onTouch: (down: boolean) => void;
 }) {
   const { colors } = useTheme();
+  const [lighting, setLighting] = useState<"daylight" | "golden" | "soft">(
+    "daylight",
+  );
+  const [expanded, setExpanded] = useState(false);
+  const changes = original ? changedDetails(original, draft) : [];
   const { width, fontScale } = useWindowDimensions();
   const stackActions = width < 380 || fontScale > 1.05 || Platform.OS === "web";
   const [captureRequest, setCaptureRequest] = useState(0);
@@ -165,10 +177,11 @@ function Portrait({
           slice: inside,
           served: shot === "slice" && served,
           reduceMotion,
+          lighting,
           portraitView: shot,
         },
       },
-    [base, inside, shot, served, reduceMotion],
+    [base, inside, shot, served, reduceMotion, lighting],
   );
   const highlight = useRef(new Animated.Value(0)).current;
   const [trackWidth, setTrackWidth] = useState(0);
@@ -234,7 +247,12 @@ function Portrait({
   }
   return (
     <View
-      style={{ gap: 12, width: "100%", maxWidth: 410, alignSelf: "center" }}
+      style={{
+        gap: 12,
+        width: "100%",
+        maxWidth: expanded ? 680 : 410,
+        alignSelf: "center",
+      }}
     >
       <View
         onTouchStart={() => onTouch(true)}
@@ -244,9 +262,9 @@ function Portrait({
         onTouchCancel={() => onTouch(false)}
         style={{
           width: "100%",
-          maxWidth: 410,
+          maxWidth: expanded ? 680 : 410,
           alignSelf: "center",
-          aspectRatio: 1,
+          aspectRatio: expanded ? 0.81 : 1,
           overflow: "hidden",
           backgroundColor: colors.surfaceRaised,
           borderRadius: 20,
@@ -272,9 +290,90 @@ function Portrait({
             }}
           />
         ) : null}
+        {ready && !unavailable ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={
+              expanded ? "Restore portrait" : "Expand portrait"
+            }
+            onPress={() => setExpanded((v) => !v)}
+            disabled={sharing}
+            style={{
+              position: "absolute",
+              right: 10,
+              top: 10,
+              backgroundColor: "#281B29AA",
+              borderRadius: 22,
+              width: 42,
+              height: 42,
+              justifyContent: "center",
+              alignItems: "center",
+            }}
+          >
+            <Ionicons
+              name={expanded ? "contract-outline" : "expand-outline"}
+              size={19}
+              color="#FFFFFF"
+            />
+          </Pressable>
+        ) : null}
       </View>
       {ready && !unavailable ? (
         <>
+          <View style={{ flexDirection: "row", gap: 6 }}>
+            {(
+              [
+                ["daylight", "Daylight", "#E3BDC9"],
+                ["golden", "Golden", "#E99B45"],
+                ["soft", "Soft", "#9EBFDC"],
+              ] as const
+            ).map(([mode, label, tint]) => (
+              <Pressable
+                key={mode}
+                disabled={sharing}
+                accessibilityRole="button"
+                accessibilityLabel={label + " lighting"}
+                accessibilityState={{ selected: lighting === mode }}
+                onPress={() => {
+                  setLighting(mode);
+                  setCaptureRequest(0);
+                  setShareError(false);
+                }}
+                style={{
+                  flex: 1,
+                  minHeight: 40,
+                  alignItems: "center",
+                  justifyContent: "center",
+                  gap: 5,
+                  flexDirection: "row",
+                  borderRadius: 18,
+                  borderWidth: 1,
+                  borderColor:
+                    lighting === mode ? colors.brandStrong : colors.border,
+                  backgroundColor:
+                    lighting === mode ? colors.brandLight : colors.surface,
+                }}
+              >
+                <View
+                  style={{
+                    width: 10,
+                    height: 10,
+                    borderRadius: 5,
+                    backgroundColor: tint,
+                  }}
+                />
+                <Text
+                  style={{
+                    fontWeight: "600",
+                    fontSize: 12,
+                    color: lighting === mode ? colors.brandStrong : colors.ink,
+                  }}
+                >
+                  {label}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
           <View
             onLayout={(e) =>
               setTrackWidth(Math.max(0, e.nativeEvent.layout.width - 6))
@@ -429,6 +528,20 @@ function Portrait({
               onPress={onGift}
             />
           </View>
+          {original ? (
+            <Text style={{ color: colors.muted, fontSize: 13 }}>
+              {changes.length
+                ? "Your changes · " + changes.join(", ")
+                : "Matches the shared design"}
+            </Text>
+          ) : null}
+          <Button
+            size="sm"
+            variant="ghost"
+            label={original ? "Share my version" : "Share editable copy"}
+            disabled={sharing}
+            onPress={() => shareDesign(draft)}
+          />
           {shareError ? (
             <Text
               accessibilityLiveRegion="polite"

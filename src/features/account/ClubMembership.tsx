@@ -1,3 +1,4 @@
+import { upcomingDates } from "../celebrations/upcoming";
 import {
   scheduleCelebrationReminder,
   cancelCelebrationReminder,
@@ -631,7 +632,7 @@ export function ClubMembership({
   );
 }
 
-export function Celebrations() {
+export function Celebrations({ hub = false }: { hub?: boolean } = {}) {
   const { customer } = useAuth();
   const { colors } = useTheme();
   const client = useQueryClient();
@@ -712,6 +713,7 @@ export function Celebrations() {
       ]);
     },
   });
+  const agenda = hub ? upcomingDates(query.data ?? []) : [];
   const next = (item: Celebration) => {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
@@ -727,29 +729,87 @@ export function Celebrations() {
   };
   return (
     <View style={{ gap: 20 }}>
-      <View
-        style={{
-          padding: 22,
-          borderRadius: 24,
-          backgroundColor: colors.brandLight,
-          gap: 10,
-        }}
-      >
-        <Ionicons
-          name="calendar-outline"
-          color={colors.brandStrong}
-          size={28}
-        />
-        <Text style={{ color: colors.ink, fontSize: 23, fontWeight: "800" }}>
-          Make room for happy dates.
-        </Text>
-        <Text style={{ color: colors.muted, lineHeight: 22 }}>
-          Birthdays, anniversaries and your favourite people. Saved to your
-          account, ready for the next celebration.
-        </Text>
-      </View>
+      {hub ? (
+        <View
+          style={{
+            backgroundColor: colors.brandLight,
+            borderRadius: 22,
+            padding: 16,
+            gap: 12,
+          }}
+        >
+          <View style={{ flexDirection: "row", gap: 12, alignItems: "center" }}>
+            <Ionicons
+              name="calendar-outline"
+              color={colors.brandStrong}
+              size={26}
+            />
+            <View style={{ flex: 1, gap: 3 }}>
+              <Text
+                style={{
+                  color: colors.brandStrong,
+                  fontSize: 12,
+                  fontWeight: "700",
+                }}
+              >
+                {agenda.length
+                  ? "Up next · " + agenda[0].dayLabel
+                  : "Your calendar"}
+              </Text>
+              <Text
+                style={{ fontSize: 19, fontWeight: "800", color: colors.ink }}
+              >
+                {agenda.length
+                  ? agenda[0].name + " · " + agenda[0].dateLabel
+                  : "Plan a special day"}
+              </Text>
+            </View>
+          </View>
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 9 }}>
+            <Button
+              size="sm"
+              label="Plan a cake"
+              onPress={() => router.push("/celebration-builder")}
+            />
+            <Button
+              size="sm"
+              label="Order again"
+              variant="outline"
+              onPress={() => router.push("/for-you?tab=usual")}
+            />
+            <Button
+              size="sm"
+              label="Gift cards"
+              variant="outline"
+              onPress={() => router.push("/loyalty?gifts=open")}
+            />
+          </View>
+        </View>
+      ) : (
+        <View
+          style={{
+            padding: 22,
+            borderRadius: 24,
+            backgroundColor: colors.brandLight,
+            gap: 10,
+          }}
+        >
+          <Ionicons
+            name="calendar-outline"
+            color={colors.brandStrong}
+            size={28}
+          />
+          <Text style={{ color: colors.ink, fontSize: 23, fontWeight: "800" }}>
+            Make room for happy dates.
+          </Text>
+          <Text style={{ color: colors.muted, lineHeight: 22 }}>
+            Birthdays, anniversaries and your favourite people. Saved to your
+            account, ready for the next celebration.
+          </Text>
+        </View>
+      )}
       {query.isPending ? (
-        <Notice message="Opening your celebration calendar?" />
+        <Notice message="Loading your dates…" />
       ) : query.isError ? (
         <>
           <Notice error message="Your dates could not load." />
@@ -765,176 +825,227 @@ export function Celebrations() {
         </Text>
       ) : null}
       {!formOpen
-        ? [...(query.data ?? [])]
-            .sort((a, b) => next(a).getTime() - next(b).getTime())
-            .map((item) => (
+        ? (hub
+            ? agenda
+            : [...(query.data ?? [])].sort(
+                (a, b) => next(a).getTime() - next(b).getTime(),
+              )
+          ).map((item, index) => (
+            <View
+              key={item.id}
+              style={{
+                padding: 18,
+                borderRadius: 22,
+                borderWidth: 1,
+                borderColor: colors.border,
+                backgroundColor: colors.surface,
+                gap: 14,
+              }}
+            >
               <View
-                key={item.id}
                 style={{
-                  padding: 18,
-                  borderRadius: 22,
-                  borderWidth: 1,
-                  borderColor: colors.border,
-                  backgroundColor: colors.surface,
+                  flexDirection: "row",
                   gap: 14,
+                  alignItems: "center",
                 }}
               >
                 <View
                   style={{
-                    flexDirection: "row",
-                    gap: 14,
+                    width: 58,
+                    paddingVertical: 10,
+                    borderRadius: 18,
+                    backgroundColor: colors.brandLight,
                     alignItems: "center",
+                    gap: 3,
+                  }}
+                >
+                  <Text
+                    style={{
+                      color: colors.brandStrong,
+                      fontSize: 10,
+                      fontWeight: "800",
+                    }}
+                  >
+                    {new Date(2000, item.month - 1, item.day)
+                      .toLocaleDateString("en-KE", { month: "short" })
+                      .toUpperCase()}
+                  </Text>
+                  <Text
+                    style={{
+                      color: colors.ink,
+                      fontSize: 25,
+                      fontWeight: "800",
+                    }}
+                  >
+                    {item.day}
+                  </Text>
+                </View>
+                <View style={{ flex: 1, gap: 5 }}>
+                  <Text
+                    style={{
+                      color: colors.ink,
+                      fontSize: 17,
+                      fontWeight: "800",
+                    }}
+                  >
+                    {item.name}
+                  </Text>
+                  {item.notes ? (
+                    <Text style={{ fontSize: 13, color: colors.muted }}>
+                      {item.notes}
+                    </Text>
+                  ) : null}
+                  <Text
+                    style={{
+                      color: colors.muted,
+                      fontSize: 12,
+                      textTransform: "capitalize",
+                    }}
+                  >
+                    {item.occasion} ·{" "}
+                    {hub
+                      ? agenda[index].dayLabel
+                      : next(item).toLocaleDateString("en-KE", {
+                          weekday: "short",
+                          month: "short",
+                          day: "numeric",
+                        })}
+                  </Text>
+                </View>
+              </View>
+              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+                {hub ? (
+                  <>
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      label="Find cake"
+                      onPress={() =>
+                        router.push({
+                          pathname: "/celebration-builder",
+                          params: {
+                            name: item.name,
+                            occasion: item.occasion,
+                            date: agenda[index].planAt,
+                          },
+                        })
+                      }
+                    />
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      label={
+                        agenda[index].giftAt ? "Schedule gift" : "Send gift"
+                      }
+                      onPress={() => {
+                        const planned = upcomingDates([item])[0];
+                        if (
+                          !planned ||
+                          planned.planAt !== agenda[index].planAt ||
+                          Boolean(planned.giftAt) !==
+                            Boolean(agenda[index].giftAt)
+                        ) {
+                          setNotice(
+                            "The date has changed. Check the time before sending.",
+                          );
+                          return;
+                        }
+                        router.push({
+                          pathname: "/loyalty",
+                          params: {
+                            gifts: "send",
+                            giftAt: planned.giftAt,
+                            occasion: item.occasion,
+                          },
+                        });
+                      }}
+                    />
+                  </>
+                ) : null}
+                <Button
+                  label="Remind me"
+                  size="sm"
+                  variant="outline"
+                  style={{ flex: 1, minWidth: 110 }}
+                  onPress={() => {
+                    if (customer)
+                      void scheduleCelebrationReminder(customer.id, item)
+                        .then((day) =>
+                          setNotice(
+                            `Reminder set for ${day.toLocaleDateString("en-KE", { month: "short", day: "numeric" })} in the app.`,
+                          ),
+                        )
+                        .catch((e) =>
+                          setNotice(
+                            e instanceof Error
+                              ? e.message
+                              : "Could not set a reminder.",
+                          ),
+                        );
+                  }}
+                />
+                <Button
+                  label="Manage"
+                  size="sm"
+                  variant="ghost"
+                  onPress={() =>
+                    setManaged(managed === item.id ? null : item.id)
+                  }
+                />
+              </View>
+              {managed === item.id ? (
+                <View
+                  style={{
+                    gap: 10,
+                    paddingTop: 8,
+                    borderTopWidth: 1,
+                    borderTopColor: colors.border,
                   }}
                 >
                   <View
-                    style={{
-                      width: 58,
-                      paddingVertical: 10,
-                      borderRadius: 18,
-                      backgroundColor: colors.brandLight,
-                      alignItems: "center",
-                      gap: 3,
-                    }}
+                    style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}
                   >
-                    <Text
-                      style={{
-                        color: colors.brandStrong,
-                        fontSize: 10,
-                        fontWeight: "800",
-                      }}
-                    >
-                      {new Date(2000, item.month - 1, item.day)
-                        .toLocaleDateString("en-KE", { month: "short" })
-                        .toUpperCase()}
-                    </Text>
-                    <Text
-                      style={{
-                        color: colors.ink,
-                        fontSize: 25,
-                        fontWeight: "800",
-                      }}
-                    >
-                      {item.day}
-                    </Text>
-                  </View>
-                  <View style={{ flex: 1, gap: 5 }}>
-                    <Text
-                      style={{
-                        color: colors.ink,
-                        fontSize: 17,
-                        fontWeight: "800",
-                      }}
-                    >
-                      {item.name}
-                    </Text>
-                    {item.notes ? (
-                      <Text style={{ fontSize: 13, color: colors.muted }}>
-                        {item.notes}
-                      </Text>
-                    ) : null}
-                    <Text
-                      style={{
-                        color: colors.muted,
-                        fontSize: 12,
-                        textTransform: "capitalize",
-                      }}
-                    >
-                      {item.occasion} ·{" "}
-                      {next(item).toLocaleDateString("en-KE", {
-                        weekday: "short",
-                        month: "short",
-                        day: "numeric",
-                      })}
-                    </Text>
-                  </View>
-                </View>
-                <View
-                  style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}
-                >
-                  <Button
-                    label="Remind me"
-                    size="sm"
-                    variant="outline"
-                    style={{ flex: 1, minWidth: 110 }}
-                    onPress={() => {
-                      if (customer)
-                        void scheduleCelebrationReminder(customer.id, item)
-                          .then((day) =>
-                            setNotice(
-                              `Reminder set for ${day.toLocaleDateString("en-KE", { month: "short", day: "numeric" })} in the app.`,
-                            ),
-                          )
-                          .catch((e) =>
-                            setNotice(
-                              e instanceof Error
-                                ? e.message
-                                : "Could not set a reminder.",
-                            ),
-                          );
-                    }}
-                  />
-                  <Button
-                    label="Manage"
-                    size="sm"
-                    variant="ghost"
-                    onPress={() =>
-                      setManaged(managed === item.id ? null : item.id)
-                    }
-                  />
-                </View>
-                {managed === item.id ? (
-                  <View
-                    style={{
-                      gap: 10,
-                      paddingTop: 8,
-                      borderTopWidth: 1,
-                      borderTopColor: colors.border,
-                    }}
-                  >
-                    <View
-                      style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}
-                    >
-                      <Button
-                        label="Edit date"
-                        variant="outline"
-                        size="sm"
-                        onPress={() => {
-                          setEditing(item);
-                          setNotes(item.notes);
-                          setName(item.name);
-                          setOccasion(item.occasion);
-                          setDate(new Date(2000, item.month - 1, item.day));
-                          setFormOpen(true);
-                        }}
-                      />
-                      <Button
-                        label="Cancel reminder"
-                        variant="ghost"
-                        size="sm"
-                        onPress={() => {
-                          if (customer)
-                            void cancelCelebrationReminder(customer.id, item.id)
-                              .then(() =>
-                                setNotice("Reminder cancelled in the app."),
-                              )
-                              .catch(() =>
-                                setNotice(
-                                  "Could not cancel the reminder. Please try again.",
-                                ),
-                              );
-                        }}
-                      />
-                    </View>
                     <Button
-                      label={`Remove ${item.name}`}
+                      label="Edit date"
+                      variant="outline"
+                      size="sm"
+                      onPress={() => {
+                        setEditing(item);
+                        setNotes(item.notes);
+                        setName(item.name);
+                        setOccasion(item.occasion);
+                        setDate(new Date(2000, item.month - 1, item.day));
+                        setFormOpen(true);
+                      }}
+                    />
+                    <Button
+                      label="Cancel reminder"
                       variant="ghost"
-                      disabled={remove.isPending}
-                      onPress={() => remove.mutate(item.id)}
+                      size="sm"
+                      onPress={() => {
+                        if (customer)
+                          void cancelCelebrationReminder(customer.id, item.id)
+                            .then(() =>
+                              setNotice("Reminder cancelled in the app."),
+                            )
+                            .catch(() =>
+                              setNotice(
+                                "Could not cancel the reminder. Please try again.",
+                              ),
+                            );
+                      }}
                     />
                   </View>
-                ) : null}
-              </View>
-            ))
+                  <Button
+                    label={`Remove ${item.name}`}
+                    variant="ghost"
+                    disabled={remove.isPending}
+                    onPress={() => remove.mutate(item.id)}
+                  />
+                </View>
+              ) : null}
+            </View>
+          ))
         : null}
       {notice ? <Notice message={notice} /> : null}
       {!formOpen ? (

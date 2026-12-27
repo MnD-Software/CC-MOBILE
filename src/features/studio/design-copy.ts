@@ -118,3 +118,32 @@ export function readDesignCode(value: string) {
     return null;
   }
 }
+
+type DesignSnapshot = Parameters<typeof designCode>[0];
+export function changedDetails(
+  original: DesignSnapshot,
+  edited: DesignSnapshot,
+) {
+  const fields = [
+    ["Flavour", "cake"],
+    ["Size or finish", "variant"],
+    ["Tiers", "tiers"],
+    ["Shape", "shape"],
+    ["Colours", "tier_colours", "accent"],
+    ["Frosting", "icing", "border"],
+    ["Decorations", "extras", "number", "topper"],
+  ];
+  const changes = fields
+    .filter(([, ...keys]) =>
+      keys.some((key) => {
+        const values = (d: DesignSnapshot) => {
+          const a = d.selections[key] ?? [];
+          return JSON.stringify(key === "extras" ? [...a].sort() : a);
+        };
+        return values(original) !== values(edited);
+      }),
+    )
+    .map(([name]) => name);
+  if (original.message !== edited.message) changes.push("Message");
+  return changes;
+}

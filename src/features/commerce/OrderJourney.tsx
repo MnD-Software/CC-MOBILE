@@ -19,6 +19,7 @@ import { useScreenActive } from "@/design/useScreenActive";
 import { LiveDeliveryMap } from "./LiveDeliveryMap";
 import {
   tripStageLabel,
+  riderDistance,
   visibleRiderPoint,
   trackingDestination,
 } from "./live-tracking";
@@ -37,6 +38,10 @@ export function OrderJourney({
   const { colors } = useTheme();
   const toast = useToast();
   const active = useScreenActive();
+  const [inspected, setInspected] = useState<{
+    key: string;
+    index: number;
+  } | null>(null);
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
     if (!active) return;
@@ -67,12 +72,20 @@ export function OrderJourney({
   const completed = order.status === "completed";
   const summary = trackingSummary(order);
   const estimate =
-    point && !point.stale ? deliveryEstimate(order, now) : undefined;
+    point && !point.stale && destination && trips.length === 1
+      ? deliveryEstimate(order, now)
+      : undefined;
+  const distance = riderDistance(point, destination);
   const current = steps.reduce(
     (last, step, index) => (step.at ? index : last),
     -1,
   );
   const currentStep = completed ? -1 : current;
+  const stageKey = order.reference + "-" + order.status + "-" + current;
+  const selectedStage =
+    inspected?.key === stageKey && steps[inspected.index]
+      ? inspected.index
+      : current;
   const slot = order.snapshot?.fulfilment_window;
   const route = order.snapshot?.route;
   const pickup = pickupDetails(order.snapshot);
@@ -190,23 +203,114 @@ export function OrderJourney({
             background={colors.brandLight}
           />
         </View>
-        <View style={styles.pips}>
-          {steps.map((step, index) => (
+        {!summary.attention && current >= 0 ? (
+          <View style={{ gap: 6 }}>
+            <View style={{ flexDirection: "row", alignItems: "center" }}>
+              {steps.map((step, index) => {
+                const selected = index === selectedStage;
+                const tone = step.at
+                  ? index === currentStep
+                    ? accent
+                    : colors.success
+                  : colors.muted;
+                const icon = (
+                  [
+                    "receipt-outline",
+                    "checkmark-circle-outline",
+                    "restaurant-outline",
+                    delivery ? "gift-outline" : "storefront-outline",
+                    ...(delivery ? ["bicycle-outline" as const] : []),
+                    "flag-outline",
+                  ] as const
+                )[index];
+                return (
+                  <Pressable
+                    key={step.label}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected }}
+                    accessibilityLabel={
+                      step.label +
+                      ", " +
+                      (step.at ? trackingTime(step.at) : "No recorded time")
+                    }
+                    onPress={() =>
+                      setInspected(selected ? null : { key: stageKey, index })
+                    }
+                    style={{
+                      flex: 1,
+                      minHeight: 44,
+                      alignItems: "center",
+                      justifyContent: "center",
+                    }}
+                  >
+                    <View
+                      style={{
+                        position: "absolute",
+                        height: 2,
+                        left: index === 0 ? "50%" : "0%",
+                        right: index === steps.length - 1 ? "50%" : "0%",
+                        backgroundColor: step.at
+                          ? colors.success
+                          : colors.border,
+                      }}
+                    />
+                    <View
+                      style={{
+                        borderWidth: selected ? 2 : 1,
+                        borderColor: selected
+                          ? accent
+                          : step.at
+                            ? tone
+                            : colors.border,
+                        backgroundColor: selected
+                          ? colors.brandLight
+                          : colors.surface,
+                        width: 34,
+                        height: 34,
+                        borderRadius: 17,
+                        alignItems: "center",
+                        justifyContent: "center",
+                      }}
+                    >
+                      <Ionicons
+                        name={icon}
+                        size={17}
+                        color={selected ? accent : tone}
+                      />
+                    </View>
+                  </Pressable>
+                );
+              })}
+            </View>
             <View
-              key={step.label}
-              style={[
-                styles.pip,
-                {
-                  backgroundColor: step.at
-                    ? index === currentStep
-                      ? accent
-                      : colors.success
-                    : colors.border,
-                },
-              ]}
-            />
-          ))}
-        </View>
+              style={{
+                flexDirection: "row",
+                gap: 8,
+                alignItems: "center",
+                justifyContent: "space-between",
+              }}
+            >
+              <Text
+                style={{
+                  flex: 1,
+                  color: colors.ink,
+                  fontWeight: "700",
+                  fontSize: 13,
+                }}
+              >
+                {selectedStage === current ? "Latest · " : ""}
+                {steps[selectedStage].label}
+              </Text>
+              <Text style={{ color: colors.muted, fontSize: 12 }}>
+                {steps[selectedStage].at
+                  ? trackingTime(steps[selectedStage].at, false)
+                  : selectedStage > current
+                    ? "Upcoming"
+                    : "Time unavailable"}
+              </Text>
+            </View>
+          </View>
+        ) : null}
         <Text style={{ fontSize: 13, lineHeight: 18, color: colors.muted }}>
           {summary.detail}
         </Text>
@@ -271,6 +375,25 @@ export function OrderJourney({
               </Text>
             </View>
           ) : null}
+          {distance ? (
+            <View style={styles.row}>
+              <Ionicons
+                name="navigate-circle-outline"
+                color={colors.brandStrong}
+                size={20}
+              />
+              <Text
+                style={{
+                  flex: 1,
+                  fontWeight: "700",
+                  fontSize: 13,
+                  color: colors.ink,
+                }}
+              >
+                {distance}
+              </Text>
+            </View>
+          ) : null}
           <LiveDeliveryMap position={point} destination={destination} />
           <View style={styles.row}>
             <View
@@ -296,6 +419,7 @@ export function OrderJourney({
               {trackingTime(point.recorded_at, false)}
               {"  \u00b7  "}
               {Math.round(point.accuracy)} m accuracy
+              {point.stale ? " · Waiting for a fresh location" : null}
             </Text>
           </View>
         </View>
@@ -727,8 +851,6 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     overflow: "hidden",
   },
-  pips: { flexDirection: "row", gap: 5 },
-  pip: { height: 4, flex: 1, borderRadius: 3 },
   row: { flexDirection: "row", alignItems: "center", gap: 12 },
   panel: { borderWidth: 1, borderRadius: 18, padding: 14 },
   avatar: {

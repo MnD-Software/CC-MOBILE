@@ -14,6 +14,7 @@ import { clubApi } from "./club-api";
 
 export function ClubChallenges({ owner }: { owner: string }) {
   const { colors } = useTheme();
+  const [goal, setGoal] = useState<"Tier" | "Reward" | "Planner">("Tier");
   const [open, setOpen] = useState(false);
   const [calendar, setCalendar] = useState(false);
   const [shopping, setShopping] = useState(false);
@@ -38,6 +39,72 @@ export function ClubChallenges({ owner }: { owner: string }) {
     member.data?.journey?.purchase_count;
   const target = member.data?.purchase_progress?.next_tier;
   const next = member.data?.next_tier;
+  const savedKinds = new Set(dates.data?.map((d) => d.occasion));
+  const plans =
+    Number(savedKinds.has("birthday")) + Number(savedKinds.has("anniversary"));
+  const club = member.data;
+  const threshold = club?.rules?.minimum_redemption;
+  const remaining = threshold
+    ? Math.max(0, threshold - (club?.points ?? 0))
+    : 0;
+  const targetSpend = next?.spend_required_kes;
+  const currentSpend = club?.journey?.qualifying_spend_kes;
+  const focus =
+    goal === "Planner"
+      ? {
+          amount: dates.data ? plans / 2 : 0,
+          copy: !dates.data
+            ? "Check your celebration dates below."
+            : plans === 2
+              ? "Birthday and anniversary saved. Your planner badge is yours."
+              : savedKinds.has("birthday")
+                ? "Save an anniversary to complete your pair."
+                : savedKinds.has("anniversary")
+                  ? "Save a birthday to complete your pair."
+                  : "Save a birthday and an anniversary.",
+        }
+      : goal === "Reward"
+        ? {
+            amount: threshold
+              ? Math.min(1, (club?.points ?? 0) / threshold)
+              : 0,
+            copy:
+              !threshold || !club
+                ? "Check your Club balance below."
+                : remaining
+                  ? remaining +
+                    " more points to reach " +
+                    threshold +
+                    " points."
+                  : club.redemption_available &&
+                      !club.review_required &&
+                      !club.debt &&
+                      !club.coupons.some((c) => c.status === "pending")
+                    ? "Your points are ready. Open Your Club reward to choose how many to use."
+                    : "Points target reached. Check availability under Your Club reward.",
+          }
+        : {
+            amount:
+              target && count != null
+                ? count / Math.max(1, count + target.purchases_remaining)
+                : targetSpend && currentSpend != null
+                  ? Math.min(1, currentSpend / targetSpend)
+                  : club && !target && !next
+                    ? 1
+                    : 0,
+            copy: target
+              ? target.purchases_remaining +
+                " more qualifying " +
+                (target.purchases_remaining === 1 ? "purchase" : "purchases") +
+                " to reach " +
+                target.name +
+                "."
+              : next
+                ? "Your next tier is " + next.name + "."
+                : club
+                  ? "You’re at " + club.tier + "."
+                  : "Check your Club progress below.",
+          };
   return (
     <>
       <Pressable
@@ -109,6 +176,104 @@ export function ClubChallenges({ owner }: { owner: string }) {
           </View>
         ) : open ? (
           <View style={{ gap: 12 }}>
+            {!env.reviewCheckout ? (
+              <View
+                style={{
+                  borderRadius: 20,
+                  padding: 14,
+                  gap: 12,
+                  backgroundColor: colors.brandLight,
+                }}
+              >
+                <Text
+                  style={{ fontWeight: "800", fontSize: 16, color: colors.ink }}
+                >
+                  Choose your goal
+                </Text>
+                <View style={{ flexDirection: "row", gap: 6 }}>
+                  {(["Tier", "Reward", "Planner"] as const).map((g) => (
+                    <Pressable
+                      key={g}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: g === goal }}
+                      onPress={() => setGoal(g)}
+                      style={{
+                        flex: 1,
+                        minHeight: 40,
+                        borderRadius: 16,
+                        justifyContent: "center",
+                        alignItems: "center",
+                        backgroundColor:
+                          g === goal ? colors.brandStrong : colors.surface,
+                      }}
+                    >
+                      <Text
+                        style={{
+                          fontWeight: "700",
+                          fontSize: 13,
+                          color: g === goal ? colors.surface : colors.ink,
+                        }}
+                      >
+                        {g}
+                      </Text>
+                    </Pressable>
+                  ))}
+                </View>
+                <View
+                  accessible
+                  accessibilityRole="progressbar"
+                  accessibilityLabel={goal + " progress"}
+                  accessibilityValue={{
+                    min: 0,
+                    max: 100,
+                    now: Math.round(focus.amount * 100),
+                  }}
+                  style={{
+                    height: 6,
+                    borderRadius: 3,
+                    overflow: "hidden",
+                    backgroundColor: colors.surface,
+                  }}
+                >
+                  <View
+                    style={{
+                      height: 6,
+                      borderRadius: 3,
+                      backgroundColor: colors.brandStrong,
+                      width: (focus.amount * 100 + "%") as `${number}%`,
+                    }}
+                  />
+                </View>
+                <Text
+                  accessibilityLiveRegion="polite"
+                  style={{ color: colors.ink, fontSize: 14, lineHeight: 19 }}
+                >
+                  {focus.copy}
+                </Text>
+                {goal === "Planner" ? (
+                  <Button
+                    size="sm"
+                    label="Manage dates"
+                    onPress={() => setCalendar(true)}
+                  />
+                ) : goal === "Reward" && threshold && !remaining ? (
+                  <Button
+                    size="sm"
+                    label="Back to my rewards"
+                    onPress={() => setOpen(false)}
+                  />
+                ) : (
+                  <Button
+                    size="sm"
+                    label="Find a cake"
+                    onPress={() => {
+                      setShopping(true);
+                      setOpen(false);
+                    }}
+                  />
+                )}
+              </View>
+            ) : null}
             <View
               style={{ flexDirection: "row", alignItems: "center", gap: 10 }}
             >

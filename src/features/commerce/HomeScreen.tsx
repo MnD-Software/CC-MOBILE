@@ -1,3 +1,4 @@
+import { HomeHighlights } from "./HomeHighlights";
 import { usePlanPrices } from "./usePlanPrices";
 import { rankedMatches } from "./plan-match";
 import { useCakePlan } from "./cake-plan";
@@ -433,6 +434,7 @@ function HomeContent() {
     return home.products.flatMap((value) => {
       const result = storeProductSchema.safeParse(value);
       return result.success &&
+        result.data.images.length > 0 &&
         result.data.is_in_stock &&
         result.data.is_purchasable &&
         !result.data.payment_test
@@ -637,6 +639,16 @@ function HomeContent() {
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
+          {ownerKey && !restoring ? (
+            <HomeHighlights
+              key={ownerKey}
+              owner={ownerKey}
+              active={screenActive}
+              pick={plannedPicks[0] ?? picks[0]}
+              planned={!!plannedPicks.length}
+              onPick={openProduct}
+            />
+          ) : null}
           <SkeletonHandoff
             pending={catalogue.isPending}
             gap={20}

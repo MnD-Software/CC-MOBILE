@@ -15,7 +15,7 @@ const surface = `
 varying vec3 vN,vC,vW;
 varying vec2 vK;
 uniform vec3 uEye,uTint;
-uniform float uGloss,uMetal,uSheen,uPiping,uInteractive;
+uniform float uGloss,uMetal,uSheen,uPiping,uInteractive,uMood;
 uniform sampler2D uDepth;
 float grain(vec3 p){
   p=fract(p*vec3(.1031,.103,.0973));
@@ -112,7 +112,15 @@ void main(){
     col=uTint*vC*vec3(1.,.986,.944)*(light+fold);
   }
   // Preserve folds in white piping instead of clipping sunlit ridges to white.
-  vec3 shoulder=max(col-vec3(.68),vec3(0.));
+  // Window colour and fill vary in linear light. Keep the foil board on brand.
+if(uMetal<.88){
+ float warmth=max(uMood,0.);
+ float skylight=max(-uMood,0.);
+ col*=mix(vec3(1.),vec3(1.12,.946,.79),warmth);
+ col+=warmth*vec3(.10,.055,.014)*(direct*soft+.36*rim);
+ col+=skylight*(.16*base*(1.-direct)+vec3(.022,.027,.039)*rim);
+}
+vec3 shoulder=max(col-vec3(.68),vec3(0.));
   col=min(col,vec3(.68))+shoulder/(1.+1.62*shoulder);
   col=pow(clamp(col/(.94+.13*col),0.,1.),vec3(.45455));
   gl_FragColor=vec4(col+(fleck-.5)*.011,1.);

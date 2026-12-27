@@ -129,6 +129,10 @@ test("the same milestone survives a stale Live Activity without an expired arriv
         JSON.stringify(live.banner).includes(props.arrivalLabel),
         stage === "out_for_delivery",
       );
+      if (stage === "out_for_delivery") {
+        assert.equal(live.compactTrailing.props.children, "3:15p");
+        assert.ok(JSON.stringify(live.expandedBottom).includes("Stage 4 of 5"));
+      }
       assert.ok(!JSON.stringify(stale).includes(props.arrivalLabel));
       const segments = (ui) =>
         (JSON.stringify(ui.expandedBottom).match(/"type":"Capsule"/g) || [])

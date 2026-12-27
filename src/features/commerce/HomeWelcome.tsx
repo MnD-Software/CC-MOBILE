@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { useScreenActive } from "@/design/useScreenActive";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { ClubAppearanceControl } from "@/features/account/ClubAppearance";
 import { Pressable, View } from "react-native";
@@ -11,7 +12,22 @@ export function HomeWelcome() {
   const [appearanceOpen, setAppearanceOpen] = useState(false);
   const { customer } = useAuth();
   const { colors } = useTheme();
-  const hour = (new Date().getUTCHours() + 3) % 24;
+  const active = useScreenActive();
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    if (!active) return;
+    setNow(Date.now());
+    const id = setInterval(() => setNow(Date.now()), 60000);
+    return () => clearInterval(id);
+  }, [active]);
+  const kenya = new Date(now + 3 * 3600000);
+  const hour = kenya.getUTCHours();
+  const holiday =
+    kenya.getUTCMonth() === 0 && kenya.getUTCDate() === 1
+      ? "Happy New Year"
+      : kenya.getUTCMonth() === 11 && kenya.getUTCDate() === 25
+        ? "Merry Christmas"
+        : null;
   const greeting =
     hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
   return (
@@ -26,7 +42,7 @@ export function HomeWelcome() {
           letterSpacing: -0.5,
         }}
       >
-        {greeting}
+        {holiday ?? greeting}
         {customer?.first_name ? `, ${customer.first_name}` : ""}
       </Text>
       <Pressable

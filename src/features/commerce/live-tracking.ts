@@ -46,3 +46,34 @@ export function trackingDestination(order: AppOrder): MapPoint | null {
       : null)
   );
 }
+
+// The map supplies GPS fixes, not the rider's road itinerary.
+export function riderDistance(
+  point: RiderPoint | null,
+  destination: MapPoint | null,
+) {
+  if (
+    !point ||
+    !destination ||
+    point.stale ||
+    !Number.isFinite(point.accuracy) ||
+    point.accuracy < 0 ||
+    point.accuracy > 100
+  )
+    return null;
+  if (
+    [point, destination].some(
+      (p) => !(Math.abs(p.latitude) <= 90 && Math.abs(p.longitude) <= 180),
+    )
+  )
+    return null;
+  const rad = Math.PI / 180;
+  const a =
+    Math.sin(((point.latitude - destination.latitude) * rad) / 2) ** 2 +
+    Math.cos(point.latitude * rad) *
+      Math.cos(destination.latitude * rad) *
+      Math.sin(((point.longitude - destination.longitude) * rad) / 2) ** 2;
+  const metres = 12742000 * Math.asin(Math.sqrt(Math.min(1, a)));
+  if (metres < Math.max(150, point.accuracy * 2)) return "Near your pin";
+  return (metres / 1000).toFixed(1) + " km in a straight line";
+}

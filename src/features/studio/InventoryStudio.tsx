@@ -334,6 +334,8 @@ export function InventoryEditor({
   const drafts = usePreferences((s) => s.designs[owner] ?? EMPTY_DESIGNS);
   const saveDesign = usePreferences((s) => s.saveDesign);
   const deleteDesign = usePreferences((s) => s.deleteDesign);
+  const [originalCopy, setOriginalCopy] =
+    useState<ReturnType<typeof readDesignCode>>(null);
   const [draftId, setDraftId] = useState(() => randomUUID());
   const [rotating, setRotating] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -586,6 +588,7 @@ export function InventoryEditor({
     saveOnLeave.current = null;
     quoteAfterRestore.current = false;
     requestVersion.current += 1;
+    setOriginalCopy(null);
     setDraftId(randomUUID());
     setCake(null);
     setVariant(null);
@@ -744,6 +747,7 @@ export function InventoryEditor({
         setInvitation(null);
         toast("Copy opened. Your changes stay separate.");
       }
+      setOriginalCopy(shared ? imported : null);
       setDraftId(draft.id);
       setCake(chosen);
       setVariant(chosenVariant || null);
@@ -948,7 +952,11 @@ export function InventoryEditor({
           caption={caption}
           portraitAction={
             cake && !reviewing ? (
-              <DesignActions inline draft={currentDesign(cake)} />
+              <DesignActions
+                original={originalCopy}
+                inline
+                draft={currentDesign(cake)}
+              />
             ) : undefined
           }
           design={{
@@ -2547,7 +2555,11 @@ export function InventoryEditor({
                     ) : (
                       cakePreview
                     )}
-                    <DesignActions key={draftId} draft={currentDesign(cake)} />
+                    <DesignActions
+                      original={originalCopy}
+                      key={draftId}
+                      draft={currentDesign(cake)}
+                    />
                     <Text style={{ color: colors.ink, fontWeight: "700" }}>
                       {cake.name}
                       {kg ? ` · ${kg} kg` : ""}

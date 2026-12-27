@@ -1,3 +1,4 @@
+import { giftDelivery } from "../celebrations/upcoming";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { randomUUID } from "expo-crypto";
@@ -98,18 +99,38 @@ export function GiftCards() {
   const wallet = useCouponWallet(customer?.id);
   const toast = useToast();
   const [open, setOpen] = useState(false);
-  const { gifts } = useLocalSearchParams<{ gifts?: string }>();
+  const { gifts, giftAt, occasion } = useLocalSearchParams<{
+    gifts?: string;
+    giftAt?: string;
+    occasion?: string;
+  }>();
   useEffect(() => {
     if ((gifts !== "open" && gifts !== "send") || !customer) return;
     if (gifts === "send") {
+      if (occasion) {
+        key.current = "";
+        setEmail("");
+        setDelivery(giftDelivery(giftAt));
+        setMessage(
+          occasion === "birthday"
+            ? "Happy birthday! Pick a cake you love."
+            : occasion === "anniversary"
+              ? "Happy anniversary! Here’s to another sweet year together."
+              : "",
+        );
+      }
       setPage("send");
       setReview(false);
       setOwnWallet(false);
       setError("");
     }
     setOpen(true);
-    router.setParams({ gifts: undefined });
-  }, [gifts, customer]);
+    router.setParams({
+      gifts: undefined,
+      giftAt: undefined,
+      occasion: undefined,
+    });
+  }, [gifts, customer, giftAt, occasion]);
   const [page, setPage] = useState<Page>("send");
   const [email, setEmail] = useState("");
   const [ownWallet, setOwnWallet] = useState(false);
@@ -236,6 +257,10 @@ export function GiftCards() {
   }
   async function purchase() {
     if (!kes) return;
+    if (delivery && !canSchedule && !(sameEmail && !test)) {
+      setError("Scheduling is unavailable. Check the date or choose Send now.");
+      return;
+    }
     if (review && reviewedPath.current !== sendPath) {
       setReview(false);
       setError("Gift options have changed. Please review your card again.");
@@ -753,6 +778,19 @@ export function GiftCards() {
                       Use once on an order worth at least {money(kes)},
                       excluding delivery.
                     </Text>
+                  ) : null}
+                  {delivery && !canSchedule && !history.isPending ? (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      label="Clear scheduled date"
+                      onPress={() => {
+                        key.current = "";
+                        setDelivery("");
+                        setError("");
+                        setReview(false);
+                      }}
+                    />
                   ) : null}
                   {test && review ? (
                     <Text style={caption}>

@@ -144,6 +144,13 @@ function OrderActivity(
       : (mode && !ready && !travelling ? mode + "  ·  " : "") +
         (stale ? "Last checked " : "Updated ") +
         props.updatedAt;
+  const compactArrival =
+    travelling && !stale && props.arrivalLabel
+      ? props.arrivalLabel
+          .replace(" EAT", "")
+          .replace(" AM", "a")
+          .replace(" PM", "p")
+      : "";
   const spokenStatus =
     "Cake City. " + title + (stale ? ". Last checked " + props.updatedAt : "");
   // A single silhouette and keyline in every presentation. Keep the glyph
@@ -265,7 +272,7 @@ function OrderActivity(
           minimumScaleFactor(0.82),
         ]}
       >
-        {stale ? props.updatedAt : short}
+        {stale ? props.updatedAt : compactArrival || short}
       </Text>
     ),
     minimal: badge(accent, 22),
@@ -324,6 +331,33 @@ function OrderActivity(
           <Image systemName="chevron.right" color="#B1AEBB" size={11} />
         </HStack>
         {rail}
+        {!stale && step > 0 && (pickup || delivery) ? (
+          <HStack spacing={5}>
+            <Text
+              modifiers={[
+                font({ size: 11, weight: "semibold", design: "rounded" }),
+                foregroundStyle(accent),
+                lineLimit(1),
+              ]}
+            >
+              {"Stage " + position + " of " + steps.length}
+            </Text>
+            <Spacer />
+            <Text
+              modifiers={[
+                font({ size: 11, weight: "medium" }),
+                foregroundStyle("#C7C5CF"),
+                lineLimit(1),
+              ]}
+            >
+              {travelling && props.arrivalLabel
+                ? "Updated " + props.updatedAt
+                : ready && pickup
+                  ? "Show your order number"
+                  : mode}
+            </Text>
+          </HStack>
+        ) : null}
         {next && !stale ? (
           <HStack spacing={6}>
             <Image
@@ -343,17 +377,6 @@ function OrderActivity(
             >
               {"Next · " + next}
             </Text>
-            <Spacer />
-            {mode ? (
-              <Text
-                modifiers={[
-                  font({ size: 11, weight: "semibold" }),
-                  foregroundStyle(accent),
-                ]}
-              >
-                {mode}
-              </Text>
-            ) : null}
           </HStack>
         ) : null}
       </VStack>
@@ -391,6 +414,7 @@ function OrderActivity(
           >
             {caption}
           </Text>
+          {rail}
         </VStack>
         <Spacer />
       </HStack>

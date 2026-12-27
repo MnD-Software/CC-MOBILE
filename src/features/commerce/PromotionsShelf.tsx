@@ -203,6 +203,7 @@ export function PromotionsShelf({
     destination.current ??= next;
     setOpen(false);
   };
+  const [personalOnly, setPersonalOnly] = useState(false);
   const [busy, setBusy] = useState(false);
   const active = useScreenActive();
   const query = useQuery({
@@ -253,6 +254,13 @@ export function PromotionsShelf({
     rewards.length > 0 &&
     rewards.every((o) => wallet.hiddenOnHome?.includes(o.code));
   const offers = floating ? rewards : available;
+  const personalOffers = offers.filter((item) => item.personal === true);
+  const personalFilter =
+    !floating &&
+    personalOffers.length > 0 &&
+    personalOffers.length < offers.length;
+  const visibleOffers =
+    personalFilter && personalOnly ? personalOffers : offers;
   const hasGift = offers.some((o) => o.code.startsWith("gift-"));
   const selected = offers.find((o) => o.code === wallet.selected);
   const changeVisibility = async (hide: boolean) => {
@@ -520,6 +528,44 @@ export function PromotionsShelf({
         }}
       >
         <View style={{ gap: 8 }}>
+          {personalFilter ? (
+            <View style={{ flexDirection: "row", gap: 8 }}>
+              {([false, true] as const).map((personal) => (
+                <Pressable
+                  key={String(personal)}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: personal === personalOnly }}
+                  onPress={() => setPersonalOnly(personal)}
+                  style={{
+                    flex: 1,
+                    minHeight: 42,
+                    backgroundColor:
+                      personal === personalOnly
+                        ? colors.brandLight
+                        : colors.surfaceRaised,
+                    alignItems: "center",
+                    justifyContent: "center",
+                    borderRadius: 18,
+                  }}
+                >
+                  <Text
+                    style={{
+                      fontSize: 13,
+                      fontWeight: "700",
+                      color:
+                        personal === personalOnly
+                          ? colors.brandStrong
+                          : colors.ink,
+                    }}
+                  >
+                    {personal
+                      ? "Just for you · " + personalOffers.length
+                      : "All rewards"}
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
+          ) : null}
           {!floating && hidden && open && (
             <Button
               label="Show rewards on Home"
@@ -542,7 +588,7 @@ export function PromotionsShelf({
           ) : query.isPending ? (
             <Skeleton height={100} radius={15} />
           ) : offers.length ? (
-            offers.map((item) => (
+            visibleOffers.map((item) => (
               <Pressable
                 key={item.code}
                 accessibilityRole="checkbox"

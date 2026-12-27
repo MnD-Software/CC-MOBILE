@@ -5,12 +5,14 @@ import { CelebrationDashboard } from "@/features/celebrations/CelebrationDashboa
 export default function Moments() {
   const { customer } = useAuth();
   return (
-    <Screen title="Celebration calendar" back>
-      <CelebrationDashboard />
+    <Screen title="Celebration Hub" back>
       {customer ? (
-        <Celebrations key={customer.id} />
+        <Celebrations key={customer.id} hub />
       ) : (
-        <Notice message="Sign in to save and manage your celebrations." />
+        <>
+          <CelebrationDashboard />
+          <Notice message="Sign in to save and manage your celebrations." />
+        </>
       )}
     </Screen>
   );

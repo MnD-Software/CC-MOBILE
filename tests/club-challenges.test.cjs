@@ -88,6 +88,16 @@ for (const review of [false, true]) {
       const sheet = () => app.render().find((n) => n.type === "Sheet").props;
       assert.equal(sheet().visible, true);
       assert.equal(sheet().title, "Club challenges");
+      if (!review) {
+        const goals = () =>
+          app
+            .render()
+            .filter((n) => n.props.accessibilityState?.selected !== undefined);
+        assert.equal(goals().length, 3);
+        goals()[2].props.onPress();
+        assert.equal(goals()[2].props.accessibilityState.selected, true);
+        assert.ok(app.render().some((n) => n.props.label === "Manage dates"));
+      }
       app.tap("Retry celebration dates");
       assert.equal(app.retries(), 1);
       assert.equal(
