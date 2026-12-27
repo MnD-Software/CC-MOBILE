@@ -1,3 +1,4 @@
+import { WhatsNew } from "@/features/commerce/WhatsNew";
 import { useQuery } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { z } from "zod";
@@ -14,6 +15,7 @@ export default function Information() {
   });
   return (
     <Screen title="Cake City information" back>
+      <WhatsNew />
       {pages.isPending ? (
         <Feedback loading />
       ) : pages.isError ? (

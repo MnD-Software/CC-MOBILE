@@ -2,7 +2,7 @@
 
 ## New in the 2.5 update
 
-- Open **What's new** beside the personalised row on Home. Each entry opens its feature. Near-term events take priority over cake picks.
+- Open **What's new in Cake City 2.5** under Cake City information. Each entry opens its feature.
 - In **Celebration Hub**, saved dates repeat annually. Use Find cake to plan for that day, Order again to review past favourites, or Schedule gift to start a card for 9 am Kenya time. After 9 am on the day itself, use Send gift. Check the recipient and time before confirming. Reminders appear in the app.
 - In **Bring my cake to life**, try Daylight, Golden and Soft. Expand the view and rotate or cut the cake. Share an editable copy from the portrait. After importing a copy, the portrait lists changes during the editing session. Share my version sends a separate copy.
 - In **Club → Challenges**, choose Tier, Reward or Planner. In the coupon wallet, Just for you filters personal offers when both personal and general offers are available. Existing earning and redemption rules still apply.
