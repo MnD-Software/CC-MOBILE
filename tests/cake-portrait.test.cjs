@@ -156,8 +156,14 @@ test("a portrait exports only on request and waits for the turn to settle", () =
 });
 
 test("portrait lighting stays fixed on touch, rotation and release", () => {
-  const { portraitLighting } = require("../src/features/studio/portrait-lighting.ts");
-  const portrait = sceneHtml(cakeSceneConfig({ flavour: "Chocolate" }), false, true);
+  const {
+    portraitLighting,
+  } = require("../src/features/studio/portrait-lighting.ts");
+  const portrait = sceneHtml(
+    cakeSceneConfig({ flavour: "Chocolate" }),
+    false,
+    true,
+  );
   assert.doesNotMatch(portrait, /uInteractive/);
   assert.doesNotMatch(portraitLighting.surface, /gl_FragCoord/);
   assert.match(portraitLighting.surface, /float soft=lightAmount\(n\);/);
