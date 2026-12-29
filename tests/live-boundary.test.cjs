@@ -296,8 +296,11 @@ test("search, account identity and checkout location stay customer-controlled", 
   assert.match(shop, /key=\{columns\}/);
   assert.match(shop, /styles\.sidebar/);
   assert.match(shop, /ShopOptionsSheet/);
-  assert.match(shop, /initialNumToRender=\{6\}/);
-  assert.match(shop, /maxToRenderPerBatch=\{6\}/);
+  assert.match(shop, /initialNumToRender=\{compact \? 4 : 6\}/);
+  assert.match(
+    shop,
+    /maxToRenderPerBatch=\{compact \|\| Platform\.OS === "android" \? 3 : 6\}/,
+  );
   assert.match(shop, /removeClippedSubviews=\{Platform\.OS === "android"\}/);
   assert.match(shop, /useSafeAreaInsets/);
   assert.match(shop, /paddingBottom: insets\.bottom \+ 128/);

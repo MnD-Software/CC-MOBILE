@@ -142,6 +142,7 @@ function renderModule(name, reduced) {
     exports: {},
     require(id) {
       if (id === "react-native") return web;
+      if (id === "@/design/device-tier") return { useDeviceTier: () => "full" };
       if (id === "@/design/useReducedMotion")
         return { useReducedMotion: () => reduced };
       if (id === "./CakeCityLoader")
