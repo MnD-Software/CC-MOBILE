@@ -6,7 +6,13 @@ const ts = require("typescript");
 const web = require("react-native-web");
 
 // Drive the real navbar's tap and route handlers without waiting for device frames.
-function navbar(os = "web", isDark = false, bottom = 20, member = null) {
+function navbar(
+  os = "web",
+  isDark = false,
+  bottom = 20,
+  member = null,
+  viewport = { width: 390, height: 844, fontScale: 1 },
+) {
   const gradients = [],
     routes = [];
   const refs = [],
@@ -18,7 +24,12 @@ function navbar(os = "web", isDark = false, bottom = 20, member = null) {
     reduced = false,
     width = 358;
   const jsx = (type, props) => {
-    if (type?.name === "NavbarCompanion") return type(props);
+    if (
+      ["NavbarCompanion", "AndroidNavigation", "FloatingRail"].includes(
+        type?.name,
+      )
+    )
+      return type(props);
     if (type === "NavbarSimba") companion = true;
     if (type === "Gradient") gradients.push(props);
     if (props.accessibilityRole === "tab")
@@ -36,6 +47,7 @@ function navbar(os = "web", isDark = false, bottom = 20, member = null) {
     },
   ).outputText;
   const modules = {
+    "@expo/vector-icons/MaterialIcons": "MaterialIcons",
     "react/jsx-runtime": { jsx, jsxs: jsx },
     react: {
       useRef: (current) => (refs[index++] ??= { current }),
@@ -61,7 +73,7 @@ function navbar(os = "web", isDark = false, bottom = 20, member = null) {
           },
         }),
       },
-      useWindowDimensions: () => ({ width: 390 }),
+      useWindowDimensions: () => viewport,
     },
     "expo-linear-gradient": { LinearGradient: "Gradient" },
     "expo-router": {
@@ -121,34 +133,28 @@ test("Walking Simba follows the member switch even when device motion is reduced
   }
 });
 
-test("Android selection keeps a clear glass centre and a brighter rim with both navigation modes", () => {
-  for (const dark of [false, true])
-    for (const inset of [16, 48]) {
-      const { render, tabs, gradients } = navbar("android", dark, inset);
-      render("/orders", false, 0);
-      const base = dark ? "#511432" : "#FFD5E9";
-      assert.ok(
-        tabs.Orders.style({ pressed: false }).some(
-          (s) => s?.backgroundColor === base,
-        ),
+test("Android shows five Material tabs with native ripple and no floating lens", () => {
+  for (const dark of [true, false])
+    for (const width of [320, 412]) {
+      const { render, tabs, gradients, routes, glides } = navbar(
+        "android",
+        dark,
+        width === 320 ? 48 : 16,
+        null,
+        { width, height: 800, fontScale: 1 },
       );
       render("/orders");
-      assert.ok(
-        gradients.some(
-          (g) =>
-            g.colors.includes(dark ? "#f6cadd13" : "#ffe8f33b") &&
-            parseInt(g.colors[1].slice(-2), 16) < 64 &&
-            parseInt(g.colors[0].slice(-2), 16) >
-              parseInt(g.colors[1].slice(-2), 16) &&
-            g.colors.every(
-              (stop) =>
-                /^#[0-9A-F]{8}$/i.test(stop) &&
-                parseInt(stop.slice(-2), 16) < 255,
-            ) &&
-            g.style.backgroundColor ===
-              (dark ? "rgba(10,4,14,0.12)" : "rgba(255,238,247,0.10)"),
-        ),
-      );
+      assert.equal(Object.keys(tabs).length, 5);
+      for (const [name, tab] of Object.entries(tabs)) {
+        assert.equal(tab.accessibilityState.selected, name === "Orders");
+        assert.ok(tab.android_ripple.color);
+        assert.equal(tab.style.minHeight, width === 320 ? 60 : 68);
+        assert.equal(tab.children[0].props.children.type, "MaterialIcons");
+      }
+      tabs.Shop.onPress();
+      assert.deepEqual(routes, ["/(tabs)/shop"]);
+      assert.equal(gradients.length, 0);
+      assert.equal(glides.length, 0);
     }
 });
 
@@ -184,6 +190,10 @@ test("returning to Home before a route commits cancels the pending destination",
     tabs.Orders.onPress();
     tabs.Home.onPress();
     assert.deepEqual(routes, ["/(tabs)/orders", "/(tabs)"]);
+    if (os === "android") {
+      assert.equal(glides.length, 0);
+      continue;
+    }
     assert.equal(glides.at(-1).travel.toValue, 0);
     assert.equal(glides.at(-1).travel.useNativeDriver, true);
     assert.ok(glides.every((g) => g.travel.duration <= 245));

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useDeviceTier } from "@/design/device-tier";
 import { useReducedMotion } from "@/design/useReducedMotion";
 import {
-  AccessibilityInfo,
   Animated,
   Easing,
   Platform,
@@ -84,6 +84,31 @@ export function Skeleton({
   style,
 }: Props) {
   const styles = useThemedStyles(baseStyles);
+  const tier = useDeviceTier();
+  const reduce = useReducedMotion();
+  if (Platform.OS === "android" || tier === "lite" || reduce)
+    return (
+      <View
+        accessible={false}
+        style={[
+          styles.skeleton,
+          { width, height, borderRadius: radius, opacity: 0.8 },
+          style,
+        ]}
+      />
+    );
+  return (
+    <AnimatedSkeleton
+      width={width}
+      height={height}
+      radius={radius}
+      style={style}
+    />
+  );
+}
+
+function AnimatedSkeleton({ width, height, radius, style }: Props) {
+  const styles = useThemedStyles(baseStyles);
   const opacity = useRef(new Animated.Value(0.62)).current;
   const shine = useRef(new Animated.Value(0)).current;
 
@@ -112,29 +137,10 @@ export function Skeleton({
         isInteraction: false,
       }),
     );
-    const start = () => {
-      shine.setValue(0);
-      pulse.start();
-      glint.start();
-    };
-    let active = true;
-    void AccessibilityInfo.isReduceMotionEnabled().then((reduced) => {
-      if (active && !reduced) start();
-    });
-    const listener = AccessibilityInfo.addEventListener(
-      "reduceMotionChanged",
-      (reduced) => {
-        if (reduced) {
-          pulse.stop();
-          glint.stop();
-          opacity.setValue(0.78);
-          shine.setValue(0.5);
-        } else start();
-      },
-    );
+    shine.setValue(0);
+    pulse.start();
+    glint.start();
     return () => {
-      active = false;
-      listener.remove();
       pulse.stop();
       glint.stop();
     };

@@ -1,5 +1,5 @@
 import { Platform, StyleSheet, View } from "react-native";
-import { BlurView, type BlurViewProps } from "expo-blur";
+import { BlurView } from "expo-blur";
 import {
   GlassView,
   isGlassEffectAPIAvailable,
@@ -8,15 +8,15 @@ import {
 import { LinearGradient } from "expo-linear-gradient";
 import { useTheme } from "@/theme/ThemeProvider";
 
-type GlassProps = Pick<BlurViewProps, "blurTarget"> & {
+type GlassProps = {
   radius: number;
   solid: boolean;
 };
 
 // One glass layer behind the controls keeps the icons and moving pill sharp.
-function GlassMaterial({ blurTarget, radius, solid }: GlassProps) {
+function GlassMaterial({ radius, solid }: GlassProps) {
   const { colors, isDark, highContrast } = useTheme();
-  if (solid || highContrast)
+  if (Platform.OS === "android" || solid || highContrast)
     return (
       <View
         pointerEvents="none"
@@ -53,27 +53,14 @@ function GlassMaterial({ blurTarget, radius, solid }: GlassProps) {
         style={StyleSheet.absoluteFill}
       />
     );
-  const blur =
-    Platform.OS !== "android" ||
-    (Number(Platform.Version) >= 31 && !!blurTarget);
-  const tint = !blur
-    ? isDark
-      ? "rgba(20,20,22,0.76)"
-      : "rgba(255,255,255,0.72)"
-    : isDark
-      ? "rgba(18,18,20,0.23)"
-      : "rgba(255,255,255,0.20)";
+  const tint = isDark ? "rgba(18,18,20,0.23)" : "rgba(255,255,255,0.20)";
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-      {blur && (
-        <BlurView
-          blurTarget={Platform.OS === "android" ? blurTarget : undefined}
-          blurMethod="dimezisBlurViewSdk31Plus"
-          intensity={36}
-          tint={isDark ? "dark" : "light"}
-          style={StyleSheet.absoluteFill}
-        />
-      )}
+      <BlurView
+        intensity={36}
+        tint={isDark ? "dark" : "light"}
+        style={StyleSheet.absoluteFill}
+      />
       <View style={[StyleSheet.absoluteFill, { backgroundColor: tint }]} />
     </View>
   );
@@ -93,7 +80,7 @@ export function FloatingGlass(props: GlassProps) {
       style={StyleSheet.absoluteFill}
     >
       <GlassMaterial {...props} />
-      {!props.solid && !highContrast && (
+      {Platform.OS !== "android" && !props.solid && !highContrast && (
         <LinearGradient
           pointerEvents="none"
           colors={

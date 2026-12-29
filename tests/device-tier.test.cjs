@@ -100,3 +100,46 @@ test("lite 3D renders at lower resolution and reports WebGL failure to the app",
   assert.match(html, /cake-webgl-unavailable/);
   assert.match(html, /webglcontextlost/);
 });
+
+test("the delayed probe measures real frames after startup and ignores background time", () => {
+  const source = require("node:fs").readFileSync(
+    "src/design/device-tier.ts",
+    "utf8",
+  );
+  const script = require("typescript").transpileModule(source, {
+    compilerOptions: { module: 1, target: 9 },
+  }).outputText;
+  for (const interval of [16, 33]) {
+    let time = 0,
+      frame,
+      start;
+    const context = {
+      exports: {},
+      require: () => ({}),
+      Date: { now: () => time },
+      requestAnimationFrame: (fn) => {
+        frame = fn;
+      },
+      setTimeout: (fn, delay) => {
+        start = () => {
+          time += delay;
+          fn();
+        };
+      },
+    };
+    require("node:vm").runInNewContext(script + "\nprobe();", context);
+    assert.equal(frame, undefined);
+    start();
+    for (let i = 0; frame && i < 160; i++) {
+      const next = frame;
+      frame = undefined;
+      time += i === 5 ? 5000 : interval;
+      next(time);
+    }
+    assert.equal(frame, undefined);
+    assert.equal(
+      context.exports.deviceTier(),
+      interval === 16 ? "full" : "lite",
+    );
+  }
+});

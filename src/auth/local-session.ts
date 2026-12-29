@@ -1,5 +1,4 @@
 import type { QueryClient } from "@tanstack/react-query";
-import { forgetAccountUnlock } from "./session-unlock";
 import { clearPrivateQueryCache } from "./query-privacy";
 import {
   clearWebsiteCheckoutSession,
@@ -21,9 +20,8 @@ export { claimDeviceState };
  */
 export function wipeLocalSession(
   cache: QueryClient,
-  owner: string | null,
+  _owner: string | null,
 ): Promise<void> {
-  if (owner) forgetAccountUnlock(owner);
   releaseDeviceState();
   clearPrivateQueryCache(cache);
   return Promise.allSettled([

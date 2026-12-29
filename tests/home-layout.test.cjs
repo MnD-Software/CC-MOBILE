@@ -25,7 +25,11 @@ test("Home keeps carousel paging exact and fits two cakes across on phones", () 
       occasionSize,
     } = homeLayout(width, height, 1);
     assert.equal(contentWidth, Math.min(width, 600) - 32);
-    assert.ok(heroHeight >= 194 && heroHeight <= 236);
+    assert.ok(
+      height <= 700
+        ? heroHeight >= 168 && heroHeight < 194
+        : heroHeight >= 194 && heroHeight <= 236,
+    );
     assert.ok(2 * collectionCardWidth + collectionGap <= contentWidth);
     assert.ok(2 * productCardWidth + 13 <= contentWidth);
     const count = width >= 600 ? 6 : width >= 390 ? 4 : 3;

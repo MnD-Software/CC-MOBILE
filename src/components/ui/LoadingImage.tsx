@@ -2,7 +2,6 @@ import { Image, type ImageProps, type ImageSource } from "expo-image";
 import { useEffect, useRef, useState, type ComponentRef } from "react";
 import { AppState, Platform, StyleSheet, View } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { Skeleton } from "./Skeleton";
 import {
   subscribeToConnectivity,
   connectivityState,
@@ -120,13 +119,11 @@ function ImageRequest({ style, onDisplay, onError, ...props }: ImageProps) {
           accessibilityRole="progressbar"
           accessibilityLabel="Loading photo"
           accessibilityState={{ busy: true }}
-          style={StyleSheet.absoluteFill}
-        >
-          <Skeleton
-            radius={0}
-            style={[StyleSheet.absoluteFill, { height: "100%" }]}
-          />
-        </View>
+          style={[
+            StyleSheet.absoluteFill,
+            { backgroundColor: colors.surfaceRaised },
+          ]}
+        />
       ) : null}
       {visible && !failed ? (
         <Image
@@ -137,7 +134,7 @@ function ImageRequest({ style, onDisplay, onError, ...props }: ImageProps) {
           key={attempt}
           style={StyleSheet.absoluteFill}
           cachePolicy={attempt ? "none" : (props.cachePolicy ?? "memory-disk")}
-          transition={props.transition ?? 110}
+          transition={props.transition ?? (Platform.OS === "android" ? 0 : 110)}
           onLoadStart={() => {
             started.current = Date.now();
             props.onLoadStart?.();

@@ -417,7 +417,14 @@ export function Screen({
   const themed = useThemedStyles(ui);
   const { colors, isDark } = useTheme();
   // Small phones keep whole words in the title instead of breaking mid-word.
-  const narrow = useWindowDimensions().width < 400;
+  const { width, height, fontScale } = useWindowDimensions();
+  const narrow = width < 400 || height <= 700;
+  const inlineTitle =
+    Platform.OS === "android" &&
+    !!title &&
+    !right &&
+    fontScale <= 1.2 &&
+    title.length <= (width < 360 ? 12 : 18);
   return (
     <SafeAreaView
       edges={["top", "left", "right"]}
@@ -464,17 +471,38 @@ export function Screen({
                     }
                   />
                 ) : null}
-                <BrandLogo header width={back && narrow ? 52 : 76} />
+                {inlineTitle ? (
+                  <Text
+                    accessibilityRole="header"
+                    style={{
+                      flex: 1,
+                      color: colors.ink,
+                      fontWeight: "600",
+                      fontSize: narrow ? 17 : 19,
+                      lineHeight: narrow ? 22 : 24,
+                    }}
+                  >
+                    {title}
+                  </Text>
+                ) : (
+                  <BrandLogo header width={back && narrow ? 52 : 76} />
+                )}
               </View>
               <NeonDiyShortcut compact={narrow} />
-              <View style={[browseHeaderStyles.actions, { flexWrap: "wrap" }]}>
+              <View
+                style={[
+                  browseHeaderStyles.actions,
+                  { flexWrap: "wrap" },
+                  inlineTitle && { flex: 0, flexShrink: 0 },
+                ]}
+              >
                 {right === undefined ? null : right}
                 <CustomerBagButton />
               </View>
             </View>
-            {title || subtitle ? (
+            {(!inlineTitle && title) || subtitle ? (
               <View style={{ gap: 4 }}>
-                {title ? (
+                {!inlineTitle && title ? (
                   <Text
                     accessibilityRole="header"
                     style={[

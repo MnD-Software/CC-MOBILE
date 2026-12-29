@@ -36,7 +36,7 @@ export function guessTier(s: Signals): DeviceTier {
   return "full";
 }
 
-/** Average frame rate over a short sample; below 45 fps means "lite". */
+/** Median frame rate over a short sample; below 45 fps means "lite". */
 export function tierFromFrames(intervals: number[]): DeviceTier | null {
   const usable = intervals.filter((ms) => ms > 0 && ms < 1000);
   if (usable.length < 20) return null;
@@ -76,16 +76,28 @@ const listeners = new Set<(tier: DeviceTier) => void>();
 
 /** Samples one second of frames once per app run; only ever downgrades. */
 function probe() {
-  if (probed || current === "lite" || typeof requestAnimationFrame !== "function")
+  if (
+    probed ||
+    current === "lite" ||
+    typeof requestAnimationFrame !== "function"
+  )
     return;
   probed = true;
   const intervals: number[] = [];
-  let last = 0;
-  const started = Date.now();
+  let last: number | undefined;
+  let elapsed = 0;
+  let frames = 0;
   const step = (now: number) => {
-    if (last) intervals.push(now - last);
+    if (last !== undefined && now > last && now - last < 1000) {
+      intervals.push(now - last);
+      elapsed += now - last;
+    }
     last = now;
-    if (Date.now() - started < 1200) {
+    if (
+      ++frames < 300 &&
+      elapsed < 3000 &&
+      (elapsed < 1200 || intervals.length < 20)
+    ) {
       requestAnimationFrame(step);
       return;
     }

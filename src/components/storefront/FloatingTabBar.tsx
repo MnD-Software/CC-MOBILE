@@ -1,3 +1,4 @@
+import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { LinearGradient } from "expo-linear-gradient";
 import { NavbarSimba } from "@/features/account/NavbarSimba";
 import { selectWalkingSimba, usePreferences } from "@/features/commerce/store";
@@ -55,41 +56,7 @@ export function FloatingTabBar() {
   const { customer, restoring } = useAuth();
   const router = useRouter();
   const pathname = usePathname();
-  const styles = useThemedStyles(baseStyles);
-  const { colors, isDark, highContrast } = useTheme();
-  const { solid, blurTarget } = useGlassSettings();
-  const translucent = !solid && !highContrast;
-  const ios = Platform.OS === "ios";
-  const android = Platform.OS === "android";
-  // Give the moving chip its own colour so the page underneath the glass
-  // cannot wash out the selected tab, even with Android blur turned off.
-  const androidPill = isDark ? "#511432" : "#FFD5E9";
-  const contrast = translucent
-    ? {
-        textShadowColor: isDark ? "rgba(0,0,0,0.88)" : "rgba(255,255,255,0.96)",
-        textShadowOffset: { width: 0, height: 0 },
-        textShadowRadius: 2,
-      }
-    : undefined;
-  const insets = useSafeAreaInsets();
-  const { width } = useWindowDimensions();
-  const availableWidth = width - insets.left - insets.right;
-  const margin = ios && availableWidth >= 375 ? 20 : 12;
-  const bottom = ios
-    ? Math.max(10, Math.round(insets.bottom * 0.65))
-    : insets.bottom + 8;
-  // A tall navigation inset needs a continuous surface behind the Android buttons.
-  const docked = Platform.OS === "android" && insets.bottom >= 40;
-  const reduceMotion = useReducedMotion();
   const [keyboardVisible, setKeyboardVisible] = useState(false);
-  const [railWidth, setRailWidth] = useState(0);
-  const highlightX = useRef(new Animated.Value(0)).current;
-  const previousRailWidth = useRef(0);
-  const dragStart = useRef(0);
-  const currentX = useRef(0);
-  const glideTarget = useRef<number | null>(null);
-  const lens = useRef(new Animated.Value(0)).current;
-  const dragging = useRef(false);
   const page = pathname.split("/")[1] || "index";
   const activeIndex = destinations.findIndex(
     (destination) =>
@@ -116,6 +83,218 @@ export function FloatingTabBar() {
               ? "index"
               : "account"),
   );
+  const navigateTo = (index: number, interrupted = false) => {
+    const destination = destinations[index];
+    if (interrupted || activeIndex !== index || page !== destination.name) {
+      router.navigate(
+        destination.name === "index"
+          ? "/(tabs)"
+          : `/(tabs)/${destination.name}`,
+      );
+    }
+    if (activeIndex !== index) void selectionFeedback();
+  };
+  useEffect(() => {
+    const show = Keyboard.addListener(
+      Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow",
+      () => setKeyboardVisible(true),
+    );
+    const hide = Keyboard.addListener(
+      Platform.OS === "ios" ? "keyboardWillHide" : "keyboardDidHide",
+      () => setKeyboardVisible(false),
+    );
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, []);
+  if (
+    restoring ||
+    (isStaffRole(customer?.role) &&
+      [
+        "/workspace",
+        "/loyalty-tools",
+        "/commerce-operations",
+        "/campaign-studio",
+        "/command-center",
+        "/corporate",
+      ].includes(pathname)) ||
+    keyboardVisible ||
+    [
+      "/sign-in",
+      "/register",
+      "/forgot-password",
+      "/reset-password",
+      "/rider",
+      "/rider-login",
+      "/odoo-rider",
+      "/kitchen",
+      "/dispatch",
+      "/splash-preview",
+    ].includes(pathname)
+  )
+    return null;
+
+  if (Platform.OS === "android")
+    return (
+      <AndroidNavigation
+        activeIndex={activeIndex}
+        navigateTo={navigateTo}
+        companion={page !== "account" && !!customer}
+      />
+    );
+  return (
+    <FloatingRail
+      activeIndex={activeIndex}
+      navigateTo={navigateTo}
+      companion={page !== "account" && !!customer}
+    />
+  );
+}
+
+type RailProps = {
+  activeIndex: number;
+  navigateTo: (index: number, interrupted?: boolean) => void;
+  companion: boolean;
+};
+
+const materialIcons = [
+  "home",
+  "storefront",
+  "card-giftcard",
+  "receipt-long",
+  "person",
+] as const;
+
+function AndroidNavigation({ activeIndex, navigateTo, companion }: RailProps) {
+  const { colors, isDark, highContrast } = useTheme();
+  const insets = useSafeAreaInsets();
+  const { width, height, fontScale } = useWindowDimensions();
+  const available = width - insets.left - insets.right;
+  const compact = available < 375 || height < 700;
+  const indicator = isDark ? "#57223D" : "#FFDAEC";
+  return (
+    <View
+      style={[
+        baseStyles.position,
+        {
+          backgroundColor: colors.surface,
+          borderTopColor: colors.border,
+          borderTopWidth: StyleSheet.hairlineWidth,
+          paddingLeft: insets.left,
+          paddingRight: insets.right,
+          paddingBottom: insets.bottom,
+          bottom: 0,
+        },
+      ]}
+    >
+      <View style={{ width: "100%", maxWidth: 600 }}>
+        {companion && <NavbarCompanion />}
+        <View style={{ flexDirection: "row" }}>
+          {destinations.map((item, index) => {
+            const selected = index === activeIndex;
+            const tone = selected
+              ? colors.brandStrong
+              : highContrast
+                ? colors.ink
+                : colors.muted;
+            return (
+              <Pressable
+                key={item.name}
+                accessibilityRole="tab"
+                accessibilityLabel={
+                  item.name === "loyalty" ? "Cake City Club" : item.label
+                }
+                accessibilityState={{ selected }}
+                aria-selected={selected}
+                onPress={() => navigateTo(index, true)}
+                android_ripple={{
+                  color: isDark ? "#FFFFFF24" : "#AB006018",
+                  borderless: false,
+                }}
+                style={{
+                  flex: 1,
+                  minHeight: compact ? 60 : 68,
+                  alignItems: "center",
+                  justifyContent: "center",
+                  gap: 3,
+                  paddingVertical: 5,
+                }}
+              >
+                <View
+                  style={{
+                    width: compact ? 48 : 56,
+                    maxWidth: "100%",
+                    height: compact ? 28 : 32,
+                    alignItems: "center",
+                    justifyContent: "center",
+                    borderRadius: 18,
+                    backgroundColor: selected ? indicator : "transparent",
+                    borderWidth: highContrast && selected ? 1 : 0,
+                    borderColor: colors.brandStrong,
+                  }}
+                >
+                  <MaterialIcons
+                    name={materialIcons[index]}
+                    size={compact ? 22 : 24}
+                    color={tone}
+                  />
+                </View>
+                <Text
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.85}
+                  maxFontSizeMultiplier={available < 360 ? 1.25 : 1.4}
+                  style={{
+                    color: tone,
+                    fontWeight: selected ? "700" : "500",
+                    fontSize: compact || fontScale > 1.2 ? 11 : 12,
+                    lineHeight: 16,
+                    includeFontPadding: false,
+                  }}
+                >
+                  {item.label}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      </View>
+    </View>
+  );
+}
+
+function FloatingRail({ activeIndex, navigateTo: go, companion }: RailProps) {
+  const styles = useThemedStyles(baseStyles);
+  const { colors, isDark, highContrast } = useTheme();
+  const { solid } = useGlassSettings();
+  const translucent = !solid && !highContrast;
+  const ios = Platform.OS === "ios";
+  const solidPill = isDark ? "#511432" : "#FFD5E9";
+  const contrast = translucent
+    ? {
+        textShadowColor: isDark ? "rgba(0,0,0,0.88)" : "rgba(255,255,255,0.96)",
+        textShadowOffset: { width: 0, height: 0 },
+        textShadowRadius: 2,
+      }
+    : undefined;
+  const insets = useSafeAreaInsets();
+  const { width, height } = useWindowDimensions();
+  const availableWidth = width - insets.left - insets.right;
+  const compact = availableWidth < 375 || height < 700;
+  const margin = ios && !compact ? 20 : 12;
+  const bottom = ios
+    ? Math.max(10, Math.round(insets.bottom * 0.65))
+    : insets.bottom + 8;
+  const reduceMotion = useReducedMotion();
+  const [railWidth, setRailWidth] = useState(0);
+  const highlightX = useRef(new Animated.Value(0)).current;
+  const previousRailWidth = useRef(0);
+  const dragStart = useRef(0);
+  const currentX = useRef(0);
+  const glideTarget = useRef<number | null>(null);
+  const lens = useRef(new Animated.Value(0)).current;
+  const dragging = useRef(false);
   const tabWidth = Math.max(
     0,
     (railWidth - 2 * (destinations.length - 1)) / destinations.length,
@@ -182,20 +361,12 @@ export function FloatingTabBar() {
     [highlightX, lens, reduceMotion, tabWidth],
   );
   const navigateTo = (index: number) => {
-    const destination = destinations[index];
     const target = index * (tabWidth + 2);
     // A second tap can return to the source tab before the first route commits.
     const interrupted =
       glideTarget.current !== null && glideTarget.current !== target;
     settle(target);
-    if (interrupted || activeIndex !== index || page !== destination.name) {
-      router.navigate(
-        destination.name === "index"
-          ? "/(tabs)"
-          : `/(tabs)/${destination.name}`,
-      );
-    }
-    if (activeIndex !== index) void selectionFeedback();
+    go(index, interrupted);
   };
   const swipe = PanResponder.create({
     onMoveShouldSetPanResponder: (_, gesture) =>
@@ -284,46 +455,6 @@ export function FloatingTabBar() {
     tabWidth,
   ]);
 
-  useEffect(() => {
-    const show = Keyboard.addListener(
-      Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow",
-      () => setKeyboardVisible(true),
-    );
-    const hide = Keyboard.addListener(
-      Platform.OS === "ios" ? "keyboardWillHide" : "keyboardDidHide",
-      () => setKeyboardVisible(false),
-    );
-    return () => {
-      show.remove();
-      hide.remove();
-    };
-  }, []);
-  if (
-    restoring ||
-    (isStaffRole(customer?.role) &&
-      [
-        "/workspace",
-        "/loyalty-tools",
-        "/commerce-operations",
-        "/campaign-studio",
-        "/command-center",
-        "/corporate",
-      ].includes(pathname)) ||
-    keyboardVisible ||
-    [
-      "/sign-in",
-      "/register",
-      "/forgot-password",
-      "/reset-password",
-      "/rider",
-      "/rider-login",
-      "/odoo-rider",
-      "/kitchen",
-      "/dispatch",
-      "/splash-preview",
-    ].includes(pathname)
-  )
-    return null;
   return (
     <View
       pointerEvents="box-none"
@@ -332,27 +463,19 @@ export function FloatingTabBar() {
         {
           left: insets.left,
           right: insets.right,
-          bottom: docked ? 0 : bottom,
-        },
-        docked && {
-          paddingBottom: insets.bottom,
-          borderTopWidth: StyleSheet.hairlineWidth,
-          borderTopColor: colors.border,
+          bottom,
         },
       ]}
     >
-      {docked && (
-        <FloatingGlass radius={0} solid={solid} blurTarget={blurTarget} />
-      )}
       <View
         style={[
-          !docked && styles.shadow,
+          !solid && styles.shadow,
           {
-            width: Math.min(availableWidth - (docked ? 0 : margin * 2), 480),
+            width: Math.min(availableWidth - margin * 2, 480),
           },
         ]}
       >
-        {page !== "account" && !!customer && <NavbarCompanion />}
+        {companion && <NavbarCompanion />}
         <View
           style={[
             styles.dock,
@@ -364,16 +487,9 @@ export function FloatingTabBar() {
                 ? "rgba(255,255,255,0.18)"
                 : "rgba(27,18,26,0.12)",
             },
-            docked && { borderRadius: 0, borderWidth: 0, paddingVertical: 4 },
           ]}
         >
-          {!docked && (
-            <FloatingGlass
-              solid={solid}
-              radius={barRadius}
-              blurTarget={blurTarget}
-            />
-          )}
+          <FloatingGlass solid={solid} radius={barRadius} />
           <View
             {...swipe.panHandlers}
             onLayout={(event) => setRailWidth(event.nativeEvent.layout.width)}
@@ -411,7 +527,7 @@ export function FloatingTabBar() {
                 <LinearGradient
                   colors={
                     !translucent
-                      ? [androidPill, androidPill]
+                      ? [solidPill, solidPill]
                       : isDark
                         ? ["#FFFFFF42", "#f6cadd13", "#200c211e", "#ffffff29"]
                         : ["#FFFFFFA8", "#ffe8f33b", "#9c88992c", "#ffffff80"]
@@ -424,7 +540,7 @@ export function FloatingTabBar() {
                     borderRadius: 28,
                     overflow: "hidden",
                     backgroundColor: !translucent
-                      ? androidPill
+                      ? solidPill
                       : isDark
                         ? "rgba(10,4,14,0.12)"
                         : "rgba(255,238,247,0.10)",
@@ -534,10 +650,8 @@ export function FloatingTabBar() {
                   onPress={() => navigateTo(destinations.indexOf(destination))}
                   style={({ pressed }) => [
                     styles.tab,
-                    ios && { minHeight: 53 },
-                    android &&
-                      focused &&
-                      !railWidth && { backgroundColor: androidPill },
+                    ios && { minHeight: compact ? 50 : 53 },
+
                     pressed && !reduceMotion && styles.pressed,
                   ]}
                 >
@@ -564,13 +678,16 @@ export function FloatingTabBar() {
                       <View style={styles.tabIcon}>
                         <Ionicons
                           name={focused ? destination.active : destination.icon}
-                          size={ios ? 25 : 22}
+                          size={ios && !compact ? 25 : 22}
                           color={focused ? colors.brandStrong : colors.ink}
                           style={contrast}
                         />
                       </View>
                     )}
                     <Text
+                      numberOfLines={1}
+                      adjustsFontSizeToFit
+                      maxFontSizeMultiplier={1.3}
                       style={[
                         styles.label,
                         ios && { fontSize: 11, lineHeight: 14 },

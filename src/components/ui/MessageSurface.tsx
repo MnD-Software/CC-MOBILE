@@ -10,14 +10,10 @@ export function MessageSurface({
   ...props
 }: ViewProps & { floating?: boolean }) {
   const { colors, isDark, highContrast } = useTheme();
-  const { solid, blurTarget } = useGlassSettings();
-  const opaque = solid || highContrast;
-  // Inline Android notices are inside the screen capture. Only overlay
-  // siblings may sample that target without capturing their own contents.
+  const { solid } = useGlassSettings();
+  const opaque = Platform.OS === "android" || solid || highContrast;
   const radius = StyleSheet.flatten(style)?.borderRadius;
   const corner = typeof radius === "number" ? radius : 16;
-  const target =
-    Platform.OS === "android" && !floating ? undefined : blurTarget;
   return (
     <View
       {...props}
@@ -33,13 +29,12 @@ export function MessageSurface({
               ? "rgba(255,255,255,0.24)"
               : "rgba(27,18,26,0.16)",
           borderRadius: corner,
+          ...(Platform.OS === "android" && floating && { elevation: 4 }),
           borderCurve: "circular",
         },
       ]}
     >
-      {!opaque && (
-        <FloatingGlass radius={corner} solid={false} blurTarget={target} />
-      )}
+      {!opaque && <FloatingGlass radius={corner} solid={false} />}
       {children}
     </View>
   );

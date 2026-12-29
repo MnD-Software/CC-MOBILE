@@ -9,7 +9,10 @@ export function homeLayout(
   // Match the centred scroll container and its two 16pt gutters.
   const contentWidth = Math.max(1, Math.min(availableWidth, 600) - 32);
   const heroHeight = Math.round(
-    Math.max(194, Math.min(236, contentWidth * 0.6, height * 0.27)),
+    Math.max(
+      (height <= 700 || availableWidth < 360) && fontScale <= 1.15 ? 168 : 194,
+      Math.min(236, contentWidth * 0.6, height * 0.27),
+    ),
   );
   const largeText = fontScale > 1.15;
   // Reserve room for "Baby shower" and "Anniversary" at the user's text size.

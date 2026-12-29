@@ -115,8 +115,6 @@ function load(
             ...apiOverrides,
           },
         };
-      if (name === "./session-unlock")
-        return { markAccountUnlocked() {}, forgetAccountUnlock() {} };
       if (name === "./query-privacy") return { clearPrivateQueryCache() {} };
       if (name === "./local-session")
         return {

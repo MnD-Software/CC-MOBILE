@@ -67,6 +67,7 @@ import {
   ProductTile,
   Screen,
 } from "@/components/ui/Commerce";
+import { useDeviceTier } from "@/design/device-tier";
 import { Skeleton, SkeletonHandoff } from "@/components/ui/Skeleton";
 import { tokens } from "@/theme/tokens";
 import { useTheme, useThemedStyles } from "@/theme/ThemeProvider";
@@ -230,6 +231,9 @@ function HomeContent() {
   );
   const screenActive = useScreenActive();
   const reduceMotion = useReducedMotion();
+  const tier = useDeviceTier();
+  const simpleRail =
+    Platform.OS === "android" || tier === "lite" || reduceMotion;
   const [manual, setManual] = useState(false);
   const [offscreen, setOffscreen] = useState(false);
   const invitationIndex = valentines.findIndex(
@@ -640,7 +644,7 @@ function HomeContent() {
         >
           <SkeletonHandoff
             pending={catalogue.isPending}
-            gap={20}
+            gap={height <= 700 || width < 360 ? 14 : 20}
             placeholder={<HomeSkeleton occasions={occasions} />}
           >
             {catalogue.isError && !seasonal ? (
@@ -938,7 +942,7 @@ function HomeContent() {
                         snapToInterval={productCardWidth + 13}
                         scrollEventThrottle={16}
                         onScroll={
-                          reduceMotion
+                          simpleRail
                             ? undefined
                             : Animated.event(
                                 [
@@ -966,7 +970,7 @@ function HomeContent() {
                         renderItem={({ item, index }) => (
                           <Animated.View
                             style={{
-                              transform: reduceMotion
+                              transform: simpleRail
                                 ? []
                                 : [
                                     {

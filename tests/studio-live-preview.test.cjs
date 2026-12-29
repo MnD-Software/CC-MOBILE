@@ -352,7 +352,6 @@ test("Message retains the pencil, layers, enlarge, top view and size guide witho
 });
 test("the navbar keeps its glass behind the controls and respects accessibility settings", () => {
   const colors = { surface: "#FFFFFF", glass: "rgba(255,255,255,0.82)" };
-  const target = { current: {} };
   for (const [
     OS,
     Version,
@@ -369,8 +368,8 @@ test("the navbar keeps its glass behind the controls and respects accessibility 
     ["ios", 26, false, false, false, "BlurView", true, false],
     ["ios", 18, true, false, false, "BlurView"],
     ["ios", 18, false, false, false, "BlurView"],
-    ["android", 34, false, false, false, "BlurView"],
-    ["android", 30, false, false, false, "tint"],
+    ["android", 34, false, false, false, "solid"],
+    ["android", 30, false, false, false, "solid"],
     ["ios", 26, true, true, false, "solid"],
     ["ios", 26, false, false, true, "solid"],
     ["android", 34, false, false, true, "solid"],
@@ -395,7 +394,6 @@ test("the navbar keeps its glass behind the controls and respects accessibility 
       },
     );
     const tree = GlassMaterial({
-      blurTarget: target,
       radius: 32,
       solid,
     });
@@ -403,12 +401,9 @@ test("the navbar keeps its glass behind the controls and respects accessibility 
     const effects = findAll(tree, (node) =>
       ["GlassView", "BlurView"].includes(node.type),
     );
-    if (expected === "solid" || expected === "tint") {
+    if (expected === "solid") {
       assert.equal(effects.length, 0);
-      const fill = expected === "solid" ? tree : tree.props.children.at(-1);
-      const color = fill.props.style.at(-1).backgroundColor;
-      if (expected === "solid") assert.equal(color, colors.surface);
-      else assert.match(color, /^rgba\(255,255,255,0\.72\)$/);
+      assert.equal(tree.props.style.at(-1).backgroundColor, colors.surface);
     } else {
       assert.equal(effects.length, 1);
       assert.equal(effects[0].type, expected);
@@ -430,7 +425,6 @@ test("the navbar keeps its glass behind the controls and respects accessibility 
         );
         assert.equal(tree.props.children, undefined);
       }
-      if (OS === "android") assert.equal(effects[0].props.blurTarget, target);
     }
   }
 });
@@ -560,6 +554,7 @@ test("shared cards have a solid theme surface without overlays", () => {
         exports: {},
         require: () => ({ jsx, jsxs: jsx }),
         View: "View",
+        useGlassSettings: () => ({ solid: false }),
         useTheme: () => ({ colors: { surface, border: "#888888" } }),
         baseStyles: { surface: { overflow: "hidden" } },
       },

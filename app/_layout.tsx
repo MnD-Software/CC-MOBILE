@@ -3,7 +3,6 @@ import "@/native/rider-background";
 import "@/native/odoo-rider-location";
 import { isRunningInExpoGo } from "expo";
 import { Image } from "expo-image";
-import { BlurTargetView } from "expo-blur";
 import { ReorderReview } from "@/features/commerce/ReorderReview";
 import { warmOnOpen } from "@/platform/foreground-warmup";
 import { GlassProvider } from "@/design/GlassProvider";
@@ -12,8 +11,8 @@ import {
   SystemStatusBar,
   useSystemStatusBarStyle,
 } from "@/components/ui/SystemStatusBar";
-import { useEffect, useRef } from "react";
-import { BackHandler, Platform, View, type ViewInstance } from "react-native";
+import { useEffect } from "react";
+import { BackHandler, Platform, View } from "react-native";
 import { FloatingTabBar } from "@/components/storefront/FloatingTabBar";
 import { LoadingLayer } from "@/components/ui/LoadingBar";
 import { PreloadWelcome, warmWelcome } from "@/features/auth/PreloadWelcome";
@@ -25,7 +24,6 @@ import { useAuth } from "@/auth/AuthProvider";
 import { isShoppingRoute, isStaffRole } from "@/auth/staff-routing";
 import { StaffRouteBoundary } from "@/auth/StaffRouteBoundary";
 import { QueryProvider } from "@/providers/QueryProvider";
-import { BiometricGate } from "@/auth/BiometricGate";
 import { AppErrorBoundary, ToastProvider } from "@/components/ui/Commerce";
 import { OfflineNotice } from "@/components/ui/OfflineNotice";
 import { InAppCelebrationReminders } from "@/native/celebration-reminders";
@@ -87,11 +85,6 @@ function AndroidBackNavigator() {
   return null;
 }
 
-const ScreenContent =
-  Platform.OS === "android" && Number(Platform.Version) >= 31
-    ? BlurTargetView
-    : View;
-
 // Begin decoding while the root providers mount, before the first form paints.
 if (Platform.OS !== "web") warmWelcome();
 
@@ -126,7 +119,6 @@ function LaunchArtwork() {
 }
 
 function AppShell() {
-  const screenRef = useRef<ViewInstance | null>(null);
   useEffect(() => {
     trackCommerceEvent("app_open", { platform: Platform.OS });
     // JS-shell timing is a development signal, not a replacement for native
@@ -148,39 +140,33 @@ function AppShell() {
           <AuthProvider>
             {Platform.OS === "ios" ? <OrderLiveActivity /> : null}
             <PreloadWelcome />
-            <BiometricGate>
-              <GlassProvider blurTarget={screenRef}>
-                <ToastProvider>
-                  <JourneyMeasurement />
-                  <ConciergeIntents />
-                  <InAppCelebrationReminders />
-                  <AndroidBackNavigator />
-                  <SystemStatusBar />
-                  <ConfettiLayerProvider>
-                    <CustomerPageTheme>
-                      <LoadingLayer>
-                        <StaffRouteBoundary>
-                          <ValentineCampaign>
-                            <ScreenContent
-                              ref={screenRef}
-                              style={{ flex: 1 }}
-                              collapsable={false}
-                            >
-                              <AppStack />
-                            </ScreenContent>
-                          </ValentineCampaign>
-                          <FloatingTabBar />
-                          <CustomerUpdates />
-                          <ReorderReview />
-                          <LaunchArtwork />
-                        </StaffRouteBoundary>
-                      </LoadingLayer>
-                    </CustomerPageTheme>
-                  </ConfettiLayerProvider>
-                  <OfflineNotice />
-                </ToastProvider>
-              </GlassProvider>
-            </BiometricGate>
+            <GlassProvider>
+              <ToastProvider>
+                <JourneyMeasurement />
+                <ConciergeIntents />
+                <InAppCelebrationReminders />
+                <AndroidBackNavigator />
+                <SystemStatusBar />
+                <ConfettiLayerProvider>
+                  <CustomerPageTheme>
+                    <LoadingLayer>
+                      <StaffRouteBoundary>
+                        <ValentineCampaign>
+                          <View style={{ flex: 1 }}>
+                            <AppStack />
+                          </View>
+                        </ValentineCampaign>
+                        <FloatingTabBar />
+                        <CustomerUpdates />
+                        <ReorderReview />
+                        <LaunchArtwork />
+                      </StaffRouteBoundary>
+                    </LoadingLayer>
+                  </CustomerPageTheme>
+                </ConfettiLayerProvider>
+                <OfflineNotice />
+              </ToastProvider>
+            </GlassProvider>
           </AuthProvider>
         </QueryProvider>
       </AppErrorBoundary>

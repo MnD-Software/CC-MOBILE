@@ -1,4 +1,3 @@
-import { markAccountUnlocked } from "./session-unlock";
 import {
   createContext,
   PropsWithChildren,
@@ -235,8 +234,6 @@ export function AuthProvider({ children }: PropsWithChildren) {
       if (expected !== generation.current) return revoke(next.refresh_token);
       clearPrivateQueryCache(cache);
       await accept(next, expected);
-      if (expected === generation.current)
-        markAccountUnlocked(next.customer.id);
     },
     [accept, cache, revoke],
   );

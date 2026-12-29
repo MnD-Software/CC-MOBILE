@@ -1,11 +1,12 @@
 import { tokens } from "@/theme/tokens";
 import { useEffect, useRef } from "react";
-import { Animated, Platform, Pressable, StyleSheet } from "react-native";
+import { Animated, Platform, Pressable, StyleSheet, View } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { LinearGradient } from "expo-linear-gradient";
 import { router, usePathname } from "expo-router";
 import { useAuth } from "@/auth/AuthProvider";
 import { useReducedMotion } from "@/design/useReducedMotion";
+import { useDeviceTier } from "@/design/device-tier";
 import { useScreenActive } from "@/design/useScreenActive";
 import { Text } from "@/components/ui/Typography";
 
@@ -14,7 +15,9 @@ export function NeonDiyShortcut({ compact = false }: { compact?: boolean }) {
   const { customer } = useAuth();
   const path = usePathname();
   const active = useScreenActive();
-  const reduced = useReducedMotion();
+  const tier = useDeviceTier();
+  const reduced =
+    useReducedMotion() || Platform.OS === "android" || tier === "lite";
   const glow = useRef(new Animated.Value(0)).current;
   const visible = customer?.role === "customer";
   useEffect(() => {
@@ -53,66 +56,93 @@ export function NeonDiyShortcut({ compact = false }: { compact?: boolean }) {
       onPress={() => {
         if (!inStudio) router.navigate("/custom");
       }}
+      android_ripple={{ color: "#ffffff44", foreground: true }}
       style={({ pressed }) => [
         styles.button,
         compact && { width: 44 },
+        Platform.OS === "android" && {
+          height: 48,
+          overflow: "hidden",
+          borderRadius: 16,
+        },
         pressed && { opacity: 0.8, transform: [{ scale: 0.96 }] },
       ]}
     >
-      <Animated.View
-        pointerEvents="none"
-        style={[
-          styles.halo,
-          {
-            opacity: glow.interpolate({
-              inputRange: [0, 1],
-              outputRange: Platform.OS === "ios" ? [0.18, 0.34] : [0.09, 0.17],
-            }),
-          },
-        ]}
-      />
-      <LinearGradient
-        colors={tokens.gradient.primary}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={[styles.face, compact && { width: 42 }]}
-      >
-        <LinearGradient
-          colors={["rgba(255,255,255,0.12)", "rgba(255,255,255,0)"]}
-          style={styles.glass}
-        />
-        <Animated.View
-          pointerEvents="none"
+      {Platform.OS === "android" ? (
+        <View
           style={[
-            styles.sheen,
-            {
-              transform: [
-                {
-                  translateX: glow.interpolate({
-                    inputRange: [0, 1],
-                    outputRange: [-64, 64],
-                  }),
-                },
-                { rotate: "-20deg" },
-              ],
-            },
+            styles.face,
+            { backgroundColor: tokens.color.brand, borderRadius: 12 },
+            compact && { width: 42 },
           ]}
-        />
-        {!compact && (
-          <Ionicons
-            name="sparkles"
-            size={11}
-            color={tokens.color.surfaceTint}
-          />
-        )}
-        <Text
-          numberOfLines={1}
-          maxFontSizeMultiplier={1.1}
-          style={styles.label}
         >
-          DIY
-        </Text>
-      </LinearGradient>
+          <Text
+            numberOfLines={1}
+            maxFontSizeMultiplier={1.1}
+            style={styles.label}
+          >
+            DIY
+          </Text>
+        </View>
+      ) : (
+        <>
+          <Animated.View
+            pointerEvents="none"
+            style={[
+              styles.halo,
+              {
+                opacity: glow.interpolate({
+                  inputRange: [0, 1],
+                  outputRange:
+                    Platform.OS === "ios" ? [0.18, 0.34] : [0.09, 0.17],
+                }),
+              },
+            ]}
+          />
+          <LinearGradient
+            colors={tokens.gradient.primary}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={[styles.face, compact && { width: 42 }]}
+          >
+            <LinearGradient
+              colors={["rgba(255,255,255,0.12)", "rgba(255,255,255,0)"]}
+              style={styles.glass}
+            />
+            <Animated.View
+              pointerEvents="none"
+              style={[
+                styles.sheen,
+                {
+                  transform: [
+                    {
+                      translateX: glow.interpolate({
+                        inputRange: [0, 1],
+                        outputRange: [-64, 64],
+                      }),
+                    },
+                    { rotate: "-20deg" },
+                  ],
+                },
+              ]}
+            />
+            {!compact && (
+              <Ionicons
+                name="sparkles"
+                size={11}
+                color={tokens.color.surfaceTint}
+              />
+            )}
+            <Text
+              numberOfLines={1}
+              maxFontSizeMultiplier={1.1}
+              style={styles.label}
+            >
+              DIY
+            </Text>
+          </LinearGradient>
+        </>
+      )}
     </Pressable>
   );
 }

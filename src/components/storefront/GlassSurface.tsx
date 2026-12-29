@@ -1,5 +1,6 @@
 import { Platform, StyleSheet, View, type ViewProps } from "react-native";
 import { CakeCityLoader as ActivityIndicator } from "@/components/ui/CakeCityLoader";
+import { useGlassSettings } from "@/design/GlassProvider";
 import { Text } from "@/components/ui/Typography";
 import { tokens } from "@/theme/tokens";
 import { useTheme, useThemedStyles } from "@/theme/ThemeProvider";
@@ -7,6 +8,7 @@ import { useTheme, useThemedStyles } from "@/theme/ThemeProvider";
 /** A single opaque layer keeps controls legible over photos and scrolling content. */
 export function GlassSurface({ style, ...props }: ViewProps) {
   const { colors, isDark, highContrast } = useTheme();
+  const { solid } = useGlassSettings();
   return (
     <View
       {...props}
@@ -14,7 +16,9 @@ export function GlassSurface({ style, ...props }: ViewProps) {
         baseStyles.surface,
         { backgroundColor: colors.surface, borderColor: colors.border },
         style,
-        !highContrast && (isDark ? baseStyles.darkEdge : baseStyles.lightEdge),
+        !solid &&
+          !highContrast &&
+          (isDark ? baseStyles.darkEdge : baseStyles.lightEdge),
       ]}
     />
   );

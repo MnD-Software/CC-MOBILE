@@ -106,7 +106,13 @@ function ShopContent({ searchOnly }: { searchOnly: boolean }) {
   const active = useScreenActive();
   const invite = useInvitation(false, active && entries.length > 0);
   const styles = useThemedStyles(baseStyles);
-  const { width: screenWidth, fontScale } = useWindowDimensions();
+  const {
+    width: screenWidth,
+    height: screenHeight,
+    fontScale,
+  } = useWindowDimensions();
+  const compact = screenWidth < 360 || screenHeight <= 700;
+  const paneGutter = screenWidth < 360 ? 6 : 10;
   const compactHeader = screenWidth < 400 || fontScale > 1.2;
   const { customer } = useAuth();
   const plan = useCakePlan((s) =>
@@ -415,7 +421,11 @@ function ShopContent({ searchOnly }: { searchOnly: boolean }) {
     tileWidth,
     gap: productGap,
     inset,
-  } = productGrid(paneWidth - 20, fontScale, searchOnly || !!debounced);
+  } = productGrid(
+    paneWidth - 2 * paneGutter,
+    fontScale,
+    searchOnly || !!debounced,
+  );
   const renderProduct = useCallback(
     ({ item }: { item: StoreProduct }) => (
       <View style={{ width: tileWidth }}>
@@ -641,6 +651,7 @@ function ShopContent({ searchOnly }: { searchOnly: boolean }) {
                     onPress={() => selectDepartment(item.id)}
                     style={({ pressed }) => [
                       styles.railItem,
+                      compact && { minHeight: 68, paddingVertical: 4 },
                       selected && styles.railSelected,
                       pressed && { opacity: 0.72 },
                     ]}
@@ -648,6 +659,7 @@ function ShopContent({ searchOnly }: { searchOnly: boolean }) {
                     <View
                       style={[
                         styles.thumb,
+                        compact && { width: 44, height: 44, borderRadius: 14 },
                         selected && { borderColor: colors.brandStrong },
                       ]}
                     >
@@ -657,7 +669,14 @@ function ShopContent({ searchOnly }: { searchOnly: boolean }) {
                         transition={0}
                         recyclingKey={item.id}
                         cachePolicy="memory-disk"
-                        style={styles.categoryImage}
+                        style={[
+                          styles.categoryImage,
+                          compact && {
+                            width: 36,
+                            height: 36,
+                            borderRadius: 10,
+                          },
+                        ]}
                         accessible={false}
                       />
                     </View>
@@ -993,7 +1012,7 @@ function ShopContent({ searchOnly }: { searchOnly: boolean }) {
               contentContainerStyle={[
                 styles.content,
                 {
-                  paddingHorizontal: 10 + inset,
+                  paddingHorizontal: paneGutter + inset,
                   paddingBottom: insets.bottom + 128,
                 },
               ]}
@@ -1003,8 +1022,8 @@ function ShopContent({ searchOnly }: { searchOnly: boolean }) {
               keyboardShouldPersistTaps="handled"
               keyboardDismissMode="on-drag"
               showsVerticalScrollIndicator={false}
-              initialNumToRender={6}
-              maxToRenderPerBatch={6}
+              initialNumToRender={compact ? 4 : 6}
+              maxToRenderPerBatch={compact || Platform.OS === "android" ? 3 : 6}
               windowSize={5}
               removeClippedSubviews={Platform.OS === "android"}
               refreshing={pulling}

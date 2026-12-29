@@ -642,109 +642,22 @@ test("DIY offers colours, then shape, tiers and icing, and keeps every tier colo
   assert.deepEqual([...saved.selections.icing], ["hard"]);
 });
 
-test("biometric preferences never carry an old account's state through a switch", async () => {
-  const h = hooks();
-  let owner = "alice";
-  const reads = [];
-  const listeners = new Set();
-  const context = {
-    exports: {},
-    ...h,
-    getStorageItem: () =>
-      new Promise((resolve, reject) => reads.push({ resolve, reject })),
-    key: (x) => x,
-    listeners,
-    unlockDevice: async () => {},
-    setStorageItem: async () => {},
-  };
-  vm.runInNewContext(
-    extract("src/auth/biometrics.ts", "useBiometricPreference"),
-    context,
+test("app entry keeps session and staff boundaries without a device unlock overlay", () => {
+  const shell = fs.readFileSync("app/_layout.tsx", "utf8");
+  assert.match(
+    shell,
+    /<AuthProvider>[\s\S]*<StaffRouteBoundary>[\s\S]*<AppStack/,
   );
-  const render = () => {
-    h.begin();
-    const value = context.exports.component(owner);
-    h.flush();
-    return value;
-  };
-  render();
-  reads[0].resolve("1");
-  await Promise.resolve();
-  assert.equal(render().enabled, true);
-  owner = "bob";
-  const switching = render();
-  assert.equal(switching.ready, false);
-  assert.equal(switching.enabled, false);
-  reads[1].resolve("0");
-  await Promise.resolve();
-  assert.equal(render().ready, true);
-  assert.equal(render().enabled, false);
-  owner = "charlie";
-  render();
-  owner = "dana";
-  render();
-  reads[2].resolve("1");
-  reads[3].resolve("0");
-  await Promise.resolve();
-  assert.equal(render().enabled, false);
-});
-
-test("a biometric prompt finishing late cannot unlock the next account", async () => {
-  const h = hooks();
-  let customer = { id: "alice" };
-  let finish;
-  const context = {
-    exports: {},
-    require: () => ({ jsx, jsxs: jsx }),
-    ...h,
-    useAuth: () => ({ customer, logout: async () => {} }),
-    useTheme: () => ({ colors: {} }),
-    useBiometricPreference: () => ({ ready: true, enabled: true }),
-    recentlyUnlocked: () => false,
-    AppState: { addEventListener: () => ({ remove() {} }) },
-    View: "View",
-    Text: "Text",
-    BrandLogo: "Logo",
-    Button: "Button",
-    unlockDevice: () =>
-      new Promise((resolve) => {
-        finish = resolve;
-      }),
-    disableBiometricUnlock: async () => {},
-    Date,
-  };
-  vm.runInNewContext(
-    extract("src/auth/BiometricGate.tsx", "BiometricGate"),
-    context,
-  );
-  let tree;
-  const render = () => {
-    h.begin();
-    tree = context.exports.component({ children: "private content" });
-    h.flush();
-  };
-  render();
-  render();
-  find(
-    tree,
-    (n) => n.type === "Button" && n.props.label === "Use Face ID / fingerprint",
-  ).props.onPress();
-  customer = { id: "bob" };
-  render();
-  render();
-  finish();
-  await Promise.resolve();
-  await Promise.resolve();
-  render();
-  assert.equal(tree.props.children[0].props.pointerEvents, "none");
-  assert.ok(
-    find(
-      tree,
-      (n) =>
-        n.type === "Button" &&
-        n.props.label === "Sign in with account password",
-    ),
-  );
+  for (const file of [
+    "app/_layout.tsx",
+    "src/auth/AuthProvider.tsx",
+    "src/features/account/AccountPrivacyScreen.tsx",
+  ]) {
+    assert.doesNotMatch(
+      fs.readFileSync(file, "utf8"),
+      /BiometricGate|BiometricSettings|unlockDevice|authenticateAsync|expo-local-authentication/,
+    );
+  }
 });
 
 test("policy pages keep the policy and exclude the imported blog sidebar", () => {

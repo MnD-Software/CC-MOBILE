@@ -86,12 +86,15 @@ test("platform sheets preserve dismissal, content and footer actions", () => {
   }
 });
 
-test("floating notifications layer the text above glass in both themes", () => {
+test("floating notifications use platform surfaces in both themes", () => {
   for (const platform of ["ios", "android", "web"]) {
     for (const dark of [false, true]) {
       const { ToastMessage } = controls(platform, dark);
       const html = renderToStaticMarkup(el(ToastMessage, { message: "Saved" }));
-      assert.match(html, /message-blur.*message-shine.*>Saved</);
+      if (platform === "android") {
+        assert.doesNotMatch(html, /message-blur|message-shine/);
+        assert.match(html, />Saved</);
+      } else assert.match(html, /message-blur.*message-shine.*>Saved</);
     }
   }
 });
@@ -111,15 +114,16 @@ test("reduced transparency and high contrast keep the message surface opaque", (
   }
 });
 
-test("Android avoids sampling inline notices or using blur on older versions", () => {
+test("Android avoids sampling inline notices and floating messages", () => {
   for (const [version, floating] of [
     [30, true],
     [34, false],
+    [34, true],
   ]) {
     const { MessageSurface } = controls("android", false, { version });
     const html = renderToStaticMarkup(el(MessageSurface, { floating }));
     assert.doesNotMatch(html, /message-blur/);
-    assert.match(html, /message-shine/);
+    assert.doesNotMatch(html, /message-shine/);
   }
 });
 
