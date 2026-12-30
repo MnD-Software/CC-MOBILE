@@ -2662,7 +2662,7 @@ export function InventoryEditor({
             paddingBottom:
               Platform.OS === "ios"
                 ? Math.max(10, Math.round(insets.bottom * 0.65)) + 74
-                : insets.bottom + (insets.bottom >= 40 ? 70 : 80),
+                : insets.bottom + (Platform.OS === "android" ? 88 : 80),
             borderTopWidth: 1,
             borderTopColor: colors.border,
             backgroundColor: colors.surface,

@@ -32,12 +32,14 @@ test("Home keeps carousel paging exact and fits two cakes across on phones", () 
     );
     assert.ok(2 * collectionCardWidth + collectionGap <= contentWidth);
     assert.ok(2 * productCardWidth + 13 <= contentWidth);
-    const count = width >= 600 ? 6 : width >= 390 ? 4 : 3;
-    assert.ok(occasionWidth >= 82);
-    assert.equal(
-      count * occasionWidth + (count - 1) * occasionGap,
-      contentWidth,
+    const count = width >= 600 ? 6 : width >= 360 ? 4 : 3;
+    assert.equal(homeLayout(width, height, 1).occasionColumns, count);
+    assert.ok(occasionWidth >= 74);
+    assert.ok(
+      count * occasionWidth + (count - 1) * occasionGap <= contentWidth,
     );
+    if (width <= 390)
+      assert.ok(occasionWidth + occasionGap - occasionSize <= 26);
     assert.ok(occasionSize >= 44 && occasionSize < occasionWidth);
   }
 });
@@ -47,21 +49,20 @@ test("Occasions keep their text budget and expand to complete rows", () => {
     for (let width = 320; width <= 600; width++) {
       const { contentWidth, occasionColumns, occasionWidth, gridWidth } =
         homeLayout(width, 844, scale);
-      assert.ok(occasionWidth >= 82 * scale);
-      assert.ok(gridWidth >= occasionWidth);
+      const { compactLabels, gridSpan } = homeLayout(width, 844, scale);
+      const min = (compactLabels ? 74 : 82) * scale;
+      assert.ok(occasionWidth >= min);
+      assert.ok(gridWidth >= min);
       const columns = Math.min(3, occasionColumns);
       assert.equal(6 % columns, 0);
       assert.ok(
-        Math.abs(
-          columns * gridWidth + (columns - 1) * occasionGap - contentWidth,
-        ) < 0.01,
+        Math.abs(columns * gridWidth + (columns - 1) * occasionGap - gridSpan) <
+          0.01,
       );
+      assert.ok(gridSpan <= contentWidth + 0.01);
       assert.ok(
-        Math.abs(
-          occasionColumns * occasionWidth +
-            (occasionColumns - 1) * occasionGap -
-            contentWidth,
-        ) < 0.01,
+        occasionColumns * occasionWidth + (occasionColumns - 1) * occasionGap <=
+          contentWidth + 0.01,
       );
     }
   }

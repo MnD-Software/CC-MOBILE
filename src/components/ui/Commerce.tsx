@@ -1,3 +1,4 @@
+import { checkScrollPerformance } from "@/design/device-tier";
 import { recordPerformanceMetric } from "@/observability/commerce-events";
 import { TypingScrollView } from "./TypingScrollView";
 import { PinkSimbaPortrait } from "@/features/account/PinkSimba";
@@ -526,6 +527,7 @@ export function Screen({
         {fixedContent}
         {scroll ? (
           <TypingScrollView
+            onScrollBeginDrag={checkScrollPerformance}
             ref={scrollRef}
             showsVerticalScrollIndicator={false}
             keyboardShouldPersistTaps="handled"
@@ -759,9 +761,10 @@ export function FavouriteButton({
   const toast = useToast();
   const { colors } = useTheme();
   const { customer } = useAuth();
-  const saved = usePreferences(selectSavedSlugs);
+  const selected = usePreferences((state) =>
+    selectSavedSlugs(state).includes(product.slug),
+  );
   const toggle = usePreferences((state) => state.toggleSavedProduct);
-  const selected = (saved ?? []).includes(product.slug);
   const reduceMotion = useReducedMotion();
   const heartScale = useRef(new Animated.Value(1)).current;
   useEffect(() => () => heartScale.stopAnimation(), [heartScale]);

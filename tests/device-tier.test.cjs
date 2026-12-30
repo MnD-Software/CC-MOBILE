@@ -44,6 +44,14 @@ test("budget and older phones get the lite tier; modern phones keep everything",
     ),
     "lite",
   );
+  assert.equal(
+    guessTier(phone("ios", "17.4", { pixelRatio: 2, width: 375, height: 667 })),
+    "lite",
+  );
+  assert.equal(
+    guessTier(phone("android", 34, { pixelRatio: 2, width: 360, height: 770 })),
+    "lite",
+  );
   assert.equal(guessTier(phone("ios", "17.4")), "full");
   assert.equal(guessTier(phone("ios", "14.8")), "lite");
   assert.equal(guessTier(phone("web", "", { cores: 2 })), "lite");
@@ -53,6 +61,10 @@ test("budget and older phones get the lite tier; modern phones keep everything",
 test("a measured frame rate below 45 fps downgrades; too few samples decide nothing", () => {
   assert.equal(tierFromFrames(Array(60).fill(16.7)), "full");
   assert.equal(tierFromFrames(Array(40).fill(33)), "lite");
+  assert.equal(
+    tierFromFrames([...Array(27).fill(16), ...Array(13).fill(33)]),
+    "lite",
+  );
   assert.equal(tierFromFrames(Array(5).fill(33)), null);
   // One long pause (e.g. a GC) does not condemn a fast phone.
   assert.equal(tierFromFrames([...Array(59).fill(16.7), 900]), "full");
@@ -115,7 +127,7 @@ test("the delayed probe measures real frames after startup and ignores backgroun
       start;
     const context = {
       exports: {},
-      require: () => ({}),
+      require: () => ({ Platform: { OS: "android" } }),
       Date: { now: () => time },
       requestAnimationFrame: (fn) => {
         frame = fn;
@@ -141,5 +153,18 @@ test("the delayed probe measures real frames after startup and ignores backgroun
       context.exports.deviceTier(),
       interval === 16 ? "full" : "lite",
     );
+    if (interval === 16) {
+      context.exports.checkScrollPerformance();
+      assert.ok(frame);
+      for (let i = 0; frame && i < 60; i++) {
+        const next = frame;
+        frame = undefined;
+        time += 33;
+        next(time);
+      }
+      assert.equal(context.exports.deviceTier(), "lite");
+      context.exports.checkScrollPerformance();
+      assert.equal(frame, undefined);
+    }
   }
 });

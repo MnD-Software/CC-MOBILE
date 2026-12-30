@@ -1,3 +1,4 @@
+import { useDeviceTier } from "@/design/device-tier";
 import { useEffect, useRef, useState } from "react";
 import { Animated, Platform, View } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
@@ -15,7 +16,9 @@ export function OrderMilestoneMarquee({
   active: boolean;
   backgroundColor: string;
 }) {
-  const { isResolved, reduceMotion } = useMotionAccessibilityPreference();
+  const { isResolved, reduceMotion: reduce } =
+    useMotionAccessibilityPreference();
+  const reduceMotion = useDeviceTier() === "lite" || reduce;
   const offset = useRef(new Animated.Value(0)).current;
   const [width, setWidth] = useState(0);
   useEffect(() => {

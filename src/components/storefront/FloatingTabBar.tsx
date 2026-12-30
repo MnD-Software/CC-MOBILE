@@ -166,7 +166,94 @@ const materialIcons = [
   "person",
 ] as const;
 
-function AndroidNavigation({ activeIndex, navigateTo, companion }: RailProps) {
+// Only load Jetpack Compose on Android. The native Material bar handles
+// system insets, touch feedback, selection motion and TalkBack semantics.
+function AndroidNavigation(props: RailProps) {
+  if (!globalThis.expo?.getViewConfig?.("ExpoUI", "NavigationBarItemView")) {
+    return <AndroidFallback {...props} />;
+  }
+  return <MaterialNavigation {...props} />;
+}
+function MaterialNavigation({ activeIndex, navigateTo, companion }: RailProps) {
+  const {
+    Host,
+    NavigationBar,
+    NavigationBarItem,
+    Icon,
+    Text: Label,
+  } = require("@expo/ui/jetpack-compose") as typeof import("@expo/ui/jetpack-compose");
+  const { colors, isDark, highContrast } = useTheme();
+  const { width, fontScale } = useWindowDimensions();
+  const pending = useRef<number | null>(null);
+  useEffect(() => {
+    pending.current = null;
+  }, [activeIndex]);
+  const images = [
+    require("../../../assets/navigation/home.xml"),
+    require("../../../assets/navigation/shop.xml"),
+    require("../../../assets/navigation/club.xml"),
+    require("../../../assets/navigation/orders.xml"),
+    require("../../../assets/navigation/profile.xml"),
+  ];
+  const itemColors = {
+    selectedIndicatorColor: isDark ? "#632340" : "#FFDAEC",
+    selectedIconColor: isDark ? "#FFF0F7" : "#770043",
+    selectedTextColor: colors.brandStrong,
+    unselectedIconColor: highContrast ? colors.ink : colors.muted,
+    unselectedTextColor: highContrast ? colors.ink : colors.muted,
+  };
+  return (
+    <View
+      style={[
+        baseStyles.position,
+        { bottom: 0, backgroundColor: colors.surface },
+      ]}
+    >
+      {companion && <NavbarCompanion />}
+      <Host
+        matchContents={{ vertical: true }}
+        style={{ width: "100%" }}
+        colorScheme={isDark ? "dark" : "light"}
+        seedColor={colors.brandStrong}
+      >
+        <NavigationBar containerColor={colors.surface} tonalElevation={0}>
+          {destinations.map((item, index) => (
+            <NavigationBarItem
+              key={item.name}
+              selected={index === activeIndex}
+              alwaysShowLabel
+              colors={itemColors}
+              onClick={() => {
+                const interrupted =
+                  pending.current !== null && pending.current !== index;
+                pending.current = index;
+                navigateTo(index, interrupted);
+              }}
+            >
+              <NavigationBarItem.Icon>
+                <Icon source={images[index]} size={24} />
+              </NavigationBarItem.Icon>
+              <NavigationBarItem.Label>
+                <Label
+                  maxLines={1}
+                  overflow="ellipsis"
+                  style={{
+                    fontSize: width < 360 || fontScale > 1.2 ? 11 : 12,
+                    fontWeight: index === activeIndex ? "700" : "500",
+                  }}
+                >
+                  {item.label}
+                </Label>
+              </NavigationBarItem.Label>
+            </NavigationBarItem>
+          ))}
+        </NavigationBar>
+      </Host>
+    </View>
+  );
+}
+
+function AndroidFallback({ activeIndex, navigateTo, companion }: RailProps) {
   const { colors, isDark, highContrast } = useTheme();
   const insets = useSafeAreaInsets();
   const { width, height, fontScale } = useWindowDimensions();

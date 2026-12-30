@@ -171,8 +171,12 @@ test("catalogue browsing keeps search and bag controls outside the product scrol
   );
   assert.deepEqual(home.match(/\bonScroll=\{\w+\}/g), [
     "onScroll={trackPageScroll}",
-    "onScroll={trackSlide}",
   ]);
+  assert.match(
+    home,
+    /onScroll=\{Platform.OS === "web" \? trackSlide : undefined\}/,
+  );
+  assert.match(home, /onMomentumScrollEnd=\{\(event\) =>\s*finishSlide/);
   assert.match(commerce, /height: 44/);
   assert.match(shop, /<Screen\s+scroll=\{false\}[\s\S]*?<CommerceBrowseHeader/);
   assert.match(shop, /ref=\{searchInputRef\}/);
@@ -299,7 +303,7 @@ test("search, account identity and checkout location stay customer-controlled", 
   assert.match(shop, /initialNumToRender=\{compact \? 4 : 6\}/);
   assert.match(
     shop,
-    /maxToRenderPerBatch=\{compact \|\| Platform\.OS === "android" \? 3 : 6\}/,
+    /maxToRenderPerBatch=\{\s*lite \? 2 : compact \|\| Platform\.OS === "android" \? 3 : 6\s*\}/,
   );
   assert.match(shop, /removeClippedSubviews=\{Platform\.OS === "android"\}/);
   assert.match(shop, /useSafeAreaInsets/);

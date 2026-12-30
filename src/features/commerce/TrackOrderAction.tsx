@@ -1,3 +1,4 @@
+import { useDeviceTier } from "@/design/device-tier";
 import { useEffect, useRef } from "react";
 import { Animated, Easing, Platform, Pressable, View } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
@@ -17,7 +18,9 @@ export function TrackOrderAction({
   onPress: () => void;
 }) {
   const { colors } = useTheme();
-  const { reduceMotion, isResolved } = useMotionAccessibilityPreference();
+  const { reduceMotion: reduce, isResolved } =
+    useMotionAccessibilityPreference();
+  const reduceMotion = useDeviceTier() === "lite" || reduce;
   const motion = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     motion.setValue(0);

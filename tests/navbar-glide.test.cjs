@@ -12,6 +12,7 @@ function navbar(
   bottom = 20,
   member = null,
   viewport = { width: 390, height: 844, fontScale: 1 },
+  compose = true,
 ) {
   const gradients = [],
     routes = [];
@@ -25,11 +26,19 @@ function navbar(
     width = 358;
   const jsx = (type, props) => {
     if (
-      ["NavbarCompanion", "AndroidNavigation", "FloatingRail"].includes(
-        type?.name,
-      )
+      [
+        "NavbarCompanion",
+        "AndroidNavigation",
+        "FloatingRail",
+        "MaterialNavigation",
+        "AndroidFallback",
+      ].includes(type?.name)
     )
       return type(props);
+    if (type === materialItem) {
+      const label = props.children[1].props.children.props.children;
+      tabs[label] = { ...props, onPress: props.onClick };
+    }
     if (type === "NavbarSimba") companion = true;
     if (type === "Gradient") gradients.push(props);
     if (props.accessibilityRole === "tab")
@@ -46,7 +55,15 @@ function navbar(
       },
     },
   ).outputText;
+  const materialItem = { Icon: "IconSlot", Label: "LabelSlot" };
   const modules = {
+    "@expo/ui/jetpack-compose": {
+      Host: "ComposeHost",
+      NavigationBar: "NavigationBar",
+      NavigationBarItem: materialItem,
+      Icon: "ComposeIcon",
+      Text: "Label",
+    },
     "@expo/vector-icons/MaterialIcons": "MaterialIcons",
     "react/jsx-runtime": { jsx, jsxs: jsx },
     react: {
@@ -100,7 +117,11 @@ function navbar(
     "@/design/GlassProvider": { useGlassSettings: () => ({ solid: false }) },
     "@/native/haptics": { selectionFeedback() {} },
   };
-  const context = { exports: {}, require: (id) => modules[id] ?? {} };
+  const context = {
+    expo: { getViewConfig: () => (compose ? {} : null) },
+    exports: {},
+    require: (id) => (id.endsWith(".xml") ? id : (modules[id] ?? {})),
+  };
   vm.runInNewContext(source, context);
   let companion = false;
   function render(route, reduce = false, railWidth = 358) {
@@ -146,11 +167,23 @@ test("Android shows five Material tabs with native ripple and no floating lens",
       render("/orders");
       assert.equal(Object.keys(tabs).length, 5);
       for (const [name, tab] of Object.entries(tabs)) {
-        assert.equal(tab.accessibilityState.selected, name === "Orders");
-        assert.ok(tab.android_ripple.color);
-        assert.equal(tab.style.minHeight, width === 320 ? 60 : 68);
-        assert.equal(tab.children[0].props.children.type, "MaterialIcons");
+        assert.equal(tab.selected, name === "Orders");
+        assert.equal(tab.alwaysShowLabel, true);
+        assert.ok(tab.colors.selectedIndicatorColor);
+        const icon = tab.children[0].props.children;
+        assert.equal(icon.type, "ComposeIcon");
+        assert.equal(icon.props.size, 24);
+        assert.ok(
+          fs.existsSync(
+            require("node:path").resolve(
+              "src/components/storefront",
+              icon.props.source,
+            ),
+          ),
+        );
       }
+      tabs.Orders.onPress();
+      assert.equal(routes.length, 0);
       tabs.Shop.onPress();
       assert.deepEqual(routes, ["/(tabs)/shop"]);
       assert.equal(gradients.length, 0);
@@ -208,4 +241,21 @@ test("returning to Home before a route commits cancels the pending destination",
     }
     assert.ok(gradients.some((g) => g.locations?.[1] === 0.48));
   }
+});
+
+test("Android keeps tap navigation when Compose is absent in an older shell", () => {
+  const { render, tabs, routes, glides } = navbar(
+    "android",
+    false,
+    32,
+    null,
+    undefined,
+    false,
+  );
+  render("/product/lotus");
+  assert.equal(tabs.Shop.accessibilityState.selected, true);
+  assert.ok(tabs.Shop.android_ripple.color);
+  tabs.Shop.onPress();
+  assert.deepEqual(routes, ["/(tabs)/shop"]);
+  assert.equal(glides.length, 0);
 });

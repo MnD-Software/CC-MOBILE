@@ -1,4 +1,4 @@
-export const occasionGap = 10;
+export const occasionGap = 6;
 export const collectionGap = 10;
 
 export function homeLayout(
@@ -15,9 +15,12 @@ export function homeLayout(
     ),
   );
   const largeText = fontScale > 1.15;
-  // Reserve room for "Baby shower" and "Anniversary" at the user's text size.
-  // Expand six occasions into balanced rows rather than leaving two orphans.
-  const labelWidth = Math.ceil(82 * Math.max(1, fontScale));
+  // Keep the circles close together instead of stretching three labels to
+  // fill a narrow phone. Leave room for a swipe hint below four full tiles.
+  const compactLabels = contentWidth < 358 && fontScale <= 1.1;
+  const labelWidth = Math.ceil(
+    (compactLabels ? 74 : 82) * Math.max(1, fontScale),
+  );
   const capacity = Math.max(
     1,
     Math.floor((contentWidth + occasionGap) / (labelWidth + occasionGap)),
@@ -26,9 +29,13 @@ export function homeLayout(
   const gridColumns = Math.min(3, occasionColumns);
   const tileWidth = (columns: number) =>
     (contentWidth - (columns - 1) * occasionGap) / columns;
-  const occasionWidth = tileWidth(occasionColumns);
-  const gridWidth = tileWidth(gridColumns);
-  const occasionSize = Math.min(62, occasionWidth);
+  const occasionWidth = Math.min(
+    tileWidth(occasionColumns),
+    Math.max(labelWidth, occasionColumns === 4 ? 96 : 86),
+  );
+  const gridWidth = Math.min(tileWidth(gridColumns), Math.max(94, labelWidth));
+  const occasionSize = Math.min(66, occasionWidth - 10);
+  const gridSpan = gridWidth * gridColumns + occasionGap * (gridColumns - 1);
   const collectionCardWidth = Math.min(
     contentWidth,
     Math.round(
@@ -48,6 +55,8 @@ export function homeLayout(
   return {
     contentWidth,
     heroHeight,
+    compactLabels,
+    gridSpan,
     occasionWidth,
     occasionSize,
     occasionColumns,

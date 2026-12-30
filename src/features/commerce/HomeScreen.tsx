@@ -67,7 +67,7 @@ import {
   ProductTile,
   Screen,
 } from "@/components/ui/Commerce";
-import { useDeviceTier } from "@/design/device-tier";
+import { useDeviceTier, checkScrollPerformance } from "@/design/device-tier";
 import { Skeleton, SkeletonHandoff } from "@/components/ui/Skeleton";
 import { tokens } from "@/theme/tokens";
 import { useTheme, useThemedStyles } from "@/theme/ThemeProvider";
@@ -230,10 +230,9 @@ function HomeContent() {
     undefined,
   );
   const screenActive = useScreenActive();
-  const reduceMotion = useReducedMotion();
   const tier = useDeviceTier();
-  const simpleRail =
-    Platform.OS === "android" || tier === "lite" || reduceMotion;
+  const reduceMotion = useReducedMotion() || tier === "lite";
+  const simpleRail = Platform.OS === "android" || reduceMotion;
   const [manual, setManual] = useState(false);
   const [offscreen, setOffscreen] = useState(false);
   const invitationIndex = valentines.findIndex(
@@ -393,10 +392,11 @@ function HomeContent() {
       )
         return;
       const next = activeSlide + 2;
-      carouselRef.current?.scrollToOffset({
-        offset: next * contentWidth,
-        animated: true,
-      });
+      const offset = next * contentWidth;
+      carouselRef.current?.scrollToOffset({ offset, animated: true });
+      // Some Android versions omit momentum-end on programmatic paging.
+      if (Platform.OS !== "web")
+        scrollEnd.current = setTimeout(() => finishSlide(offset), 900);
     }, 6000);
     return () => clearInterval(timer);
   }, [
@@ -532,22 +532,24 @@ function HomeContent() {
   ]);
 
   useEffect(() => {
+    if (!screenActive || tier === "lite") return;
     const urls = dealsAndSteals
       .slice(0, 2)
       .map((product) => product.images[0]?.src)
       .filter((url): url is string => Boolean(url));
     if (urls.length)
       void Image.prefetch(urls.map(appMedia), "memory-disk").catch(() => false);
-  }, [dealsAndSteals]);
+  }, [dealsAndSteals, screenActive, tier]);
 
   useEffect(() => {
+    if (!screenActive || tier === "lite") return;
     const urls = signatureProducts
       .slice(0, 2)
       .map((product) => product.images[0]?.src)
       .filter((url): url is string => Boolean(url));
     if (urls.length)
       void Image.prefetch(urls.map(appMedia), "memory-disk").catch(() => false);
-  }, [signatureProducts]);
+  }, [signatureProducts, screenActive, tier]);
 
   useEffect(() => {
     setActiveSlide(0);
@@ -583,15 +585,15 @@ function HomeContent() {
   const trackPageScroll = useAnimatedScrollHandler((event) => {
     const y = event.contentOffset.y;
     // Separate thresholds keep small drags and the iOS top bounce from toggling the pill.
-    if (y >= 32) rewardsCompact.value = true;
-    else if (y <= 6) rewardsCompact.value = false;
+    if (y >= 32 && !rewardsCompact.value) rewardsCompact.value = true;
+    else if (y <= 6 && rewardsCompact.value) rewardsCompact.value = false;
   });
   const finishPageScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
     const y = event.nativeEvent.contentOffset.y;
     setOffscreen(y > 190);
   };
   const trackSlide = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
-    // Web and some programmatic scrolls don't send a momentum-end event.
+    // Web and short drags without momentum need an explicit settle timer.
     const offset = event.nativeEvent.contentOffset.x;
     clearTimeout(scrollEnd.current);
     scrollEnd.current = setTimeout(() => finishSlide(offset), 160);
@@ -625,6 +627,7 @@ function HomeContent() {
         </View>
         <Motion.ScrollView
           style={{ flex: 1 }}
+          onScrollBeginDrag={checkScrollPerformance}
           onScroll={trackPageScroll}
           scrollEventThrottle={16}
           onScrollEndDrag={finishPageScroll}
@@ -678,10 +681,14 @@ function HomeContent() {
                         flexGrow: 0,
                         minHeight: seasonal ? undefined : heroHeight,
                       }}
-                      initialNumToRender={3}
+                      initialNumToRender={tier === "lite" ? 2 : 3}
+                      windowSize={tier === "lite" ? 3 : 5}
+                      maxToRenderPerBatch={2}
                       initialScrollIndex={carouselItems.length > 1 ? 1 : 0}
                       ref={carouselRef}
                       onTouchStart={() => {
+                        clearTimeout(scrollEnd.current);
+                        scrollEnd.current = undefined;
                         pauseUntil.current = Date.now() + 10000;
                         touchingCarousel.current = true;
                         if (seasonal) setManual(true);
@@ -703,8 +710,14 @@ function HomeContent() {
                       })}
                       horizontal
                       keyExtractor={(item, index) => item.id + "-" + index}
-                      onScroll={trackSlide}
-                      scrollEventThrottle={32}
+                      onScroll={Platform.OS === "web" ? trackSlide : undefined}
+                      scrollEventThrottle={64}
+                      onMomentumScrollBegin={() => {
+                        if (Date.now() < pauseUntil.current) {
+                          clearTimeout(scrollEnd.current);
+                          scrollEnd.current = undefined;
+                        }
+                      }}
                       onScrollEndDrag={(event) => {
                         touchingCarousel.current = false;
                         trackSlide(event);
@@ -1246,7 +1259,11 @@ function OccasionRail({
       <View
         style={[
           styles.occasionArtwork,
-          { width: occasionSize, height: occasionSize },
+          {
+            width: occasionSize,
+            height: occasionSize,
+            borderRadius: occasionSize / 2,
+          },
           {
             backgroundColor: isDark ? colors.surfaceTint : occasion.tint,
           },
@@ -1266,7 +1283,14 @@ function OccasionRail({
           transition={120}
         />
       </View>
-      <Text style={styles.occasionLabelText}>{occasion.title}</Text>
+      <Text
+        style={[
+          styles.occasionLabelText,
+          layout.compactLabels && { fontSize: 12, lineHeight: 16 },
+        ]}
+      >
+        {occasion.title}
+      </Text>
     </Pressable>
   ));
   return (
@@ -1280,7 +1304,14 @@ function OccasionRail({
         }
       />
       {showGrid ? (
-        <View style={styles.occasionGrid}>{tiles}</View>
+        <View
+          style={[
+            styles.occasionGrid,
+            { width: layout.gridSpan, alignSelf: "center" },
+          ]}
+        >
+          {tiles}
+        </View>
       ) : (
         <ScrollView
           key={occasionWidth}
@@ -1289,7 +1320,10 @@ function OccasionRail({
           scrollEnabled={canExpand}
           snapToInterval={occasionWidth + occasionGap}
           decelerationRate="fast"
-          contentContainerStyle={styles.occasionRail}
+          contentContainerStyle={[
+            styles.occasionRail,
+            !canExpand && { flexGrow: 1, justifyContent: "center" },
+          ]}
           showsHorizontalScrollIndicator={false}
         >
           {tiles}
@@ -1518,9 +1552,9 @@ const baseStyles = StyleSheet.create({
     flexDirection: "row",
     flexWrap: "wrap",
     columnGap: occasionGap,
-    rowGap: 16,
+    rowGap: 12,
   },
-  occasionChip: { alignItems: "center", gap: 8 },
+  occasionChip: { alignItems: "center", gap: 5 },
   occasionArtwork: {
     borderRadius: 32,
     overflow: "hidden",

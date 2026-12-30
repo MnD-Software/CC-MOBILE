@@ -1,3 +1,4 @@
+import { deviceTier } from "@/design/device-tier";
 import { Image, type ImageProps, type ImageSource } from "expo-image";
 import { useEffect, useRef, useState, type ComponentRef } from "react";
 import { AppState, Platform, StyleSheet, View } from "react-native";
@@ -134,7 +135,11 @@ function ImageRequest({ style, onDisplay, onError, ...props }: ImageProps) {
           key={attempt}
           style={StyleSheet.absoluteFill}
           cachePolicy={attempt ? "none" : (props.cachePolicy ?? "memory-disk")}
-          transition={props.transition ?? (Platform.OS === "android" ? 0 : 110)}
+          transition={
+            deviceTier() === "lite"
+              ? 0
+              : (props.transition ?? (Platform.OS === "android" ? 0 : 110))
+          }
           onLoadStart={() => {
             started.current = Date.now();
             props.onLoadStart?.();

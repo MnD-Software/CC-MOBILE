@@ -22,27 +22,32 @@ type Signals = {
 export function guessTier(s: Signals): DeviceTier {
   if (s.os === "android") {
     const api = typeof s.version === "number" ? s.version : Number(s.version);
-    // Android 9 and older, or small low-density screens, are budget class.
-    if (!Number.isFinite(api) || api < 29) return "lite";
-    if (s.pixelRatio < 2 && Math.min(s.width, s.height) < 400) return "lite";
+    // Start conservatively on older OS releases and compact low-density phones.
+    if (!Number.isFinite(api) || api < 30) return "lite";
+    if (s.pixelRatio <= 2 && Math.min(s.width, s.height) <= 360) return "lite";
     return "full";
   }
   if (s.os === "ios") {
     const major = parseInt(String(s.version), 10);
-    return Number.isFinite(major) && major < 15 ? "lite" : "full";
+    if (Number.isFinite(major) && major < 16) return "lite";
+    if (s.pixelRatio <= 2 && Math.max(s.width, s.height) <= 667) return "lite";
+    return "full";
   }
   if ((s.cores && s.cores <= 2) || (s.memoryGb && s.memoryGb <= 2))
     return "lite";
   return "full";
 }
 
-/** Median frame rate over a short sample; below 45 fps means "lite". */
+/** A fast median can hide repeated dropped frames during a fling. */
 export function tierFromFrames(intervals: number[]): DeviceTier | null {
   const usable = intervals.filter((ms) => ms > 0 && ms < 1000);
   if (usable.length < 20) return null;
   const sorted = [...usable].sort((a, b) => a - b);
   const median = sorted[Math.floor(sorted.length / 2)];
-  return 1000 / median < 45 ? "lite" : "full";
+  const slowFrames = usable.filter((ms) => ms >= 30).length;
+  return 1000 / median < 45 || slowFrames >= usable.length * 0.3
+    ? "lite"
+    : "full";
 }
 
 function signals(): Signals {
@@ -72,9 +77,11 @@ function initialTier(): DeviceTier {
 
 let current: DeviceTier = initialTier();
 let probed = false;
+let sampling = false;
+let scrollSamples = 0;
 const listeners = new Set<(tier: DeviceTier) => void>();
 
-/** Samples one second of frames once per app run; only ever downgrades. */
+// Warm-up and scrolling share one bounded sample. Never run a permanent frame listener.
 function probe() {
   if (
     probed ||
@@ -83,6 +90,25 @@ function probe() {
   )
     return;
   probed = true;
+  setTimeout(measureFrames, 1500);
+}
+
+export function checkScrollPerformance() {
+  if (
+    Platform.OS === "web" ||
+    scrollSamples >= 2 ||
+    sampling ||
+    current === "lite" ||
+    typeof requestAnimationFrame !== "function"
+  )
+    return;
+  scrollSamples++;
+  measureFrames();
+}
+
+function measureFrames() {
+  if (sampling || current === "lite") return;
+  sampling = true;
   const intervals: number[] = [];
   let last: number | undefined;
   let elapsed = 0;
@@ -101,13 +127,13 @@ function probe() {
       requestAnimationFrame(step);
       return;
     }
+    sampling = false;
     if (tierFromFrames(intervals) === "lite") {
       current = "lite";
       listeners.forEach((listener) => listener(current));
     }
   };
-  // Let the screen's own mount work finish before measuring.
-  setTimeout(() => requestAnimationFrame(step), 1500);
+  requestAnimationFrame(step);
 }
 
 export function deviceTier() {

@@ -1,3 +1,4 @@
+import { useDeviceTier } from "@/design/device-tier";
 import { catalogueKind, catalogueSelectionSize } from "./catalogue-kind";
 import { CakeOptionsIcon } from "@/components/ui/CakeOptionsIcon";
 import Ionicons from "@expo/vector-icons/Ionicons";
@@ -137,7 +138,8 @@ export function ProductScreen() {
   const lookup = slug || id;
   const { width, height } = useWindowDimensions();
   const scrollY = useRef(new Animated.Value(0)).current;
-  const reduced = useReducedMotion();
+  const tier = useDeviceTier();
+  const reduced = useReducedMotion() || tier === "lite";
   const gallery =
     useRef<FlatList<{ id: number; src: string; alt?: string | null }>>(null);
   const insets = useSafeAreaInsets();
@@ -1338,7 +1340,8 @@ export function ProductScreen() {
           style={[
             styles.footer,
             {
-              marginBottom: insets.bottom + 78,
+              marginBottom:
+                insets.bottom + (Platform.OS === "android" ? 88 : 78),
               backgroundColor: colors.surface,
               borderColor: colors.border,
               borderWidth: 1,

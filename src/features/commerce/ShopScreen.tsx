@@ -1,3 +1,4 @@
+import { checkScrollPerformance, useDeviceTier } from "@/design/device-tier";
 import { usePlanPrices } from "./usePlanPrices";
 import { usePreviewSearch } from "../experience/ReviewFeatures";
 import { rankedMatches, planPrice } from "./plan-match";
@@ -111,6 +112,7 @@ function ShopContent({ searchOnly }: { searchOnly: boolean }) {
     height: screenHeight,
     fontScale,
   } = useWindowDimensions();
+  const lite = useDeviceTier() === "lite";
   const compact = screenWidth < 360 || screenHeight <= 700;
   const paneGutter = screenWidth < 360 ? 6 : 10;
   const compactHeader = screenWidth < 400 || fontScale > 1.2;
@@ -1022,8 +1024,12 @@ function ShopContent({ searchOnly }: { searchOnly: boolean }) {
               keyboardShouldPersistTaps="handled"
               keyboardDismissMode="on-drag"
               showsVerticalScrollIndicator={false}
+              onScrollBeginDrag={checkScrollPerformance}
               initialNumToRender={compact ? 4 : 6}
-              maxToRenderPerBatch={compact || Platform.OS === "android" ? 3 : 6}
+              maxToRenderPerBatch={
+                lite ? 2 : compact || Platform.OS === "android" ? 3 : 6
+              }
+              updateCellsBatchingPeriod={lite ? 35 : 50}
               windowSize={5}
               removeClippedSubviews={Platform.OS === "android"}
               refreshing={pulling}

@@ -54,22 +54,15 @@ if (Platform.OS === "ios") {
 
 const appShellModuleLoadedAt = Date.now();
 
-/**
- * Some tab switches intentionally have no stack entry. On Android, send the
- * customer back through the app before letting the system close it; a second
- * Back press on Home keeps the normal Android behaviour.
- */
+// Leave normal Back events to the stack and tab history. Only handle a signed-in deep link with no parent.
 function AndroidBackNavigator() {
   const { customer } = useAuth();
   const pathname = usePathname();
 
   useEffect(() => {
-    if (Platform.OS !== "android") return;
+    if (Platform.OS !== "android" || !customer) return;
     const listener = BackHandler.addEventListener("hardwareBackPress", () => {
-      if (router.canGoBack()) {
-        router.back();
-        return true;
-      }
+      if (router.canGoBack()) return false;
       const onHome = isStaffRole(customer?.role)
         ? pathname === "/workspace"
         : ["/", "/index", "/(tabs)", "/(tabs)/index"].includes(pathname);
@@ -80,7 +73,7 @@ function AndroidBackNavigator() {
       return false;
     });
     return () => listener.remove();
-  }, [pathname, customer?.role]);
+  }, [pathname, customer]);
 
   return null;
 }
