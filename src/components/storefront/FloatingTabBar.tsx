@@ -174,6 +174,19 @@ function AndroidNavigation(props: RailProps) {
   }
   return <MaterialNavigation {...props} />;
 }
+// Use the same brand contrast on Compose and on older Android shells.
+function androidPalette(
+  colors: ReturnType<typeof useTheme>["colors"],
+  highContrast: boolean,
+) {
+  return {
+    selectedIndicatorColor: colors.action,
+    selectedIconColor: colors.onAction,
+    selectedTextColor: colors.brandStrong,
+    unselectedIconColor: highContrast ? colors.ink : colors.muted,
+    unselectedTextColor: highContrast ? colors.ink : colors.muted,
+  };
+}
 function MaterialNavigation({ activeIndex, navigateTo, companion }: RailProps) {
   const {
     Host,
@@ -195,24 +208,23 @@ function MaterialNavigation({ activeIndex, navigateTo, companion }: RailProps) {
     require("../../../assets/navigation/orders.xml"),
     require("../../../assets/navigation/profile.xml"),
   ];
-  const itemColors = {
-    selectedIndicatorColor: isDark ? "#632340" : "#FFDAEC",
-    selectedIconColor: isDark ? "#FFF0F7" : "#770043",
-    selectedTextColor: colors.brandStrong,
-    unselectedIconColor: highContrast ? colors.ink : colors.muted,
-    unselectedTextColor: highContrast ? colors.ink : colors.muted,
-  };
+  const itemColors = androidPalette(colors, highContrast);
   return (
     <View
       style={[
         baseStyles.position,
-        { bottom: 0, backgroundColor: colors.surface },
+        {
+          bottom: 0,
+          backgroundColor: colors.surface,
+          borderTopColor: colors.border,
+          borderTopWidth: StyleSheet.hairlineWidth,
+        },
       ]}
     >
       {companion && <NavbarCompanion />}
       <Host
         matchContents={{ vertical: true }}
-        style={{ width: "100%" }}
+        style={{ width: "100%", maxWidth: 600 }}
         colorScheme={isDark ? "dark" : "light"}
         seedColor={colors.brandStrong}
       >
@@ -222,7 +234,15 @@ function MaterialNavigation({ activeIndex, navigateTo, companion }: RailProps) {
               key={item.name}
               selected={index === activeIndex}
               alwaysShowLabel
-              colors={itemColors}
+              colors={
+                item.name === "loyalty"
+                  ? {
+                      ...itemColors,
+                      unselectedIconColor: colors.brandStrong,
+                      unselectedTextColor: colors.brandStrong,
+                    }
+                  : itemColors
+              }
               onClick={() => {
                 const interrupted =
                   pending.current !== null && pending.current !== index;
@@ -239,7 +259,10 @@ function MaterialNavigation({ activeIndex, navigateTo, companion }: RailProps) {
                   overflow="ellipsis"
                   style={{
                     fontSize: width < 360 || fontScale > 1.2 ? 11 : 12,
-                    fontWeight: index === activeIndex ? "700" : "500",
+                    fontWeight:
+                      index === activeIndex || item.name === "loyalty"
+                        ? "700"
+                        : "500",
                   }}
                 >
                   {item.label}
@@ -259,7 +282,7 @@ function AndroidFallback({ activeIndex, navigateTo, companion }: RailProps) {
   const { width, height, fontScale } = useWindowDimensions();
   const available = width - insets.left - insets.right;
   const compact = available < 375 || height < 700;
-  const indicator = isDark ? "#57223D" : "#FFDAEC";
+  const palette = androidPalette(colors, highContrast);
   return (
     <View
       style={[
@@ -280,11 +303,10 @@ function AndroidFallback({ activeIndex, navigateTo, companion }: RailProps) {
         <View style={{ flexDirection: "row" }}>
           {destinations.map((item, index) => {
             const selected = index === activeIndex;
-            const tone = selected
-              ? colors.brandStrong
-              : highContrast
-                ? colors.ink
-                : colors.muted;
+            const tone =
+              selected || item.name === "loyalty"
+                ? colors.brandStrong
+                : palette.unselectedTextColor;
             return (
               <Pressable
                 key={item.name}
@@ -301,7 +323,7 @@ function AndroidFallback({ activeIndex, navigateTo, companion }: RailProps) {
                 }}
                 style={{
                   flex: 1,
-                  minHeight: compact ? 60 : 68,
+                  minHeight: compact ? 72 : 80,
                   alignItems: "center",
                   justifyContent: "center",
                   gap: 3,
@@ -316,7 +338,9 @@ function AndroidFallback({ activeIndex, navigateTo, companion }: RailProps) {
                     alignItems: "center",
                     justifyContent: "center",
                     borderRadius: 18,
-                    backgroundColor: selected ? indicator : "transparent",
+                    backgroundColor: selected
+                      ? palette.selectedIndicatorColor
+                      : "transparent",
                     borderWidth: highContrast && selected ? 1 : 0,
                     borderColor: colors.brandStrong,
                   }}
@@ -324,7 +348,7 @@ function AndroidFallback({ activeIndex, navigateTo, companion }: RailProps) {
                   <MaterialIcons
                     name={materialIcons[index]}
                     size={compact ? 22 : 24}
-                    color={tone}
+                    color={selected ? palette.selectedIconColor : tone}
                   />
                 </View>
                 <Text
@@ -334,7 +358,8 @@ function AndroidFallback({ activeIndex, navigateTo, companion }: RailProps) {
                   maxFontSizeMultiplier={available < 360 ? 1.25 : 1.4}
                   style={{
                     color: tone,
-                    fontWeight: selected ? "700" : "500",
+                    fontWeight:
+                      selected || item.name === "loyalty" ? "700" : "500",
                     fontSize: compact || fontScale > 1.2 ? 11 : 12,
                     lineHeight: 16,
                     includeFontPadding: false,

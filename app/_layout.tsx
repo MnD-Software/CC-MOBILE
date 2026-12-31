@@ -152,8 +152,8 @@ function AppShell() {
                         <FloatingTabBar />
                         <CustomerUpdates />
                         <ReorderReview />
-                        <LaunchArtwork />
                       </StaffRouteBoundary>
+                      <LaunchArtwork />
                     </LoadingLayer>
                   </CustomerPageTheme>
                 </ConfettiLayerProvider>

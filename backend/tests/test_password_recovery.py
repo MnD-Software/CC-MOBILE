@@ -299,3 +299,24 @@ def test_reset_email_https_transport_for_restricted_smtp_host(monkeypatch):
     assert message["to"] == ["customer@example.test"]
     assert "cakecity://reset-password?token=" + code in message["text"]
     assert "\n" + code + "\n" in message["text"]
+
+
+def test_preview_code_is_local_customer_only_and_single_use(monkeypatch):
+    from pathlib import Path
+    from app import preview_reset
+
+    with TestClient(app) as client:
+        customer = register(client)["customer"]
+        with Session(engine) as db:
+            monkeypatch.setattr(preview_reset, "review_database", lambda: Path("another.db"))
+            with pytest.raises(RuntimeError, match="isolated"):
+                preview_reset.issue_for_review(db, customer["email"])
+            monkeypatch.setattr(preview_reset, "review_database", lambda: Path(engine.url.database).resolve())
+            with pytest.raises(ValueError, match="No active"):
+                preview_reset.issue_for_review(db, "missing@example.test")
+            token = preview_reset.issue_for_review(db, customer["email"].upper())
+            with pytest.raises(ValueError, match="previous code"):
+                preview_reset.issue_for_review(db, customer["email"])
+        body = {"token": token, "password": "new-password-456"}
+        assert client.post("/v1/auth/reset-password", json=body).status_code == 204
+        assert client.post("/v1/auth/reset-password", json=body).status_code == 400

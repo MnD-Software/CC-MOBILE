@@ -1128,7 +1128,7 @@ function ShopContent({ searchOnly }: { searchOnly: boolean }) {
                 products.isFetchingNextPage ? (
                   <ActivityIndicator
                     style={{ padding: 20 }}
-                    color={tokens.color.brandStrong}
+                    color={colors.brandStrong}
                   />
                 ) : products.isError && rows.length ? (
                   <Feedback

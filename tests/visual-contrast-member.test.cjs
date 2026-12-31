@@ -184,3 +184,12 @@ test("full Club palettes visibly follow tiers while preserving readable text", (
     "Gold must be visibly gold, not white with a tiny tint",
   );
 });
+
+test("primary actions keep the same Cake City pink and contrast at every size", () => {
+  assert.equal(tokens.color.action, darkColors.action);
+  for (const palette of [tokens.color, darkColors]) {
+    assert.ok(contrast(palette.onAction, palette.action) >= 4.5);
+    assert.ok(contrast(palette.brandStrong, palette.brandLight) >= 4.5);
+    assert.ok(contrast(palette.mutedSoft, palette.surfaceTint) >= 4.5);
+  }
+});

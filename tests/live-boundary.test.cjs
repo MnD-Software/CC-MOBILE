@@ -28,7 +28,14 @@ test("catalogue has one live mobile boundary and no bundled product fallback", (
     assert.doesNotMatch(source, /reference-catalogue|referenceCakes/);
     assert.match(source, /staleTime: CATALOGUE_STALE_TIME_MS/);
     assert.match(source, /refetchOnMount: false/);
-    assert.match(source, /refetchOnWindowFocus: false/);
+    if (source === home) {
+      assert.match(
+        source,
+        /refetchOnWindowFocus:[\s\S]*?query.state.status === "error" \? "always" : false/,
+      );
+      assert.match(source, /catalogue.data \?\? previewRows.deals/);
+      assert.match(source, /signatures.data \?\? previewRows.signatures/);
+    } else assert.match(source, /refetchOnWindowFocus: false/);
   }
 
   assert.equal(

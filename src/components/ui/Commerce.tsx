@@ -1201,7 +1201,7 @@ export const ProductTile = memo(function ProductTile({
           ) : null}
           <Text
             style={{
-              color: compact ? colors.brandStrong : colors.ink,
+              color: colors.brandStrong,
               fontWeight: "800",
               fontSize: narrowPrice ? 12 : tight ? 13 : compact ? 14 : 16,
               ...(narrowPrice && { letterSpacing: -0.2 }),

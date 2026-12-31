@@ -64,6 +64,9 @@ export function AuthProvider({ children }: PropsWithChildren) {
   const signInAttempt = useRef(0);
   const expiry = useRef(0);
   const flight = useRef<Promise<void> | null>(null);
+  // The server rotates a refresh token exactly once. If Keychain is locked
+  // after the response, retry saving that response, never replay the old token.
+  const pendingRotation = useRef<MobileSession | null>(null);
   const storageFlight = useRef<Promise<unknown>>(Promise.resolve());
   const sessionOwner = useRef<string | null>(null);
   const withStorage = useCallback(<T,>(operation: () => Promise<T>) => {
@@ -100,6 +103,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
     const owner = sessionOwner.current;
     clearAccessToken();
     sessionOwner.current = null;
+    pendingRotation.current = null;
     expiry.current = 0;
     setSession(null);
     void import("@/native/rider-background")
@@ -112,18 +116,38 @@ export function AuthProvider({ children }: PropsWithChildren) {
     const expected = generation.current;
     flight.current = (async () => {
       try {
-        const token = await getStorageItem(REFRESH_KEY);
-        if (!token)
-          throw new ApiError("Please sign in to continue.", {
-            code: "AUTH_REQUIRED",
-            status: 401,
+        let next = pendingRotation.current;
+        if (!next) {
+          const token = await getStorageItem(REFRESH_KEY).catch(() => {
+            throw new ApiError("Waiting for secure storage.", {
+              code: "DEVICE_LOCKED",
+            });
           });
-        await accept(await authApi.refresh(token), expected);
+          if (expected !== generation.current) return;
+          if (!token)
+            throw new ApiError("Please sign in to continue.", {
+              code: "AUTH_REQUIRED",
+              status: 401,
+            });
+          next = await authApi.refresh(token);
+          if (expected !== generation.current)
+            return revoke(next.refresh_token);
+          pendingRotation.current = next;
+        }
+        try {
+          await accept(next, expected);
+          if (pendingRotation.current === next) pendingRotation.current = null;
+        } catch {
+          throw new ApiError("Waiting for secure storage.", {
+            code: "DEVICE_LOCKED",
+          });
+        }
       } catch (error) {
         // Network failure must not destroy a valid refresh session.
         if (
           error instanceof ApiError &&
           [401, 403].includes(error.status ?? 0) &&
+          !restoreCanWait(error) &&
           expected === generation.current
         ) {
           const cleanup = dropLocalSession();
@@ -201,10 +225,11 @@ export function AuthProvider({ children }: PropsWithChildren) {
     const listener = AppState.addEventListener("change", (state) => {
       if (state !== "active") return;
       if (waiting) restore();
-      else if (!expiry.current || Date.now() > expiry.current - 60000)
-        void getStorageItem(REFRESH_KEY)
-          .then((token) => (token ? refresh() : undefined))
-          .catch(() => undefined);
+      else if (
+        pendingRotation.current ||
+        (expiry.current && Date.now() > expiry.current - 60000)
+      )
+        void refresh().catch(() => undefined);
     });
     return () => {
       mounted = false;
@@ -228,6 +253,9 @@ export function AuthProvider({ children }: PropsWithChildren) {
       const expected = ++generation.current;
       const next = await operation();
       if (expected !== generation.current) return revoke(next.refresh_token);
+      if (pendingRotation.current)
+        revoke(pendingRotation.current.refresh_token);
+      pendingRotation.current = null;
       await import("@/native/rider-background")
         .then((m) => m.stopBackgroundSharing())
         .catch(() => undefined);
@@ -276,11 +304,12 @@ export function AuthProvider({ children }: PropsWithChildren) {
       logout: async () => {
         ++signInAttempt.current;
         ++generation.current;
+        const rotated = pendingRotation.current?.refresh_token;
         const cleanup = dropLocalSession();
         const token = await withStorage(async () => {
           const stored = await getStorageItem(REFRESH_KEY).catch(() => null);
           await Promise.all([deleteStorageItem(REFRESH_KEY), cleanup]);
-          return stored;
+          return rotated ?? stored;
         });
         if (token) await authApi.logout(token).catch(() => undefined);
       },

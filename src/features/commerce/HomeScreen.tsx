@@ -275,8 +275,10 @@ function HomeContent() {
     // fallback when NetInfo has already marked the device offline.
     networkMode: "always",
     refetchOnMount: false,
-    refetchOnReconnect: true,
-    refetchOnWindowFocus: false,
+    refetchOnReconnect: (query) =>
+      query.state.status === "error" ? "always" : true,
+    refetchOnWindowFocus: (query) =>
+      query.state.status === "error" ? "always" : false,
   });
   const signatures = useQuery({
     queryKey: ["catalogue", "home", "category", 229],
@@ -290,13 +292,18 @@ function HomeContent() {
     gcTime: CATALOGUE_GC_TIME_MS,
     networkMode: "always",
     refetchOnMount: false,
-    refetchOnReconnect: true,
-    refetchOnWindowFocus: false,
+    refetchOnReconnect: (query) =>
+      query.state.status === "error" ? "always" : true,
+    refetchOnWindowFocus: (query) =>
+      query.state.status === "error" ? "always" : false,
   });
 
   const products = useMemo(
-    () => (catalogue.data ?? []).filter((p) => p.images.length > 0),
-    [catalogue.data],
+    () =>
+      (catalogue.data ?? previewRows.deals ?? []).filter(
+        (p) => p.images.length > 0,
+      ),
+    [catalogue.data, previewRows.deals],
   );
   const dealsAndSteals = useMemo(
     () => dealCarouselProducts(products),
@@ -450,7 +457,7 @@ function HomeContent() {
   );
   const signatureProducts = useMemo(
     () =>
-      (signatures.data ?? [])
+      (signatures.data ?? previewRows.signatures ?? [])
         .filter(
           (product) =>
             product.images.length > 0 &&
@@ -459,7 +466,7 @@ function HomeContent() {
             productPrice(product) !== null,
         )
         .slice(0, 6),
-    [signatures.data],
+    [signatures.data, previewRows.signatures],
   );
   const { prices: planPrices } = usePlanPrices(planForHome);
   const plannedPicks = useMemo(
@@ -650,7 +657,7 @@ function HomeContent() {
             gap={height <= 700 || width < 360 ? 14 : 20}
             placeholder={<HomeSkeleton occasions={occasions} />}
           >
-            {catalogue.isError && !seasonal ? (
+            {catalogue.isError && !products.length && !seasonal ? (
               <>
                 <View style={styles.carouselSection}>
                   <EmptyDealSlide
@@ -880,7 +887,7 @@ function HomeContent() {
                     </ScrollView>
                   </View>
                 ) : null}
-                {seasonal && catalogue.isError ? (
+                {seasonal && catalogue.isError && !products.length ? (
                   <Feedback
                     error={catalogue.error}
                     onRetry={() => void catalogue.refetch()}

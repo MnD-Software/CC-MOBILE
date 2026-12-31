@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { api } from "@/api/client";
+import { api, ApiError } from "@/api/client";
 const customerSchema = z.object({
   id: z.string(),
   email: z.string(),
@@ -82,12 +82,32 @@ export const authApi = {
   }) => session("/v1/auth/mobile/register", input),
   google: (idToken: string) =>
     session("/v1/auth/mobile/google", { id_token: idToken }),
-  refresh: (refreshToken: string) =>
-    session(
-      "/v1/auth/mobile/refresh",
-      { refresh_token: refreshToken },
-      REFRESH_TIMEOUT_MS,
-    ),
+  refresh: async (refreshToken: string) => {
+    try {
+      return await session(
+        "/v1/auth/mobile/refresh",
+        { refresh_token: refreshToken },
+        REFRESH_TIMEOUT_MS,
+      );
+    } catch (error) {
+      // An HTML gateway denial is not an authentication decision from Cake City.
+      if (
+        error instanceof ApiError &&
+        [401, 403].includes(error.status ?? 0) &&
+        !error.details
+      ) {
+        throw new ApiError("Waiting for Cake City.", {
+          code: "REFRESH_INTERRUPTED",
+          status: error.status ?? undefined,
+        });
+      }
+      if (error instanceof z.ZodError)
+        throw new ApiError("Waiting for Cake City.", {
+          code: "REFRESH_INTERRUPTED",
+        });
+      throw error;
+    }
+  },
   logout: (refreshToken: string) =>
     api.post<void>(
       "/v1/auth/mobile/logout",

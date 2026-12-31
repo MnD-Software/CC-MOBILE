@@ -107,7 +107,11 @@ export function AuthScreen({
   const params = useLocalSearchParams<{ token?: string }>();
   const localAccess =
     env.reviewCheckout && (mode === "login" || mode === "register");
-  const [resetCode, setResetCode] = useState("");
+  const [needsHelp, setNeedsHelp] = useState(false);
+  const [resetCode, setResetCode] = useState(
+    typeof params.token === "string" ? params.token : "",
+  );
+  const [pasteCode, setPasteCode] = useState(!params.token);
   const [email, setEmail] = useState("");
   const [passwordText, setPassword] = useState("");
   // Keyboard submit and autofill can arrive before React renders the last edit.
@@ -128,10 +132,9 @@ export function AuthScreen({
   const [resendAt, setResendAt] = useState(0);
   const [resendSeconds, setResendSeconds] = useState(0);
   const byCode = mode === "login" && codeLogin;
-  // iOS can offer Keychain authentication from either field in a login pair.
+  // Native password managers can launch their own device unlock from either field.
   const manualSignIn =
-    localAccess ||
-    (Platform.OS === "ios" && mode === "login" && !byCode && !auth.customer);
+    localAccess || (Platform.OS !== "web" && mode === "login" && !byCode);
   const verifying = byCode && !!sentTo;
   const collage = (mode === "login" || mode === "register") && !verifying;
   useEffect(() => {
@@ -249,7 +252,8 @@ export function AuthScreen({
     auth.customer?.role,
   ]);
   async function submit(resend = false) {
-    if (submitting.current || auth.restoring || remaining > 0) return;
+    if (submitting.current || auth.restoring || remaining > 0 || success)
+      return;
     const loginKey = accountKey(draft.current.email);
     const password = draft.current.password;
     submitting.current = true;
@@ -295,7 +299,7 @@ export function AuthScreen({
           rider: rider.signInRider,
           ridersEnabled: rider.odooRiderEnabled,
         });
-        if (!localAccess) void finishPasswordEntry(loginKey, password);
+        if (!manualSignIn) void finishPasswordEntry(loginKey, password);
         if (result === "rider") {
           router.replace("/odoo-rider");
         }
@@ -327,26 +331,44 @@ export function AuthScreen({
         return;
       }
       if (mode === "forgot") {
+        Keyboard.dismiss();
         await authApi.forgotPassword(loginKey);
+        setNeedsHelp(false);
         setSuccess(
-          "If an account matches this email, a reset link is on its way.",
+          "If this email matches an account, open the link or paste the code from your email within 30 minutes. Check your spam folder too.",
         );
       }
       if (mode === "reset") {
-        const code = (params.token || resetCode)
+        const code = resetCode
           .trim()
           .replace(/^cakecity:\/\/reset-password\?token=/, "");
         if (!/^[A-Za-z0-9_-]{32,200}$/.test(code))
           throw new Error("Paste the reset code or link from your email.");
         await authApi.resetPassword(code, password);
-        await finishPasswordEntry("", password);
+        if (auth.customer) await auth.logout();
+        void finishPasswordEntry("", password);
         draft.current.password = "";
         setPassword("");
         setResetCode("");
         setSuccess("Your password has been updated. You can sign in now.");
       }
     } catch (e) {
-      if (
+      if (mode === "forgot" && e instanceof ApiError && e.status === 503) {
+        setNeedsHelp(true);
+        setError(
+          "Reset emails are unavailable. You can still use a password saved on this device or enter a reset code.",
+        );
+      } else if (
+        mode === "reset" &&
+        e instanceof ApiError &&
+        e.status === 400
+      ) {
+        setPasteCode(true);
+        setResetCode("");
+        setError(
+          "This link or code is invalid or expired. Use your latest email or request a new link.",
+        );
+      } else if (
         localAccess &&
         mode === "login" &&
         !byCode &&
@@ -492,7 +514,7 @@ export function AuthScreen({
                 : mode === "register"
                   ? "Save your designs and earn Club rewards."
                   : mode === "forgot"
-                    ? "We'll email you a reset link."
+                    ? "Reset your password or use a saved login."
                     : mode === "reset"
                       ? "Choose a new password."
                       : codeLogin
@@ -640,7 +662,7 @@ export function AuthScreen({
                 </View>
               </>
             ) : null}
-            {!verifying && mode !== "reset" ? (
+            {!verifying && mode !== "reset" && !success ? (
               <>
                 <Input
                   label={
@@ -690,17 +712,20 @@ export function AuthScreen({
                   }
                   autoCorrect={false}
                   editable={!busy || Platform.OS === "android"}
-                  importantForAutofill={localAccess ? "no" : "yes"}
+                  importantForAutofill={manualSignIn ? "no" : "yes"}
                   maxLength={320}
                 />
                 {feedback("email")}
               </>
             ) : null}
-            {mode === "reset" && !params.token && !success ? (
+            {mode === "reset" && pasteCode && !success ? (
               <Input
                 label="Reset code or link"
                 value={resetCode}
-                onChangeText={setResetCode}
+                onChangeText={(value) => {
+                  setResetCode(value);
+                  setError("");
+                }}
                 autoCorrect={false}
                 autoCapitalize="none"
                 autoComplete="off"
@@ -817,7 +842,7 @@ export function AuthScreen({
                           ? "password"
                           : "newPassword"
                     }
-                    importantForAutofill={localAccess ? "no" : "yes"}
+                    importantForAutofill={manualSignIn ? "no" : "yes"}
                     passwordRules={
                       Platform.OS === "ios" && mode !== "login"
                         ? "minlength: 8; maxlength: 128;"
@@ -916,7 +941,7 @@ export function AuthScreen({
                           : "Send email code"
                         : "Sign in",
                     register: "Create account",
-                    forgot: "Send reset link",
+                    forgot: needsHelp ? "Try email again" : "Send reset link",
                     reset: "Update password",
                   }[mode]
                 }
@@ -925,10 +950,40 @@ export function AuthScreen({
             )}
             {mode === "forgot" ? (
               <Button
+                disabled={busy}
                 label="Enter reset code"
                 variant="outline"
-                onPress={() => router.push("/reset-password")}
+                onPress={() => router.replace("/reset-password")}
               />
+            ) : null}
+            {mode === "forgot" && !success && Platform.OS !== "web" ? (
+              <View
+                style={{
+                  paddingTop: 12,
+                  borderTopWidth: 1,
+                  borderTopColor: colors.border,
+                  gap: 4,
+                }}
+              >
+                <Text
+                  style={{ color: colors.ink, fontWeight: "700", fontSize: 14 }}
+                >
+                  Saved your password?
+                </Text>
+                <Text
+                  style={{ color: colors.muted, fontSize: 13, lineHeight: 19 }}
+                >
+                  {Platform.OS === "ios"
+                    ? "Open Passwords on your iPhone and search for Cake City or your email. Copy the saved password and return to sign in."
+                    : "Open Password Manager in Android Settings and search for Cake City or your email. Copy the saved password and return to sign in."}
+                </Text>
+                <Button
+                  variant="ghost"
+                  label="Return to sign in"
+                  disabled={busy}
+                  onPress={() => router.replace("/sign-in")}
+                />
+              </View>
             ) : null}
             {mode === "reset" && !success ? (
               <Button

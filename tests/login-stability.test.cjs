@@ -177,7 +177,7 @@ test("auth boundary waits for root navigation and does not compete with login ro
     rememberCustomerRoute: () => {},
     router: { replace: (r) => routes.push(r) },
     View: "View",
-    ActivityIndicator: "Spinner",
+    RestoreSplash: "Splash",
   };
   vm.runInNewContext(
     extract("src/auth/StaffRouteBoundary.tsx", "StaffRouteBoundary"),

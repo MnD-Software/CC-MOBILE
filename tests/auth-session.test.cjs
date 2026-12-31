@@ -552,3 +552,62 @@ test("a rejected saved token still signs out on cold start", async () => {
   assert.equal(value.render().restoring, false);
   assert.equal(value.storage.has("cakecity.refresh-token"), false);
 });
+
+test("locked secure storage restores without a second sign-in or token replay", async () => {
+  let reads = 0,
+    writes = 0,
+    rotations = 0;
+  const value = load(
+    {
+      getStorageItem: async () => {
+        if (++reads === 1) throw new Error("locked");
+        return "saved";
+      },
+      setStorageItem: async (key, token) => {
+        if (++writes === 1) throw new Error("locked");
+        value.storage.set(key, token);
+      },
+    },
+    {
+      refresh: async () => {
+        rotations++;
+        return session("restored");
+      },
+    },
+  );
+  value.render();
+  const dispose = value.effects[0]();
+  await turn();
+  assert.equal(value.render().restoreWaiting, true);
+  value.goOnline();
+  await turn();
+  assert.equal(value.render().restoreWaiting, true);
+  assert.equal(value.render().customer, null);
+  value.render().retryRestore();
+  await turn();
+  assert.equal(value.render().customer.id, "restored");
+  assert.equal(value.storage.get("cakecity.refresh-token"), "refresh-restored");
+  assert.equal(rotations, 1);
+  dispose();
+});
+test("an intermediary denial never clears credentials or grants access", async () => {
+  const value = load(
+    {},
+    {
+      refresh: async () => {
+        throw new value.ApiError("Gateway", {
+          code: "REFRESH_INTERRUPTED",
+          status: 403,
+        });
+      },
+    },
+  );
+  value.storage.set("cakecity.refresh-token", "saved");
+  value.render();
+  const dispose = value.effects[0]();
+  await turn();
+  assert.equal(value.render().restoreWaiting, true);
+  assert.equal(value.render().customer, null);
+  assert.equal(value.storage.get("cakecity.refresh-token"), "saved");
+  dispose();
+});

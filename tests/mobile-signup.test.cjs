@@ -248,31 +248,33 @@ test("password pauses are scoped to one login, explain busy networks and leave e
   }
 });
 
-test("signed-out iPhone password entry opts both fields out of Keychain suggestions", () => {
-  const form = openForm("ios");
-  const login = form.render("login");
-  for (const label of ["Email or phone number", "Password"]) {
-    const field = login.find((node) => node.props.label === label).props;
-    assert.equal(field.autoComplete, "off");
-    assert.equal(field.textContentType, "none");
-    if (label === "Password") assert.equal(field.secureTextEntry, true);
-  }
-  login
-    .find((node) => node.props.children?.props?.children === "Use email code")
-    .props.onPress();
-  const codeLogin = form.render("login");
-  assert.equal(
-    codeLogin.find((node) => node.props.label === "Email address").props
-      .textContentType,
-    "username",
-  );
-});
+for (const os of ["ios", "android"])
+  test(os + " entry does not request a password manager unlock", () => {
+    const form = openForm(os);
+    const login = form.render("login");
+    for (const label of ["Email or phone number", "Password"]) {
+      const field = login.find((node) => node.props.label === label).props;
+      assert.equal(field.autoComplete, "off");
+      assert.equal(field.textContentType, "none");
+      assert.equal(field.importantForAutofill, "no");
+      if (label === "Password") assert.equal(field.secureTextEntry, true);
+    }
+    login
+      .find((node) => node.props.children?.props?.children === "Use email code")
+      .props.onPress();
+    const codeLogin = form.render("login");
+    assert.equal(
+      codeLogin.find((node) => node.props.label === "Email address").props
+        .textContentType,
+      "username",
+    );
+  });
 
 test("other password forms keep their password manager hints", () => {
   for (const [platform, mode, hint] of [
     ["ios", "register", "new-password"],
     ["ios", "reset", "new-password"],
-    ["android", "login", "current-password"],
+    ["android", "register", "new-password"],
     ["web", "login", "current-password"],
   ]) {
     const password = openForm(platform)
@@ -398,4 +400,41 @@ test("required phone and valid email are checked before creating an account", as
     assert.equal(f.field("Create account").disabled, false);
     assert.equal(f.registrations.length, 0);
   }
+});
+
+test("recovery offers the saved login route on disabled mail without reporting a sent message", async () => {
+  const f = openForm("android", 503);
+  const fields = () => f.render("forgot");
+  fields()
+    .find((n) => n.props.label === "Email address")
+    .props.onChangeText("test@example.com");
+  fields()
+    .find((n) => n.props.label === "Send reset link")
+    .props.onPress();
+  await settle();
+  assert.ok(fields().find((n) => n.props.label === "Try email again"));
+  assert.equal(
+    fields().some((n) => n.props.label === "Back to sign in"),
+    false,
+  );
+  assert.ok(fields().some((n) => n.props.label === "Return to sign in"));
+  assert.ok(!fields().some((n) => n.props.label?.startsWith("Call ")));
+});
+test("pasted app recovery links submit a single reset token and new password", async () => {
+  const f = openForm("ios");
+  const fields = () => f.render("reset");
+  const token = "a".repeat(43);
+  fields()
+    .find((n) => n.props.label === "Reset code or link")
+    .props.onChangeText("cakecity://reset-password?token=" + token);
+  fields()
+    .find((n) => n.props.label === "Password")
+    .props.onChangeText("fresh password");
+  fields()
+    .find((n) => n.props.label === "Update password")
+    .props.onPress();
+  await settle();
+  assert.equal(f.calls[0].token, token);
+  assert.equal(f.calls[0].path, "/v1/auth/reset-password");
+  assert.ok(fields().find((n) => n.props.label === "Back to sign in"));
 });

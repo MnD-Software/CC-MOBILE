@@ -8,6 +8,7 @@ export async function setStorageItem(key: string, value: string) {
     return;
   }
   await SecureStore.setItemAsync(key, value, {
+    requireAuthentication: false,
     keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
   });
 }
@@ -20,7 +21,7 @@ export async function getStorageItem(key: string) {
     }
     return browserSession.get(key) ?? null;
   }
-  return SecureStore.getItemAsync(key);
+  return SecureStore.getItemAsync(key, { requireAuthentication: false });
 }
 export async function deleteStorageItem(key: string) {
   if (Platform.OS === "web") {

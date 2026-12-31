@@ -7,6 +7,7 @@ export function restoreCanWait(error: unknown) {
   if (!error || typeof error !== "object") return false;
   const status = (error as { status?: unknown }).status;
   const code = (error as { code?: unknown }).code;
+  if (code === "DEVICE_LOCKED" || code === "REFRESH_INTERRUPTED") return true;
   if (status === 401 || status === 403) return false;
   // Hosting gateways can return an HTML startup page with a successful HTTP
   // status. It cannot authorize a session, but it did not reject one either.

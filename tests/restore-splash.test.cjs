@@ -6,7 +6,7 @@ const ts = require("typescript");
 
 const jsx = (type, props) => ({ type, props });
 const source = ts.transpileModule(
-  fs.readFileSync("src/auth/RestoreGallery.tsx", "utf8"),
+  fs.readFileSync("src/auth/RestoreSplash.tsx", "utf8"),
   {
     compilerOptions: {
       module: ts.ModuleKind.CommonJS,
@@ -16,14 +16,10 @@ const source = ts.transpileModule(
   },
 ).outputText;
 
-function gallery(connection, waiting, paused = false) {
-  const scrolls = [];
+function renderSplash(connection, waiting, paused = false) {
   let retries = 0;
   const modules = {
-    react: {
-      useRef: () => ({ current: { scrollTo: (page) => scrolls.push(page) } }),
-      useState: () => [0, () => {}],
-    },
+    "@/components/ui/BrandSplashArtwork": { BrandSplash: "Splash" },
     "react/jsx-runtime": { jsx, jsxs: jsx },
     "react-native": {
       StyleSheet: { create: (value) => value },
@@ -35,16 +31,10 @@ function gallery(connection, waiting, paused = false) {
     "react-native-safe-area-context": {
       useSafeAreaInsets: () => ({ top: 24, bottom: 10, left: 0, right: 0 }),
     },
-    "expo-image": { Image: "Image" },
-    "expo-linear-gradient": { LinearGradient: "Gradient" },
-    "@expo/vector-icons/Ionicons": { default: "Icon" },
-    "@/theme/ThemeProvider": { useTheme: () => ({ colors: {} }) },
     "@/components/ui/Button": { Button: "Button" },
     "@/components/ui/Typography": { Text: "Text" },
     "@/components/ui/CakeCityLoader": { CakeCityLoader: "Loader" },
-    "@/features/account/PinkSimba": { PinkSimbaPortrait: "Simba" },
     "@/platform/connectivity": { useConnectivityState: () => connection },
-    "@/design/useReducedMotion": { useReducedMotion: () => true },
   };
   const context = {
     exports: {},
@@ -53,7 +43,7 @@ function gallery(connection, waiting, paused = false) {
         assert.ok(fs.existsSync("src/auth/" + id));
         return id;
       }
-      assert.ok(id in modules, "Unexpected gallery dependency: " + id);
+      assert.ok(id in modules, "Unexpected splash dependency: " + id);
       return modules[id];
     },
   };
@@ -66,38 +56,31 @@ function gallery(connection, waiting, paused = false) {
     visit(node.props.children);
   }
   visit(
-    context.exports.RestoreGallery({ waiting, paused, retry: () => retries++ }),
+    context.exports.RestoreSplash({ waiting, paused, retry: () => retries++ }),
   );
   return {
     find: (type) => nodes.find((node) => node.type === type)?.props,
-    title: nodes.find((n) => n.props.accessibilityRole === "header").props
+    title: nodes.find((n) => n.props.accessibilityRole === "header")?.props
       .children,
-    images: nodes.filter((n) => n.type === "Image").map((n) => n.props.source),
-    scrolls,
     retries: () => retries,
   };
 }
 
-test("slow startup uses local photography and never calls a connected phone offline", () => {
-  const view = gallery("online", false);
-  assert.equal(view.title, "Welcome back");
+test("a slow launch retains the same splash without a product gallery", () => {
+  const view = renderSplash("online", false);
+  assert.ok(view.find("Splash"));
+  assert.ok(view.find("Loader"));
+  assert.equal(view.find("ScrollView"), undefined);
   assert.equal(view.find("Button"), undefined);
-  assert.equal(
-    view.images.filter((path) => path.includes("/signature/")).length,
-    6,
-  );
-  view.find("Pressable").onPress();
-  assert.equal(view.scrolls[0].x, 272);
-  assert.equal(view.scrolls[0].animated, false);
 });
 
 test("only confirmed disconnection shows offline and server backoff hides retry", () => {
-  const offline = gallery("offline", true);
+  const offline = renderSplash("offline", true);
   assert.equal(offline.title, "You're offline");
   offline.find("Button").onPress();
   assert.equal(offline.retries(), 1);
-  const busy = gallery("unknown", true, true);
+  const busy = renderSplash("unknown", true, true);
   assert.equal(busy.title, "Reconnecting");
   assert.equal(busy.find("Button"), undefined);
-  assert.ok(gallery("online", true).find("Button"));
+  assert.ok(renderSplash("online", true).find("Button"));
 });

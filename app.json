@@ -7,7 +7,7 @@
     "orientation": "portrait",
     "icon": "./assets/cake-city-signature.png",
     "userInterfaceStyle": "automatic",
-    "backgroundColor": "#FCFAFB",
+    "backgroundColor": "#FAF8FA",
     "primaryColor": "#EC008C",
     "ios": {
       "supportsTablet": true,

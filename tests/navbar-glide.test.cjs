@@ -105,7 +105,15 @@ function navbar(
       useSafeAreaInsets: () => ({ left: 0, right: 0, bottom }),
     },
     "@/theme/ThemeProvider": {
-      useTheme: () => ({ colors: {}, isDark }),
+      useTheme: () => ({
+        colors: {
+          action: "#B00064",
+          onAction: "#FFFFFF",
+          brandStrong: isDark ? "#FF98CC" : "#B80068",
+          muted: "#6A6066",
+        },
+        isDark,
+      }),
       useThemedStyles: (styles) => styles,
     },
     "@/theme/tokens": { tokens: { color: {} } },
@@ -169,7 +177,13 @@ test("Android shows five Material tabs with native ripple and no floating lens",
       for (const [name, tab] of Object.entries(tabs)) {
         assert.equal(tab.selected, name === "Orders");
         assert.equal(tab.alwaysShowLabel, true);
-        assert.ok(tab.colors.selectedIndicatorColor);
+        assert.equal(tab.colors.selectedIndicatorColor, "#B00064");
+        assert.equal(tab.colors.selectedIconColor, "#FFFFFF");
+        if (name === "Club")
+          assert.equal(
+            tab.colors.unselectedIconColor,
+            tab.colors.selectedTextColor,
+          );
         const icon = tab.children[0].props.children;
         assert.equal(icon.type, "ComposeIcon");
         assert.equal(icon.props.size, 24);
