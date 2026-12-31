@@ -54,6 +54,49 @@ export function tripDeadline(trip: OdooTrip) {
   return windowEnd(trip.date, trip.slot);
 }
 
+export function pickupHold(trip: OdooTrip) {
+  if (trip.state !== "sent" || !trip.not_ready_stop_ids?.length) return;
+  const blocked = new Set(trip.not_ready_stop_ids);
+  const stops = (trip.stops ?? []).flatMap((stop, index) =>
+    blocked.has(stop.id) ? ["Stop " + (index + 1) + " · " + stop.name] : [],
+  );
+  const missing = blocked.size - stops.length;
+  if (missing > 0)
+    stops.push(
+      missing +
+        " more " +
+        (missing === 1 ? "order" : "orders") +
+        " awaiting release",
+    );
+  const location = trip.origin.trim() || "the pickup point";
+  return {
+    location,
+    stops,
+    count: blocked.size,
+    message: (
+      "Pickup pending at " +
+      location +
+      " for " +
+      trip.name +
+      ". " +
+      stops.join(", ") +
+      ". Please check with the kitchen and confirm the release time."
+    ).slice(0, 500),
+  };
+}
+
+export function matchesTrip(trip: OdooTrip, filter: string) {
+  const q = filter.trim().toLowerCase();
+  if (!q) return true;
+  return [
+    trip.name,
+    trip.origin,
+    trip.date,
+    trip.slot,
+    ...(trip.stops ?? []).flatMap((s) => [s.destination, s.name]),
+  ].some((v) => v?.toLowerCase().includes(q));
+}
+
 export function tripGuide(trip: OdooTrip) {
   if (trip.state === "done") return "Trip complete";
   if (trip.state === "sent") {
@@ -66,7 +109,7 @@ export function tripGuide(trip: OdooTrip) {
   if (!next)
     return trip.stop_count && trip.stops?.length === trip.stop_count
       ? "Check your stops, then finish the trip"
-      : "Refresh to load your stops";
+      : "Open the route to check your stops";
   const n = (trip.stops?.indexOf(next) ?? 0) + 1;
   return "Stop " + n + " · " + (next.destination || next.name);
 }
@@ -74,8 +117,9 @@ export function tripGuide(trip: OdooTrip) {
 export function dispatchOrder(a: OdooTrip, b: OdooTrip) {
   return (
     Number(b.state === "started") - Number(a.state === "started") ||
+    a.date.localeCompare(b.date) ||
     (tripDeadline(a) ?? Infinity) - (tripDeadline(b) ?? Infinity) ||
-    a.date.localeCompare(b.date)
+    a.id - b.id
   );
 }
 

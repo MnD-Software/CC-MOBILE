@@ -1,3 +1,5 @@
+import { RiderSection } from "./RiderUI";
+import { PickupStatus } from "./PickupStatus";
 import { useRideAlerts } from "./RiderAlerts";
 import { disablePhoneAlerts } from "@/native/rider-alerts";
 import { timing } from "./rider-guide";
@@ -86,7 +88,7 @@ function RiderQueue({ owner }: { owner: string }) {
       id: task.id,
       name: task.reference,
       assigned: ["assigned", "rescheduled"].includes(task.status),
-      due: task.scheduled_at ? Date.parse(task.scheduled_at) : undefined,
+      due: task.delivery_due_at ? Date.parse(task.delivery_due_at) : undefined,
     }));
   const alerts = useRideAlerts(owner, rides, active);
   return (
@@ -107,9 +109,15 @@ function RiderQueue({ owner }: { owner: string }) {
         variant="outline"
         onPress={() => void query.refetch()}
       />
+      {query.isError && query.data ? (
+        <Notice
+          error
+          message="Showing your last assignments. Refresh before collection."
+        />
+      ) : null}
       {query.isPending ? (
         <Feedback loading />
-      ) : query.isError ? (
+      ) : !query.data ? (
         <Feedback error={query.error} onRetry={() => void query.refetch()} />
       ) : !query.data.length ? (
         <Notice message="No deliveries have been assigned to you yet." />
@@ -124,12 +132,31 @@ function RiderQueue({ owner }: { owner: string }) {
               (a, b) =>
                 Number(b.status === "in_transit") -
                   Number(a.status === "in_transit") ||
-                (a.scheduled_at ? Date.parse(a.scheduled_at) : Infinity) -
-                  (b.scheduled_at ? Date.parse(b.scheduled_at) : Infinity),
+                (a.delivery_due_at ? Date.parse(a.delivery_due_at) : Infinity) -
+                  (b.delivery_due_at
+                    ? Date.parse(b.delivery_due_at)
+                    : Infinity),
             )
             .map((task) => (
-              <TripCard key={task.id} task={task} now={alerts.now} />
+              <View key={task.id} style={{ gap: 6 }}>
+                <PickupStatus task={task} />
+                <RiderSection
+                  retain
+                  icon="navigate-outline"
+                  defaultOpen={task.status === "in_transit"}
+                  title={
+                    task.reference +
+                    " · " +
+                    task.status.replaceAll("_", " ") +
+                    "\n" +
+                    task.destination
+                  }
+                >
+                  <TripCard task={task} now={alerts.now} />
+                </RiderSection>
+              </View>
             ))}
+          {!rides?.length ? <Notice message="No active deliveries." /> : null}
           <Disclosure title="Delivery history">
             {query.data
               .filter((task) =>
@@ -146,8 +173,8 @@ function RiderQueue({ owner }: { owner: string }) {
 }
 function TripCard({ task, now }: { task: Trip; now?: number }) {
   const time =
-    now && task.scheduled_at
-      ? timing(Date.parse(task.scheduled_at), now)
+    now && task.delivery_due_at
+      ? timing(Date.parse(task.delivery_due_at), now)
       : undefined;
   const ui = useThemedStyles(baseUi);
   const cache = useQueryClient();
@@ -253,7 +280,8 @@ function TripCard({ task, now }: { task: Trip; now?: number }) {
           />
         ) : null}
       </View>
-      {task.status === "accepted" || task.status === "in_transit" ? (
+      {(task.status === "accepted" && task.pickup?.ready !== false) ||
+      task.status === "in_transit" ? (
         <TripCodeInput
           taskId={task.id}
           purpose={task.status === "accepted" ? "handover" : "delivery"}
@@ -275,6 +303,7 @@ function TripCard({ task, now }: { task: Trip; now?: number }) {
           label={action[1]}
           disabled={
             mutation.isPending ||
+            (task.status === "accepted" && task.pickup?.ready === false) ||
             (task.status === "in_transit" && proof.trim().length < 3)
           }
           loading={mutation.isPending}

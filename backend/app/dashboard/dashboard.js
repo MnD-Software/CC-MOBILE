@@ -469,7 +469,13 @@ async function workflowBoard(stage) {
   const tripCards = tasks
     .filter((t) => t.status !== "cancelled")
     .map((t) => {
-      const action = next[t.status];
+      const action =
+        t.status === "accepted" && t.pickup?.ready === false
+          ? null
+          : next[t.status];
+      const pickup = t.pickup
+        ? `<div class="design-wait"><strong>${esc(t.pickup.stage)} · ${esc(t.pickup.location)}</strong><p>Contact ${esc(t.pickup.contact)}</p></div>`
+        : "";
       const feedback = t.feedback;
       const quality =
         t.status === "delivered"
@@ -477,7 +483,7 @@ async function workflowBoard(stage) {
           : "";
       const button = (status, label) =>
         `<button data-trip="${esc(t.id)}" data-revision="${t.revision}" data-status="${status}">${label}</button>`;
-      return `<section class="panel workflow-card trip-card" data-state="${esc(t.status)}" data-trip-card="${esc(t.id)}">${pill(t.status, t.status === "delivered")}<h2>${esc(t.reference)}</h2><p>${esc(t.rider_name)} / ${esc(t.destination)}</p><p>${esc(t.recipient)} / ${esc(t.phone)}</p>${quality}<div class="workflow-actions">${action ? button(...action) : ""}${t.status === "delivered" ? "" : t.status === "failed" ? button("rescheduled", "Retry delivery") : button("failed", "Report delivery issue")}${["assigned", "accepted", "rescheduled", "failed"].includes(t.status) ? button("cancelled", "Cancel trip") : ""}</div></section>`;
+      return `<section class="panel workflow-card trip-card" data-state="${esc(t.status)}" data-trip-card="${esc(t.id)}">${pill(t.status, t.status === "delivered")}<h2>${esc(t.reference)}</h2>${pickup}<p>${esc(t.rider_name)} / ${esc(t.destination)}</p><p>${esc(t.recipient)} / ${esc(t.phone)}</p>${quality}<div class="workflow-actions">${action ? button(...action) : ""}${t.status === "delivered" ? "" : t.status === "failed" ? button("rescheduled", "Retry delivery") : button("failed", "Report delivery issue")}${["assigned", "accepted", "rescheduled", "failed"].includes(t.status) ? button("cancelled", "Cancel trip") : ""}</div></section>`;
     })
     .join("");
   const stages = kitchen

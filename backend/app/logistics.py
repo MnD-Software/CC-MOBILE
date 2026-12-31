@@ -193,32 +193,104 @@ def new_trip(db, actor, reference, data, commit=True):
     return task
 
 
+def pickup_status(task, state, worker_name, design, now):
+    """Only share operational information with the assigned rider and dispatch."""
+    if task.status not in {"assigned", "accepted", "rescheduled"}:
+        return None
+    plant = "Head Office" if task.plant == "hq" else task.plant.removeprefix("branch:").replace("-", " ").title()
+    kitchen = f"{worker_name} · Kitchen" if worker_name else "Kitchen lead"
+    available = False
+    if state in {"ready", "out_for_delivery"}:
+        if task.scheduled_at and commerce.utc(task.scheduled_at) > now:
+            from .preparation import NAIROBI
+            start = commerce.utc(task.scheduled_at).astimezone(NAIROBI).strftime("%d %b, %H:%M EAT")
+            label, contact = f"Ready · Collection from {start}", "Dispatch for an earlier pickup"
+        else:
+            label, contact, available = "Ready for pickup", "Dispatch for handover", True
+    elif state == "preparing":
+        label, contact = "In preparation", kitchen
+    elif state == "paid" and design and design != "approved":
+        label = {"changes_requested": "Design changes requested", "awaiting_approval": "Waiting for design approval"}.get(design, "Design proof pending")
+        contact = "Design team via dispatch"
+    elif state == "paid":
+        label, contact = "Waiting for preparation", kitchen
+    else:
+        label, contact = "Check order status", "Dispatch"
+    return {"stage": label, "location": plant, "contact": contact, "ready": available}
+
+
+def task_list(db, tasks, history=True):
+    """Load related records in batches, only for the trips visible to this actor."""
+    from collections import defaultdict
+    from .ecosystem_models import RiderEarning
+    from .journey import DesignProof
+    from .ride_feedback import feedback_by_trip
+
+    tasks = list(tasks)
+    if not tasks:
+        return []
+    task_ids = [t.id for t in tasks]
+    order_ids = {t.order_id for t in tasks}
+    rider_ids = {t.rider_id for t in tasks if t.rider_id}
+    orders = {o.id: o for o in db.scalars(select(AppOrder).where(AppOrder.id.in_(order_ids)))}
+    names = {uid: " ".join(filter(None, (first, last))) for uid, first, last in db.execute(
+        select(Customer.id, Customer.first_name, Customer.last_name).where(Customer.id.in_(rider_ids)))}
+    earnings = {e.task_id: e for e in db.scalars(select(RiderEarning).where(RiderEarning.task_id.in_(task_ids)))}
+    feedback = feedback_by_trip(db, order_ids)
+    events = defaultdict(list)
+    if history:
+        for event in db.scalars(select(LogisticsEvent).where(LogisticsEvent.task_id.in_(task_ids))
+                                .order_by(LogisticsEvent.task_id, LogisticsEvent.created_at, LogisticsEvent.id)):
+            events[event.task_id].append(event)
+
+    waiting = {t.order_id for t in tasks if history and t.status in {"assigned", "accepted", "rescheduled"}}
+    info = {}
+    if waiting:
+        rows = db.execute(select(AppOrder.id, Customer.first_name, Customer.last_name, DesignProof.state)
+            .select_from(AppOrder)
+            .outerjoin(ProductionTask, ProductionTask.order_id == AppOrder.id)
+            .outerjoin(Customer, Customer.id == ProductionTask.assigned_to)
+            .outerjoin(DesignProof, DesignProof.order_id == AppOrder.id)
+            .where(AppOrder.id.in_(waiting)))
+        info = {oid: (" ".join(filter(None, [first, last])), design) for oid, first, last, design in rows}
+    now = datetime.now(UTC)
+    result = []
+    for task in tasks:
+        order = orders[task.order_id]
+        row = _task_row(task, order, names.get(task.rider_id), earnings.get(task.id),
+                        feedback.get((task.order_id, task.id)), events[task.id] if history else None)
+        if task.order_id in info:
+            row["pickup"] = pickup_status(task, order.state, *info[task.order_id], now)
+        result.append(row)
+    return result
+
+
 def task_view(db, task, history=False):
-    order = db.get(AppOrder, task.order_id)
-    rider = db.get(Customer, task.rider_id) if task.rider_id else None
-    from .ride_feedback import for_task
+    return task_list(db, [task], history=history)[0]
+
+
+def _task_row(task, order, rider_name, earning, feedback, events):
     result = {"id": task.id, "reference": order.reference, "status": task.status, "revision": task.revision,
         "plant": task.plant, "service_type": task.service_type, "destination": task.destination,
         "recipient": task.recipient, "phone": task.phone, "items": task.items,
         "scheduled_at": commerce.utc(task.scheduled_at).isoformat() if task.scheduled_at else None,
         "slot": task.slot, "rider_id": task.rider_id,
-        "rider_name": " ".join([rider.first_name, rider.last_name]) if rider else None,
-        "feedback": for_task(db, task),
+        "rider_name": rider_name,
+        "feedback": feedback,
         "payment_test": order.channel == "app_test", "review_checkout": bool(order.snapshot.get("review_checkout")),
         "delivery_notes": str(order.snapshot.get("checkout", {}).get("notes", "")) + ("\nGift message: " + str(order.snapshot['checkout']['gift_message']) if order.snapshot.get('checkout',{}).get('gift_message') else '') + ('\nGift delivery: keep prices off the recipient note.' if order.snapshot.get('checkout',{}).get('hide_gift_prices') else '')}
     checkout = order.snapshot.get("checkout", {})
     expected = (order.snapshot.get("route") or {}).get("destination_address") or checkout.get("billing", {}).get("address")
     result["destination_point"] = ((order.snapshot.get("route") or {}).get("destination") or checkout.get("delivery_location")) if task.destination == expected else None
-    from .ecosystem_models import RiderEarning
-    earning = db.get(RiderEarning, task.id)
     result["expected_payout_minor"] = earning.amount_minor if earning and earning.rider_id == task.rider_id else None
     lines = {line.get("sku_id"): line for line in order.snapshot.get("lines", [])}
     result["items"] = [{**item, "name": lines.get(item.get("sku_id"), {}).get("name", "Cake"),
         "selection": lines.get(item.get("sku_id"), {}).get("selection", {})} for item in task.items]
-    if history:
+    if events is not None:
+        # A scheduled collection is not the customer’s requested arrival time.
+        result["delivery_due_at"] = checkout.get("requested_at") if task.service_type == "delivery" else None
         result["events"] = [{"status": e.status, "note": e.note, "proof": e.proof,
-            "at": commerce.utc(e.created_at).isoformat()} for e in db.scalars(select(LogisticsEvent).where(
-                LogisticsEvent.task_id == task.id).order_by(LogisticsEvent.created_at, LogisticsEvent.id))]
+            "at": commerce.utc(e.created_at).isoformat()} for e in events]
     return result
 
 

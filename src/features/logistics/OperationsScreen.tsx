@@ -1,3 +1,4 @@
+import { PickupStatus } from "./PickupStatus";
 import { WorkspaceArt } from "../staff/WorkspaceArt";
 import { useMemo, useState } from "react";
 import { View } from "react-native";
@@ -370,9 +371,26 @@ function Queue({ owner, kitchen }: { owner: string; kitchen: boolean }) {
     enabled: !kitchen && active,
     refetchInterval: active ? 15_000 : false,
   });
+  const blockedPickups = tasks.data?.filter(
+    (task) => task.pickup?.ready === false,
+  );
   return (
     <>
       <StaffDepartmentMetrics />
+      {!kitchen && blockedPickups?.length ? (
+        <Disclosure
+          title={"Waiting for pickup (" + blockedPickups.length + ")"}
+        >
+          {blockedPickups.map((task) => (
+            <View key={task.id} style={{ gap: 6 }}>
+              <Text>
+                {task.reference} · {task.rider_name || "Unassigned"}
+              </Text>
+              <PickupStatus task={task} />
+            </View>
+          ))}
+        </Disclosure>
+      ) : null}
       <Disclosure
         title={`Batch workspace${selected.length ? " · " + selected.length + " selected" : ""}`}
       >
@@ -864,7 +882,10 @@ function DispatchTask({ task }: { task: Trip }) {
         </>
       ) : null}
       <Text style={ui.heading}>{task.reference}</Text>
-      {task.status === "accepted" ? <HandoverCode taskId={task.id} /> : null}
+      <PickupStatus task={task} />
+      {task.status === "accepted" && task.pickup?.ready !== false ? (
+        <HandoverCode taskId={task.id} />
+      ) : null}
       {task.status !== "delivered" ? (
         <Text style={ui.eyebrow}>{task.status.replaceAll("_", " ")}</Text>
       ) : null}
@@ -926,6 +947,7 @@ function DispatchTask({ task }: { task: Trip }) {
           label={action[1]}
           disabled={
             mutation.isPending ||
+            (task.status === "accepted" && task.pickup?.ready === false) ||
             (task.status === "in_transit" && proof.trim().length < 3)
           }
           loading={mutation.isPending}

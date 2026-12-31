@@ -4,13 +4,14 @@ import { LoadingBar } from "@/components/ui/LoadingBar";
 import { MessageSurface } from "@/components/ui/MessageSurface";
 import { TypingScrollView } from "@/components/ui/TypingScrollView";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { useEffect, useState, type ReactNode } from "react";
+import { useMemo, useEffect, useState, type ReactNode } from "react";
 import { Input } from "@/components/ui/Input";
 import {
   Platform,
   Pressable,
   KeyboardAvoidingView,
   StyleSheet,
+  TextInput,
   Text as NativeText,
   View,
   type TextProps,
@@ -21,7 +22,15 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTheme } from "@/theme/ThemeProvider";
 import { BrandLogo } from "@/components/BrandLogo";
-import { timing, tripDeadline, tripGuide, dispatchOrder } from "./rider-guide";
+import {
+  nextStop,
+  pickupHold,
+  matchesTrip,
+  timing,
+  tripDeadline,
+  tripGuide,
+  dispatchOrder,
+} from "./rider-guide";
 import type { OdooTrip, OdooStop } from "./odoo-rider-api";
 
 type Icon = keyof typeof Ionicons.glyphMap;
@@ -321,14 +330,17 @@ export function RiderSection({
   title,
   children,
   defaultOpen = false,
+  retain = false,
   icon = "options-outline",
 }: {
   title: string;
   children: ReactNode;
   defaultOpen?: boolean;
+  retain?: boolean;
   icon?: Icon;
 }) {
   const [open, setOpen] = useState(defaultOpen);
+  const [visited, setVisited] = useState(defaultOpen);
   const c = useRiderColors();
   return (
     <View
@@ -339,7 +351,10 @@ export function RiderSection({
         accessibilityLabel={title}
         accessibilityState={{ expanded: open }}
         aria-expanded={open}
-        onPress={() => setOpen(!open)}
+        onPress={() => {
+          setVisited(true);
+          setOpen(!open);
+        }}
         style={({ pressed }) => [
           s.sectionTrigger,
           { opacity: pressed ? 0.6 : 1 },
@@ -353,8 +368,13 @@ export function RiderSection({
           color={c.secondary}
         />
       </Pressable>
-      {open ? (
-        <View style={[s.sectionBody, { borderTopColor: c.line }]}>
+      {open || (retain && visited) ? (
+        <View
+          style={[
+            s.sectionBody,
+            { borderTopColor: c.line, display: open ? "flex" : "none" },
+          ]}
+        >
           {children}
         </View>
       ) : null}
@@ -582,169 +602,212 @@ export function RiderGuide({
   );
 }
 export function RiderTripCard({
-  now,
   trip,
   onPress,
   featured = false,
   showPay,
+  now = Date.now(),
 }: {
-  showPay: boolean;
   trip: OdooTrip;
   onPress: () => void;
-  now?: number;
   featured?: boolean;
+  showPay: boolean;
+  now?: number;
 }) {
   const c = useRiderColors();
+  const done = trip.state === "done";
+  const next = nextStop(trip);
+  const started = trip.state === "started";
+  const time = timing(tripDeadline(trip), now);
+  const hold = pickupHold(trip);
+  const warning = time && time.level !== "scheduled";
+  const tone =
+    warning && time.level === "late"
+      ? c.error
+      : warning || hold
+        ? c.warning
+        : c.brandStrong;
+  const distanceKm = dispatchDistance(trip);
   const progress =
     trip.stop_count > 0
       ? Math.min(1, Math.max(0, trip.done_count / trip.stop_count))
       : 0;
+  const place =
+    started && next
+      ? next.destination || next.name
+      : trip.origin || "Pickup details in trip";
+  const action = done
+    ? "View summary"
+    : started
+      ? "Continue trip"
+      : trip.accepted
+        ? "View pickup"
+        : "Review trip";
+  const subtitle = hold
+    ? hold.count +
+      (hold.count === 1
+        ? " order awaiting release"
+        : " orders awaiting release")
+    : started && next
+      ? "From " + (trip.origin || "pickup")
+      : !done && next
+        ? "To " + (next.destination || next.name)
+        : trip.stop_count + (trip.stop_count === 1 ? " stop" : " stops");
+  const label =
+    started && next
+      ? "Next stop " + ((trip.stops?.indexOf(next) ?? 0) + 1)
+      : done
+        ? "Route from"
+        : "Pickup";
   return (
-    <View
-      style={[
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={[
+        action,
+        trip.name,
+        label,
+        place,
+        subtitle,
+        tripDate(trip.date),
+        trip.slot,
+        time?.label,
+        trip.done_count + " of " + trip.stop_count + " stops complete",
+      ]
+        .filter(Boolean)
+        .join(", ")}
+      onPress={onPress}
+      style={({ pressed }) => [
         s.tripCard,
-        { backgroundColor: c.panel, borderColor: c.line },
-        featured && { borderTopColor: c.action, borderTopWidth: 3 },
+        {
+          backgroundColor: pressed ? c.quiet : c.panel,
+          borderColor: featured ? c.brandStrong : c.line,
+          gap: 10,
+        },
       ]}
     >
       <View style={s.between}>
-        <RiderText style={[s.tripReference, { color: c.secondary }]}>
+        <RiderStatus state={trip.state} accepted={trip.accepted} />
+        <RiderText style={[s.note, { flexShrink: 1, color: c.secondary }]}>
           {trip.name}
         </RiderText>
-        <RiderStatus state={trip.state} accepted={trip.accepted} />
       </View>
-      <RiderGuide trip={trip} now={now} />
-      <RiderButton
-        label={trip.state === "done" ? "View summary" : "View trip"}
-        variant={featured ? "primary" : "outline"}
-        onPress={onPress}
-      />
-
-      <View style={s.routeRow}>
-        <View style={s.routeTrack}>
-          <View style={[s.originDot, { borderColor: c.secondary }]} />
-          <View style={[s.routeLine, { backgroundColor: c.line }]} />
-          <Ionicons name="location" size={16} color={c.action} />
-        </View>
-        <View style={{ flex: 1, gap: 10 }}>
-          <View style={{ gap: 3 }}>
-            <RiderText style={[s.small, { color: c.secondary }]}>
-              PICKUP
-            </RiderText>
-            <RiderText style={s.routeTitle}>
-              {trip.origin || "Pickup location in trip"}
-            </RiderText>
-          </View>
-          <View style={{ gap: 3 }}>
-            <RiderText style={s.routeTitle}>
-              {trip.stop_count} {trip.stop_count === 1 ? "stop" : "stops"} on
-              this route
-            </RiderText>
-            <RiderText style={[s.note, { color: c.secondary }]}>
-              {[tripDate(trip.date), trip.slot].filter(Boolean).join(" · ")}
-            </RiderText>
-          </View>
-        </View>
-      </View>
-      {trip.stops?.length ? (
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
         <View
           style={{
-            gap: 12,
-            borderTopWidth: 1,
-            borderTopColor: c.line,
-            paddingTop: 16,
+            backgroundColor: hold ? c.warningLight : c.surfaceTint,
+            borderRadius: 13,
+            width: 38,
+            height: 38,
+            alignItems: "center",
+            justifyContent: "center",
           }}
         >
-          <RiderText style={[s.small, { color: c.secondary }]}>
-            DELIVERY STOPS
-          </RiderText>
-          {trip.stops.map((stop, index) => (
-            <View
-              key={stop.id}
-              style={{
-                flexDirection: "row",
-                gap: 10,
-                alignItems: "flex-start",
-              }}
-            >
-              <View
-                style={[
-                  s.stopNumber,
-                  {
-                    backgroundColor:
-                      stop.state === "done" ? c.successLight : c.quiet,
-                  },
-                ]}
-              >
-                {stop.state === "done" ? (
-                  <Ionicons name="checkmark" size={17} color={c.success} />
-                ) : (
-                  <RiderText style={s.sectionLabel}>{index + 1}</RiderText>
-                )}
-              </View>
-              <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
-                <RiderText style={s.sectionLabel}>
-                  {stop.destination || stop.name}
-                </RiderText>
-                <RiderText style={[s.note, { color: c.secondary }]}>
-                  {stop.kind_label} · {distance(stop.quoted_km)}
-                  {showPay && stop.pay_amount != null
-                    ? " · " + riderMoney(stop.pay_amount)
-                    : ""}
-                </RiderText>
-                <View style={{ alignSelf: "flex-start" }}>
-                  <RiderStatus state={stop.state} />
-                </View>
-              </View>
-            </View>
-          ))}
+          <Ionicons
+            name={
+              hold
+                ? "time-outline"
+                : done
+                  ? "checkmark-done-outline"
+                  : started
+                    ? "navigate"
+                    : "storefront-outline"
+            }
+            size={20}
+            color={hold ? c.warning : c.brandStrong}
+          />
         </View>
-      ) : null}
-      <View style={[s.tripFooter, { borderTopColor: c.line }]}>
-        <View style={{ gap: 5, flex: 1 }}>
-          <RiderText style={[s.note, { color: c.secondary }]}>
-            {trip.done_count} of {trip.stop_count} stops complete
-          </RiderText>
-          <RiderText style={[s.note, { color: c.secondary }]}>
-            {dispatchDistance(trip) !== null
-              ? `${distance(dispatchDistance(trip)!)} dispatch distance`
-              : "Dispatch distance not returned by Odoo"}
-          </RiderText>
-          <RiderText style={[s.note, { color: c.secondary }]}>
-            {distance(trip.km_travelled)} travelled
-          </RiderText>
-          <View
-            accessibilityRole="progressbar"
-            aria-valuemin={0}
-            aria-valuemax={trip.stop_count}
-            aria-valuenow={trip.done_count}
-            accessibilityValue={{
-              min: 0,
-              max: trip.stop_count,
-              now: trip.done_count,
-            }}
-            style={[s.progress, { backgroundColor: c.quiet }]}
+        <View style={{ flex: 1, gap: 2 }}>
+          <RiderText
+            style={[s.note, { fontWeight: "600", color: c.secondary }]}
           >
-            <View
-              style={{
-                height: "100%",
-                width: `${progress * 100}%`,
-                backgroundColor: c.action,
-                borderRadius: 3,
-              }}
-            />
-          </View>
+            {label}
+          </RiderText>
+          <RiderText style={s.routeTitle} numberOfLines={2}>
+            {place}
+          </RiderText>
+          <RiderText
+            style={[s.note, { color: hold ? c.warning : c.secondary }]}
+            numberOfLines={2}
+          >
+            {subtitle}
+          </RiderText>
         </View>
-        {showPay && trip.pay_total != null ? (
-          <View style={{ alignItems: "flex-end", gap: 2 }}>
-            <RiderText style={[s.small, { color: c.secondary }]}>
-              TRIP PAY
-            </RiderText>
-            <RiderText style={s.pay}>{riderMoney(trip.pay_total)}</RiderText>
-          </View>
+        <Ionicons name="chevron-forward" size={18} color={c.secondary} />
+      </View>
+      <View
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          flexWrap: "wrap",
+          gap: 6,
+        }}
+      >
+        <Ionicons name="calendar-outline" size={14} color={c.secondary} />
+        <RiderText style={[s.note, { color: c.title, flexShrink: 1 }]}>
+          {[tripDate(trip.date), trip.slot].filter(Boolean).join(" · ")}
+        </RiderText>
+        {warning ? (
+          <RiderText style={[s.note, { fontWeight: "700", color: tone }]}>
+            {time.label}
+          </RiderText>
         ) : null}
       </View>
-    </View>
+      {started && trip.stop_count > 0 ? (
+        <View
+          accessibilityRole="progressbar"
+          aria-valuemin={0}
+          aria-valuemax={trip.stop_count}
+          aria-valuenow={trip.done_count}
+          accessibilityValue={{
+            min: 0,
+            max: trip.stop_count,
+            now: trip.done_count,
+          }}
+          style={{ height: 4, borderRadius: 3, backgroundColor: c.quiet }}
+        >
+          <View
+            style={{
+              height: 4,
+              borderRadius: 3,
+              width: `${progress * 100}%`,
+              backgroundColor: c.brandStrong,
+            }}
+          />
+        </View>
+      ) : null}
+      <View
+        style={{
+          borderTopWidth: StyleSheet.hairlineWidth,
+          borderTopColor: c.line,
+          paddingTop: 8,
+          flexDirection: "row",
+          gap: 8,
+          flexWrap: "wrap",
+          alignItems: "center",
+        }}
+      >
+        <RiderText
+          style={[s.note, { color: c.secondary, flexGrow: 1, flexShrink: 1 }]}
+        >
+          {[
+            started || done
+              ? trip.done_count + " of " + trip.stop_count + " stops complete"
+              : null,
+            distanceKm != null ? distance(distanceKm) : null,
+            showPay && trip.pay_total != null
+              ? riderMoney(trip.pay_total)
+              : null,
+          ]
+            .filter(Boolean)
+            .join(" · ")}
+        </RiderText>
+        <RiderText
+          style={{ fontSize: 13, fontWeight: "700", color: c.brandStrong }}
+        >
+          {action} →
+        </RiderText>
+      </View>
+    </Pressable>
   );
 }
 
@@ -755,53 +818,106 @@ export function RiderTripList({
   onSelect,
   showPay,
 }: {
-  showPay: boolean;
   now?: number;
   trips: OdooTrip[];
   scope: string;
   onSelect: (id: number) => void;
+  showPay: boolean;
 }) {
   const c = useRiderColors();
-  const trips = scope === "past" ? original : [...original].sort(dispatchOrder);
-  const featured =
-    scope === "live"
-      ? (trips.find((trip) => trip.state === "started") ?? trips[0])
-      : undefined;
-  if (!trips.length) return <RiderEmpty scope={scope} />;
+  const [filter, setFilter] = useState("");
+  const [limit, setLimit] = useState(6);
+  const trips = useMemo(
+    () =>
+      original
+        .filter((t) => matchesTrip(t, filter))
+        .sort(
+          scope === "past"
+            ? (a, b) => b.date.localeCompare(a.date) || b.id - a.id
+            : dispatchOrder,
+        ),
+    [original, filter, scope],
+  );
+  if (!original.length) return <RiderEmpty scope={scope} />;
   return (
-    <View style={{ gap: 14 }}>
-      <View style={s.between}>
-        <RiderText style={s.sectionLabel}>
-          {scope === "past"
-            ? "Trip history"
+    <View style={{ gap: 12 }}>
+      {original.length > 3 || filter ? (
+        <View
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            gap: 8,
+            borderRadius: 14,
+            backgroundColor: c.panel,
+            borderWidth: 1,
+            borderColor: c.line,
+            paddingHorizontal: 12,
+          }}
+        >
+          <Ionicons name="search-outline" size={18} color={c.secondary} />
+          <TextInput
+            accessibilityLabel="Find a trip by reference or pickup"
+            value={filter}
+            onChangeText={(v) => {
+              setFilter(v);
+              setLimit(6);
+            }}
+            placeholder="Trip number or pickup"
+            placeholderTextColor={c.secondary}
+            autoCapitalize="none"
+            autoCorrect={false}
+            style={{ minHeight: 44, flex: 1, color: c.title, fontSize: 15 }}
+          />
+          {filter ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Clear trip search"
+              onPress={() => setFilter("")}
+              style={{ padding: 10 }}
+            >
+              <Ionicons name="close-circle" size={20} color={c.secondary} />
+            </Pressable>
+          ) : null}
+        </View>
+      ) : null}
+      {!trips.length ? (
+        <RiderText>
+          No matching trips. Check the number or pickup location.
+        </RiderText>
+      ) : null}
+      {trips.slice(0, limit).map((trip, i) => {
+        const group = (t: OdooTrip) =>
+          scope === "past"
+            ? "Completed trips"
             : scope === "upcoming"
-              ? "Scheduled trips"
-              : "Your route list"}
-        </RiderText>
-        <RiderText style={[s.note, { color: c.secondary }]}>
-          {trips.length} {trips.length === 1 ? "trip" : "trips"}
-        </RiderText>
-      </View>
-      {featured ? (
-        <RiderTripCard
-          now={now}
-          showPay={showPay}
-          trip={featured}
-          onPress={() => onSelect(featured.id)}
-          featured
+              ? tripDate(t.date)
+              : t.state === "started"
+                ? "In progress"
+                : "Pickup queue";
+        return (
+          <View key={trip.id} style={{ gap: 8 }}>
+            {!i || group(trips[i - 1]) !== group(trip) ? (
+              <RiderText style={[s.sectionLabel, { color: c.title }]}>
+                {group(trip)}
+              </RiderText>
+            ) : null}
+            <RiderTripCard
+              trip={trip}
+              now={now}
+              onPress={() => onSelect(trip.id)}
+              featured={scope === "live" && i === 0 && trip.state === "started"}
+              showPay={showPay}
+            />
+          </View>
+        );
+      })}
+      {trips.length > limit ? (
+        <RiderButton
+          variant="outline"
+          label={"Show more trips (" + (trips.length - limit) + ")"}
+          onPress={() => setLimit((l) => l + 6)}
         />
       ) : null}
-      {trips
-        .filter((trip) => trip.id !== featured?.id)
-        .map((trip) => (
-          <RiderTripCard
-            now={now}
-            key={trip.id}
-            showPay={showPay}
-            trip={trip}
-            onPress={() => onSelect(trip.id)}
-          />
-        ))}
     </View>
   );
 }
@@ -1088,6 +1204,13 @@ const s = StyleSheet.create({
     gap: 14,
     flexGrow: 1,
   },
+  pay: {
+    fontSize: 17,
+    lineHeight: 23,
+    fontWeight: "700",
+    letterSpacing: -0.4,
+    fontVariant: ["tabular-nums"],
+  },
   body: { fontSize: 14, lineHeight: 21 },
   small: {
     fontSize: 9,
@@ -1137,44 +1260,13 @@ const s = StyleSheet.create({
   },
   statusText: { fontSize: 10, lineHeight: 14, fontWeight: "600" },
   dot: { width: 5, height: 5, borderRadius: 3 },
-  routeRow: { flexDirection: "row", gap: 13 },
-  routeTrack: {
-    alignItems: "center",
-    width: 17,
-    paddingTop: 7,
-    paddingBottom: 26,
-  },
-  originDot: { width: 9, height: 9, borderRadius: 5, borderWidth: 2 },
-  routeLine: { flex: 1, width: 1, minHeight: 25, marginVertical: 5 },
   routeTitle: {
     fontSize: 17,
     lineHeight: 23,
     fontWeight: "600",
     letterSpacing: -0.3,
   },
-  tripFooter: {
-    borderTopWidth: 1,
-    paddingTop: 15,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 18,
-  },
   note: { fontSize: 12, lineHeight: 18 },
-  pay: {
-    fontSize: 17,
-    lineHeight: 23,
-    fontWeight: "700",
-    letterSpacing: -0.4,
-    fontVariant: ["tabular-nums"],
-  },
-  progress: {
-    height: 4,
-    borderRadius: 3,
-    overflow: "hidden",
-    width: "100%",
-    maxWidth: 145,
-    marginTop: 3,
-  },
   button: {
     borderWidth: 1,
     borderRadius: 13,

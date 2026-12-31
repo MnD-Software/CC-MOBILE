@@ -176,3 +176,29 @@ for (const os of ["android", "ios"])
       assert.deepEqual([...scheduled.keys()], ["unrelated"]);
     },
   );
+
+test("pickup hold identifies only blocked stops and never invents a kitchen or recipient", () => {
+  const trip = {
+    ...active,
+    state: "sent",
+    origin: "Westlands",
+    name: "TRIP-122",
+    stops: [
+      { id: 9, name: "A", destination: "Private address" },
+      { id: 11, name: "B" },
+    ],
+    not_ready_stop_ids: [9, 9, 123],
+  };
+  const hold = guide.pickupHold(trip);
+  assert.equal(hold.count, 2);
+  assert.match(hold.message, /Westlands.*TRIP-122.*Stop 1 .*A/);
+  assert.doesNotMatch(hold.message, /Private address|Stop 2/);
+  assert.ok(guide.matchesTrip(trip, "  westLANDS "));
+  assert.ok(guide.matchesTrip(trip, "trip-12"));
+  assert.ok(!guide.matchesTrip(trip, "unrelated"));
+  assert.equal(guide.pickupHold({ ...trip, state: "done" }), undefined);
+  assert.equal(
+    guide.pickupHold({ ...trip, not_ready_stop_ids: [] }),
+    undefined,
+  );
+});

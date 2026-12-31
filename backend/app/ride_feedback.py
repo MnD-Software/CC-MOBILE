@@ -19,11 +19,16 @@ class RideFeedback(BaseModel):
     condition: Literal["good", "damaged", "other_issue"]
     comment: str = Field(default="", max_length=1000)
 
+def feedback_by_trip(db, order_ids):
+    rows = db.execute(select(AppOrderEvent.order_id, AppOrderEvent.details).where(
+        AppOrderEvent.order_id.in_(order_ids), AppOrderEvent.kind == "delivery_feedback"))
+    return {(order_id, details.get("task_id")): {k: details[k] for k in ("rating", "timing", "condition", "comment")}
+            for order_id, details in rows if details.get("task_id")}
+
+
 def for_task(db, task):
-    for event in db.scalars(select(AppOrderEvent).where(AppOrderEvent.order_id == task.order_id, AppOrderEvent.kind == "delivery_feedback")):
-        if event.details.get("task_id") == task.id:
-            return {k: event.details[k] for k in ("rating", "timing", "condition", "comment")}
-    return None
+    return feedback_by_trip(db, [task.order_id]).get((task.order_id, task.id))
+
 
 @router.post("/v1/app-orders/{reference}/deliveries/{identity}/feedback")
 def submit(reference: str, identity: str, data: RideFeedback, actor=Depends(member), db: Session = Depends(get_db)):

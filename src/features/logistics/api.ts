@@ -19,6 +19,15 @@ export const tripSchema = z.object({
   phone: z.string(),
   rider_id: z.string().nullable(),
   rider_name: z.string().nullable(),
+  pickup: z
+    .object({
+      stage: z.string(),
+      location: z.string(),
+      contact: z.string(),
+      ready: z.boolean(),
+    })
+    .nullish(),
+  delivery_due_at: z.string().nullish(),
   scheduled_at: z.string().nullable(),
   slot: z.string(),
   payment_test: z.boolean(),

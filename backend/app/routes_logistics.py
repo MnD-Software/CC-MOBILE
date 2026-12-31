@@ -6,7 +6,7 @@ from pydantic import BaseModel, Field, EmailStr
 from typing import Literal
 from sqlalchemy.exc import IntegrityError
 from uuid import uuid4
-from sqlalchemy import select
+from sqlalchemy import case, select
 from sqlalchemy.orm import Session
 
 from . import logistics as service
@@ -201,8 +201,24 @@ def create_trip(reference: str, data: service.NewTrip, actor: Customer = Depends
 
 @router.get("/v1/logistics/tasks")
 def tasks(actor: Customer = Depends(dispatch), db: Session = Depends(get_db)):
-    return [service.task_view(db, task, history=True) for task in db.scalars(select(LogisticsTask)
-        .order_by(LogisticsTask.created_at.desc()).limit(300)) if service.allowed_plant(db, actor, task.plant)]
+    query = select(LogisticsTask)
+    if actor.role not in service.MANAGERS:
+        plants = set(db.scalars(select(LogisticsScope.plant).where(LogisticsScope.customer_id == actor.id)))
+        if actor.role == "dispatch":
+            plants.add("hq")
+        query = query.where(LogisticsTask.plant.in_(plants))
+    return service.task_list(db, db.scalars(by_priority(query).limit(300)))
+
+
+def by_priority(query):
+    # Keep current trips visible even after a busy day of completed orders.
+    priority = case(
+        (LogisticsTask.status.in_({"collected", "in_transit"}), 0),
+        (LogisticsTask.status == "failed", 2),
+        (LogisticsTask.status.in_(service.TERMINAL), 3),
+        else_=1,
+    )
+    return query.order_by(priority, LogisticsTask.created_at.desc(), LogisticsTask.id)
 
 
 @router.patch("/v1/logistics/tasks/{identity}")
@@ -212,8 +228,8 @@ def manage_trip(identity: str, data: service.TaskUpdate, actor: Customer = Depen
 
 @router.get("/v1/rider/tasks")
 def my_tasks(actor: Customer = Depends(rider), db: Session = Depends(get_db)):
-    return [service.task_view(db, task, history=True) for task in db.scalars(select(LogisticsTask)
-        .where(LogisticsTask.rider_id == actor.id).order_by(LogisticsTask.created_at.desc()).limit(100))]
+    query = select(LogisticsTask).where(LogisticsTask.rider_id == actor.id)
+    return service.task_list(db, db.scalars(by_priority(query).limit(100)))
 
 
 @router.patch("/v1/rider/tasks/{identity}")

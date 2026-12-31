@@ -32,7 +32,7 @@ import * as Location from "expo-location";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useRideAlerts } from "./RiderAlerts";
 import { disablePhoneAlerts } from "@/native/rider-alerts";
-import { asRide, nextStop } from "./rider-guide";
+import { asRide, nextStop, pickupHold, dispatchOrder } from "./rider-guide";
 import type { ReactNode } from "react";
 import {
   startOdooLocation,
@@ -171,12 +171,13 @@ function RiderTrips({
   const page = showPay ? selectedPage : "trips";
 
   function useQueue(filter: string, interval: number) {
-    const detailed = scope === filter && page === "trips" && selected === null;
+    const visible = scope === filter && page === "trips" && selected === null;
     return useQuery({
-      queryKey: ["odoo-rider", owner, filter, detailed],
-      queryFn: () => riderApi.trips(filter, detailed),
-      enabled: active && (filter !== "past" || detailed),
-      refetchInterval: active ? interval : false,
+      queryKey: ["odoo-rider", owner, filter],
+      queryFn: () => riderApi.trips(filter, false),
+      enabled: active && (filter !== "past" || visible),
+      refetchInterval:
+        active && (filter !== "past" || visible) ? interval : false,
       gcTime: 0,
       retry: false,
       refetchOnMount: "always",
@@ -187,6 +188,25 @@ function RiderTrips({
   const past = useQueue("past", 90000);
   const trips =
     scope === "past" ? past : scope === "upcoming" ? upcoming : live;
+  // Only supplement the current run when the list omits its stops. Never block the list.
+  const currentRun = live.data
+    ?.filter((t) => t.state === "started")
+    .sort(dispatchOrder)[0];
+  const run = useQuery({
+    queryKey: ["odoo-rider", owner, "current-route", currentRun?.id],
+    queryFn: () => riderApi.trip(currentRun!.id),
+    enabled:
+      active &&
+      scope === "live" &&
+      page === "trips" &&
+      selected === null &&
+      !!currentRun &&
+      currentRun.stops?.length !== currentRun.stop_count,
+    refetchInterval: 30000,
+    staleTime: 15000,
+    gcTime: 0,
+    retry: false,
+  });
   const detail = useQuery<OdooTrip>({
     queryKey: ["odoo-rider", "trip", selected],
     enabled: false,
@@ -204,6 +224,19 @@ function RiderTrips({
         : upcoming.dataUpdatedAt)
   )
     pending.set(detail.data.id, detail.data);
+  const current = run.data;
+  if (
+    current &&
+    currentRun &&
+    current.id === currentRun.id &&
+    current.state === "started" &&
+    current.done_count === currentRun.done_count &&
+    current.stop_count === currentRun.stop_count &&
+    currentRun.stops?.length !== currentRun.stop_count &&
+    !run.isError &&
+    selected === null
+  )
+    pending.set(current.id, { ...currentRun, stops: current.stops });
   const allRides = [...pending.values()]
     .filter((t) => t.state !== "done")
     .map(asRide);
@@ -215,11 +248,15 @@ function RiderTrips({
     !!live.data && !!upcoming.data,
   );
   useEffect(() => {
-    const e = [live.error, upcoming.error, trips.error, profile.error].find(
-      (e) => e instanceof RiderApiError && [401, 403].includes(e.status),
-    );
+    const e = [
+      run.error,
+      live.error,
+      upcoming.error,
+      trips.error,
+      profile.error,
+    ].find((e) => e instanceof RiderApiError && [401, 403].includes(e.status));
     if (e) onSignedOut();
-  }, [live.error, upcoming.error, trips.error, profile.error]);
+  }, [run.error, live.error, upcoming.error, trips.error, profile.error]);
   if (selected !== null && profile.data)
     return shell(
       <OdooTripPanel
@@ -250,6 +287,12 @@ function RiderTrips({
               loading={trips.isFetching || profile.isFetching}
               onPress={() => {
                 void trips.refetch();
+                if (
+                  currentRun &&
+                  scope === "live" &&
+                  currentRun.stops?.length !== currentRun.stop_count
+                )
+                  void run.refetch();
                 if (scope !== "live") void live.refetch();
                 if (scope !== "upcoming") void upcoming.refetch();
                 void profile.refetch();
@@ -258,7 +301,7 @@ function RiderTrips({
           ) : undefined
         }
       />
-      {alerts.controls}
+      {page === "trips" ? alerts.controls : null}
       {live.isError || upcoming.isError ? (
         <Notice
           error
@@ -284,7 +327,11 @@ function RiderTrips({
             <RiderTripList
               showPay={showPay}
               now={alerts.now}
-              trips={trips.data}
+              trips={
+                scope === "live" && current
+                  ? trips.data.map((t) => pending.get(t.id) ?? t)
+                  : trips.data
+              }
               scope={scope}
               onSelect={setSelected}
             />
@@ -336,6 +383,7 @@ function OdooTripPanel({
   const retrying = useRef(false);
   const trip = query.data;
   const next = trip && nextStop(trip);
+  const hold = trip && pickupHold(trip);
 
   const [dispatchOpen, setDispatchOpen] = useState(false);
   useEffect(() => {
@@ -525,13 +573,50 @@ function OdooTripPanel({
             />
           ) : null}
           <RiderGuide trip={trip} now={now} />
+          {hold ? (
+            <View style={{ gap: 8 }}>
+              <Notice
+                message={[
+                  "Waiting for release at " + hold.location,
+                  ...hold.stops,
+                  "Ask the pickup team or send these stops to dispatch.",
+                ].join("\n")}
+              />
+              {!odooRiderReadOnly ? (
+                <Button
+                  variant="outline"
+                  icon="chatbubble-ellipses-outline"
+                  label="Report pickup delay"
+                  disabled={busy}
+                  onPress={() => {
+                    const choices = profile.choices.ask_kinds;
+                    const choice =
+                      choices.find((c) =>
+                        /kitchen|pickup|not ready|preparation/i.test(c.label),
+                      ) ??
+                      choices.find((c) => /delay/i.test(c.label)) ??
+                      choices.find((c) => c.code === "other");
+                    setAsk(choice?.code ?? "");
+                    setNote(hold.message);
+                    setDispatchOpen(true);
+                  }}
+                />
+              ) : null}
+            </View>
+          ) : null}
           {!odooRiderReadOnly && trip.state === "sent" ? (
             <>
               {trip.accepted ? (
                 <Button
                   label="Start trip"
                   icon="navigate-outline"
-                  disabled={busy || !!trip.not_ready_stop_ids.length}
+                  disabled={
+                    busy ||
+                    query.isError ||
+                    !!trip.not_ready_stop_ids.length ||
+                    !trip.stops?.length ||
+                    trip.stop_count !== trip.stops.length
+                  }
                   onPress={() => void action(`/trips/${id}/start`)}
                 />
               ) : (
@@ -572,8 +657,7 @@ function OdooTripPanel({
               {dispatchOpen ? (
                 <View style={{ gap: 10 }}>
                   <Text>
-                    Running late? Choose a delay estimate, then check the
-                    message before sending.
+                    Choose a delay estimate if needed, then review your message.
                   </Text>
                   <View
                     style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}
@@ -631,28 +715,29 @@ function OdooTripPanel({
               ) : null}
             </>
           ) : null}
-          <RiderTripOverview trip={trip} showPay={showsTripPay(profile)} />
-          {riderDirectionsUrl(trip.directions_url) ? (
-            <Button
-              label="View full route in Google Maps"
-              icon="navigate-outline"
-              variant="outline"
-              onPress={() =>
-                void Linking.openURL(
-                  riderDirectionsUrl(trip.directions_url)!,
-                ).catch(() =>
-                  setError("Could not open maps. Please try again."),
-                )
-              }
-            />
-          ) : (
-            <Notice message="The online route link is not available for this trip. You can open directions for individual stops below." />
-          )}
-          {trip.state === "sent" && trip.not_ready_stop_ids.length ? (
-            <Notice
-              message={`Kitchen is preparing ${trip.not_ready_stop_ids.length} ${trip.not_ready_stop_ids.length === 1 ? "order" : "orders"}. Check again before departure.`}
-            />
-          ) : null}
+          <Disclosure
+            title="Route summary"
+            icon="map-outline"
+            defaultOpen={trip.state !== "started"}
+          >
+            <RiderTripOverview trip={trip} showPay={showsTripPay(profile)} />
+            {riderDirectionsUrl(trip.directions_url) ? (
+              <Button
+                label="View full route in Google Maps"
+                icon="navigate-outline"
+                variant="outline"
+                onPress={() =>
+                  void Linking.openURL(
+                    riderDirectionsUrl(trip.directions_url)!,
+                  ).catch(() =>
+                    setError("Could not open maps. Please try again."),
+                  )
+                }
+              />
+            ) : (
+              <Notice message="The online route link is not available for this trip. You can open directions for individual stops below." />
+            )}
+          </Disclosure>
           <RiderHeading
             title="Delivery stops"
             caption={`${trip.done_count} of ${trip.stop_count} complete · Tap a stop for directions and delivery details`}
@@ -911,8 +996,21 @@ function StopPanel({
       ) : null}
       {trip.state !== "done" ? (
         <>
-          {stop.items ? <Text>{stop.items}</Text> : null}
-          {stop.note ? <Text>{stop.note}</Text> : null}
+          {stop.items ? (
+            <View style={{ gap: 6 }}>
+              <Text style={{ fontWeight: "700" }}>Order items</Text>
+              {stop.items
+                .split(/\r?\n/)
+                .map((item) => item.trim())
+                .filter(Boolean)
+                .map((item, i) => (
+                  <Text key={i} style={{ lineHeight: 20 }}>
+                    {item}
+                  </Text>
+                ))}
+            </View>
+          ) : null}
+          {stop.note ? <Notice message={stop.note} /> : null}
           {stop.contacts
             ?.filter((c) => c.phone.trim())
             .map((c, i) => (

@@ -172,11 +172,38 @@ def test_split_deliveries_complete_parent_only_after_every_paid_item(system):
     assign(s)
     first = trip(s, destination="First location", items=[{"sku_id": 12, "quantity": 1}])
     second = trip(s, destination="Second location", items=[{"sku_id": 12, "quantity": 1}])
+    # A second stop must not add another round of database queries per trip.
+    from sqlalchemy import event
+    from app.logistics import task_list
+    from app.logistics_models import LogisticsTask
+    with Session(s["engine"]) as db:
+        tasks = list(db.scalars(select(LogisticsTask).where(LogisticsTask.id.in_([first["id"], second["id"]]))))
+        reads = []
+
+        def count_queries(*args):
+            reads.append(1)
+
+        conn = db.connection()
+        event.listen(conn, "before_cursor_execute", count_queries)
+        try:
+            one = task_list(db, tasks[:1])
+            single_reads = len(reads)
+            reads.clear()
+            both = task_list(db, tasks)
+            assert len(reads) == single_reads
+            assert len(both) == 2 and both[:1] == one
+            assert {row["destination"] for row in both} == {"First location", "Second location"}
+        finally:
+            event.remove(conn, "before_cursor_execute", count_queries)
+
     ready(s)
     for initial in (first, second):
         task = initial
         for state in ("accepted", "collected", "in_transit", "delivered"):
             task = progress(s, task, state, proof="Received by recipient")
+            if state in {"collected", "in_transit"}:
+                queue = s["client"].get("/v1/rider/tasks").json()
+                assert queue[0]["id"] == task["id"]
         actor("buyer", "customer")
         order = s["client"].get("/v1/app-orders/"+s["reference"]).json()
         assert order["status"] == ("out_for_delivery" if initial is first else "completed")
@@ -310,3 +337,46 @@ def test_dispatch_cannot_allocate_rider_from_another_location(delivery):
     response = s["client"].post(f"/v1/logistics/orders/{s['reference']}/tasks", json={"rider_id": "other-rider"})
     assert response.status_code == 422, response.text
     trip(s)  # an HQ rider without explicit grants remains assignable to HQ work
+
+
+def test_rider_and_dispatch_share_scoped_pickup_state(delivery):
+    s = delivery
+    assign(s)
+    task = trip(s)
+    client = s["client"]
+
+    def both():
+        actor("rider", "rider")
+        rider = client.get("/v1/rider/tasks").json()[0]
+        actor()
+        manager = client.get("/v1/logistics/tasks").json()[0]
+        assert rider["delivery_due_at"] == manager["delivery_due_at"]
+        assert datetime.fromisoformat(rider["delivery_due_at"]) == datetime.fromisoformat(s["payload"]["requested_at"])
+        assert rider["pickup"] == manager["pickup"]
+        return rider["pickup"]
+
+    assert both() == {"stage": "Waiting for preparation", "location": "Head Office",
+                      "contact": "chef Test · Kitchen", "ready": False}
+    actor("branch", "branch_manager")
+    assert client.get("/v1/logistics/tasks").json() == []
+    actor("other-rider", "rider")
+    assert client.get("/v1/rider/tasks").json() == []
+    task = progress(s, task, "accepted")
+    for stage, label in (("preparing", "In preparation"), ("ready", "Ready for pickup")):
+        actor("chef", "production")
+        assert client.patch(f"/v1/kitchen/orders/{s['reference']}/status", json={"status": stage}).status_code == 200
+        pickup = both()
+        assert pickup["stage"] == label and pickup["ready"] == (stage == "ready")
+    progress(s, task, "collected")
+    assert "pickup" not in client.get("/v1/rider/tasks").json()[0]
+
+
+def test_design_holds_and_future_handover_have_distinct_contacts():
+    from app.logistics import pickup_status
+    now = datetime.now(UTC)
+    task = SimpleNamespace(status="accepted", plant="branch:westlands", scheduled_at=now+timedelta(hours=2))
+    held = pickup_status(task, "paid", "Chef", "changes_requested", now)
+    assert held["location"] == "Westlands" and "Design" in held["contact"] and not held["ready"]
+    later = pickup_status(task, "ready", "Chef", None, now)
+    assert "EAT" in later["stage"] and not later["ready"]
+    assert pickup_status(task, "ready", "Chef", None, task.scheduled_at)["ready"]
