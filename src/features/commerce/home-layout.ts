@@ -15,27 +15,22 @@ export function homeLayout(
     ),
   );
   const largeText = fontScale > 1.15;
-  // Keep the circles close together instead of stretching three labels to
-  // fill a narrow phone. Leave room for a swipe hint below four full tiles.
+  // Use the same tile pitch in the rail and the expanded grid. Stretching
+  // labels to fill the row introduced large gaps around fixed-size artwork.
   const compactLabels = contentWidth < 358 && fontScale <= 1.1;
-  const labelWidth = Math.ceil(
-    (compactLabels ? 74 : 82) * Math.max(1, fontScale),
-  );
-  const capacity = Math.max(
-    1,
-    Math.floor((contentWidth + occasionGap) / (labelWidth + occasionGap)),
-  );
-  const occasionColumns = capacity >= 6 ? 6 : Math.min(4, capacity);
-  const gridColumns = Math.min(3, occasionColumns);
-  const tileWidth = (columns: number) =>
-    (contentWidth - (columns - 1) * occasionGap) / columns;
   const occasionWidth = Math.min(
-    tileWidth(occasionColumns),
-    Math.max(labelWidth, occasionColumns === 4 ? 96 : 86),
+    contentWidth,
+    Math.ceil((compactLabels ? 74 : 82) * Math.max(1, fontScale)),
   );
-  const gridWidth = Math.min(tileWidth(gridColumns), Math.max(94, labelWidth));
-  const occasionSize = Math.min(66, occasionWidth - 10);
-  const gridSpan = gridWidth * gridColumns + occasionGap * (gridColumns - 1);
+  // Keep the visible gap at 16pt. With accessibility text, let labels
+  // grow independently once the artwork reaches its maximum size.
+  const occasionSize = Math.min(92, occasionWidth + occasionGap - 16);
+  const occasionColumns = Math.min(
+    6,
+    Math.floor((contentWidth + occasionGap) / (occasionWidth + occasionGap)),
+  );
+  const gridColumns = Math.min(3, occasionColumns);
+  const gridSpan = (occasionWidth + occasionGap) * gridColumns - occasionGap;
   const collectionCardWidth = Math.min(
     contentWidth,
     Math.round(
@@ -60,7 +55,6 @@ export function homeLayout(
     occasionWidth,
     occasionSize,
     occasionColumns,
-    gridWidth,
     collectionCardWidth,
     productCardWidth,
   };

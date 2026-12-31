@@ -1231,7 +1231,7 @@ function OccasionRail({
   expanded,
   onToggle,
 }: OccasionProps) {
-  const { occasionWidth, occasionSize, occasionColumns, gridWidth } = layout;
+  const { occasionWidth, occasionSize, occasionColumns } = layout;
   const styles = useThemedStyles(baseStyles);
   const { colors, isDark } = useTheme();
   const canExpand = occasionColumns < occasionIdeas.length;
@@ -1259,7 +1259,7 @@ function OccasionRail({
       }
       style={({ pressed }) => [
         styles.occasionChip,
-        { width: showGrid ? gridWidth : occasionWidth },
+        { width: occasionWidth },
         pressed && styles.pressed,
       ]}
     >

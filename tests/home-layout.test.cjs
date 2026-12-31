@@ -38,8 +38,7 @@ test("Home keeps carousel paging exact and fits two cakes across on phones", () 
     assert.ok(
       count * occasionWidth + (count - 1) * occasionGap <= contentWidth,
     );
-    if (width <= 390)
-      assert.ok(occasionWidth + occasionGap - occasionSize <= 26);
+    assert.equal(occasionWidth + occasionGap - occasionSize, 16);
     assert.ok(occasionSize >= 44 && occasionSize < occasionWidth);
   }
 });
@@ -47,22 +46,50 @@ test("Home keeps carousel paging exact and fits two cakes across on phones", () 
 test("Occasions keep their text budget and expand to complete rows", () => {
   for (const scale of [1, 1.1, 1.25, 1.5, 2, 3]) {
     for (let width = 320; width <= 600; width++) {
-      const { contentWidth, occasionColumns, occasionWidth, gridWidth } =
+      const { contentWidth, occasionColumns, occasionWidth, occasionSize } =
         homeLayout(width, 844, scale);
       const { compactLabels, gridSpan } = homeLayout(width, 844, scale);
       const min = (compactLabels ? 74 : 82) * scale;
       assert.ok(occasionWidth >= min);
-      assert.ok(gridWidth >= min);
+      assert.equal(
+        occasionSize,
+        Math.min(92, occasionWidth + occasionGap - 16),
+      );
       const columns = Math.min(3, occasionColumns);
       assert.equal(6 % columns, 0);
       assert.ok(
-        Math.abs(columns * gridWidth + (columns - 1) * occasionGap - gridSpan) <
-          0.01,
+        Math.abs(
+          columns * occasionWidth + (columns - 1) * occasionGap - gridSpan,
+        ) < 0.01,
       );
       assert.ok(gridSpan <= contentWidth + 0.01);
       assert.ok(
         occasionColumns * occasionWidth + (occasionColumns - 1) * occasionGap <=
           contentWidth + 0.01,
+      );
+    }
+  }
+});
+
+test("Occasion circles keep a close pitch in both views across phone widths", () => {
+  for (const scale of [0.85, 1, 1.05, 1.1, 1.15, 1.2]) {
+    for (let width = 320; width <= 600; width++) {
+      const {
+        contentWidth,
+        occasionWidth,
+        occasionSize,
+        occasionColumns,
+        gridSpan,
+      } = homeLayout(width, 844, scale);
+      const pitch = occasionWidth + occasionGap;
+      assert.equal(pitch - occasionSize, 16);
+      assert.equal(
+        occasionColumns,
+        Math.min(6, Math.floor((contentWidth + occasionGap) / pitch)),
+      );
+      assert.equal(
+        gridSpan + occasionGap,
+        Math.min(3, occasionColumns) * pitch,
       );
     }
   }
