@@ -4,7 +4,7 @@ import { LoadingBar } from "@/components/ui/LoadingBar";
 import { MessageSurface } from "@/components/ui/MessageSurface";
 import { TypingScrollView } from "@/components/ui/TypingScrollView";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Input } from "@/components/ui/Input";
 import {
   Platform,
@@ -21,6 +21,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTheme } from "@/theme/ThemeProvider";
 import { BrandLogo } from "@/components/BrandLogo";
+import { timing, tripDeadline, tripGuide, dispatchOrder } from "./rider-guide";
 import type { OdooTrip, OdooStop } from "./odoo-rider-api";
 
 type Icon = keyof typeof Ionicons.glyphMap;
@@ -59,6 +60,8 @@ export function RiderText({ style, ...props }: TextProps) {
 }
 
 export function RiderShell({
+  alert,
+  scrollKey,
   children,
   name,
   portrait,
@@ -66,6 +69,8 @@ export function RiderShell({
   onSignOut,
   signingOut,
 }: {
+  alert?: ReactNode;
+  scrollKey?: string;
   children: ReactNode;
   name?: string;
   portrait?: ReactNode;
@@ -124,11 +129,13 @@ export function RiderShell({
           ) : null}
         </View>
       </View>
+      {alert}
       <KeyboardAvoidingView
         style={{ flex: 1 }}
         behavior={Platform.OS === "ios" ? "padding" : undefined}
       >
         <TypingScrollView
+          key={scrollKey}
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={[
             s.content,
@@ -521,7 +528,61 @@ export function RiderRefreshStatus({
   );
 }
 
+export function RiderGuide({
+  trip,
+  now = Date.now(),
+}: {
+  trip: OdooTrip;
+  now?: number;
+}) {
+  const c = useRiderColors();
+  if (trip.state === "done") return null;
+  const time = timing(tripDeadline(trip), now);
+  const urgent = time && time.level !== "scheduled";
+  const color = urgent
+    ? time.level === "late"
+      ? c.error
+      : c.warning
+    : c.action;
+  return (
+    <View
+      style={{
+        flexDirection: "row",
+        alignItems: "center",
+        padding: 12,
+        gap: 10,
+        borderRadius: 14,
+        backgroundColor: urgent
+          ? time.level === "late"
+            ? c.errorLight
+            : c.warningLight
+          : c.surfaceTint,
+      }}
+    >
+      <Ionicons
+        name={
+          urgent
+            ? "alarm-outline"
+            : trip.state === "started"
+              ? "navigate-outline"
+              : "cube-outline"
+        }
+        size={21}
+        color={color}
+      />
+      <View style={{ flex: 1, gap: 3 }}>
+        <RiderText style={{ fontSize: 12, fontWeight: "700", color }}>
+          {time ? "Next step · " + time.label : "Next step"}
+        </RiderText>
+        <RiderText style={{ fontSize: 14, fontWeight: "600", lineHeight: 19 }}>
+          {tripGuide(trip)}
+        </RiderText>
+      </View>
+    </View>
+  );
+}
 export function RiderTripCard({
+  now,
   trip,
   onPress,
   featured = false,
@@ -530,6 +591,7 @@ export function RiderTripCard({
   showPay: boolean;
   trip: OdooTrip;
   onPress: () => void;
+  now?: number;
   featured?: boolean;
 }) {
   const c = useRiderColors();
@@ -551,13 +613,20 @@ export function RiderTripCard({
         </RiderText>
         <RiderStatus state={trip.state} accepted={trip.accepted} />
       </View>
+      <RiderGuide trip={trip} now={now} />
+      <RiderButton
+        label={trip.state === "done" ? "View summary" : "View trip"}
+        variant={featured ? "primary" : "outline"}
+        onPress={onPress}
+      />
+
       <View style={s.routeRow}>
         <View style={s.routeTrack}>
           <View style={[s.originDot, { borderColor: c.secondary }]} />
           <View style={[s.routeLine, { backgroundColor: c.line }]} />
           <Ionicons name="location" size={16} color={c.action} />
         </View>
-        <View style={{ flex: 1, gap: 17 }}>
+        <View style={{ flex: 1, gap: 10 }}>
           <View style={{ gap: 3 }}>
             <RiderText style={[s.small, { color: c.secondary }]}>
               PICKUP
@@ -675,27 +744,25 @@ export function RiderTripCard({
           </View>
         ) : null}
       </View>
-      <RiderButton
-        label={trip.state === "done" ? "View summary" : "View trip"}
-        variant={featured ? "primary" : "outline"}
-        onPress={onPress}
-      />
     </View>
   );
 }
 
 export function RiderTripList({
-  trips,
+  now,
+  trips: original,
   scope,
   onSelect,
   showPay,
 }: {
   showPay: boolean;
+  now?: number;
   trips: OdooTrip[];
   scope: string;
   onSelect: (id: number) => void;
 }) {
   const c = useRiderColors();
+  const trips = scope === "past" ? original : [...original].sort(dispatchOrder);
   const featured =
     scope === "live"
       ? (trips.find((trip) => trip.state === "started") ?? trips[0])
@@ -717,6 +784,7 @@ export function RiderTripList({
       </View>
       {featured ? (
         <RiderTripCard
+          now={now}
           showPay={showPay}
           trip={featured}
           onPress={() => onSelect(featured.id)}
@@ -727,6 +795,7 @@ export function RiderTripList({
         .filter((trip) => trip.id !== featured?.id)
         .map((trip) => (
           <RiderTripCard
+            now={now}
             key={trip.id}
             showPay={showPay}
             trip={trip}
@@ -826,17 +895,22 @@ export function RiderTripOverview({
 }
 
 export function RiderStopCard({
+  current = false,
   showPay,
   stop,
   index,
   children,
 }: {
   showPay: boolean;
+  current?: boolean;
   stop: OdooStop;
   index: number;
   children: ReactNode;
 }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(current);
+  useEffect(() => {
+    setOpen(current);
+  }, [current]);
   const c = useRiderColors();
   return (
     <View
@@ -844,7 +918,7 @@ export function RiderStopCard({
     >
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`Stop ${index + 1}: ${stop.name}`}
+        accessibilityLabel={`${current ? "Next stop, " : ""}Stop ${index + 1}: ${stop.name}`}
         accessibilityState={{ expanded: open }}
         aria-expanded={open}
         onPress={() => setOpen(!open)}
@@ -869,6 +943,7 @@ export function RiderStopCard({
             {stop.destination || stop.name}
           </RiderText>
           <RiderText style={[s.note, { color: c.secondary }]}>
+            {current ? "Next stop · " : ""}
             {stop.kind_label} · {stop.name}
           </RiderText>
           <RiderText style={[s.note, { color: c.secondary }]}>
@@ -1008,8 +1083,9 @@ const s = StyleSheet.create({
     width: "100%",
     maxWidth: 720,
     alignSelf: "center",
-    padding: 20,
-    gap: 22,
+    paddingHorizontal: 16,
+    paddingTop: 14,
+    gap: 14,
     flexGrow: 1,
   },
   body: { fontSize: 14, lineHeight: 21 },
@@ -1041,9 +1117,9 @@ const s = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  title: { fontSize: 30, lineHeight: 36, letterSpacing: -1, fontWeight: "700" },
+  title: { fontSize: 24, lineHeight: 30, letterSpacing: -1, fontWeight: "700" },
   caption: { fontSize: 12, lineHeight: 18 },
-  tripCard: { padding: 18, borderWidth: 1, borderRadius: 16, gap: 19 },
+  tripCard: { padding: 14, borderWidth: 1, borderRadius: 18, gap: 13 },
   tripReference: {
     fontSize: 11,
     lineHeight: 16,

@@ -104,6 +104,10 @@ test("trip lists load dispatch quotes from detail with bounded GET requests", as
         }),
       };
     };
+    const watch = await api.riderApi.trips("live", false);
+    assert.equal(watch.length, 6);
+    assert.equal(paths.length, 1);
+    paths.length = 0;
     const result = await api.riderApi.trips();
     assert.equal(result.length, 6);
     assert.equal(result[0].stops[0].quoted_km, 12.5);

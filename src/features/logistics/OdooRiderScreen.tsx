@@ -14,6 +14,7 @@ import {
   RiderFilters,
   RiderTripList,
   RiderTripOverview,
+  RiderGuide,
   RiderStopCard,
   RiderEarningsSummary,
   RiderEarningRow,
@@ -22,14 +23,17 @@ import {
 import { riderDirectionsUrl, riderMapPoints } from "./rider-map-model";
 import { Redirect, router } from "expo-router";
 import { useEffect, useRef, useState } from "react";
-import { AppState, Image, Linking, View } from "react-native";
+import { AppState, BackHandler, Image, Linking, View } from "react-native";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import * as ImagePicker from "expo-image-picker";
 import * as ImageManipulator from "expo-image-manipulator";
 import * as FileSystem from "expo-file-system/legacy";
 import * as Location from "expo-location";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { useToast } from "@/components/ui/Commerce";
+import { useRideAlerts } from "./RiderAlerts";
+import { disablePhoneAlerts } from "@/native/rider-alerts";
+import { asRide, nextStop } from "./rider-guide";
+import type { ReactNode } from "react";
 import {
   startOdooLocation,
   prepareOdooLocation,
@@ -60,7 +64,8 @@ export function OdooRiderScreen() {
   const [showProfile, setShowProfile] = useState(false);
   const cache = useQueryClient();
   const reset = async () => {
-    await stopOdooLocation();
+    if (session) await disablePhoneAlerts(session.id).catch(() => undefined);
+    await stopOdooLocation().catch(() => undefined);
     await clearRiderSession();
     const keys = (await AsyncStorage.getAllKeys()).filter(
       (key) =>
@@ -81,8 +86,10 @@ export function OdooRiderScreen() {
     };
   }, [cache]);
   if (session === null) return <Redirect href="/sign-in" />;
-  return (
+  const shell = (body: ReactNode, alert?: ReactNode, scrollKey?: string) => (
     <RiderShell
+      alert={alert}
+      scrollKey={scrollKey}
       name={session?.name}
       onProfile={() => setShowProfile(true)}
       portrait={
@@ -112,28 +119,33 @@ export function OdooRiderScreen() {
         })();
       }}
     >
-      {session === undefined ? (
-        <Feedback loading />
-      ) : (
-        <RiderTrips
-          owner={session.id}
-          name={session.name}
-          onSignedOut={() => void reset()}
-        />
-      )}
+      {body}
       {odooRiderReadOnly ? (
         <Notice message="Preview mode. Viewing only. Trip updates are turned off." />
       ) : null}
       {error ? <Notice error message={error} /> : null}
     </RiderShell>
   );
+  return session ? (
+    <RiderTrips
+      key={session.id}
+      shell={shell}
+      owner={session.id}
+      name={session.name}
+      onSignedOut={() => void reset()}
+    />
+  ) : (
+    shell(<Feedback loading />)
+  );
 }
 
 function RiderTrips({
+  shell,
   owner,
   name,
   onSignedOut,
 }: {
+  shell: (body: ReactNode, alert: ReactNode, key: string) => ReactNode;
   owner: string;
   name: string;
   onSignedOut: () => void;
@@ -141,8 +153,8 @@ function RiderTrips({
   const [scope, setScope] = useState("live");
   const [selectedPage, setPage] = useState<"trips" | "earnings">("trips");
   const [selected, setSelected] = useState<number | null>(null);
-  const seen = useRef<Set<number> | null>(null);
-  const [active, setActive] = useState(AppState.currentState === "active");
+
+  const [active, setActive] = useState(AppState.currentState !== "background");
   useEffect(() => {
     const sub = AppState.addEventListener("change", (state) =>
       setActive(state === "active"),
@@ -157,49 +169,77 @@ function RiderTrips({
   });
   const showPay = !profile.isError && showsTripPay(profile.data);
   const page = showPay ? selectedPage : "trips";
-  const trips = useQuery({
-    queryKey: ["odoo-rider", owner, scope],
-    queryFn: () => riderApi.trips(scope),
-    refetchInterval: active ? 30000 : false,
+
+  function useQueue(filter: string, interval: number) {
+    const detailed = scope === filter && page === "trips" && selected === null;
+    return useQuery({
+      queryKey: ["odoo-rider", owner, filter, detailed],
+      queryFn: () => riderApi.trips(filter, detailed),
+      enabled: active && (filter !== "past" || detailed),
+      refetchInterval: active ? interval : false,
+      gcTime: 0,
+      retry: false,
+      refetchOnMount: "always",
+    });
+  }
+  const live = useQueue("live", 20000);
+  const upcoming = useQueue("upcoming", 45000);
+  const past = useQueue("past", 90000);
+  const trips =
+    scope === "past" ? past : scope === "upcoming" ? upcoming : live;
+  const detail = useQuery<OdooTrip>({
+    queryKey: ["odoo-rider", "trip", selected],
+    enabled: false,
     gcTime: 0,
-    retry: false,
   });
+  const pending = new Map(
+    [...(upcoming.data ?? []), ...(live.data ?? [])].map((t) => [t.id, t]),
+  );
+  if (
+    detail.data &&
+    pending.has(detail.data.id) &&
+    detail.dataUpdatedAt >=
+      (live.data?.some((t) => t.id === selected)
+        ? live.dataUpdatedAt
+        : upcoming.dataUpdatedAt)
+  )
+    pending.set(detail.data.id, detail.data);
+  const allRides = [...pending.values()]
+    .filter((t) => t.state !== "done")
+    .map(asRide);
+  const alerts = useRideAlerts(
+    owner,
+    live.data || upcoming.data ? allRides : undefined,
+    active,
+    odooRiderReadOnly,
+    !!live.data && !!upcoming.data,
+  );
   useEffect(() => {
-    if (active) void trips.refetch();
-  }, [active]);
-  const toast = useToast();
-  useEffect(() => {
-    const e = trips.error ?? profile.error;
-    if (e instanceof RiderApiError && [401, 403].includes(e.status))
-      onSignedOut();
-  }, [trips.error, profile.error]);
-  useEffect(() => {
-    if (scope !== "live" || !trips.data) return;
-    const ids = new Set(trips.data.map((t) => t.id));
-    if (seen.current && [...ids].some((id) => !seen.current!.has(id))) {
-      toast("Dispatch assigned you a new trip. Check Your trips.");
-    }
-    seen.current = ids;
-  }, [trips.data, scope, toast]);
-  if (selected !== null && profile.data && !profile.isError)
-    return (
-      <OdooTripPanel
-        id={selected}
-        profile={profile.data}
-        onBack={() => {
-          setSelected(null);
-          void trips.refetch();
-        }}
-        onSignedOut={onSignedOut}
-      />
+    const e = [live.error, upcoming.error, trips.error, profile.error].find(
+      (e) => e instanceof RiderApiError && [401, 403].includes(e.status),
     );
-  return (
+    if (e) onSignedOut();
+  }, [live.error, upcoming.error, trips.error, profile.error]);
+  if (selected !== null && profile.data)
+    return shell(
+      <OdooTripPanel
+        key={selected}
+        id={selected}
+        now={alerts.now}
+        profile={profile.data}
+        onBack={() => setSelected(null)}
+        onSignedOut={onSignedOut}
+      />,
+      alerts.banner(),
+      "detail-" + selected,
+    );
+  return shell(
     <>
       <RiderHeading
         title={page === "trips" ? "Your trips" : "Earnings"}
         caption={
           page === "trips"
-            ? `Hello, ${name.trim().split(/\s+/)[0]}. Here's your dispatch list.`
+            ? `Hello, ${name.trim().split(/\s+/)[0]}. Check trips when safely parked.`
             : "Your work. Your payments."
         }
         action={
@@ -210,12 +250,21 @@ function RiderTrips({
               loading={trips.isFetching || profile.isFetching}
               onPress={() => {
                 void trips.refetch();
+                if (scope !== "live") void live.refetch();
+                if (scope !== "upcoming") void upcoming.refetch();
                 void profile.refetch();
               }}
             />
           ) : undefined
         }
       />
+      {alerts.controls}
+      {live.isError || upcoming.isError ? (
+        <Notice
+          error
+          message="Dispatch updates are delayed. Check your connection and refresh before leaving."
+        />
+      ) : null}
       {showPay ? <RiderNavigation page={page} onChange={setPage} /> : null}
       {page === "trips" ? (
         <>
@@ -226,7 +275,7 @@ function RiderTrips({
           />
           {trips.isPending ? (
             <Feedback loading />
-          ) : trips.isError ? (
+          ) : !trips.data ? (
             <Feedback
               error={trips.error}
               onRetry={() => void trips.refetch()}
@@ -234,6 +283,7 @@ function RiderTrips({
           ) : (
             <RiderTripList
               showPay={showPay}
+              now={alerts.now}
               trips={trips.data}
               scope={scope}
               onSelect={setSelected}
@@ -249,16 +299,20 @@ function RiderTrips({
       ) : (
         <OdooEarnings owner={owner} />
       )}
-    </>
+    </>,
+    alerts.banner(profile.data ? (id) => setSelected(Number(id)) : undefined),
+    page + "-" + scope,
   );
 }
 
 function OdooTripPanel({
+  now,
   id,
   profile,
   onBack,
   onSignedOut,
 }: {
+  now: number;
   id: number;
   profile: RiderProfile;
   onBack: () => void;
@@ -281,20 +335,39 @@ function OdooTripPanel({
   const attempts = useRef(0);
   const retrying = useRef(false);
   const trip = query.data;
+  const next = trip && nextStop(trip);
+
+  const [dispatchOpen, setDispatchOpen] = useState(false);
+  useEffect(() => {
+    const sub = BackHandler.addEventListener("hardwareBackPress", () => {
+      if (dispatchOpen) setDispatchOpen(false);
+      else if (!busy) onBack();
+      return true;
+    });
+    return () => sub.remove();
+  }, [dispatchOpen, busy, onBack]);
+
+  useEffect(() => {
+    if (trip)
+      void cache.invalidateQueries({
+        queryKey: ["odoo-rider"],
+        predicate: (q) => ["live", "upcoming"].includes(String(q.queryKey[2])),
+      });
+  }, [trip?.state, trip?.accepted, trip?.done_count]);
   useEffect(() => {
     const error = query.error;
     if (
       error instanceof RiderApiError &&
       [401, 403, 404].includes(error.status)
     ) {
-      void stopOdooLocation();
+      void stopOdooLocation(id);
       void clearOdooTripData(id);
       cache.removeQueries({ queryKey: ["odoo-rider", "trip", id] });
       if (error.status === 404) onBack();
       else onSignedOut();
     }
     if (trip?.state === "done") {
-      void stopOdooLocation();
+      void stopOdooLocation(id);
       void clearOdooTripData(id);
     }
   }, [trip?.state, query.error]);
@@ -309,12 +382,18 @@ function OdooTripPanel({
           ? { trip: await riderApi.trip(id), message: undefined }
           : await riderApi.action(path, body);
       cache.setQueryData(["odoo-rider", "trip", id], result.trip);
-      if (result.message) setMessage(result.message);
+
+      if (path.endsWith("/ask")) {
+        setMessage(result.message || "Message sent to dispatch.");
+        setNote("");
+        setAsk("");
+        setDispatchOpen(false);
+      } else if (result.message) setMessage(result.message);
       if (path.endsWith("/start")) {
         await startOdooLocation(id, result.trip.gps_interval_seconds);
       }
       if (result.trip.state === "done") {
-        await stopOdooLocation();
+        await stopOdooLocation(id);
         await clearOdooTripData(id);
       }
     } catch (e) {
@@ -324,11 +403,31 @@ function OdooTripPanel({
       setBusy(false);
     }
   }
+  async function sendRequest() {
+    if (busy || !ask || !note.trim()) return;
+    setBusy(true);
+    try {
+      const fix = await Location.getForegroundPermissionsAsync()
+        .then((p) =>
+          p.granted
+            ? Location.getLastKnownPositionAsync({ maxAge: 60000 })
+            : null,
+        )
+        .catch(() => null);
+      await action(`/trips/${id}/ask`, {
+        kind: ask,
+        note: note.trim(),
+        ...(fix ? { lat: fix.coords.latitude, lng: fix.coords.longitude } : {}),
+      });
+    } finally {
+      setBusy(false);
+    }
+  }
   // Persist only a delivery proof payload, never customer contact/address data.
-  async function retryProof() {
+  async function retryProof(manual = false) {
     const raw = await AsyncStorage.getItem("cakecity.odoo-proof." + id);
     if (!raw) {
-      setMessage("No queued delivery proof.");
+      if (manual) setMessage("No queued delivery proof.");
       return;
     }
     const saved = JSON.parse(raw) as {
@@ -365,7 +464,7 @@ function OdooTripPanel({
       if (retrying.current || Date.now() < retryAt.current) return;
       retrying.current = true;
       void flushOdooLocations(id)
-        .then(retryProof)
+        .then(() => retryProof())
         .then(() => {
           attempts.current = 0;
         })
@@ -389,6 +488,7 @@ function OdooTripPanel({
     <>
       <View style={{ alignSelf: "flex-start" }}>
         <Button
+          disabled={busy}
           label="All trips"
           variant="ghost"
           icon="arrow-back"
@@ -397,9 +497,9 @@ function OdooTripPanel({
       </View>
       {query.isPending ? (
         <Feedback loading />
-      ) : query.isError ? (
+      ) : !trip ? (
         <Feedback error={query.error} onRetry={() => void query.refetch()} />
-      ) : trip ? (
+      ) : (
         <>
           <RiderHeading
             title="Trip details"
@@ -418,10 +518,123 @@ function OdooTripPanel({
             fetching={query.isFetching}
             updatedAt={query.dataUpdatedAt}
           />
+          {query.isError ? (
+            <Notice
+              error
+              message="Showing your last route. Refresh to confirm changes with dispatch."
+            />
+          ) : null}
+          <RiderGuide trip={trip} now={now} />
+          {!odooRiderReadOnly && trip.state === "sent" ? (
+            <>
+              {trip.accepted ? (
+                <Button
+                  label="Start trip"
+                  icon="navigate-outline"
+                  disabled={busy || !!trip.not_ready_stop_ids.length}
+                  onPress={() => void action(`/trips/${id}/start`)}
+                />
+              ) : (
+                <Button
+                  label="Accept trip"
+                  icon="checkmark-circle-outline"
+                  disabled={busy}
+                  onPress={() => void action(`/trips/${id}/accept`)}
+                />
+              )}
+            </>
+          ) : null}
+
+          {trip.state === "started" && next && riderMapPoints([next]).length ? (
+            <Button
+              label="Navigate to next stop"
+              icon="navigate-outline"
+              onPress={() => {
+                const stop = next;
+                void Linking.openURL(
+                  `https://www.google.com/maps/dir/?api=1&destination=${stop.lat},${stop.lng}`,
+                ).catch(() =>
+                  setError("Could not open maps. Please try again."),
+                );
+              }}
+            />
+          ) : null}
+          {error ? <Notice error message={error} /> : null}
+          {message ? <Notice message={message} /> : null}
+          {!odooRiderReadOnly && trip.state !== "done" ? (
+            <>
+              <Button
+                label={dispatchOpen ? "Hide message" : "Contact dispatch"}
+                icon="chatbubble-ellipses-outline"
+                variant="outline"
+                onPress={() => setDispatchOpen(!dispatchOpen)}
+              />
+              {dispatchOpen ? (
+                <View style={{ gap: 10 }}>
+                  <Text>
+                    Running late? Choose a delay estimate, then check the
+                    message before sending.
+                  </Text>
+                  <View
+                    style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}
+                  >
+                    {[10, 20, 30].map((minutes) => (
+                      <Button
+                        key={minutes}
+                        style={{ flexGrow: 1 }}
+                        label={"+" + minutes + " min"}
+                        variant="outline"
+                        onPress={() => {
+                          const choices = profile.choices.ask_kinds;
+                          const choice =
+                            choices.find((c) =>
+                              /\b(delay(ed)?|late|traffic)\b/i.test(c.label),
+                            ) ?? choices.find((c) => c.code === "other");
+                          setAsk(choice?.code ?? "");
+                          setNote(
+                            "I expect to be about " +
+                              minutes +
+                              " minutes late. Please update the recipient.",
+                          );
+                        }}
+                      />
+                    ))}
+                  </View>
+                  <Text>
+                    {profile.choices.ask_kinds.length
+                      ? "Choose a reason"
+                      : "No request options available. Refresh your trips or contact your dispatcher directly."}
+                  </Text>
+                  {profile.choices.ask_kinds.map((c) => (
+                    <Button
+                      key={c.code}
+                      icon={ask === c.code ? "checkmark-circle" : undefined}
+                      label={c.label}
+                      variant={ask === c.code ? "secondary" : "outline"}
+                      onPress={() => setAsk(c.code)}
+                    />
+                  ))}
+                  <Input
+                    label="Message for dispatch"
+                    value={note}
+                    onChangeText={setNote}
+                    multiline
+                    maxLength={500}
+                  />
+                  <Button
+                    label="Send request"
+                    icon="send-outline"
+                    disabled={!ask || busy || !note.trim()}
+                    onPress={() => void sendRequest()}
+                  />
+                </View>
+              ) : null}
+            </>
+          ) : null}
           <RiderTripOverview trip={trip} showPay={showsTripPay(profile)} />
           {riderDirectionsUrl(trip.directions_url) ? (
             <Button
-              label="Open route in Google Maps"
+              label="View full route in Google Maps"
               icon="navigate-outline"
               variant="outline"
               onPress={() =>
@@ -435,25 +648,10 @@ function OdooTripPanel({
           ) : (
             <Notice message="The online route link is not available for this trip. You can open directions for individual stops below." />
           )}
-          {trip.not_ready_stop_ids.length ? (
+          {trip.state === "sent" && trip.not_ready_stop_ids.length ? (
             <Notice
-              message={`Wait for Kitchen. Stops not ready: ${trip.not_ready_stop_ids.join(", ")}`}
+              message={`Kitchen is preparing ${trip.not_ready_stop_ids.length} ${trip.not_ready_stop_ids.length === 1 ? "order" : "orders"}. Check again before departure.`}
             />
-          ) : null}
-          {!odooRiderReadOnly && trip.state === "sent" ? (
-            <>
-              <Button
-                label={trip.accepted ? "Trip accepted" : "Accept trip"}
-                variant="outline"
-                disabled={busy || trip.accepted}
-                onPress={() => void action(`/trips/${id}/accept`)}
-              />
-              <Button
-                label="Start trip"
-                disabled={busy || !!trip.not_ready_stop_ids.length}
-                onPress={() => void action(`/trips/${id}/start`)}
-              />
-            </>
           ) : null}
           <RiderHeading
             title="Delivery stops"
@@ -494,7 +692,7 @@ function OdooTripPanel({
                   variant="outline"
                   onPress={() =>
                     void flushOdooLocations(id)
-                      .then(retryProof)
+                      .then(() => retryProof(true))
                       .catch((e) => setError(e.message))
                   }
                 />
@@ -503,7 +701,9 @@ function OdooTripPanel({
                 label="Finish trip"
                 disabled={
                   busy ||
-                  trip.stops?.some((s) =>
+                  !trip.stops?.length ||
+                  trip.stops.length !== trip.stop_count ||
+                  trip.stops.some((s) =>
                     ["planned", "en_route"].includes(s.state),
                   )
                 }
@@ -521,54 +721,10 @@ function OdooTripPanel({
               />
             </>
           ) : null}
-          {!odooRiderReadOnly && trip.state !== "done" ? (
-            <Disclosure
-              title="Contact dispatch"
-              icon="chatbubble-ellipses-outline"
-            >
-              {profile.choices.ask_kinds.map((c) => (
-                <Button
-                  key={c.code}
-                  label={(ask === c.code ? "✓ " : "") + c.label}
-                  variant="outline"
-                  onPress={() => setAsk(c.code)}
-                />
-              ))}
-              <Input
-                label="Message for dispatch"
-                value={note}
-                onChangeText={setNote}
-              />
-              <Button
-                label="Send request"
-                disabled={!ask || busy}
-                onPress={() =>
-                  void (async () => {
-                    let position: { lat?: number; lng?: number } = {};
-                    if (
-                      (await Location.requestForegroundPermissionsAsync())
-                        .granted
-                    ) {
-                      const fix = await Location.getCurrentPositionAsync({});
-                      position = {
-                        lat: fix.coords.latitude,
-                        lng: fix.coords.longitude,
-                      };
-                    }
-                    await action(`/trips/${id}/ask`, {
-                      kind: ask,
-                      note,
-                      ...position,
-                    });
-                  })().catch((e) => setError(e.message))
-                }
-              />
-            </Disclosure>
-          ) : null}
           {trip.requests.map((r) => (
             <Disclosure
               key={r.id}
-              title={`${r.kind_label} ? ${r.state_label}`}
+              title={`${r.kind_label} · ${r.state_label}`}
               icon="chatbubble-outline"
             >
               <Text>
@@ -581,9 +737,7 @@ function OdooTripPanel({
             </Disclosure>
           ))}
         </>
-      ) : null}
-      {error ? <Notice error message={error} /> : null}
-      {message ? <Notice message={message} /> : null}
+      )}
     </>
   );
 }
@@ -746,20 +900,26 @@ function StopPanel({
     await action(`/trips/${trip.id}`);
   };
   return (
-    <RiderStopCard stop={stop} index={index} showPay={showPay}>
+    <RiderStopCard
+      current={trip.state === "started" && nextStop(trip)?.id === stop.id}
+      stop={stop}
+      index={index}
+      showPay={showPay}
+    >
       {showPay && stop.review_state && stop.review_state !== "none" ? (
         <Text>{stop.review_state.replaceAll("_", " ")}</Text>
       ) : null}
       {trip.state !== "done" ? (
         <>
-          <Text>{stop.items}</Text>
-          <Text>{typeof stop.note === "string" ? stop.note : ""}</Text>
+          {stop.items ? <Text>{stop.items}</Text> : null}
+          {stop.note ? <Text>{stop.note}</Text> : null}
           {stop.contacts
             ?.filter((c) => c.phone.trim())
             .map((c, i) => (
               <Button
                 key={i}
-                label={`${c.role}: ${c.name}`}
+                icon="call-outline"
+                label={"Call " + (c.name || c.role || "contact")}
                 variant="outline"
                 onPress={() =>
                   void Linking.openURL("tel:" + c.phone.replace(/[^+0-9]/g, ""))
@@ -791,7 +951,7 @@ function StopPanel({
           />
           <Text>
             Ask the customer to fill in the order book. Photograph only their
-            completed entry and check that it?s readable.
+            completed entry and check that the photo is readable.
           </Text>
           {photo ? (
             <Image

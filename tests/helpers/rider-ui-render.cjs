@@ -25,6 +25,7 @@ const Icon = ({ name, size, color }) =>
     String.fromCodePoint(glyphs[name] || glyphs["ellipse-outline"]),
   );
 const mocks = {
+  "./rider-guide": require("../../src/features/logistics/rider-guide.ts"),
   "@/components/ui/CakeCityLoader": {
     CakeCityLoader: native.ActivityIndicator,
   },
@@ -173,6 +174,10 @@ function Fixture({ screen }) {
       ? el(
           React.Fragment,
           null,
+          el(ui.RiderGuide, {
+            trip: sample,
+            now: Date.parse("2026-12-16T08:50:00Z"),
+          }),
           el(ui.RiderTripOverview, {
             showPay: true,
             trip: {
@@ -191,6 +196,7 @@ function Fixture({ screen }) {
                 showPay: true,
                 key: index,
                 index,
+                current: index === 1,
                 stop: {
                   ...stop,
                   id: stop.id + index,
@@ -256,6 +262,7 @@ function Fixture({ screen }) {
                 el(ui.RiderFilters, { scope: "live", onChange() {} }),
                 el(ui.RiderTripList, {
                   showPay: true,
+                  now: Date.parse("2026-12-16T08:50:00Z"),
                   trips: screen === "empty" ? [] : [sample, second],
                   scope: "live",
                   onSelect() {},

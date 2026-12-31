@@ -1,4 +1,6 @@
-import { WorkspaceArt } from "../staff/WorkspaceArt";
+import { useRideAlerts } from "./RiderAlerts";
+import { disablePhoneAlerts } from "@/native/rider-alerts";
+import { timing } from "./rider-guide";
 import { useState } from "react";
 import { TripCodeInput } from "@/features/experience/TripCode";
 import { Linking, View } from "react-native";
@@ -37,13 +39,15 @@ export function RiderScreen() {
         />
       }
     >
-      {customer ? <WorkspaceArt id="rider" /> : null}
       {customer ? (
         <Button
           label="Sign out of rider workspace"
           variant="ghost"
           onPress={() =>
-            void logout().then(() => router.replace("/rider-login"))
+            void disablePhoneAlerts(customer.id)
+              .catch(() => undefined)
+              .then(() => logout())
+              .then(() => router.replace("/rider-login"))
           }
         />
       ) : null}
@@ -68,13 +72,36 @@ function RiderQueue({ owner }: { owner: string }) {
     refetchInterval: active ? 15_000 : false,
     enabled: active,
   });
+  const rides = query.data
+    ?.filter((t) =>
+      [
+        "assigned",
+        "accepted",
+        "rescheduled",
+        "collected",
+        "in_transit",
+      ].includes(t.status),
+    )
+    .map((task) => ({
+      id: task.id,
+      name: task.reference,
+      assigned: ["assigned", "rescheduled"].includes(task.status),
+      due: task.scheduled_at ? Date.parse(task.scheduled_at) : undefined,
+    }));
+  const alerts = useRideAlerts(owner, rides, active);
   return (
     <>
-      <StaffDepartmentMetrics />
-      <Disclosure title="Your earnings & payment history">
-        <EarningsPanel />
+      {alerts.banner()}
+      {alerts.controls}
+      <Disclosure title="Shift overview">
+        <StaffDepartmentMetrics />
       </Disclosure>
-      <Notice message="Assigned work refreshes every 15 seconds while this screen is open. Collection is available after Kitchen confirms readiness." />
+      {query.data?.some((t) => Number(t.expected_payout_minor) > 0) ? (
+        <Disclosure title="Your earnings & payment history">
+          <EarningsPanel />
+        </Disclosure>
+      ) : null}
+      <Notice message="Collect orders once the kitchen confirms they are ready. Check updates when safely parked." />
       <Button
         label="Refresh assignments"
         variant="outline"
@@ -89,14 +116,24 @@ function RiderQueue({ owner }: { owner: string }) {
       ) : (
         <>
           {query.data
-            .filter((task) => !["delivered", "cancelled"].includes(task.status))
+            .filter(
+              (task) =>
+                !["delivered", "cancelled", "failed"].includes(task.status),
+            )
+            .sort(
+              (a, b) =>
+                Number(b.status === "in_transit") -
+                  Number(a.status === "in_transit") ||
+                (a.scheduled_at ? Date.parse(a.scheduled_at) : Infinity) -
+                  (b.scheduled_at ? Date.parse(b.scheduled_at) : Infinity),
+            )
             .map((task) => (
-              <TripCard key={task.id} task={task} />
+              <TripCard key={task.id} task={task} now={alerts.now} />
             ))}
-          <Disclosure title="Completed deliveries">
+          <Disclosure title="Delivery history">
             {query.data
               .filter((task) =>
-                ["delivered", "cancelled"].includes(task.status),
+                ["delivered", "cancelled", "failed"].includes(task.status),
               )
               .map((task) => (
                 <TripCard key={task.id} task={task} />
@@ -107,7 +144,11 @@ function RiderQueue({ owner }: { owner: string }) {
     </>
   );
 }
-function TripCard({ task }: { task: Trip }) {
+function TripCard({ task, now }: { task: Trip; now?: number }) {
+  const time =
+    now && task.scheduled_at
+      ? timing(Date.parse(task.scheduled_at), now)
+      : undefined;
   const ui = useThemedStyles(baseUi);
   const cache = useQueryClient();
   const [proof, setProof] = useState("");
@@ -137,11 +178,15 @@ function TripCard({ task }: { task: Trip }) {
     <View style={ui.panel} testID={`trip-${task.id}`}>
       <Text style={ui.heading}>{task.reference}</Text>
       <Text style={ui.eyebrow}>{task.status.replaceAll("_", " ")}</Text>
-      <Text style={ui.heading}>
-        {task.expected_payout_minor != null
-          ? `Your expected payout: KES ${(task.expected_payout_minor / 100).toLocaleString("en-KE")}`
-          : "Dispatch will confirm your distance and fare"}
-      </Text>
+      {time ? (
+        <Notice error={time.level === "late"} message={time.label} />
+      ) : null}
+      {task.expected_payout_minor != null && task.expected_payout_minor > 0 ? (
+        <Text style={ui.heading}>
+          Your expected payout · KES{" "}
+          {(task.expected_payout_minor / 100).toLocaleString("en-KE")}
+        </Text>
+      ) : null}
       {task.payment_test && !task.review_checkout ? (
         <Notice message="SIMULATED TEST — no physical delivery or payment is required." />
       ) : null}

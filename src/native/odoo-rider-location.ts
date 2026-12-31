@@ -2,7 +2,7 @@ import * as Location from "expo-location";
 import * as TaskManager from "expo-task-manager";
 import { isRunningInExpoGo } from "expo";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { Platform } from "react-native";
+import { AppState, Platform } from "react-native";
 import {
   riderRequest,
   riderSession,
@@ -25,7 +25,11 @@ let foregroundSubscription: Location.LocationSubscription | null = null;
 export const odooForegroundPreview = () =>
   __DEV__ && isRunningInExpoGo() && Platform.OS !== "web";
 const queueKey = (id: number) => "cakecity.odoo-gps." + id;
-export async function stopOdooLocation() {
+export async function stopOdooLocation(tripId?: number) {
+  if (tripId !== undefined) {
+    const raw = await AsyncStorage.getItem(ACTIVE);
+    if (!raw || (JSON.parse(raw) as Active).id !== tripId) return;
+  }
   foregroundSubscription?.remove();
   foregroundSubscription = null;
   await AsyncStorage.removeItem(ACTIVE);
@@ -184,7 +188,19 @@ if (Platform.OS !== "web" && !TaskManager.isTaskDefined(TASK))
   TaskManager.defineTask<{ locations: Location.LocationObject[] }>(
     TASK,
     async ({ data, error }) => {
-      if (!error && data?.locations?.length)
+      if (!error && data?.locations?.length) {
         await recordLocations(data.locations);
+        if (AppState?.currentState === "background") {
+          try {
+            const raw = await AsyncStorage.getItem(ACTIVE);
+            if (raw)
+              await (
+                await import("./rider-alerts")
+              ).checkBackgroundDispatch((JSON.parse(raw) as Active).owner);
+          } catch {
+            // Dispatch checks are independent of uploading GPS fixes.
+          }
+        }
+      }
     },
   );

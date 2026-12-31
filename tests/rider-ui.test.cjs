@@ -166,3 +166,12 @@ test("internal trips keep routes and distance without zero or nonzero rider pay"
     assert.match(html, /View trip/);
   }
 });
+
+test("the route card shows a timed next stop and details open that stop first", () => {
+  const detail = renderHTML("detail");
+  assert.match(detail, /10 min left/);
+  assert.match(detail, /Stop 2 .*Kilimani/);
+  const nextButton = detail.match(/<button[^>]*Next stop, Stop 2[^>]*>/)?.[0];
+  assert.match(nextButton, /aria-expanded="true"/);
+  assert.match(renderHTML("trips"), /Review the route and accept this trip/);
+});

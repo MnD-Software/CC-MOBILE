@@ -275,11 +275,12 @@ export async function signInRider(login: string, password: string) {
 }
 export const riderApi = {
   me: async () => readResponse(profileSchema, await riderRequest("/me")),
-  trips: async (scope = "live") => {
+  trips: async (scope = "live", includeDetails = true) => {
     const trips = readResponse(
       z.object({ trips: z.array(tripSchema) }),
       await riderRequest("/trips?scope=" + scope),
     ).trips;
+    if (!includeDetails) return trips;
     // The documented list omits stops; dispatch quotes exist only in trip detail.
     // Limit concurrent reads and retain the list if an individual detail fails.
     let cursor = 0;

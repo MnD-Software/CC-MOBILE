@@ -141,6 +141,12 @@ test("offline Odoo GPS preserves fix time, drains oldest first in bounded batche
   platform.OS = "android";
   await api.startOdooLocation(412, 30);
   assert.equal(running, true);
+  await api.stopOdooLocation(999);
+  assert.equal(
+    running,
+    true,
+    "Opening a different completed trip must not stop the route in progress",
+  );
   const locations = Array.from({ length: 505 }, (_, i) => ({
     timestamp: 1796889600000 + (505 - i) * 30000,
     coords: { latitude: -1.2, longitude: 36.8, accuracy: null, speed: null },

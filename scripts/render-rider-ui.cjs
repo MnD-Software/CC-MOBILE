@@ -142,7 +142,7 @@ async function main() {
       `Rendered ${results.length} layouts plus dark appearance. No horizontal overflow. Output: artifacts/rider-ui`,
     );
   } finally {
-    await send("Browser.close").catch(() => {});
+    await Promise.race([send("Browser.close").catch(() => {}), pause(1500)]);
     socket.close();
     browser.kill();
   }
