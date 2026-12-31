@@ -998,6 +998,14 @@ export function AuthScreen({
                 onPress={() => router.replace("/sign-in")}
               />
             ) : null}
+            {mode === "login" && localAccess ? (
+              <Button
+                label="Enter reset code"
+                disabled={busy}
+                variant="ghost"
+                onPress={() => router.push("/reset-password")}
+              />
+            ) : null}
             {mode === "login" && !localAccess ? (
               <View
                 style={{

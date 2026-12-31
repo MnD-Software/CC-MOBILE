@@ -201,6 +201,10 @@ test("the login form hides preview account shortcuts and setup instructions", ()
       "login",
     );
     assert.ok(fields.some((n) => n.props.label === "Email or phone number"));
+    assert.equal(
+      fields.some((n) => n.props.label === "Enter reset code"),
+      review,
+    );
     assert.ok(
       !fields.some(
         (n) =>

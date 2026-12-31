@@ -49,7 +49,7 @@ def main():
             code = issue_for_review(db, email)
         except ValueError as error:
             raise SystemExit(str(error)) from None
-    print("In the isolated preview, select Forgot password > Enter reset code.")
+    print("In the isolated preview, select Enter reset code on the sign-in screen.")
     print("Your single-use local code expires in 30 minutes.")
     print(code)
 
