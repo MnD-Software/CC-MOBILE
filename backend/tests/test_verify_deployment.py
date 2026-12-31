@@ -146,3 +146,26 @@ def test_unsafe_origins_are_rejected_before_any_requests(base, responses):
     with pytest.raises(RuntimeError, match="HTTPS backend URL"):
         checker.verify(base)
     assert calls == []
+
+
+def test_rider_release_rejects_preview_even_with_pickup(responses, monkeypatch, capsys):
+    payloads, _ = responses
+    options = payloads["/v1/app-checkout/options"]
+    options.update(delivery_zones=[{"id": "hosted-preview"}], distance_delivery={"preview": True, "maps_ready": True})
+    assert checker.verify("https://api.example.com")["configuration_blockers"] == []
+    monkeypatch.setattr("sys.argv", ["verify_deployment.py", "https://api.example.com", "--require-delivery"])
+    with pytest.raises(SystemExit, match="Checkout configuration checks failed"):
+        checker.main()
+    assert "Rider delivery needs" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("options", [
+    {"delivery_zones": [{"id": "westlands"}]},
+    {"distance_delivery": {"enabled": True, "maps_ready": True, "origin": {"latitude": -1, "longitude": 36}, "radius_km": 20}},
+])
+def test_rider_release_accepts_configured_delivery(responses, options):
+    payloads, _ = responses
+    payloads["/v1/app-checkout/options"] = options
+    result = checker.verify("https://api.example.com", require_delivery=True)
+    assert result["delivery_configured"] is True
+    assert result["configuration_blockers"] == []

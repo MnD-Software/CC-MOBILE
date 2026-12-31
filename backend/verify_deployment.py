@@ -82,7 +82,7 @@ def read_json(base, path):
         return json.load(response)
 
 
-def verify(base, payment_environment="live"):
+def verify(base, payment_environment="live", *, require_delivery=False):
     if payment_environment not in ("live", "sandbox"):
         raise ValueError("Expected payment environment must be live or sandbox.")
     base = base.rstrip("/")
@@ -136,8 +136,13 @@ def verify(base, payment_environment="live"):
     if payment.get("test_checkout"):
         blockers.append("Test checkout is on: orders are accepted without collecting payment.")
     distance = options.get("distance_delivery", {})
-    delivery_ready = bool(distance.get("enabled") and distance.get("maps_ready"))
-    if not options.get("pickup_enabled") and not delivery_ready and not options.get("delivery_zones"):
+    distance_ready = bool(distance.get("enabled") and distance.get("maps_ready") and
+                          distance.get("origin") and distance.get("radius_km") and not distance.get("preview"))
+    has_zones = any(zone.get("id") and zone["id"] != "hosted-preview" for zone in options.get("delivery_zones") or [])
+    delivery_ready = distance_ready or has_zones
+    if require_delivery and not delivery_ready:
+        blockers.append("Rider delivery needs a real delivery zone or configured distance delivery. Preview delivery does not qualify.")
+    elif not options.get("pickup_enabled") and not delivery_ready:
         blockers.append("No pickup or delivery option is configured.")
     if distance.get("enabled") and not distance.get("maps_ready"):
         blockers.append("Distance delivery is enabled but the server Maps key is missing.")
@@ -147,6 +152,7 @@ def verify(base, payment_environment="live"):
         "payment_environment": payment.get("environment"),
         "expected_payment_environment": payment_environment,
         "checkout_configured": payment.get("available") is True,
+        "delivery_configured": delivery_ready,
         "configuration_blockers": blockers,
         "limits": "Read-only configuration checks only. Authenticated checkout, merchant activation, settlement and native-device payment remain unverified.",
     }
@@ -159,10 +165,12 @@ def main():
                         help="Require sandbox for an isolated TestFlight backend; defaults to live.")
     parser.add_argument("--require-checkout", action="store_true",
                         help="Fail for incomplete catalogue, privacy, live payment or fulfilment configuration.")
+    parser.add_argument("--require-delivery", action="store_true",
+                        help="Require all checkout checks and a delivery option outside preview mode.")
     args = parser.parse_args()
-    report = verify(args.base_url, args.payment_environment)
+    report = verify(args.base_url, args.payment_environment, require_delivery=args.require_delivery)
     print(json.dumps(report, indent=2))
-    if args.require_checkout and report["configuration_blockers"]:
+    if (args.require_checkout or args.require_delivery) and report["configuration_blockers"]:
         raise SystemExit("Checkout configuration checks failed; see configuration_blockers above.")
 
 
