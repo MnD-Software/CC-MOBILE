@@ -8,7 +8,7 @@ import {
   deleteStorageItem,
 } from "@/auth/secure-storage";
 
-// The supplied contract labels test.cakecity.co.ke LIVE. Never infer an environment from its name.
+const productionRiderApi = "https://ccos.cakecity.co.ke/cake/api/rider/v1";
 const configured =
   process.env.EXPO_PUBLIC_LOCAL_REVIEW === "1" ||
   process.env.EXPO_PUBLIC_ODOO_RIDER_DISABLED === "1"
@@ -25,7 +25,17 @@ const previewProxy =
         "",
       ) ?? "")
     : "";
-const database = process.env.EXPO_PUBLIC_ODOO_RIDER_DATABASE?.trim() ?? "";
+// CCOS selects its database by host. Never forward a local test database override.
+const database =
+  configured === productionRiderApi
+    ? ""
+    : (process.env.EXPO_PUBLIC_ODOO_RIDER_DATABASE?.trim() ?? "");
+const origin = configured + "|" + database;
+
+// Trip numbers can be reused on different Odoo databases.
+export function riderQueueKey(kind: "proof" | "gps", id: number) {
+  return "cakecity.odoo-" + kind + "." + encodeURIComponent(origin) + "." + id;
+}
 const KEY = "cakecity.odoo-rider-session";
 const sessionSchema = z.object({
   api_key: z.string().min(1),
@@ -178,7 +188,7 @@ export async function riderSession(): Promise<RiderSession | null> {
   const result = sessionSchema.safeParse(parsed);
   if (
     !result.success ||
-    result.data.origin !== configured + "|" + database ||
+    result.data.origin !== origin ||
     !Number.isFinite(
       Date.parse(result.data.expires_at.replace(" ", "T") + "Z"),
     ) ||
@@ -259,7 +269,7 @@ export async function signInRider(login: string, password: string) {
     api_key: data.api_key,
     expires_at: data.expires_at,
     name: data.rider.name,
-    origin: configured + "|" + database,
+    origin,
     portraitOwner:
       data.rider.id != null
         ? "id:" + data.rider.id

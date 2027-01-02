@@ -44,7 +44,7 @@ Local loyalty mutations remain blocked when `ODOO_LOYALTY_AUTHORITY=true`. The s
 2. Open the team loyalty tools, verify employee IDs and configure the program. Stamps and free birthday products need explicit product/value configuration.
 3. Run the existing worker with `python -m app.notification_worker --loop`. It handles birthday automation, marketing reminders, pass refresh and queued push delivery. Configure existing Expo push delivery separately; no pushes are sent with `PUSH_ENABLED=false`.
 4. Configure issuer settings from `backend/.env.loyalty.example` through the deployment's secret manager. Apple needs a registered pass identifier, matching signing certificate/private key, WWDR chain, team ID, PNG icon and public HTTPS service URL. Google needs an approved loyalty class and its authorized service account file. Issuer files are never bundled in the mobile app.
-5. Configure the rider build from `.env.rider.example`. The supplied guide calls **my.cakecity.co.ke with `X-Odoo-Database: cake-test` testing**, and **test.cakecity.co.ke with no database header live**. Confirm this routing with the API owner before release. No environment is inferred from the hostname.
+5. Use the CCOS production rider API from `.env.rider.example`. Leave the database setting empty. The optional testing host and its database header are for isolated testing only.
 
 ### Wallet implementation
 
@@ -74,7 +74,7 @@ Recorded checks: 362 frontend tests passed in the full run; the subsequently add
 
 ## Selected Odoo host
 
-The owner selected `https://test.cakecity.co.ke/cake/api/rider/v1` after implementation. Local environment configuration and development/preview/production EAS profiles now use this live host with an empty database setting, so `X-Odoo-Database` is omitted. The beta profile and isolated local review remain disconnected from live rider operations. An updated app build is still required for installed riders; this configuration change does not update an existing APK.
+The production rider endpoint is `https://ccos.cakecity.co.ke/cake/api/rider/v1`. Use it for preview, TestFlight and production without `X-Odoo-Database`. The beta profile and isolated local review keep Odoo disabled. Existing installs need a compatible EAS Update or a new build. Riders must sign in again after the host changes. Offline GPS and proof data from an earlier host are never sent to CCOS.
 
 ## Local rider account review before pushing
 

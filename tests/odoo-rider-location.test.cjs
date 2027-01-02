@@ -72,6 +72,7 @@ test("offline Odoo GPS preserves fix time, drains oldest first in bounded batche
       },
     },
     "@/features/logistics/odoo-rider-api": {
+      riderQueueKey: (kind, id) => "cakecity.odoo-" + kind + ".ccos." + id,
       RiderApiError,
       riderSession: async () => ({ id: "synthetic-session-owner" }),
       riderRequest: async (path, body) => {
@@ -116,7 +117,7 @@ test("offline Odoo GPS preserves fix time, drains oldest first in bounded batche
   watchCallback(previewFix);
   await api.flushOdooLocations(412).catch(() => undefined);
   assert.equal(
-    JSON.parse(storage.get("cakecity.odoo-gps.412"))[0].ts,
+    JSON.parse(storage.get("cakecity.odoo-gps.ccos.412"))[0].ts,
     previewFix.timestamp,
   );
   await api.stopOdooLocation();
@@ -152,7 +153,10 @@ test("offline Odoo GPS preserves fix time, drains oldest first in bounded batche
     coords: { latitude: -1.2, longitude: 36.8, accuracy: null, speed: null },
   }));
   await callback({ data: { locations } });
-  assert.equal(JSON.parse(storage.get("cakecity.odoo-gps.412")).length, 505);
+  assert.equal(
+    JSON.parse(storage.get("cakecity.odoo-gps.ccos.412")).length,
+    505,
+  );
   offline = false;
   await api.flushOdooLocations(412);
   assert.deepEqual(
@@ -161,11 +165,11 @@ test("offline Odoo GPS preserves fix time, drains oldest first in bounded batche
   );
   assert.ok(batches[0][0].ts < batches[1][0].ts);
   assert.equal(Object.hasOwn(batches[0][0], "accuracy"), false);
-  assert.equal(storage.get("cakecity.odoo-gps.412"), "[]");
+  assert.equal(storage.get("cakecity.odoo-gps.ccos.412"), "[]");
   terminal = true;
   await callback({ data: { locations: [locations[0]] } });
   assert.equal(running, false);
   assert.equal(storage.has("cakecity.odoo-active-trip"), false);
   await api.clearOdooTripData(412);
-  assert.equal(storage.has("cakecity.odoo-gps.412"), false);
+  assert.equal(storage.has("cakecity.odoo-gps.ccos.412"), false);
 });

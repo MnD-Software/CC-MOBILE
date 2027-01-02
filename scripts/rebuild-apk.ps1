@@ -82,7 +82,7 @@ Log "Source staged at $root"
 # bake a phone-local API address or a credential into the APK.
 $env:EXPO_NO_DOTENV = '1'
 $env:CAKECITY_BUILD_PROFILE = 'preview'
-$env:EXPO_PUBLIC_ODOO_RIDER_API_URL = 'https://test.cakecity.co.ke/cake/api/rider/v1'
+$env:EXPO_PUBLIC_ODOO_RIDER_API_URL = 'https://ccos.cakecity.co.ke/cake/api/rider/v1'
 $env:EXPO_PUBLIC_ODOO_RIDER_DATABASE = ''
 $env:CI = '1'
 $javaCandidates = @($env:JAVA_HOME, 'C:\Program Files\Android\Android Studio\jbr')

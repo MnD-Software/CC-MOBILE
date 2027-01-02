@@ -162,8 +162,8 @@ test("Odoo rider contract uses secure per-rider keys, explicit database, and cle
 
 test("owner-selected live host omits the testing database header", async () => {
   process.env.EXPO_PUBLIC_ODOO_RIDER_API_URL =
-    "https://test.cakecity.co.ke/cake/api/rider/v1";
-  process.env.EXPO_PUBLIC_ODOO_RIDER_DATABASE = "";
+    "https://ccos.cakecity.co.ke/cake/api/rider/v1";
+  process.env.EXPO_PUBLIC_ODOO_RIDER_DATABASE = "stale-test-setting";
   delete process.env.EXPO_PUBLIC_LOCAL_REVIEW;
   delete require.cache[
     require.resolve("../src/features/logistics/odoo-rider-api.ts")
@@ -179,12 +179,36 @@ test("owner-selected live host omits the testing database header", async () => {
     expires_at: "2099-01-01 00:00:00",
     rider: { name: "Synthetic rider" },
   };
+  await api.signInRider("254700000000", "synthetic-password");
+  assert.equal(await live.riderSession(), null);
+  for (const kind of ["proof", "gps"]) {
+    assert.notEqual(
+      live.riderQueueKey(kind, 412),
+      api.riderQueueKey(kind, 412),
+    );
+    assert.notEqual(
+      live.riderQueueKey(kind, 412),
+      "cakecity.odoo-" + kind + ".412",
+    );
+  }
   await live.signInRider("254700000000", "synthetic-password");
+  assert.equal(
+    calls.at(-1).url,
+    "https://ccos.cakecity.co.ke/cake/api/rider/v1/login",
+  );
+  assert.equal(
+    Object.hasOwn(calls.at(-1).options.headers, "X-Odoo-Database"),
+    false,
+  );
+  assert.equal(
+    Object.hasOwn(calls.at(-1).options.headers, "Authorization"),
+    false,
+  );
   reply = { ok: true };
   await live.riderRequest("/me");
   assert.equal(
     calls.at(-1).url,
-    "https://test.cakecity.co.ke/cake/api/rider/v1/me",
+    "https://ccos.cakecity.co.ke/cake/api/rider/v1/me",
   );
   assert.equal(
     Object.hasOwn(calls.at(-1).options.headers, "X-Odoo-Database"),
@@ -199,7 +223,9 @@ test("owner-selected live host omits the testing database header", async () => {
     );
     assert.equal(builds[name].env.EXPO_PUBLIC_ODOO_RIDER_DATABASE, undefined);
   }
+  assert.equal(builds.testflight.extends, "preview");
   assert.equal(builds.beta.env.EXPO_PUBLIC_ODOO_RIDER_DISABLED, "1");
+  process.env.EXPO_PUBLIC_ODOO_RIDER_DATABASE = "";
 });
 
 test("isolated review cannot use the selected live rider API", async () => {

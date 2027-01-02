@@ -4,6 +4,7 @@ import { isRunningInExpoGo } from "expo";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { AppState, Platform } from "react-native";
 import {
+  riderQueueKey,
   riderRequest,
   riderSession,
   RiderApiError,
@@ -24,7 +25,7 @@ let flight = Promise.resolve();
 let foregroundSubscription: Location.LocationSubscription | null = null;
 export const odooForegroundPreview = () =>
   __DEV__ && isRunningInExpoGo() && Platform.OS !== "web";
-const queueKey = (id: number) => "cakecity.odoo-gps." + id;
+const queueKey = (id: number) => riderQueueKey("gps", id);
 export async function stopOdooLocation(tripId?: number) {
   if (tripId !== undefined) {
     const raw = await AsyncStorage.getItem(ACTIVE);
@@ -41,7 +42,7 @@ export async function stopOdooLocation(tripId?: number) {
     await Location.stopLocationUpdatesAsync(TASK);
 }
 export async function clearOdooTripData(id: number) {
-  await AsyncStorage.multiRemove([queueKey(id), "cakecity.odoo-proof." + id]);
+  await AsyncStorage.multiRemove([queueKey(id), riderQueueKey("proof", id)]);
 }
 async function flush(id: number) {
   const raw = await AsyncStorage.getItem(queueKey(id));

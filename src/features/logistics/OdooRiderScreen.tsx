@@ -44,6 +44,7 @@ import {
 import {
   riderApi,
   showsTripPay,
+  riderQueueKey,
   riderRequest,
   riderSession,
   clearRiderSession,
@@ -473,7 +474,7 @@ function OdooTripPanel({
   }
   // Persist only a delivery proof payload, never customer contact/address data.
   async function retryProof(manual = false) {
-    const raw = await AsyncStorage.getItem("cakecity.odoo-proof." + id);
+    const raw = await AsyncStorage.getItem(riderQueueKey("proof", id));
     if (!raw) {
       if (manual) setMessage("No queued delivery proof.");
       return;
@@ -489,7 +490,7 @@ function OdooTripPanel({
         (stop) => stop.id === saved.stop && stop.state === "done",
       )
     ) {
-      await AsyncStorage.removeItem("cakecity.odoo-proof." + id);
+      await AsyncStorage.removeItem(riderQueueKey("proof", id));
       await query.refetch();
       return;
     }
@@ -503,7 +504,7 @@ function OdooTripPanel({
       `/stops/${saved.stop}/deliver`,
       saved.body,
     );
-    await AsyncStorage.removeItem("cakecity.odoo-proof." + id);
+    await AsyncStorage.removeItem(riderQueueKey("proof", id));
     cache.setQueryData(["odoo-rider", "trip", id], result.trip);
   }
   useEffect(() => {
@@ -954,7 +955,7 @@ function StopPanel({
       body.lng = fix.coords.longitude;
     }
     // One durable queued proof per stop. Resolve uncertain results by re-reading the trip before retry.
-    const key = "cakecity.odoo-proof." + trip.id;
+    const key = riderQueueKey("proof", trip.id);
     const pending = await AsyncStorage.getItem(key);
     if (pending) {
       const latest = await riderApi.trip(trip.id);
