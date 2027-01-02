@@ -131,7 +131,11 @@ function checkout(optionOverrides = {}, queryState = {}, recovered = null) {
     },
     react,
     "react/jsx-runtime": { jsx, jsxs: jsx },
-    "react-native": { View: "View", StyleSheet: { create: (v) => v } },
+    "react-native": {
+      Platform: { OS: "android" },
+      View: "View",
+      StyleSheet: { create: (v) => v },
+    },
     "@/components/ui/InteractionMotion": { SquashSwitch: "Switch" },
     "@expo/vector-icons/Ionicons": { __esModule: true, default: "Icon" },
     "expo-image": { Image: "Image" },
