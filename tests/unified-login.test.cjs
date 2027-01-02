@@ -85,3 +85,41 @@ test("a valid phone in a disconnected preview reports configuration rather than 
     /Reopen the latest preview/,
   );
 });
+
+test("direct rider mode preserves assigned CCOS IDs and never sends them to the customer service", async () => {
+  for (const id of [
+    "0712345678",
+    "254712345678",
+    "+254712345678",
+    "Dispatch-A7",
+    "Rider@Example.com",
+  ]) {
+    const calls = [];
+    assert.equal(
+      await unifiedLogin(" " + id + " ", " secret ", {
+        exactRiderLogin: true,
+        ridersEnabled: true,
+        customer: async () => assert.fail("customer request"),
+        rider: async (...args) => calls.push(args),
+      }),
+      "rider",
+    );
+    assert.deepEqual(calls, [[id, " secret "]]);
+  }
+});
+test("formatted mobile numbers use one rider request and never retry a rejected password", async () => {
+  let calls = 0;
+  await assert.rejects(
+    unifiedLogin("+254 (712) 345-678", "bad", {
+      ridersEnabled: true,
+      customer: async () => assert.fail("wrong route"),
+      rider: async (id) => {
+        calls++;
+        assert.equal(id, "254712345678");
+        throw new Error("rejected");
+      },
+    }),
+    /rejected/,
+  );
+  assert.equal(calls, 1);
+});

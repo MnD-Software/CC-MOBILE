@@ -8,6 +8,7 @@ import { useMemo, useEffect, useState, type ReactNode } from "react";
 import { Input } from "@/components/ui/Input";
 import {
   Platform,
+  useWindowDimensions,
   Pressable,
   KeyboardAvoidingView,
   StyleSheet,
@@ -89,23 +90,38 @@ export function RiderShell({
 }) {
   const c = useRiderColors();
   const insets = useSafeAreaInsets();
+  const { width, fontScale } = useWindowDimensions();
+  const compact = width - insets.left - insets.right < 375 || fontScale > 1.2;
   return (
     <View
-      style={[s.shell, { backgroundColor: c.canvas, paddingTop: insets.top }]}
+      style={[
+        s.shell,
+        {
+          backgroundColor: c.canvas,
+          paddingTop: insets.top,
+          paddingLeft: insets.left,
+          paddingRight: insets.right,
+        },
+      ]}
     >
       <View
         style={[
           s.topbar,
+          compact && { paddingHorizontal: 12 },
           { backgroundColor: c.panel, borderBottomColor: c.line },
         ]}
       >
-        <View style={s.topbarInner}>
+        <View style={[s.topbarInner, compact && { minHeight: 62 }]}>
           <View style={s.brandRow}>
-            <BrandLogo width={87} />
-            <View style={[s.brandDivider, { backgroundColor: c.line }]} />
-            <RiderText style={[s.small, { color: c.secondary }]}>
-              DELIVERIES
-            </RiderText>
+            <BrandLogo width={compact ? 72 : 87} />
+            {(!compact || fontScale <= 1.2) && (
+              <>
+                <View style={[s.brandDivider, { backgroundColor: c.line }]} />
+                <RiderText style={[s.small, { color: c.secondary }]}>
+                  DELIVERIES
+                </RiderText>
+              </>
+            )}
           </View>
           {name ? (
             <View style={s.row}>
@@ -148,6 +164,7 @@ export function RiderShell({
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={[
             s.content,
+            compact && { paddingHorizontal: 12, gap: 10, paddingTop: 10 },
             { paddingBottom: Math.max(insets.bottom, 20) + 20 },
           ]}
         >
@@ -182,6 +199,7 @@ export function RiderIconButton({
       }}
       aria-busy={!!loading}
       disabled={disabled || loading}
+      hitSlop={2}
       onPress={onPress}
       style={({ pressed }) => [
         s.iconButton,
@@ -231,6 +249,7 @@ export function RiderButton({
       aria-disabled={!!disabled || !!loading}
       aria-busy={!!loading}
       disabled={disabled || loading}
+      hitSlop={2}
       onPress={onPress}
       style={({ pressed }) => [
         s.button,
@@ -1211,7 +1230,7 @@ const s = StyleSheet.create({
     letterSpacing: -0.4,
     fontVariant: ["tabular-nums"],
   },
-  body: { fontSize: 14, lineHeight: 21 },
+  body: { fontSize: 14, lineHeight: 21, includeFontPadding: false },
   small: {
     fontSize: 9,
     lineHeight: 14,
@@ -1271,7 +1290,7 @@ const s = StyleSheet.create({
     borderWidth: 1,
     borderRadius: 13,
     minHeight: 44,
-    paddingHorizontal: 14,
+    paddingHorizontal: 12,
     paddingVertical: 8,
     flexDirection: "row",
     alignItems: "center",
@@ -1279,6 +1298,7 @@ const s = StyleSheet.create({
     gap: 10,
   },
   buttonLabel: {
+    textAlign: "center",
     fontSize: 13,
     lineHeight: 19,
     fontWeight: "600",

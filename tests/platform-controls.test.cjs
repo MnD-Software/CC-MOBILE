@@ -23,7 +23,7 @@ test("platform buttons use Android ripple and iOS opacity with accessible target
       rest.minHeight + button.hitSlop * 2,
       platform === "android" ? 48 : 44,
     );
-    assert.equal(rest.borderRadius, platform === "android" ? 18 : 13);
+    assert.equal(rest.borderRadius, 13);
     assert.equal(pressed.opacity, platform === "ios" ? 0.65 : 1);
     assert.equal(!!button.android_ripple, platform === "android");
     assert.equal(rest.transform, undefined);
@@ -77,12 +77,7 @@ test("platform sheets preserve dismissal, content and footer actions", () => {
     );
     dismiss.onPress();
     assert.equal(closed, 1);
-    assert.match(
-      html,
-      new RegExp(
-        `border-top-left-radius:${platform === "android" ? 28 : 20}px`,
-      ),
-    );
+    assert.match(html, new RegExp(`border-top-left-radius:20px`));
   }
 });
 
@@ -92,7 +87,8 @@ test("floating notifications use platform surfaces in both themes", () => {
       const { ToastMessage } = controls(platform, dark);
       const html = renderToStaticMarkup(el(ToastMessage, { message: "Saved" }));
       if (platform === "android") {
-        assert.doesNotMatch(html, /message-blur|message-shine/);
+        assert.doesNotMatch(html, /message-blur/);
+        assert.match(html, /message-shine/);
         assert.match(html, />Saved</);
       } else assert.match(html, /message-blur.*message-shine.*>Saved</);
     }
@@ -123,7 +119,7 @@ test("Android avoids sampling inline notices and floating messages", () => {
     const { MessageSurface } = controls("android", false, { version });
     const html = renderToStaticMarkup(el(MessageSurface, { floating }));
     assert.doesNotMatch(html, /message-blur/);
-    assert.doesNotMatch(html, /message-shine/);
+    assert.equal(html.includes("message-shine"), floating);
   }
 });
 

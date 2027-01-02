@@ -12,7 +12,6 @@ function navbar(
   bottom = 20,
   member = null,
   viewport = { width: 390, height: 844, fontScale: 1 },
-  compose = true,
 ) {
   const gradients = [],
     routes = [];
@@ -25,20 +24,8 @@ function navbar(
     reduced = false,
     width = 358;
   const jsx = (type, props) => {
-    if (
-      [
-        "NavbarCompanion",
-        "AndroidNavigation",
-        "FloatingRail",
-        "MaterialNavigation",
-        "AndroidFallback",
-      ].includes(type?.name)
-    )
+    if (["NavbarCompanion", "FloatingRail"].includes(type?.name))
       return type(props);
-    if (type === materialItem) {
-      const label = props.children[1].props.children.props.children;
-      tabs[label] = { ...props, onPress: props.onClick };
-    }
     if (type === "NavbarSimba") companion = true;
     if (type === "Gradient") gradients.push(props);
     if (props.accessibilityRole === "tab")
@@ -55,16 +42,7 @@ function navbar(
       },
     },
   ).outputText;
-  const materialItem = { Icon: "IconSlot", Label: "LabelSlot" };
   const modules = {
-    "@expo/ui/jetpack-compose": {
-      Host: "ComposeHost",
-      NavigationBar: "NavigationBar",
-      NavigationBarItem: materialItem,
-      Icon: "ComposeIcon",
-      Text: "Label",
-    },
-    "@expo/vector-icons/MaterialIcons": "MaterialIcons",
     "react/jsx-runtime": { jsx, jsxs: jsx },
     react: {
       useRef: (current) => (refs[index++] ??= { current }),
@@ -126,7 +104,6 @@ function navbar(
     "@/native/haptics": { selectionFeedback() {} },
   };
   const context = {
-    expo: { getViewConfig: () => (compose ? {} : null) },
     exports: {},
     require: (id) => (id.endsWith(".xml") ? id : (modules[id] ?? {})),
   };
@@ -162,46 +139,32 @@ test("Walking Simba follows the member switch even when device motion is reduced
   }
 });
 
-test("Android shows five Material tabs with native ripple and no floating lens", () => {
-  for (const dark of [true, false])
-    for (const width of [320, 412]) {
-      const { render, tabs, gradients, routes, glides } = navbar(
-        "android",
-        dark,
-        width === 320 ? 48 : 16,
-        null,
-        { width, height: 800, fontScale: 1 },
-      );
-      render("/orders");
-      assert.equal(Object.keys(tabs).length, 5);
-      for (const [name, tab] of Object.entries(tabs)) {
-        assert.equal(tab.selected, name === "Orders");
-        assert.equal(tab.alwaysShowLabel, true);
-        assert.equal(tab.colors.selectedIndicatorColor, "#B00064");
-        assert.equal(tab.colors.selectedIconColor, "#FFFFFF");
-        if (name === "Club")
-          assert.equal(
-            tab.colors.unselectedIconColor,
-            tab.colors.selectedTextColor,
-          );
-        const icon = tab.children[0].props.children;
-        assert.equal(icon.type, "ComposeIcon");
-        assert.equal(icon.props.size, 24);
-        assert.ok(
-          fs.existsSync(
-            require("node:path").resolve(
-              "src/components/storefront",
-              icon.props.source,
-            ),
-          ),
-        );
+test("Android shares the iPhone rail, selection and lens at narrow and wide widths", () => {
+  for (const width of [320, 360, 390, 430])
+    for (const dark of [true, false]) {
+      const view = { width, height: 780, fontScale: 1 };
+      const android = navbar("android", dark, 32, null, view);
+      const ios = navbar("ios", dark, 32, null, view);
+      for (const bar of [android, ios]) {
+        bar.render("/orders", false, width - 48);
+        assert.deepEqual(Object.keys(bar.tabs), [
+          "Home",
+          "Shop",
+          "Cake City Club",
+          "Orders",
+          "Profile",
+        ]);
+        assert.equal(bar.tabs.Orders.accessibilityState.selected, true);
+        bar.tabs.Orders.onPress();
+        bar.tabs.Shop.onPress();
+        assert.deepEqual(bar.routes, ["/(tabs)/shop"]);
+        assert.ok(bar.gradients.length > 0);
       }
-      tabs.Orders.onPress();
-      assert.equal(routes.length, 0);
-      tabs.Shop.onPress();
-      assert.deepEqual(routes, ["/(tabs)/shop"]);
-      assert.equal(gradients.length, 0);
-      assert.equal(glides.length, 0);
+      assert.ok(android.tabs.Shop.android_ripple.color);
+      assert.equal(
+        android.glides.at(-1).travel.toValue,
+        ios.glides.at(-1).travel.toValue,
+      );
     }
 });
 
@@ -237,10 +200,6 @@ test("returning to Home before a route commits cancels the pending destination",
     tabs.Orders.onPress();
     tabs.Home.onPress();
     assert.deepEqual(routes, ["/(tabs)/orders", "/(tabs)"]);
-    if (os === "android") {
-      assert.equal(glides.length, 0);
-      continue;
-    }
     assert.equal(glides.at(-1).travel.toValue, 0);
     assert.equal(glides.at(-1).travel.useNativeDriver, true);
     assert.ok(glides.every((g) => g.travel.duration <= 245));
@@ -257,19 +216,13 @@ test("returning to Home before a route commits cancels the pending destination",
   }
 });
 
-test("Android keeps tap navigation when Compose is absent in an older shell", () => {
-  const { render, tabs, routes, glides } = navbar(
-    "android",
-    false,
-    32,
-    null,
-    undefined,
-    false,
-  );
-  render("/product/lotus");
+test("Android retains ripple and navigation with motion disabled", () => {
+  const { render, tabs, routes, glides } = navbar("android");
+  render("/product/lotus", true);
   assert.equal(tabs.Shop.accessibilityState.selected, true);
   assert.ok(tabs.Shop.android_ripple.color);
   tabs.Shop.onPress();
-  assert.deepEqual(routes, ["/(tabs)/shop"]);
+  tabs.Orders.onPress();
+  assert.deepEqual(routes, ["/(tabs)/shop", "/(tabs)/orders"]);
   assert.equal(glides.length, 0);
 });

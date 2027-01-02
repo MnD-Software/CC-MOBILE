@@ -1026,9 +1026,7 @@ function ShopContent({ searchOnly }: { searchOnly: boolean }) {
               showsVerticalScrollIndicator={false}
               onScrollBeginDrag={checkScrollPerformance}
               initialNumToRender={compact ? 4 : 6}
-              maxToRenderPerBatch={
-                lite ? 2 : compact || Platform.OS === "android" ? 3 : 6
-              }
+              maxToRenderPerBatch={lite ? 2 : compact ? 3 : 6}
               updateCellsBatchingPeriod={lite ? 35 : 50}
               windowSize={5}
               removeClippedSubviews={Platform.OS === "android"}

@@ -16,8 +16,7 @@ export function NeonDiyShortcut({ compact = false }: { compact?: boolean }) {
   const path = usePathname();
   const active = useScreenActive();
   const tier = useDeviceTier();
-  const reduced =
-    useReducedMotion() || Platform.OS === "android" || tier === "lite";
+  const reduced = useReducedMotion() || tier === "lite";
   const glow = useRef(new Animated.Value(0)).current;
   const visible = customer?.role === "customer";
   useEffect(() => {
@@ -68,81 +67,60 @@ export function NeonDiyShortcut({ compact = false }: { compact?: boolean }) {
         pressed && { opacity: 0.8, transform: [{ scale: 0.96 }] },
       ]}
     >
-      {Platform.OS === "android" ? (
-        <View
+      <Animated.View
+        pointerEvents="none"
+        style={[
+          styles.halo,
+          {
+            opacity: glow.interpolate({
+              inputRange: [0, 1],
+              outputRange: Platform.OS === "ios" ? [0.18, 0.34] : [0.09, 0.17],
+            }),
+          },
+        ]}
+      />
+      <LinearGradient
+        colors={tokens.gradient.primary}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 1 }}
+        style={[styles.face, compact && { width: 42 }]}
+      >
+        <LinearGradient
+          colors={["rgba(255,255,255,0.12)", "rgba(255,255,255,0)"]}
+          style={styles.glass}
+        />
+        <Animated.View
+          pointerEvents="none"
           style={[
-            styles.face,
-            { backgroundColor: tokens.color.brand, borderRadius: 12 },
-            compact && { width: 42 },
-          ]}
-        >
-          <Text
-            numberOfLines={1}
-            maxFontSizeMultiplier={1.1}
-            style={styles.label}
-          >
-            DIY
-          </Text>
-        </View>
-      ) : (
-        <>
-          <Animated.View
-            pointerEvents="none"
-            style={[
-              styles.halo,
-              {
-                opacity: glow.interpolate({
-                  inputRange: [0, 1],
-                  outputRange:
-                    Platform.OS === "ios" ? [0.18, 0.34] : [0.09, 0.17],
-                }),
-              },
-            ]}
-          />
-          <LinearGradient
-            colors={tokens.gradient.primary}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={[styles.face, compact && { width: 42 }]}
-          >
-            <LinearGradient
-              colors={["rgba(255,255,255,0.12)", "rgba(255,255,255,0)"]}
-              style={styles.glass}
-            />
-            <Animated.View
-              pointerEvents="none"
-              style={[
-                styles.sheen,
+            styles.sheen,
+            {
+              transform: [
                 {
-                  transform: [
-                    {
-                      translateX: glow.interpolate({
-                        inputRange: [0, 1],
-                        outputRange: [-64, 64],
-                      }),
-                    },
-                    { rotate: "-20deg" },
-                  ],
+                  translateX: glow.interpolate({
+                    inputRange: [0, 1],
+                    outputRange: [-64, 64],
+                  }),
                 },
-              ]}
-            />
-            {!compact && (
-              <Ionicons
-                name="sparkles"
-                size={11}
-                color={tokens.color.surfaceTint}
-              />
-            )}
-            <Text
-              numberOfLines={1}
-              maxFontSizeMultiplier={1.1}
-              style={styles.label}
-            >
-              DIY
-            </Text>
-          </LinearGradient>
-        </>
-      )}
+                { rotate: "-20deg" },
+              ],
+            },
+          ]}
+        />
+        {!compact && (
+          <Ionicons
+            name="sparkles"
+            size={11}
+            color={tokens.color.surfaceTint}
+          />
+        )}
+        <Text
+          numberOfLines={1}
+          maxFontSizeMultiplier={1.1}
+          style={styles.label}
+        >
+          DIY
+        </Text>
+      </LinearGradient>
     </Pressable>
   );
 }
@@ -173,7 +151,7 @@ const styles = StyleSheet.create({
       shadowRadius: 7,
       shadowOpacity: 0.56,
     }),
-    elevation: 2,
+    elevation: 0,
   },
   face: {
     width: 58,

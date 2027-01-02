@@ -174,8 +174,8 @@ export function BottomSheet({
               width: "100%",
               maxWidth: 700,
               alignSelf: "center",
-              borderTopLeftRadius: Platform.OS === "android" ? 28 : 20,
-              borderTopRightRadius: Platform.OS === "android" ? 28 : 20,
+              borderTopLeftRadius: 20,
+              borderTopRightRadius: 20,
               backgroundColor: colors.surface,
               paddingTop: 8,
               paddingBottom: Math.max(16, insets.bottom),
@@ -234,8 +234,8 @@ export function BottomSheet({
                 accessibilityRole="header"
                 style={{
                   flex: 1,
-                  fontSize: Platform.OS === "android" ? 20 : 17,
-                  fontWeight: Platform.OS === "android" ? "500" : "600",
+                  fontSize: 17,
+                  fontWeight: "600",
                   fontFamily: Platform.OS === "ios" ? "System" : undefined,
                   color: colors.ink,
                 }}

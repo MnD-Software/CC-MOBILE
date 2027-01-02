@@ -232,7 +232,6 @@ function HomeContent() {
   const screenActive = useScreenActive();
   const tier = useDeviceTier();
   const reduceMotion = useReducedMotion() || tier === "lite";
-  const simpleRail = Platform.OS === "android" || reduceMotion;
   const [manual, setManual] = useState(false);
   const [offscreen, setOffscreen] = useState(false);
   const invitationIndex = valentines.findIndex(
@@ -962,7 +961,7 @@ function HomeContent() {
                         snapToInterval={productCardWidth + 13}
                         scrollEventThrottle={16}
                         onScroll={
-                          simpleRail
+                          reduceMotion
                             ? undefined
                             : Animated.event(
                                 [
@@ -990,7 +989,7 @@ function HomeContent() {
                         renderItem={({ item, index }) => (
                           <Animated.View
                             style={{
-                              transform: simpleRail
+                              transform: reduceMotion
                                 ? []
                                 : [
                                     {

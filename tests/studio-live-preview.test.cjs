@@ -368,8 +368,10 @@ test("the navbar keeps its glass behind the controls and respects accessibility 
     ["ios", 26, false, false, false, "BlurView", true, false],
     ["ios", 18, true, false, false, "BlurView"],
     ["ios", 18, false, false, false, "BlurView"],
-    ["android", 34, false, false, false, "solid"],
-    ["android", 30, false, false, false, "solid"],
+    ["android", 34, false, false, false, "Gradient"],
+    ["android", 34, true, false, false, "Gradient"],
+    ["android", 34, true, true, false, "solid"],
+    ["android", 30, false, false, false, "Gradient"],
     ["ios", 26, true, true, false, "solid"],
     ["ios", 26, false, false, true, "solid"],
     ["android", 34, false, false, true, "solid"],
@@ -401,7 +403,11 @@ test("the navbar keeps its glass behind the controls and respects accessibility 
     const effects = findAll(tree, (node) =>
       ["GlassView", "BlurView"].includes(node.type),
     );
-    if (expected === "solid") {
+    if (expected === "Gradient") {
+      assert.equal(effects.length, 0);
+      assert.equal(tree.type, "Gradient");
+      assert.equal(tree.props.colors.length, 3);
+    } else if (expected === "solid") {
       assert.equal(effects.length, 0);
       assert.equal(tree.props.style.at(-1).backgroundColor, colors.surface);
     } else {

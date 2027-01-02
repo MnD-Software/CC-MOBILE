@@ -16,11 +16,32 @@ type GlassProps = {
 // One glass layer behind the controls keeps the icons and moving pill sharp.
 function GlassMaterial({ radius, solid }: GlassProps) {
   const { colors, isDark, highContrast } = useTheme();
-  if (Platform.OS === "android" || solid || highContrast)
+  if (solid || highContrast)
     return (
       <View
         pointerEvents="none"
         style={[StyleSheet.absoluteFill, { backgroundColor: colors.surface }]}
+      />
+    );
+  // Reproduce the light falloff without sampling the scrolling list on Android.
+  if (Platform.OS === "android")
+    return (
+      <LinearGradient
+        pointerEvents="none"
+        colors={
+          isDark
+            ? [
+                "rgba(31,27,32,0.96)",
+                "rgba(22,20,24,0.91)",
+                "rgba(26,23,28,0.96)",
+              ]
+            : [
+                "rgba(255,255,255,0.97)",
+                "rgba(255,255,255,0.89)",
+                "rgba(252,251,252,0.96)",
+              ]
+        }
+        style={StyleSheet.absoluteFill}
       />
     );
   // Keep the native material separate from the animated selection and labels.
@@ -72,7 +93,7 @@ export function FloatingGlass(props: GlassProps) {
   const { isDark, highContrast } = useTheme();
   // Dark blur already provides contrast. Keep reflections at the rim to
   // avoid laying a second film over the content as the page moves.
-  const rimOnly = Platform.OS === "ios" || isDark;
+  const rimOnly = Platform.OS !== "web" || isDark;
   return (
     <View
       pointerEvents="none"
@@ -80,7 +101,7 @@ export function FloatingGlass(props: GlassProps) {
       style={StyleSheet.absoluteFill}
     >
       <GlassMaterial {...props} />
-      {Platform.OS !== "android" && !props.solid && !highContrast && (
+      {!props.solid && !highContrast && (
         <LinearGradient
           pointerEvents="none"
           colors={

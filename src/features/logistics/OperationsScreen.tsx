@@ -428,7 +428,7 @@ function Queue({ owner, kitchen }: { owner: string; kitchen: boolean }) {
           </Pressable>
         ))}
         {kitchen ? (
-          <View style={{ flexDirection: "row", gap: 8 }}>
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
             <Button
               label="Start selected"
               disabled={!selected.length || bulkBusy}
@@ -931,8 +931,40 @@ function DispatchTask({ task }: { task: Trip }) {
           </Text>
         </View>
       ) : null}
-      <Text>{task.rider_name || "Rider unassigned"}</Text>
-      <Text style={ui.body}>{task.destination}</Text>
+      <View
+        style={{
+          gap: 8,
+          borderTopColor: colors.border,
+          borderTopWidth: 1,
+          paddingTop: 10,
+        }}
+      >
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 9 }}>
+          <Ionicons
+            name="bicycle-outline"
+            size={18}
+            color={colors.brandStrong}
+          />
+          <Text
+            style={{
+              color: colors.ink,
+              flex: 1,
+              fontSize: 14,
+              fontWeight: "700",
+            }}
+          >
+            {task.rider_name || "Rider unassigned"}
+          </Text>
+        </View>
+        <View
+          style={{ flexDirection: "row", alignItems: "flex-start", gap: 9 }}
+        >
+          <Ionicons name="location-outline" size={18} color={colors.muted} />
+          <Text style={[ui.body, { flex: 1, fontSize: 13, lineHeight: 19 }]}>
+            {task.destination}
+          </Text>
+        </View>
+      </View>
       {task.status === "in_transit" ? (
         <Input
           label="Delivery confirmation"

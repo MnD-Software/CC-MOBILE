@@ -67,7 +67,7 @@ function openForm(
       useTheme: () => ({ colors: {} }),
       useThemedStyles: () => ({}),
     },
-    "@/features/account/PinkSimba": { SignupSimba: "wink", PinkSimba: "wave" },
+    "@/features/account/PinkSimba": { SimbaPortrait: "still" },
     "@/features/account/PixelSimba": { PixelSimba: "walker" },
     "@/auth/AuthProvider": {
       useAuth: () => ({ register: async (data) => registrations.push(data) }),
@@ -76,7 +76,12 @@ function openForm(
     "@/components/BrandLogo": { BrandLogo: "logo" },
     "./authArtwork": { authArtwork: (source) => source },
     "@/auth/unified-login": {
-      unifiedLogin: async (email, password) => {
+      unifiedLogin: async (email, password, service) => {
+        if (service.exactRiderLogin) {
+          calls.push("direct");
+          loginAttempts.push({ email, password });
+          return "rider";
+        }
         calls.push("login");
         loginAttempts.push({ email, password });
         throw Object.assign(new ApiError("Too many requests"), {
@@ -295,10 +300,7 @@ for (const platform of ["android", "ios"]) {
       " shows the inline phone field and creates one account without a code",
     async () => {
       const f = openForm(platform);
-      for (const [mode, portrait] of [
-        ["register", "wink"],
-        ["login", "wave"],
-      ]) {
+      for (const mode of ["register", "login"]) {
         const nodes = f.render(mode);
         const tabs = nodes.find(
           (node) => node.props.label === "Account access",
@@ -306,8 +308,8 @@ for (const platform of ["android", "ios"]) {
         assert.equal(tabs.value, mode);
         assert.equal(tabs.vivid, true);
         tabs.onChange(mode); // Tapping the active tab must not reset the form or restart Simba.
-        assert.ok(nodes.some((n) => n.type === portrait));
-        assert.ok(nodes.some((n) => n.type === "walker" && n.props.welcome));
+        assert.equal(nodes.filter((n) => n.type === "still").length, 1);
+        assert.ok(!nodes.some((n) => n.type === "walker"));
       }
       f.fill();
       const create = f.field("Create account");
@@ -441,4 +443,32 @@ test("pasted app recovery links submit a single reset token and new password", a
   assert.equal(f.calls[0].token, token);
   assert.equal(f.calls[0].path, "/v1/auth/reset-password");
   assert.ok(fields().find((n) => n.props.label === "Back to sign in"));
+});
+
+test("Rider sign in clears customer drafts and submits only the exact CCOS credentials", async () => {
+  for (const platform of ["android", "ios"]) {
+    const form = openForm(platform);
+    const field = (label) =>
+      form.render("login").find((n) => n.props.label === label).props;
+    field("Email or phone number").onChangeText("buyer@example.com");
+    field("Password").onChangeText("unrelated");
+    form
+      .render("login")
+      .find(
+        (n) =>
+          n.props.children?.[1]?.props?.children === "Rider sign in" &&
+          n.props.onPress,
+      )
+      .props.onPress();
+    assert.equal(field("CCOS login").value, "");
+    assert.equal(field("Password").value, "");
+    field("CCOS login").onChangeText(" Agent-A7 ");
+    field("Password").onChangeText(" example ");
+    field("Sign in to deliveries").onPress();
+    await settle();
+    assert.deepEqual(form.calls, ["direct"]);
+    assert.deepEqual(form.loginAttempts, [
+      { email: "Agent-A7", password: " example " },
+    ]);
+  }
 });

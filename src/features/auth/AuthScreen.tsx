@@ -7,12 +7,7 @@ import { SignupCountryPicker } from "./SignupCountryPicker";
 import { signupPhone, splitSignupPhone } from "./signup-phone";
 import { unifiedLogin } from "@/auth/unified-login";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { PixelSimba } from "@/features/account/PixelSimba";
-import {
-  PinkSimba,
-  SignupSimba,
-  SimbaPaws,
-} from "@/features/account/PinkSimba";
+import { SimbaPortrait, SimbaPaws } from "@/features/account/PinkSimba";
 import { LinearGradient } from "expo-linear-gradient";
 import { BrandLogo } from "@/components/BrandLogo";
 import { accountDestination } from "@/auth/route-access";
@@ -126,6 +121,8 @@ export function AuthScreen({
     "Sign-in is unavailable right now. Please try later. There’s no need to reset your password.";
   const [success, setSuccess] = useState("");
   const [visible, setVisible] = useState(false);
+  const [riderMode, setRiderMode] = useState(false);
+  const directRider = mode === "login" && riderMode;
   const [codeLogin, setCodeLogin] = useState(false);
   const [code, setCode] = useState("");
   const [sentTo, setSentTo] = useState("");
@@ -159,7 +156,9 @@ export function AuthScreen({
     new Map<string, { until: number; network: boolean }>(),
   );
   const pause =
-    mode === "login" && !codeLogin ? cooldowns.get(accountKey(email)) : null;
+    mode === "login" && !codeLogin && !directRider
+      ? cooldowns.get(accountKey(email))
+      : null;
   const remaining = Math.max(
     0,
     Math.ceil(((pause?.until ?? 0) - Date.now()) / 1000),
@@ -209,7 +208,11 @@ export function AuthScreen({
   const title = verifying
     ? "Check your email"
     : {
-        login: codeLogin ? "Sign in by code" : "Welcome back",
+        login: directRider
+          ? "Rider sign in"
+          : codeLogin
+            ? "Sign in by code"
+            : "Welcome back",
         register: "Join Cake City",
         forgot: "Forgot your password?",
         reset: "A fresh start.",
@@ -254,7 +257,9 @@ export function AuthScreen({
   async function submit(resend = false) {
     if (submitting.current || auth.restoring || remaining > 0 || success)
       return;
-    const loginKey = accountKey(draft.current.email);
+    const loginKey = directRider
+      ? draft.current.email.trim()
+      : accountKey(draft.current.email);
     const password = draft.current.password;
     submitting.current = true;
     setError("");
@@ -298,8 +303,10 @@ export function AuthScreen({
           customer: auth.login,
           rider: rider.signInRider,
           ridersEnabled: rider.odooRiderEnabled,
+          exactRiderLogin: directRider,
         });
-        if (!manualSignIn) void finishPasswordEntry(loginKey, password);
+        if (!manualSignIn && result !== "rider")
+          void finishPasswordEntry(loginKey, password);
         if (result === "rider") {
           router.replace("/odoo-rider");
         }
@@ -480,7 +487,6 @@ export function AuthScreen({
       <View
         style={{ maxWidth: 480, width: "100%", alignSelf: "center", gap: 12 }}
       >
-        {collage ? <PixelSimba key={mode} animate welcome /> : null}
         <LinearGradient
           colors={["#581037", "#980854", "#CB126E"]}
           start={{ x: 0, y: 0 }}
@@ -517,20 +523,18 @@ export function AuthScreen({
                     ? "Reset your password or use a saved login."
                     : mode === "reset"
                       ? "Choose a new password."
-                      : codeLogin
-                        ? "Use your account email for a one-time code."
-                        : "Your cakes, orders and rewards await."}
+                      : directRider
+                        ? "Use the exact login and password assigned by dispatch."
+                        : codeLogin
+                          ? "Use your account email for a one-time code."
+                          : "Your cakes, orders and rewards await."}
             </Text>
           </View>
           <View
             pointerEvents="none"
             style={{ alignSelf: "flex-end", marginBottom: -4, paddingTop: 6 }}
           >
-            {mode === "register" && !verifying ? (
-              <SignupSimba size={width < 370 ? 86 : 108} />
-            ) : (
-              <PinkSimba size={width < 370 ? 88 : 112} animate={!verifying} />
-            )}
+            <SimbaPortrait size={width < 370 ? 86 : 108} />
             <View
               style={{ position: "absolute", bottom: 5, alignSelf: "center" }}
             >
@@ -667,7 +671,9 @@ export function AuthScreen({
                 <Input
                   label={
                     mode === "login" && !codeLogin
-                      ? "Email or phone number"
+                      ? directRider
+                        ? "CCOS login"
+                        : "Email or phone number"
                       : "Email address"
                   }
                   ref={emailField}
@@ -682,7 +688,7 @@ export function AuthScreen({
                   }}
                   autoCapitalize="none"
                   keyboardType={
-                    Platform.OS === "web" && mode === "login"
+                    directRider || (Platform.OS === "web" && mode === "login")
                       ? "default"
                       : "email-address"
                   }
@@ -939,7 +945,9 @@ export function AuthScreen({
                         ? verifying
                           ? "Verify and sign in"
                           : "Send email code"
-                        : "Sign in",
+                        : directRider
+                          ? "Sign in to deliveries"
+                          : "Sign in",
                     register: "Create account",
                     forgot: needsHelp ? "Try email again" : "Send reset link",
                     reset: "Update password",
@@ -998,7 +1006,43 @@ export function AuthScreen({
                 onPress={() => router.replace("/sign-in")}
               />
             ) : null}
-            {mode === "login" && localAccess ? (
+            {mode === "login" && !byCode && !success && (
+              <Pressable
+                accessibilityRole="button"
+                disabled={busy}
+                onPress={() => {
+                  if (submitting.current) return;
+                  draft.current = { email: "", password: "" };
+                  setEmail("");
+                  setPassword("");
+                  setRiderMode(!directRider);
+                  changeMethod(false);
+                }}
+                style={{
+                  minHeight: 44,
+                  flexDirection: "row",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  gap: 7,
+                }}
+              >
+                <Ionicons
+                  name={directRider ? "person-outline" : "bicycle-outline"}
+                  size={18}
+                  color={colors.brandStrong}
+                />
+                <Text
+                  style={{
+                    color: colors.brandStrong,
+                    fontWeight: "700",
+                    fontSize: 13,
+                  }}
+                >
+                  {directRider ? "Back to customer sign in" : "Rider sign in"}
+                </Text>
+              </Pressable>
+            )}
+            {mode === "login" && localAccess && !directRider ? (
               <Button
                 label="Enter reset code"
                 disabled={busy}
@@ -1006,7 +1050,7 @@ export function AuthScreen({
                 onPress={() => router.push("/reset-password")}
               />
             ) : null}
-            {mode === "login" && !localAccess ? (
+            {mode === "login" && !localAccess && !directRider ? (
               <View
                 style={{
                   flexDirection: "row",

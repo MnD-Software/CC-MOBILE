@@ -1,4 +1,3 @@
-import { svgUri } from "../../components/ui/svg-uri";
 import { useEffect, useRef } from "react";
 import { Animated, Easing, View } from "react-native";
 import { costumes, paws } from "./simba-accessories";
@@ -8,19 +7,10 @@ import { authArtwork } from "../auth/authArtwork";
 import { useReducedMotion } from "@/design/useReducedMotion";
 import { useScreenActive } from "@/design/useScreenActive";
 
-// One local, transparent face for every size. The wink is aligned to the
-// 448-square portrait so the rest of the image never flashes or moves.
 const head: number = require("../../../assets/simba-chef.png");
-const eyelid = {
-  uri: svgUri(`<svg xmlns="http://www.w3.org/2000/svg" width="448" height="448" viewBox="0 0 448 448">
-    <defs><linearGradient id="fur" x2="0" y2="1"><stop stop-color="#F5A100"/><stop offset="1" stop-color="#FFDE00"/></linearGradient></defs>
-    <path d="M240 201 Q235 162 261 164 Q281 164 290 193 Q266 204 240 201Z" fill="url(#fur)"/>
-    <path d="M244 194Q259 178 281 191" fill="none" stroke="#492008" stroke-width="6" stroke-linecap="round"/>
-  </svg>`),
-};
-export const welcomePortraits = [head, eyelid];
+export const welcomePortraits = [head];
 
-function Face({ size }: { size: number }) {
+export function SimbaPortrait({ size }: { size: number }) {
   return (
     <Image
       accessible={false}
@@ -50,7 +40,7 @@ function CostumedFace({
         style={{ overflow: "hidden", marginTop: crop, height: size - crop }}
       >
         <View style={{ marginTop: -crop }}>
-          <Face size={size} />
+          <SimbaPortrait size={size} />
         </View>
       </View>
       <Image
@@ -136,7 +126,7 @@ export function PinkSimbaPortrait({
       {variant === "care" ? (
         <CostumedFace kind="care" size={size} />
       ) : (
-        <Face size={size * 0.96} />
+        <SimbaPortrait size={size * 0.96} />
       )}
       {(variant === "offline" || variant === "party") && (
         <Mark kind={variant} size={size} />
@@ -154,61 +144,6 @@ export function SimbaBadge({
 }) {
   return (
     <CostumedFace size={size} kind={kind === "diy" ? "artist" : "rewards"} />
-  );
-}
-
-export function SignupSimba({ size }: { size: number }) {
-  const active = useScreenActive();
-  const reduced = useReducedMotion();
-  const wink = useRef(new Animated.Value(0)).current;
-  useEffect(() => {
-    wink.setValue(0);
-    if (!active || reduced) return;
-    const frame = (toValue: number) =>
-      Animated.timing(wink, {
-        toValue,
-        duration: toValue ? 75 : 105,
-        useNativeDriver: true,
-        isInteraction: false,
-      });
-    const loop = Animated.loop(
-      Animated.sequence([
-        Animated.delay(1550),
-        frame(1),
-        Animated.delay(155),
-        frame(0),
-        Animated.delay(3115),
-      ]),
-    );
-    loop.start();
-    return () => loop.stop();
-  }, [active, reduced, wink]);
-  const style = { width: size, height: size };
-  return (
-    <View
-      pointerEvents="none"
-      style={style}
-      importantForAccessibility="no-hide-descendants"
-    >
-      <Image
-        accessible={false}
-        source={authArtwork(head)}
-        contentFit="contain"
-        transition={0}
-        style={style}
-      />
-      <Animated.View
-        style={{ position: "absolute", top: 0, left: 0, opacity: wink }}
-      >
-        <Image
-          accessible={false}
-          source={authArtwork(eyelid)}
-          contentFit="contain"
-          transition={0}
-          style={style}
-        />
-      </Animated.View>
-    </View>
   );
 }
 
@@ -275,7 +210,7 @@ export function PinkSimba({
         ],
       }}
     >
-      <Face size={size * 0.92} />
+      <SimbaPortrait size={size * 0.92} />
     </Animated.View>
   );
 }

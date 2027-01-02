@@ -3,7 +3,7 @@ import { customerApi } from "./api";
 import { checkoutPlan, useCakePlan } from "./cake-plan";
 import { performHaptic } from "@/design/haptics";
 import { OrderConfirmationCard } from "./OrderConfirmationCard";
-import { AppState } from "react-native";
+import { AppState, Platform } from "react-native";
 import { SquashSwitch as Switch } from "@/components/ui/InteractionMotion";
 import { FulfilmentSlots } from "@/features/experience/FulfilmentSlots";
 import { validRequestTime } from "./preparation";
@@ -1676,6 +1676,7 @@ function FulfilmentChoice({
       accessibilityLabel={title}
       accessibilityHint={description}
       accessibilityState={{ checked: selected, disabled }}
+      android_ripple={{ color: selected ? "#ffffff26" : "#b6006614" }}
       disabled={disabled}
       onPress={onPress}
       style={({ pressed }) => [
@@ -1695,6 +1696,8 @@ function FulfilmentChoice({
           style={{
             flexShrink: 1,
             color: selected ? colors.onAction : colors.ink,
+            textAlign: "center",
+            lineHeight: 19,
             fontWeight: "700",
             fontSize: 14,
           }}
@@ -1882,7 +1885,9 @@ const checkoutStyles = StyleSheet.create({
   choice: {
     flex: 1,
     minWidth: 0,
-    minHeight: 44,
+    minHeight: Platform.OS === "android" ? 48 : 44,
+    borderRadius: 18,
+    overflow: "hidden",
     justifyContent: "center",
     paddingHorizontal: 5,
     paddingVertical: 6,

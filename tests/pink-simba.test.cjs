@@ -134,24 +134,13 @@ test("The Home artist stays still while welcome greetings respect focus and redu
   reduced = true;
   PinkSimba({});
   PinkSimbaArtist({});
-  context.exports.SignupSimba({ size: 108 });
-  assert.equal(starts, 1);
   reduced = false;
-  const greeting = context.exports.SignupSimba({ size: 108 });
-  const [portrait, wink] = greeting.props.children;
+  const portrait = context.exports.SimbaPortrait({ size: 108 });
   assert.equal(portrait.type, "Image");
   assert.equal(portrait.props.source, face);
-  assert.equal(portrait.props.style.opacity, undefined);
-  assert.equal(wink.props.style.position, "absolute");
-  const overlay = Buffer.from(
-    wink.props.children.props.source.uri.split(",")[1],
-    "base64",
-  ).toString("utf8");
-  assert.match(overlay, /M244 194Q259 178 281 191/);
-  assert.doesNotMatch(overlay, /#FFCB39|#08A8DA/);
-  assert.equal(starts, 2);
-  cleanup();
-  assert.equal(stops, 2);
+  assert.equal(portrait.props.transition, 0);
+  assert.equal(starts, 1);
+  assert.equal(stops, 1);
 });
 
 test("the profile pet walks, runs and sleeps without resizing the Club card", () => {

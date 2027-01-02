@@ -1340,8 +1340,7 @@ export function ProductScreen() {
           style={[
             styles.footer,
             {
-              marginBottom:
-                insets.bottom + (Platform.OS === "android" ? 88 : 78),
+              marginBottom: insets.bottom + 78,
               backgroundColor: colors.surface,
               borderColor: colors.border,
               borderWidth: 1,

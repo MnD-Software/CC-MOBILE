@@ -43,8 +43,7 @@ function useReducedTransparency() {
 export function GlassProvider({ children }: PropsWithChildren) {
   const reduceTransparency = useReducedTransparency();
   const tier = useDeviceTier();
-  const solid =
-    Platform.OS === "android" || reduceTransparency || tier === "lite";
+  const solid = reduceTransparency || tier === "lite";
   const settings = useMemo(() => ({ solid }), [solid]);
   return (
     <GlassContext.Provider value={settings}>{children}</GlassContext.Provider>

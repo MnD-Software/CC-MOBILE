@@ -370,3 +370,40 @@ test("bad dispatch responses use a readable retry message without raw validation
     await api.clearRiderSession();
   }
 });
+
+test("CCOS accepts UTC or offset session dates and refuses expired or invalid replies", async () => {
+  status = 200;
+  for (const expires_at of [
+    "2099-01-01 00:00:00",
+    "2099-01-01T00:00:00Z",
+    "2099-01-01T03:00:00+03:00",
+  ]) {
+    reply = {
+      ok: true,
+      api_key: "synthetic",
+      rider: { name: "Rider" },
+      expires_at,
+    };
+    await api.signInRider("Rider-X", "fake");
+    assert.equal((await api.riderSession()).expires_at, expires_at);
+  }
+  await api.clearRiderSession();
+  for (const expires_at of ["2020-01-01 00:00:00", "bad"]) {
+    reply = { ...reply, expires_at };
+    await assert.rejects(api.signInRider("Rider-X", "fake"), api.RiderApiError);
+    assert.equal(await api.riderSession(), null);
+  }
+});
+test("rider sign-in distinguishes HTML service errors from CCOS rejections", async () => {
+  status = 403;
+  reply = null;
+  await assert.rejects(api.signInRider("Rider-X", "fake"), { status: 503 });
+  status = 401;
+  reply = { ok: false, error: "Wrong login or password." };
+  await assert.rejects(api.signInRider("Rider-X", "fake"), {
+    status: 401,
+    message: /exact CCOS login/,
+  });
+  status = 429;
+  await assert.rejects(api.signInRider("Rider-X", "fake"), { status: 429 });
+});

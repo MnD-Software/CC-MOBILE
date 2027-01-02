@@ -1,4 +1,3 @@
-import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { LinearGradient } from "expo-linear-gradient";
 import { NavbarSimba } from "@/features/account/NavbarSimba";
 import { selectWalkingSimba, usePreferences } from "@/features/commerce/store";
@@ -45,7 +44,7 @@ const destinations = [
   },
 ] as const;
 
-const barRadius = Platform.OS === "ios" ? 32 : 33;
+const barRadius = Platform.OS === "web" ? 33 : 32;
 
 function NavbarCompanion() {
   const enabled = usePreferences(selectWalkingSimba);
@@ -135,14 +134,6 @@ export function FloatingTabBar() {
   )
     return null;
 
-  if (Platform.OS === "android")
-    return (
-      <AndroidNavigation
-        activeIndex={activeIndex}
-        navigateTo={navigateTo}
-        companion={page !== "account" && !!customer}
-      />
-    );
   return (
     <FloatingRail
       activeIndex={activeIndex}
@@ -158,230 +149,12 @@ type RailProps = {
   companion: boolean;
 };
 
-const materialIcons = [
-  "home",
-  "storefront",
-  "card-giftcard",
-  "receipt-long",
-  "person",
-] as const;
-
-// Only load Jetpack Compose on Android. The native Material bar handles
-// system insets, touch feedback, selection motion and TalkBack semantics.
-function AndroidNavigation(props: RailProps) {
-  if (!globalThis.expo?.getViewConfig?.("ExpoUI", "NavigationBarItemView")) {
-    return <AndroidFallback {...props} />;
-  }
-  return <MaterialNavigation {...props} />;
-}
-// Use the same brand contrast on Compose and on older Android shells.
-function androidPalette(
-  colors: ReturnType<typeof useTheme>["colors"],
-  highContrast: boolean,
-) {
-  return {
-    selectedIndicatorColor: colors.action,
-    selectedIconColor: colors.onAction,
-    selectedTextColor: colors.brandStrong,
-    unselectedIconColor: highContrast ? colors.ink : colors.muted,
-    unselectedTextColor: highContrast ? colors.ink : colors.muted,
-  };
-}
-function MaterialNavigation({ activeIndex, navigateTo, companion }: RailProps) {
-  const {
-    Host,
-    NavigationBar,
-    NavigationBarItem,
-    Icon,
-    Text: Label,
-  } = require("@expo/ui/jetpack-compose") as typeof import("@expo/ui/jetpack-compose");
-  const { colors, isDark, highContrast } = useTheme();
-  const { width, fontScale } = useWindowDimensions();
-  const pending = useRef<number | null>(null);
-  useEffect(() => {
-    pending.current = null;
-  }, [activeIndex]);
-  const images = [
-    require("../../../assets/navigation/home.xml"),
-    require("../../../assets/navigation/shop.xml"),
-    require("../../../assets/navigation/club.xml"),
-    require("../../../assets/navigation/orders.xml"),
-    require("../../../assets/navigation/profile.xml"),
-  ];
-  const itemColors = androidPalette(colors, highContrast);
-  return (
-    <View
-      style={[
-        baseStyles.position,
-        {
-          bottom: 0,
-          backgroundColor: colors.surface,
-          borderTopColor: colors.border,
-          borderTopWidth: StyleSheet.hairlineWidth,
-        },
-      ]}
-    >
-      {companion && <NavbarCompanion />}
-      <Host
-        matchContents={{ vertical: true }}
-        style={{ width: "100%", maxWidth: 600 }}
-        colorScheme={isDark ? "dark" : "light"}
-        seedColor={colors.brandStrong}
-      >
-        <NavigationBar containerColor={colors.surface} tonalElevation={0}>
-          {destinations.map((item, index) => (
-            <NavigationBarItem
-              key={item.name}
-              selected={index === activeIndex}
-              alwaysShowLabel
-              colors={
-                item.name === "loyalty"
-                  ? {
-                      ...itemColors,
-                      unselectedIconColor: colors.brandStrong,
-                      unselectedTextColor: colors.brandStrong,
-                    }
-                  : itemColors
-              }
-              onClick={() => {
-                const interrupted =
-                  pending.current !== null && pending.current !== index;
-                pending.current = index;
-                navigateTo(index, interrupted);
-              }}
-            >
-              <NavigationBarItem.Icon>
-                <Icon source={images[index]} size={24} />
-              </NavigationBarItem.Icon>
-              <NavigationBarItem.Label>
-                <Label
-                  maxLines={1}
-                  overflow="ellipsis"
-                  style={{
-                    fontSize: width < 360 || fontScale > 1.2 ? 11 : 12,
-                    fontWeight:
-                      index === activeIndex || item.name === "loyalty"
-                        ? "700"
-                        : "500",
-                  }}
-                >
-                  {item.label}
-                </Label>
-              </NavigationBarItem.Label>
-            </NavigationBarItem>
-          ))}
-        </NavigationBar>
-      </Host>
-    </View>
-  );
-}
-
-function AndroidFallback({ activeIndex, navigateTo, companion }: RailProps) {
-  const { colors, isDark, highContrast } = useTheme();
-  const insets = useSafeAreaInsets();
-  const { width, height, fontScale } = useWindowDimensions();
-  const available = width - insets.left - insets.right;
-  const compact = available < 375 || height < 700;
-  const palette = androidPalette(colors, highContrast);
-  return (
-    <View
-      style={[
-        baseStyles.position,
-        {
-          backgroundColor: colors.surface,
-          borderTopColor: colors.border,
-          borderTopWidth: StyleSheet.hairlineWidth,
-          paddingLeft: insets.left,
-          paddingRight: insets.right,
-          paddingBottom: insets.bottom,
-          bottom: 0,
-        },
-      ]}
-    >
-      <View style={{ width: "100%", maxWidth: 600 }}>
-        {companion && <NavbarCompanion />}
-        <View style={{ flexDirection: "row" }}>
-          {destinations.map((item, index) => {
-            const selected = index === activeIndex;
-            const tone =
-              selected || item.name === "loyalty"
-                ? colors.brandStrong
-                : palette.unselectedTextColor;
-            return (
-              <Pressable
-                key={item.name}
-                accessibilityRole="tab"
-                accessibilityLabel={
-                  item.name === "loyalty" ? "Cake City Club" : item.label
-                }
-                accessibilityState={{ selected }}
-                aria-selected={selected}
-                onPress={() => navigateTo(index, true)}
-                android_ripple={{
-                  color: isDark ? "#FFFFFF24" : "#AB006018",
-                  borderless: false,
-                }}
-                style={{
-                  flex: 1,
-                  minHeight: compact ? 72 : 80,
-                  alignItems: "center",
-                  justifyContent: "center",
-                  gap: 3,
-                  paddingVertical: 5,
-                }}
-              >
-                <View
-                  style={{
-                    width: compact ? 48 : 56,
-                    maxWidth: "100%",
-                    height: compact ? 28 : 32,
-                    alignItems: "center",
-                    justifyContent: "center",
-                    borderRadius: 18,
-                    backgroundColor: selected
-                      ? palette.selectedIndicatorColor
-                      : "transparent",
-                    borderWidth: highContrast && selected ? 1 : 0,
-                    borderColor: colors.brandStrong,
-                  }}
-                >
-                  <MaterialIcons
-                    name={materialIcons[index]}
-                    size={compact ? 22 : 24}
-                    color={selected ? palette.selectedIconColor : tone}
-                  />
-                </View>
-                <Text
-                  numberOfLines={1}
-                  adjustsFontSizeToFit
-                  minimumFontScale={0.85}
-                  maxFontSizeMultiplier={available < 360 ? 1.25 : 1.4}
-                  style={{
-                    color: tone,
-                    fontWeight:
-                      selected || item.name === "loyalty" ? "700" : "500",
-                    fontSize: compact || fontScale > 1.2 ? 11 : 12,
-                    lineHeight: 16,
-                    includeFontPadding: false,
-                  }}
-                >
-                  {item.label}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
-      </View>
-    </View>
-  );
-}
-
 function FloatingRail({ activeIndex, navigateTo: go, companion }: RailProps) {
   const styles = useThemedStyles(baseStyles);
   const { colors, isDark, highContrast } = useTheme();
   const { solid } = useGlassSettings();
   const translucent = !solid && !highContrast;
-  const ios = Platform.OS === "ios";
+  const native = Platform.OS !== "web";
   const solidPill = isDark ? "#511432" : "#FFD5E9";
   const contrast = translucent
     ? {
@@ -394,10 +167,11 @@ function FloatingRail({ activeIndex, navigateTo: go, companion }: RailProps) {
   const { width, height } = useWindowDimensions();
   const availableWidth = width - insets.left - insets.right;
   const compact = availableWidth < 375 || height < 700;
-  const margin = ios && !compact ? 20 : 12;
-  const bottom = ios
-    ? Math.max(10, Math.round(insets.bottom * 0.65))
-    : insets.bottom + 8;
+  const margin = native && !compact ? 20 : 12;
+  const bottom =
+    Platform.OS === "ios"
+      ? Math.max(10, Math.round(insets.bottom * 0.65))
+      : insets.bottom + 8;
   const reduceMotion = useReducedMotion();
   const [railWidth, setRailWidth] = useState(0);
   const highlightX = useRef(new Animated.Value(0)).current;
@@ -591,7 +365,7 @@ function FloatingRail({ activeIndex, navigateTo: go, companion }: RailProps) {
         <View
           style={[
             styles.dock,
-            ios && { padding: 4 },
+            native && { padding: 4 },
             { borderColor: colors.border },
             translucent && {
               borderWidth: StyleSheet.hairlineWidth,
@@ -753,6 +527,11 @@ function FloatingRail({ activeIndex, navigateTo: go, companion }: RailProps) {
               return (
                 <Pressable
                   key={destination.name}
+                  android_ripple={{
+                    color: isDark ? "#ffffff21" : "#b700640f",
+                    radius: 24,
+                    borderless: false,
+                  }}
                   accessibilityRole="tab"
                   accessibilityLabel={
                     isClub ? "Cake City Club" : destination.label
@@ -762,7 +541,7 @@ function FloatingRail({ activeIndex, navigateTo: go, companion }: RailProps) {
                   onPress={() => navigateTo(destinations.indexOf(destination))}
                   style={({ pressed }) => [
                     styles.tab,
-                    ios && { minHeight: compact ? 50 : 53 },
+                    native && { minHeight: compact ? 50 : 53 },
 
                     pressed && !reduceMotion && styles.pressed,
                   ]}
@@ -790,7 +569,7 @@ function FloatingRail({ activeIndex, navigateTo: go, companion }: RailProps) {
                       <View style={styles.tabIcon}>
                         <Ionicons
                           name={focused ? destination.active : destination.icon}
-                          size={ios && !compact ? 25 : 22}
+                          size={native && !compact ? 25 : 22}
                           color={focused ? colors.brandStrong : colors.ink}
                           style={contrast}
                         />
@@ -802,13 +581,13 @@ function FloatingRail({ activeIndex, navigateTo: go, companion }: RailProps) {
                       maxFontSizeMultiplier={1.3}
                       style={[
                         styles.label,
-                        ios && { fontSize: 11, lineHeight: 14 },
+                        native && { fontSize: 11, lineHeight: 14 },
                         { color: colors.ink },
                         contrast,
                         focused && styles.activeLabel,
                         isClub && styles.clubIdleLabel,
                         focused && { color: colors.brandStrong },
-                        ios && { fontWeight: focused ? "700" : "600" },
+                        native && { fontWeight: focused ? "700" : "600" },
                       ]}
                     >
                       {destination.label}
@@ -833,7 +612,9 @@ const baseStyles = StyleSheet.create({
     shadowOpacity: 0.11,
     shadowOffset: { width: 0, height: 4 },
     shadowRadius: 9,
-    elevation: 5,
+    ...(Platform.OS === "android" && Number(Platform.Version) >= 28
+      ? { boxShadow: "0px 4px 12px rgba(40,16,32,0.12)" }
+      : {}),
   },
   dock: {
     padding: 5,
@@ -882,7 +663,7 @@ const baseStyles = StyleSheet.create({
     shadowOpacity: 0.25,
     shadowRadius: 12,
     shadowOffset: { width: 0, height: 0 },
-    ...(Platform.OS === "ios" && {
+    ...(Platform.OS !== "web" && {
       width: 30,
       height: 30,
       borderRadius: 15,

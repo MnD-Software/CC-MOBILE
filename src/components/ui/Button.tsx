@@ -167,7 +167,7 @@ export function Button({
           minHeight: s.height,
           paddingVertical: size === "sm" ? 6 : 8,
           paddingHorizontal: s.paddingH,
-          borderRadius: android ? s.height / 2 : 13,
+          borderRadius: 13,
           opacity: pressed && !android && !isDisabled ? 0.65 : 1,
         },
         isDisabled && !loading && styles.disabled,
@@ -185,7 +185,7 @@ export function Button({
               {
                 color: v.text,
                 fontFamily: Platform.OS === "ios" ? "System" : undefined,
-                fontWeight: android ? "500" : "600",
+                fontWeight: "600",
                 fontSize: s.fontSize,
                 lineHeight: Math.ceil(s.fontSize * 1.35),
               },

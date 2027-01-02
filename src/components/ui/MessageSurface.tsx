@@ -11,7 +11,8 @@ export function MessageSurface({
 }: ViewProps & { floating?: boolean }) {
   const { colors, isDark, highContrast } = useTheme();
   const { solid } = useGlassSettings();
-  const opaque = Platform.OS === "android" || solid || highContrast;
+  const opaque =
+    (Platform.OS === "android" && !floating) || solid || highContrast;
   const radius = StyleSheet.flatten(style)?.borderRadius;
   const corner = typeof radius === "number" ? radius : 16;
   return (

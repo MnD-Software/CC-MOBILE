@@ -43,14 +43,7 @@ test("welcome images and icons start during restore, before any shop request", (
     context,
   );
   context.exports.PreloadWelcome();
-  assert.deepEqual(started, [
-    "font",
-    "logo",
-    "pixel",
-    "simba",
-    "login",
-    "register",
-  ]);
+  assert.deepEqual(started, ["font", "logo", "simba", "login", "register"]);
 });
 
 function prepare(loadAsync) {

@@ -2,23 +2,29 @@ type LoginServices = {
   customer: (login: string, password: string) => Promise<void>;
   rider: (login: string, password: string) => Promise<unknown>;
   ridersEnabled: boolean;
+  exactRiderLogin?: boolean;
 };
 
-/** Keep ordinary customer authentication first; only an explicit rejection tries Odoo. */
+/** Direct CCOS sign-in preserves the assigned ID. Ordinary email sign-in stays customer-first. */
 export async function unifiedLogin(
   login: string,
   password: string,
   services: LoginServices,
 ) {
-  const value = login.trim();
-  const phone = /^(?:\+?254|0)[17]\d{8}$/.test(value.replace(/\s/g, ""));
+  const value = login.replace(/[\u200B-\u200F\u2060\uFEFF]/g, "").trim();
+  const phone = /^(?:\+?254|0)[17]\d{8}$/.test(value.replace(/[\s()\-]/g, ""));
   if (!password) throw new Error("Enter your password.");
-  if (phone && !services.ridersEnabled)
+  if ((phone || services.exactRiderLogin) && !services.ridersEnabled)
     throw new Error(
       "Phone sign-in is unavailable in this preview. Reopen the latest preview and try again.",
     );
+  if (services.exactRiderLogin) {
+    if (!value) throw new Error("Enter your CCOS login.");
+    await services.rider(value, password);
+    return "rider" as const;
+  }
   if (phone && services.ridersEnabled) {
-    const digits = value.replace(/[\s+]/g, "");
+    const digits = value.replace(/[\s+()\-]/g, "");
     await services.rider(
       digits.startsWith("0") ? "254" + digits.slice(1) : digits,
       password,

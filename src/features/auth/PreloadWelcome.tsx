@@ -4,7 +4,6 @@ import { shopApi, CATALOGUE_STALE_TIME_MS } from "../commerce/api";
 import { useEffect } from "react";
 import { AppState } from "react-native";
 import { useAuth } from "@/auth/AuthProvider";
-import { sprites } from "../account/PixelSimba";
 import { welcomePortraits } from "../account/PinkSimba";
 import { photos } from "./SignatureBackdrop";
 import { clearAuthArt, preloadAuthArt, watchArtMemory } from "./authArtwork";
@@ -54,7 +53,6 @@ export function warmWelcome() {
     });
   void preloadAuthArt([
     require("../../../assets/cake-city-logo.png"),
-    sprites,
     ...welcomePortraits,
     ...photos.login,
     ...photos.register,

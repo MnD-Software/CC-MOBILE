@@ -11,10 +11,14 @@ import {
 /** Keep the familiar display face for headings; functional copy uses the
  * platform's UI font for crisp small labels, prices and form values. */
 export const brandFontFamily =
-  Platform.OS === "ios" ? "AmericanTypewriter" : undefined;
+  Platform.OS === "ios"
+    ? "AmericanTypewriter"
+    : Platform.OS === "android"
+      ? "serif"
+      : undefined;
 
-const ios = Platform.OS === "ios";
-const lowerDensity = ios && PixelRatio.get() <= 2;
+const native = Platform.OS !== "web";
+const lowerDensity = native && PixelRatio.get() <= 2;
 
 export const Text = forwardRef<TextInstance, TextProps>(function Text(
   { style, ...props },
@@ -32,7 +36,7 @@ export const Text = forwardRef<TextInstance, TextProps>(function Text(
     size >= 20 ||
     (size >= 18 && bold && (flat?.lineHeight ?? 0) >= 22);
   const face =
-    ios && !flat?.fontFamily && display
+    native && !flat?.fontFamily && display
       ? bold
         ? styles.titleBold
         : styles.title
@@ -43,6 +47,11 @@ export const Text = forwardRef<TextInstance, TextProps>(function Text(
       {...props}
       ref={ref}
       style={[
+        Platform.OS === "android" &&
+        flat?.lineHeight &&
+        flat.lineHeight >= size * 1.2
+          ? styles.fitted
+          : undefined,
         style,
         face,
         small && Number(weight) >= 800 && styles.smallBold,
@@ -56,8 +65,13 @@ export const Text = forwardRef<TextInstance, TextProps>(function Text(
 });
 
 const styles = StyleSheet.create({
-  title: { fontFamily: "AmericanTypewriter", fontWeight: "400" },
-  titleBold: { fontFamily: "AmericanTypewriter-Bold", fontWeight: "700" },
+  title: { fontFamily: brandFontFamily, fontWeight: "400" },
+  titleBold: {
+    fontFamily:
+      Platform.OS === "ios" ? "AmericanTypewriter-Bold" : brandFontFamily,
+    fontWeight: "700",
+  },
+  fitted: { includeFontPadding: false },
   smallBold: { fontWeight: "700" },
   smallRegular: { fontWeight: "500" },
   openSpacing: { letterSpacing: 0 },

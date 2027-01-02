@@ -175,6 +175,20 @@ function readResponse<T extends z.ZodType>(
   return result.data;
 }
 
+// Odoo returns UTC database timestamps or ISO strings with an explicit zone.
+function validExpiry(value: string) {
+  const iso = value.trim().replace(" ", "T");
+  if (
+    !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?(?:Z|[+-]\d\d:?\d\d)?$/i.test(
+      iso,
+    )
+  )
+    return false;
+  return (
+    Date.parse(/(?:Z|[+-]\d\d:?\d\d)$/i.test(iso) ? iso : iso + "Z") >
+    Date.now()
+  );
+}
 export async function riderSession(): Promise<RiderSession | null> {
   const raw = await getStorageItem(KEY);
   if (!raw) return null;
@@ -189,10 +203,7 @@ export async function riderSession(): Promise<RiderSession | null> {
   if (
     !result.success ||
     result.data.origin !== origin ||
-    !Number.isFinite(
-      Date.parse(result.data.expires_at.replace(" ", "T") + "Z"),
-    ) ||
-    Date.parse(result.data.expires_at.replace(" ", "T") + "Z") <= Date.now()
+    !validExpiry(result.data.expires_at)
   ) {
     await deleteStorageItem(KEY);
     return null;
@@ -228,14 +239,42 @@ export async function riderRequest(
       method: body === undefined ? "GET" : "POST",
       signal: controller.signal,
       headers: {
+        Accept: "application/json",
         "Content-Type": "application/json",
         ...(session ? { Authorization: "Bearer " + session.api_key } : {}),
         ...(database ? { "X-Odoo-Database": database } : {}),
       },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
-    const data = await response.json().catch(() => ({}));
-    if ([401, 403].includes(response.status)) await clearRiderSession();
+    const data = await response.json().catch(() => null);
+    if (
+      !anonymous &&
+      (response.status === 401 ||
+        (response.status === 403 && data?.ok === false))
+    )
+      await clearRiderSession();
+    if (anonymous && path === "/login") {
+      if (response.status === 429)
+        throw new RiderApiError(
+          429,
+          "Too many sign-in attempts. Wait a moment before trying again.",
+        );
+      if (!data || response.status >= 500)
+        throw new RiderApiError(
+          503,
+          "CCOS could not complete sign-in. Please retry in a moment.",
+        );
+      if (response.status === 401)
+        throw new RiderApiError(
+          401,
+          "CCOS could not verify those details. Use Rider sign in with your exact CCOS login and password, or ask dispatch to check your account.",
+        );
+      if (response.status === 403)
+        throw new RiderApiError(
+          403,
+          "CCOS denied rider access. Ask dispatch to check your rider permissions.",
+        );
+    }
     if (!response.ok || data?.ok !== true)
       throw new RiderApiError(
         response.status,
@@ -244,6 +283,13 @@ export async function riderRequest(
           : `Rider service returned ${response.status}. Please retry.`,
       );
     return data;
+  } catch (error) {
+    if (anonymous && path === "/login" && !(error instanceof RiderApiError))
+      throw new RiderApiError(
+        503,
+        "Could not reach CCOS. Check your connection and try again.",
+      );
+    throw error;
   } finally {
     clearTimeout(timer);
   }
@@ -252,8 +298,8 @@ export async function riderRequest(
 export async function signInRider(login: string, password: string) {
   const data = readResponse(
     z.object({
-      api_key: z.string(),
-      expires_at: z.string(),
+      api_key: z.string().min(1),
+      expires_at: z.string().refine(validExpiry),
       rider: z.object({
         name: z.string(),
         id: z.union([z.string(), z.number()]).nullish(),

@@ -310,7 +310,7 @@ test("search, account identity and checkout location stay customer-controlled", 
   assert.match(shop, /initialNumToRender=\{compact \? 4 : 6\}/);
   assert.match(
     shop,
-    /maxToRenderPerBatch=\{\s*lite \? 2 : compact \|\| Platform\.OS === "android" \? 3 : 6\s*\}/,
+    /maxToRenderPerBatch=\{\s*lite \? 2 : compact \? 3 : 6\s*\}/,
   );
   assert.match(shop, /removeClippedSubviews=\{Platform\.OS === "android"\}/);
   assert.match(shop, /useSafeAreaInsets/);

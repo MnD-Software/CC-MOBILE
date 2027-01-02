@@ -35,10 +35,12 @@ export function GlassLoading({ label = "Loading" }: { label?: string }) {
   );
 }
 
+const androidShadow =
+  Platform.OS === "android" && Number(Platform.Version) >= 28;
 const baseStyles = StyleSheet.create({
   // A border-box shadow follows the actual curve even on clipped photo cards.
   lightEdge:
-    Platform.OS === "ios"
+    Platform.OS === "ios" || androidShadow
       ? {
           shadowOpacity: 0,
           boxShadow: "0px 2px 6px rgba(44,23,37,0.065)",
@@ -51,7 +53,9 @@ const baseStyles = StyleSheet.create({
           boxShadow:
             "0px 2px 7px rgba(0,0,0,0.23), inset 0px 1px 0px rgba(255,255,255,0.055)",
         }
-      : {},
+      : androidShadow
+        ? { boxShadow: "0px 2px 7px rgba(0,0,0,0.23)" }
+        : {},
   surface: {
     overflow: "hidden",
     borderCurve: "continuous",

@@ -512,7 +512,7 @@ export function Screen({
                         fontSize: narrow ? 20 : 22,
                         lineHeight: narrow ? 25 : 28,
                         letterSpacing: -0.45,
-                        fontWeight: Platform.OS === "android" ? "600" : "700",
+                        fontWeight: "700",
                       },
                     ]}
                   >
@@ -536,7 +536,7 @@ export function Screen({
               ui.content,
               {
                 paddingBottom:
-                  insets.bottom + (Platform.OS === "ios" ? 80 : 88),
+                  insets.bottom + (Platform.OS === "web" ? 88 : 80),
               },
               contentStyle,
             ]}
@@ -656,7 +656,7 @@ export function Notice({
         flexDirection: "row",
         alignItems: "flex-start",
         gap: 10,
-        borderRadius: Platform.OS === "ios" ? 24 : 12,
+        borderRadius: Platform.OS === "web" ? 12 : 24,
       }}
     >
       <Ionicons
