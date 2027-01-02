@@ -29,12 +29,13 @@ test("phone rider uses the normal login and normalizes Kenyan numbers", async ()
 });
 test("email rider falls back only after an explicit customer authentication rejection", async () => {
   let tried = false;
-  const result = await unifiedLogin("rider@example.com", "password", {
+  const result = await unifiedLogin("Rider@Example.com", "password", {
     ridersEnabled: true,
     customer: async () => {
       throw { status: 401 };
     },
-    rider: async () => {
+    rider: async (id) => {
+      assert.equal(id, "Rider@Example.com");
       tried = true;
     },
   });
@@ -86,18 +87,11 @@ test("a valid phone in a disconnected preview reports configuration rather than 
   );
 });
 
-test("direct rider mode preserves assigned CCOS IDs and never sends them to the customer service", async () => {
-  for (const id of [
-    "0712345678",
-    "254712345678",
-    "+254712345678",
-    "Dispatch-A7",
-    "Rider@Example.com",
-  ]) {
+test("assigned rider IDs use the main form and preserve case without a customer request", async () => {
+  for (const id of ["Dispatch-A7", "CC/0027", "Rider.Test", "12345"]) {
     const calls = [];
     assert.equal(
       await unifiedLogin(" " + id + " ", " secret ", {
-        exactRiderLogin: true,
         ridersEnabled: true,
         customer: async () => assert.fail("customer request"),
         rider: async (...args) => calls.push(args),

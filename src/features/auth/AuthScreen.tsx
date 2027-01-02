@@ -121,8 +121,6 @@ export function AuthScreen({
     "Sign-in is unavailable right now. Please try later. There’s no need to reset your password.";
   const [success, setSuccess] = useState("");
   const [visible, setVisible] = useState(false);
-  const [riderMode, setRiderMode] = useState(false);
-  const directRider = mode === "login" && riderMode;
   const [codeLogin, setCodeLogin] = useState(false);
   const [code, setCode] = useState("");
   const [sentTo, setSentTo] = useState("");
@@ -156,9 +154,7 @@ export function AuthScreen({
     new Map<string, { until: number; network: boolean }>(),
   );
   const pause =
-    mode === "login" && !codeLogin && !directRider
-      ? cooldowns.get(accountKey(email))
-      : null;
+    mode === "login" && !codeLogin ? cooldowns.get(accountKey(email)) : null;
   const remaining = Math.max(
     0,
     Math.ceil(((pause?.until ?? 0) - Date.now()) / 1000),
@@ -181,7 +177,7 @@ export function AuthScreen({
         ? "last"
         : error === "Enter a valid phone number for the selected country."
           ? "phone"
-          : /^Enter (a valid email address|your email address or phone number)/.test(
+          : /^Enter (a valid email address|your email, phone number or username)/.test(
                 error,
               )
             ? "email"
@@ -208,11 +204,7 @@ export function AuthScreen({
   const title = verifying
     ? "Check your email"
     : {
-        login: directRider
-          ? "Rider sign in"
-          : codeLogin
-            ? "Sign in by code"
-            : "Welcome back",
+        login: codeLogin ? "Sign in by code" : "Welcome back",
         register: "Join Cake City",
         forgot: "Forgot your password?",
         reset: "A fresh start.",
@@ -257,9 +249,8 @@ export function AuthScreen({
   async function submit(resend = false) {
     if (submitting.current || auth.restoring || remaining > 0 || success)
       return;
-    const loginKey = directRider
-      ? draft.current.email.trim()
-      : accountKey(draft.current.email);
+    const login = draft.current.email;
+    const loginKey = accountKey(login);
     const password = draft.current.password;
     submitting.current = true;
     setError("");
@@ -295,15 +286,14 @@ export function AuthScreen({
         throw new Error("Use a password between 8 and 128 characters.");
       if (mode === "login" && !codeLogin) {
         if (!loginKey)
-          throw new Error("Enter your email address or phone number.");
+          throw new Error("Enter your email, phone number or username.");
         if (!password) throw new Error("Enter your password.");
         Keyboard.dismiss();
         const rider = await import("@/features/logistics/odoo-rider-api");
-        const result = await unifiedLogin(loginKey, password, {
+        const result = await unifiedLogin(login, password, {
           customer: auth.login,
           rider: rider.signInRider,
           ridersEnabled: rider.odooRiderEnabled,
-          exactRiderLogin: directRider,
         });
         if (!manualSignIn && result !== "rider")
           void finishPasswordEntry(loginKey, password);
@@ -523,11 +513,9 @@ export function AuthScreen({
                     ? "Reset your password or use a saved login."
                     : mode === "reset"
                       ? "Choose a new password."
-                      : directRider
-                        ? "Use the exact login and password assigned by dispatch."
-                        : codeLogin
-                          ? "Use your account email for a one-time code."
-                          : "Your cakes, orders and rewards await."}
+                      : codeLogin
+                        ? "Use your account email for a one-time code."
+                        : "Your cakes, orders and rewards await."}
             </Text>
           </View>
           <View
@@ -671,9 +659,7 @@ export function AuthScreen({
                 <Input
                   label={
                     mode === "login" && !codeLogin
-                      ? directRider
-                        ? "CCOS login"
-                        : "Email or phone number"
+                      ? "Email, phone or username"
                       : "Email address"
                   }
                   ref={emailField}
@@ -688,9 +674,7 @@ export function AuthScreen({
                   }}
                   autoCapitalize="none"
                   keyboardType={
-                    directRider || (Platform.OS === "web" && mode === "login")
-                      ? "default"
-                      : "email-address"
+                    mode === "login" && !codeLogin ? "default" : "email-address"
                   }
                   autoComplete={
                     manualSignIn
@@ -945,9 +929,7 @@ export function AuthScreen({
                         ? verifying
                           ? "Verify and sign in"
                           : "Send email code"
-                        : directRider
-                          ? "Sign in to deliveries"
-                          : "Sign in",
+                        : "Sign in",
                     register: "Create account",
                     forgot: needsHelp ? "Try email again" : "Send reset link",
                     reset: "Update password",
@@ -1006,43 +988,7 @@ export function AuthScreen({
                 onPress={() => router.replace("/sign-in")}
               />
             ) : null}
-            {mode === "login" && !byCode && !success && (
-              <Pressable
-                accessibilityRole="button"
-                disabled={busy}
-                onPress={() => {
-                  if (submitting.current) return;
-                  draft.current = { email: "", password: "" };
-                  setEmail("");
-                  setPassword("");
-                  setRiderMode(!directRider);
-                  changeMethod(false);
-                }}
-                style={{
-                  minHeight: 44,
-                  flexDirection: "row",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  gap: 7,
-                }}
-              >
-                <Ionicons
-                  name={directRider ? "person-outline" : "bicycle-outline"}
-                  size={18}
-                  color={colors.brandStrong}
-                />
-                <Text
-                  style={{
-                    color: colors.brandStrong,
-                    fontWeight: "700",
-                    fontSize: 13,
-                  }}
-                >
-                  {directRider ? "Back to customer sign in" : "Rider sign in"}
-                </Text>
-              </Pressable>
-            )}
-            {mode === "login" && localAccess && !directRider ? (
+            {mode === "login" && localAccess ? (
               <Button
                 label="Enter reset code"
                 disabled={busy}
@@ -1050,7 +996,7 @@ export function AuthScreen({
                 onPress={() => router.push("/reset-password")}
               />
             ) : null}
-            {mode === "login" && !localAccess && !directRider ? (
+            {mode === "login" && !localAccess ? (
               <View
                 style={{
                   flexDirection: "row",

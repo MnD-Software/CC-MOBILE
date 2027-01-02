@@ -55,6 +55,7 @@ function openForm(
     },
     "react/jsx-runtime": { jsx, jsxs: jsx },
     "expo-router": {
+      router: { replace: (path) => calls.push(path) },
       useRootNavigationState: () => ({}),
       useLocalSearchParams: () => ({}),
     },
@@ -70,24 +71,27 @@ function openForm(
     "@/features/account/PinkSimba": { SimbaPortrait: "still" },
     "@/features/account/PixelSimba": { PixelSimba: "walker" },
     "@/auth/AuthProvider": {
-      useAuth: () => ({ register: async (data) => registrations.push(data) }),
+      useAuth: () => ({
+        login: async (email, password) => {
+          calls.push("login");
+          loginAttempts.push({ email, password });
+          throw Object.assign(new ApiError("Too many requests"), {
+            status: 429,
+            ...result,
+          });
+        },
+        register: async (data) => registrations.push(data),
+      }),
     },
     "./password-manager": { finishPasswordEntry },
     "@/components/BrandLogo": { BrandLogo: "logo" },
     "./authArtwork": { authArtwork: (source) => source },
-    "@/auth/unified-login": {
-      unifiedLogin: async (email, password, service) => {
-        if (service.exactRiderLogin) {
-          calls.push("direct");
-          loginAttempts.push({ email, password });
-          return "rider";
-        }
-        calls.push("login");
+    "@/auth/unified-login": require("../src/auth/unified-login.ts"),
+    "@/features/logistics/odoo-rider-api": {
+      odooRiderEnabled: true,
+      signInRider: async (email, password) => {
+        calls.push("rider");
         loginAttempts.push({ email, password });
-        throw Object.assign(new ApiError("Too many requests"), {
-          status: 429,
-          ...result,
-        });
       },
     },
     "@/api/client": {
@@ -183,7 +187,7 @@ test("email login uses the final keyboard or autofill value without trimming pas
       const login = form.render("login");
       const field = (label) =>
         login.find((node) => node.props.label === label).props;
-      field("Email or phone number").onChangeText(
+      field("Email, phone or username").onChangeText(
         "  Cake\u200b@Example.com\u200e ",
       );
       field("Password").onChangeText(keyboard ? "part" : " final value ");
@@ -205,7 +209,7 @@ test("the login form hides preview account shortcuts and setup instructions", ()
     const fields = openForm("ios", undefined, undefined, review).render(
       "login",
     );
-    assert.ok(fields.some((n) => n.props.label === "Email or phone number"));
+    assert.ok(fields.some((n) => n.props.label === "Email, phone or username"));
     assert.equal(
       fields.some((n) => n.props.label === "Enter reset code"),
       review,
@@ -225,7 +229,7 @@ test("password pauses are scoped to one login, explain busy networks and leave e
     const form = openForm("ios", { code, retryAfterSeconds: 37 });
     const field = (label) =>
       form.render("login").find((n) => n.props.label === label).props;
-    field("Email or phone number").onChangeText("buyer@example.com");
+    field("Email, phone or username").onChangeText("buyer@example.com");
     field("Password").onChangeText("example");
     const submit = field("Sign in").onPress;
     submit();
@@ -247,9 +251,9 @@ test("password pauses are scoped to one login, explain busy networks and leave e
         ),
       ),
     );
-    field("Email or phone number").onChangeText("other@example.com");
+    field("Email, phone or username").onChangeText("other@example.com");
     assert.equal(field("Sign in").disabled, false);
-    field("Email or phone number").onChangeText("BUYER@example.com");
+    field("Email, phone or username").onChangeText("BUYER@example.com");
     login
       .find((n) => n.props.children?.props?.children === "Use email code")
       .props.onPress();
@@ -261,7 +265,7 @@ for (const os of ["ios", "android"])
   test(os + " entry does not request a password manager unlock", () => {
     const form = openForm(os);
     const login = form.render("login");
-    for (const label of ["Email or phone number", "Password"]) {
+    for (const label of ["Email, phone or username", "Password"]) {
       const field = login.find((node) => node.props.label === label).props;
       assert.equal(field.autoComplete, "off");
       assert.equal(field.textContentType, "none");
@@ -445,30 +449,37 @@ test("pasted app recovery links submit a single reset token and new password", a
   assert.ok(fields().find((n) => n.props.label === "Back to sign in"));
 });
 
-test("Rider sign in clears customer drafts and submits only the exact CCOS credentials", async () => {
+test("one password form automatically routes riders without a second link or role choice", async () => {
   for (const platform of ["android", "ios"]) {
-    const form = openForm(platform);
-    const field = (label) =>
-      form.render("login").find((n) => n.props.label === label).props;
-    field("Email or phone number").onChangeText("buyer@example.com");
-    field("Password").onChangeText("unrelated");
-    form
-      .render("login")
-      .find(
-        (n) =>
-          n.props.children?.[1]?.props?.children === "Rider sign in" &&
-          n.props.onPress,
-      )
-      .props.onPress();
-    assert.equal(field("CCOS login").value, "");
-    assert.equal(field("Password").value, "");
-    field("CCOS login").onChangeText(" Agent-A7 ");
-    field("Password").onChangeText(" example ");
-    field("Sign in to deliveries").onPress();
-    await settle();
-    assert.deepEqual(form.calls, ["direct"]);
-    assert.deepEqual(form.loginAttempts, [
-      { email: "Agent-A7", password: " example " },
-    ]);
+    for (const [typed, expected] of [
+      [" Agent-A7 ", "Agent-A7"],
+      ["0712 345-678", "254712345678"],
+      ["Rider@example.com", "Rider@example.com"],
+    ]) {
+      const form = openForm(platform, { status: 401 });
+      const nodes = form.render("login");
+      assert.ok(
+        !nodes.some(
+          ({ props }) =>
+            props.children === "Rider sign in" ||
+            props.label === "CCOS login" ||
+            props.label === "Sign in to deliveries",
+        ),
+      );
+      const field = (label) => nodes.find((n) => n.props.label === label).props;
+      field("Email, phone or username").onChangeText(typed);
+      field("Password").onChangeText(" example ");
+      field("Sign in").onPress();
+      await settle();
+      assert.deepEqual(form.calls, [
+        ...(typed.includes("@") ? ["login"] : []),
+        "rider",
+        "/odoo-rider",
+      ]);
+      assert.deepEqual(form.loginAttempts.at(-1), {
+        email: expected,
+        password: " example ",
+      });
+    }
   }
 });

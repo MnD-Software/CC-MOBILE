@@ -267,7 +267,7 @@ export async function riderRequest(
       if (response.status === 401)
         throw new RiderApiError(
           401,
-          "CCOS could not verify those details. Use Rider sign in with your exact CCOS login and password, or ask dispatch to check your account.",
+          "CCOS could not verify those details. Check your exact CCOS login and password, or ask dispatch to confirm your account.",
         );
       if (response.status === 403)
         throw new RiderApiError(

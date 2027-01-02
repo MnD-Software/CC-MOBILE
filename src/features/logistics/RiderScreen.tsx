@@ -49,15 +49,12 @@ export function RiderScreen() {
             void disablePhoneAlerts(customer.id)
               .catch(() => undefined)
               .then(() => logout())
-              .then(() => router.replace("/rider-login"))
+              .then(() => router.replace("/sign-in"))
           }
         />
       ) : null}
       {!customer ? (
-        <Button
-          label="Rider sign in"
-          onPress={() => router.push("/rider-login")}
-        />
+        <Button label="Sign in" onPress={() => router.push("/sign-in")} />
       ) : !["rider", "driver"].includes(customer.role) ? (
         <Notice message="This account has no rider access. Ask Dispatch to provision your rider account." />
       ) : (

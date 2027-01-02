@@ -2,37 +2,34 @@ type LoginServices = {
   customer: (login: string, password: string) => Promise<void>;
   rider: (login: string, password: string) => Promise<unknown>;
   ridersEnabled: boolean;
-  exactRiderLogin?: boolean;
 };
 
-/** Direct CCOS sign-in preserves the assigned ID. Ordinary email sign-in stays customer-first. */
+/** CCOS accepts rider IDs and Kenyan mobile numbers. Email stays customer-first. */
 export async function unifiedLogin(
   login: string,
   password: string,
   services: LoginServices,
 ) {
   const value = login.replace(/[\u200B-\u200F\u2060\uFEFF]/g, "").trim();
-  const phone = /^(?:\+?254|0)[17]\d{8}$/.test(value.replace(/[\s()\-]/g, ""));
   if (!password) throw new Error("Enter your password.");
-  if ((phone || services.exactRiderLogin) && !services.ridersEnabled)
-    throw new Error(
-      "Phone sign-in is unavailable in this preview. Reopen the latest preview and try again.",
-    );
-  if (services.exactRiderLogin) {
-    if (!value) throw new Error("Enter your CCOS login.");
-    await services.rider(value, password);
-    return "rider" as const;
-  }
-  if (phone && services.ridersEnabled) {
-    const digits = value.replace(/[\s+()\-]/g, "");
-    await services.rider(
-      digits.startsWith("0") ? "254" + digits.slice(1) : digits,
-      password,
-    );
+  if (!value.includes("@")) {
+    const compact = value.replace(/[\s()-]/g, "");
+    const phone = /^(?:\+?254|0)[17]\d{8}$/.test(compact);
+    if (!phone && !/^[a-zA-Z0-9][a-zA-Z0-9._/-]{0,127}$/.test(value))
+      throw new Error("Enter a valid email address, phone number or username.");
+    if (!services.ridersEnabled)
+      throw new Error(
+        "Rider sign-in is unavailable in this preview. Reopen the latest preview and try again.",
+      );
+    // Keep usernames case-sensitive. Never replay a rejected password under a second ID.
+    const identifier = phone
+      ? compact.replace(/^0/, "254").replace(/^\+/, "")
+      : value;
+    await services.rider(identifier, password);
     return "rider" as const;
   }
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value))
-    throw new Error("Enter a valid email address or phone number.");
+    throw new Error("Enter a valid email address, phone number or username.");
   try {
     await services.customer(value.toLowerCase(), password);
     return "customer" as const;
